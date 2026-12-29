@@ -3,6 +3,8 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Favourite commands": "Comandos favoritos",
+    "Choose up to six favourite commands": "Elige hasta seis comandos favoritos",
     "Keyboard shortcuts": "Atajos de teclado",
     "Command": "Comando",
     "Modifiers": "Modificadores",

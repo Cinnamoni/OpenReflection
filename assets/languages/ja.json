@@ -3,6 +3,8 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Favourite commands": "お気に入りのコマンド",
+    "Choose up to six favourite commands": "お気に入りのコマンドを最大6個選択",
     "Keyboard shortcuts": "キーボードショートカット",
     "Command": "コマンド",
     "Modifiers": "修飾キー",

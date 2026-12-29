@@ -3,6 +3,8 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Favourite commands": "الأوامر المفضلة",
+    "Choose up to six favourite commands": "اختر ما يصل إلى ستة أوامر مفضلة",
     "Keyboard shortcuts": "اختصارات لوحة المفاتيح",
     "Command": "الأمر",
     "Modifiers": "مفاتيح التعديل",

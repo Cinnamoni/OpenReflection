@@ -3,6 +3,8 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Favourite commands": "Favorittkommandoer",
+    "Choose up to six favourite commands": "Velg opptil seks favorittkommandoer",
     "Keyboard shortcuts": "Tastatursnarveier",
     "Command": "Kommando",
     "Modifiers": "Modifikatortaster",

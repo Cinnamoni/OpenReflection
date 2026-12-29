@@ -210,6 +210,92 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });
+  test('favourite commands restore distinct known IDs and preserve contextual availability',(){
+    final commands=[
+      for(var i=0;i<10;i++)app.DesktopCommand('cmd$i','Tools','Tool $i',run:i.isEven?_noop:null),
+      const app.DesktopCommand('palette','Help','Search commands'),
+      const app.DesktopCommand('favouriteCommands','Help','Favourite commands'),
+    ];
+    final ids=app.DesktopFavouriteCommands.restore(['cmd2','retired',42,'palette','cmd2','favouriteCommands',
+      'cmd1','cmd5','cmd4','cmd7','cmd8','cmd9'],commands);
+    expect(ids,['cmd2','cmd1','cmd5','cmd4','cmd7','cmd8']);
+    final shown=app.DesktopFavouriteCommands.resolve(ids,commands);
+    expect(shown.map((c)=>c.id),ids);
+    expect(shown.where((c)=>c.enabled).map((c)=>c.id),['cmd2','cmd4','cmd8']);
+    expect(app.DesktopFavouriteCommands.restore('malformed',commands),isEmpty);
+  });
+  testWidgets('desktop favourite commands can be selected, invoked, removed and restored without changing Android',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    String? favourites;
+    var reads=0,picks=0,writes=0;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'pick':picks++;return false;
+        case 'desktopFavouriteCommands':reads++;return favourites;
+        case 'saveDesktopFavouriteCommands':favourites=call.arguments as String;writes++;return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    Future<void> palette()async{
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+    Future<void> manage()async{
+      await palette();await tester.enterText(find.byType(TextField),'Favourite commands');await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile,'Favourite commands'));await tester.pumpAndSettle();
+      expect(find.widgetWithText(AlertDialog,'Favourite commands'),findsOneWidget);
+    }
+    final strip=find.byKey(const ValueKey('windows-favourite-strip'));
+    final open=find.byKey(const ValueKey('windows-favourite-command-open'));
+    final tab=find.byKey(const ValueKey('windows-favourite-command-newTab'));
+    final openChoice=find.byKey(const ValueKey('windows-favourite-choice-open'));
+    final tabChoice=find.byKey(const ValueKey('windows-favourite-choice-newTab'));
+    final save=find.byKey(const ValueKey('windows-favourite-save'));
+    app.main();await tester.pumpAndSettle();expect(reads,1);expect(strip,findsNothing);
+    await manage();await tester.tap(openChoice);await tester.pumpAndSettle();
+    await tester.tap(tabChoice);await tester.pumpAndSettle();
+    await tester.tap(save);await tester.pumpAndSettle();
+    expect(jsonDecode(favourites!),['open','newTab']);expect(writes,1);
+    expect(strip,findsOneWidget);expect(tester.widget<TextButton>(open).onPressed,isNotNull);
+    expect(tester.widget<TextButton>(tab).onPressed,isNull);
+    await tester.tap(open);await tester.pumpAndSettle();expect(picks,1);
+    await palette();
+    expect(find.byKey(const ValueKey('windows-favourite-palette-open')),findsOneWidget);
+    expect(find.byKey(const ValueKey('windows-favourite-palette-newTab')),findsNothing);
+    await tester.tap(find.byKey(const ValueKey('windows-favourite-palette-open')));await tester.pumpAndSettle();
+    expect(picks,2);
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    app.main();await tester.pumpAndSettle();expect(reads,2);expect(strip,findsOneWidget);
+    tester.view.physicalSize=const Size(1000,800);await tester.pumpAndSettle();expect(strip,findsNothing);
+    await palette();expect(find.byKey(const ValueKey('windows-favourite-palette-open')),findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    tester.view.physicalSize=const Size(1280,800);await tester.pumpAndSettle();
+    await manage();await tester.tap(openChoice);await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    expect(open,findsOneWidget);expect(writes,1);
+    await manage();await tester.tap(openChoice);await tester.pumpAndSettle();
+    await tester.tap(save);await tester.pumpAndSettle();
+    expect(open,findsNothing);expect(tab,findsOneWidget);expect(jsonDecode(favourites!),['newTab']);
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    debugDefaultTargetPlatformOverride=TargetPlatform.android;
+    app.main();await tester.pumpAndSettle();expect(reads,2);expect(writes,2);expect(strip,findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
   testWidgets('desktop keyboard, inspection wheel and command palette preserve edit recipe',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
