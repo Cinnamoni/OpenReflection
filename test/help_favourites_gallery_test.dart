@@ -33,7 +33,7 @@ void main(){
       await tester.pumpAndSettle();
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-saved')));
       final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-saved')));
-      expect(pager.childrenDelegate.estimatedChildCount,7);
+      expect(pager.childrenDelegate.estimatedChildCount,8);
       pager.controller!.jumpToPage(5);await tester.pumpAndSettle();
       final art=find.byKey(const ValueKey('help-art-favourites-gallery'));
       expect(art,findsOneWidget);
@@ -96,6 +96,27 @@ void main(){
           final img=await boundary.toImage(pixelRatio:1);
           try{if(Platform.environment['HELP_PREVIEW_DIR'] case final String dir){
             await File('$dir/$code-museum-gallery.png').writeAsBytes((await img.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List());
+          }}finally{img.dispose();}
+        });
+      }
+      // The new enlarged-print example uses the actual native detail
+      // route without a proof request or an interactive context menu.
+      pager.controller!.jumpToPage(7);await tester.pumpAndSettle();
+      final detailArt=find.byKey(const ValueKey('help-art-museum-detail'));
+      expect(detailArt,findsOneWidget);
+      expect(find.descendant(of:detailArt,matching:find.byKey(const ValueKey('museum-artwork-detail'))),findsOneWidget);
+      expect(find.descendant(of:detailArt,matching:find.byType(BackButton)),findsOneWidget);
+      final menu=find.descendant(of:detailArt,matching:find.byTooltip(app.tr('Project options')));
+      expect(menu,findsOneWidget);expect(menu.hitTestable(),findsNothing);
+      expect(find.descendant(of:detailArt,matching:find.byType(CircularProgressIndicator)),findsNothing);
+      expect(fixture.calls.length,calls);
+      if(code=='en'||code=='nb'){
+        await tester.ensureVisible(detailArt);await tester.pumpAndSettle();
+        final boundary=tester.renderObject<RenderRepaintBoundary>(detailArt);
+        await tester.runAsync(()async{
+          final img=await boundary.toImage(pixelRatio:1);
+          try{if(Platform.environment['HELP_PREVIEW_DIR'] case final String dir){
+            await File('$dir/$code-museum-detail.png').writeAsBytes((await img.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List());
           }}finally{img.dispose();}
         });
       }

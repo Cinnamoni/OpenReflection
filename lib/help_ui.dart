@@ -682,6 +682,12 @@ class _HelpUiExample extends StatelessWidget {
               ]))),
           ),
         ],actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
+      case ('saved',6):
+        // The actual Museum detail route, with offline artwork only.
+        return SizedBox(height:310,child:_LibraryPreview.museum(tr('Saved photo'),
+          thumbnail:Center(child:AspectRatio(aspectRatio:.75,
+            child:CustomPaint(painter:_HelpArt('dark',Theme.of(ctx).colorScheme)))),
+          loadProof:null,options:(_)async=>null,conserveMotion:true));
       case ('looks',0):
         return options(ctx,'Profile',[tile('Saved looks',Icons.bookmarks_outlined)]);
       case ('looks',1):

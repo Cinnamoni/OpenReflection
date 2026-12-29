@@ -77,7 +77,7 @@ void main(){
       expect(tester.widget<Flow>(prints).children.length,lessThanOrEqualTo(64));
       final initialThumbs=thumbs;
       print('MUSEUM normal size=${tester.getSize(wall)} centre=${first.size} side=${right.size} visible=${visibleCount()} thumbs=$thumbs');
-      await tap(frame(1));expect(position(),'2 of $n');
+      await tap(find.byTooltip('Next photo'));expect(position(),'2 of $n');
       expect(tester.getCenter(frame(1)),tester.getCenter(prints));
       final start=offset(),steadyCamera=camera();
       await tester.tap(find.byTooltip('Next photo'));await tester.pump();
@@ -164,10 +164,20 @@ void main(){
         reason:'The artwork is not obscured by an embedded touch target');
       expect(find.byTooltip('Unfavourite').hitTestable(),findsOneWidget,
         reason:'The focused print still has an accessible action in the toolbar');
-      // The focused print still opens the existing action sheet.
-      await tap(find.byKey(ValueKey('record-favorite/f$chosen')));
-      expect(find.text('Preview'),findsOneWidget);expect(proofs,0);
+      // The focused print now opens a larger view on demand. The
+      // contextual sheet still exposes the associated record's actions.
+      expect(proofs,0);
+      await tester.tap(find.byKey(ValueKey('record-favorite/f$chosen')));
+      await tester.pump();await tester.pump(const Duration(milliseconds:400));
+      expect(find.byKey(const ValueKey('museum-artwork-detail')),findsOneWidget);
+      expect(proofs,1);
+      await tester.tap(find.byKey(const ValueKey('museum-artwork-options')));
+      await tester.pump();await tester.pump(const Duration(milliseconds:300));
+      expect(find.text('Unfavourite'),findsOneWidget);
+      await tester.binding.handlePopRoute();await tester.pump(const Duration(milliseconds:400));
+      expect(find.byKey(const ValueKey('museum-artwork-detail')),findsOneWidget);
       await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      expect(focused(),chosen);
       await tester.enterText(find.byType(TextField),'Artwork code${100+chosen}x');await tester.pumpAndSettle();
       expect(wall,findsOneWidget);expect(position(),'1 of 1');expect(frame(chosen),findsOneWidget);
       // A filtered single print is centred, not left against an empty wall.
