@@ -3,6 +3,11 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Compare render settings and save a test sheet.": "比较渲染设置并保存测试色卡。",
+    "Save a comparison": "保存对比图",
+    "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "“实验室 › 测试色卡”会准备四方案对比图。选择“保存到文件”，再为 PNG 文件选择文件夹。打开照片时，“设置 › 编辑器与渲染 › 六方案测试色卡”是另一种对比方式。",
+    "Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.": "测试色卡特意将对比方案并排显示。打开保存的 PNG 文件，查看差异。",
+    "Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.": "“设置 › 编辑器与渲染 › 高级调整”会启用旧版工具与部分诊断功能。六方案测试色卡可将设置的对比结果导出为 PNG。符合条件的区域扩散设置会显示“阴影检查”；叠加图层用于解释方法，不会改变图片。",
     "Save to file": "保存到文件",
     "Save photo": "保存照片",
     "Photo saved": "照片已保存",

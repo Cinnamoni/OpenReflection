@@ -3,6 +3,11 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Compare render settings and save a test sheet.": "रेंडर सेटिंग की तुलना करें और परीक्षण शीट सहेजें।",
+    "Save a comparison": "तुलना सहेजें",
+    "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "लैब › परीक्षण शीट चार विकल्पों की तुलना तैयार करती है। फ़ाइल में सहेजें चुनें और PNG के लिए फ़ोल्डर चुनें। सेटिंग › एडिटर और रेंडरिंग › छह विकल्पों वाली परीक्षण शीट खुली फ़ोटो के लिए एक दूसरी तुलना है।",
+    "Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.": "परीक्षण शीट जानबूझकर तुलना को साथ-साथ दिखाती हैं। अंतर देखने के लिए सहेजी गई PNG खोलें।",
+    "Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.": "सेटिंग › एडिटर और रेंडरिंग › उन्नत समायोजन पुराने टूल और कुछ जाँच उपलब्ध कराता है। छह विकल्पों वाली परीक्षण शीट निर्यात योग्य PNG में सेटिंग की तुलना करती है। छाया निरीक्षण संगत Regional Diffusion सेटिंग के लिए दिखता है; इसके ओवरले तरीके को समझाते हैं, चित्र में बदलाव नहीं।",
     "Save to file": "फ़ाइल में सहेजें",
     "Save photo": "फ़ोटो सहेजें",
     "Photo saved": "फ़ोटो सहेज ली गई",

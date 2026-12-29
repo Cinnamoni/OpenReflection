@@ -3,6 +3,11 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Compare render settings and save a test sheet.": "Comparez les réglages de rendu et enregistrez une planche de test.",
+    "Save a comparison": "Enregistrer une comparaison",
+    "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "Lab › Planche de test prépare une comparaison à quatre vues. Sélectionnez Enregistrer dans un fichier, puis choisissez un dossier pour le PNG. Paramètres › Éditeur et rendu › Planche de test à six variantes est une autre comparaison pour une photo ouverte.",
+    "Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.": "Les planches de test présentent volontairement les comparaisons côte à côte. Ouvrez le PNG enregistré pour examiner les différences.",
+    "Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.": "Paramètres › Éditeur et rendu › Réglages avancés rend disponibles les outils hérités et certains diagnostics. Planche de test à six variantes compare les réglages dans un PNG exportable. Inspection des ombres apparaît pour les réglages de Diffusion régionale compatibles ; ses superpositions expliquent la méthode et non des changements dans l’image.",
     "Save to file": "Enregistrer dans un fichier",
     "Save photo": "Enregistrer la photo",
     "Photo saved": "Photo enregistrée",

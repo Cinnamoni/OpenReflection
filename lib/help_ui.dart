@@ -599,6 +599,7 @@ class _HelpUiExample extends StatelessWidget {
         // and dock widgets without invoking the transfer or native bridge.
         final stage=_GalleryTransferStage(
             hardware:'skipper',animateSpotlight:false,snugDock:true,
+            caption:_desktop?'Final image preview':'Final frame preview',
             artwork:Directionality(textDirection:TextDirection.ltr,child:Column(
               children:[for(final row in ['ab','cd'])Expanded(child:Row(children:[
                 for(final letter in row.split(''))Expanded(child:CustomPaint(
@@ -610,13 +611,13 @@ class _HelpUiExample extends StatelessWidget {
             action:FilledButton.icon(
               style:FilledButton.styleFrom(minimumSize:const Size(0,56),
                 shape:const StadiumBorder(),padding:const EdgeInsets.symmetric(horizontal:16,vertical:12)),
-              onPressed:_noop,icon:const Icon(Icons.nfc_outlined),
-              label:Text(_sendToFrame('skipper'),textAlign:TextAlign.center)),
+              onPressed:_noop,icon:Icon(_desktop?Icons.save_alt_rounded:Icons.nfc_outlined),
+              label:Text(_desktop?tr('Save to file'):_sendToFrame('skipper'),textAlign:TextAlign.center)),
         );
         // Preserve the real chrome in a compact crop of Review, without
         // reserving the empty space needed for later transfer phases.
         return Column(mainAxisSize:MainAxisSize.min,children:[
-          header(ctx,'A · B / C · D',actions:[icon(Icons.share_outlined,tooltip:'Share image'),
+          header(ctx,'A · B / C · D',actions:[if(!_desktop)icon(Icons.share_outlined,tooltip:'Share image'),
             icon(Icons.more_vert)]),
           Padding(padding:const EdgeInsets.fromLTRB(16,4,16,12),child:Column(
             crossAxisAlignment:CrossAxisAlignment.stretch,children:[

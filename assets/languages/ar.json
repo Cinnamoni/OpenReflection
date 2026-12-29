@@ -3,6 +3,11 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Compare render settings and save a test sheet.": "قارن إعدادات العرض واحفظ ورقة اختبار.",
+    "Save a comparison": "احفظ مقارنة",
+    "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "يجهّز مختبر › ورقة اختبار مقارنة رباعية. اختر حفظ في ملف وحدد مجلدًا لملف PNG. وتعد الإعدادات › المحرر والعرض › ورقة اختبار سداسية مقارنة أخرى لصورة مفتوحة.",
+    "Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.": "تعرض أوراق الاختبار المقارنات جنبًا إلى جنب عمدًا. افتح ملف PNG المحفوظ لفحص الاختلافات.",
+    "Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.": "تتيح الإعدادات › المحرر والعرض › التعديلات المتقدمة الأدوات القديمة وبعض وسائل التشخيص. تقارن ورقة اختبار سداسية الإعدادات في ملف PNG قابل للتصدير. يظهر فحص الظلال لإعدادات انتشار إقليمي المؤهلة؛ وتوضح طبقاته الطريقة دون تغيير الصورة.",
     "Save to file": "حفظ في ملف",
     "Save photo": "حفظ الصورة",
     "Photo saved": "تم حفظ الصورة",

@@ -3,6 +3,11 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Compare render settings and save a test sheet.": "So sánh thiết lập xử lý và lưu bảng thử nghiệm.",
+    "Save a comparison": "Lưu bản so sánh",
+    "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "Phòng thử nghiệm › Bảng thử nghiệm chuẩn bị bản so sánh bốn phương án. Chọn Lưu vào tệp và chọn thư mục cho tệp PNG. Cài đặt › Trình chỉnh sửa và xử lý ảnh › Bảng thử nghiệm sáu phương án là bản so sánh khác cho ảnh đang mở.",
+    "Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.": "Bảng thử nghiệm chủ ý hiển thị so sánh cạnh nhau. Mở tệp PNG đã lưu để xem các điểm khác biệt.",
+    "Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.": "Cài đặt › Trình chỉnh sửa và xử lý ảnh › Điều chỉnh nâng cao mở các công cụ cũ và một số chẩn đoán. Bảng thử nghiệm sáu phương án so sánh thiết lập trong tệp PNG có thể xuất. Kiểm tra vùng tối xuất hiện với thiết lập Regional Diffusion phù hợp; lớp hiển thị giải thích phương pháp chứ không thay đổi ảnh.",
     "Save to file": "Lưu vào tệp",
     "Save photo": "Lưu ảnh",
     "Photo saved": "Đã lưu ảnh",
