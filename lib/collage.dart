@@ -461,7 +461,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
         final image=await picture.toImage(1200,1600);
         try{
           final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
-          await bridge.invokeMethod('design',bytes!.buffer.asUint8List());
+          // Both hosts acknowledge replacing the working source. A failed
+          // or missing acknowledgement must leave the editable collage in
+          // place, rather than open whichever native photo was last active.
+          if(await bridge.invokeMethod<bool>('design',bytes!.buffer.asUint8List())!=true){
+            if(mounted)notice(context,tr('Could not open photo'));
+            return;
+          }
         }finally{image.dispose();}
       }finally{picture.dispose();}
       if(mounted)Navigator.pop(context,true);

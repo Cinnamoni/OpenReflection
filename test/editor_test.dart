@@ -409,6 +409,7 @@ void main(){
         case 'design':
           final view=ByteData.sublistView(call.arguments as Uint8List);
           width=view.getUint32(16);height=view.getUint32(20);
+          return true; // the current native hosts acknowledge the installed combined source
       }
       return null;
     });
