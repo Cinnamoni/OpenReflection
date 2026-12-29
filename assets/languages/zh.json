@@ -1849,6 +1849,10 @@
     "Play slideshow": "播放幻灯片",
     "Pause slideshow": "暂停幻灯片",
     "Slide duration": "幻灯片时长",
-    "Could not restore window mode": "无法恢复窗口模式"
+    "Could not restore window mode": "无法恢复窗口模式",
+    "Pigment visibility": "颜料可见性",
+    "Pigment visibility unavailable": "颜料可见性不可用",
+    "Hidden ink pixels appear gray; inspection only.": "隐藏的油墨像素显示为灰色；仅用于检查。",
+    "Show all pigments": "显示所有颜料"
   }
 }

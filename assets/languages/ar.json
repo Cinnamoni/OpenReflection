@@ -1849,6 +1849,10 @@
     "Play slideshow": "تشغيل عرض الشرائح",
     "Pause slideshow": "إيقاف عرض الشرائح مؤقتًا",
     "Slide duration": "مدة عرض الشريحة",
-    "Could not restore window mode": "تعذر استعادة وضع النافذة"
+    "Could not restore window mode": "تعذر استعادة وضع النافذة",
+    "Pigment visibility": "رؤية الأصباغ",
+    "Pigment visibility unavailable": "رؤية الأصباغ غير متاحة",
+    "Hidden ink pixels appear gray; inspection only.": "تظهر بكسلات الحبر المخفية بالرمادي؛ للفحص فقط.",
+    "Show all pigments": "إظهار جميع الأصباغ"
   }
 }

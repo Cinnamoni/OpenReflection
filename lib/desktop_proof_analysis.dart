@@ -110,3 +110,40 @@ List<int>? desktopValidatedPigmentCounts(Object? value){
   final counts=List<int>.from(value);
   return counts.fold<int>(0,(sum,v)=>sum+v)==1200*1600?List<int>.unmodifiable(counts):null;
 }
+
+/// Validates the native row-major index map from the approved packed raster.
+/// Null means no visibility filtering is possible, rather than guessing inks
+/// from a display proof whose RGB values may be simulated or interpolated.
+Uint8List? desktopValidatedPigmentIndices(Object? value){
+  if(value is! Uint8List||value.length!=1200*1600||value.any((index)=>index>5))return null;
+  return Uint8List.fromList(value);
+}
+
+/// Opaque neutral gray marks hidden physical pixels; visible pixels stay
+/// transparent so the actual existing RGB proof remains unchanged.
+Uint8List desktopPigmentMask(Uint8List indices,int visibility){
+  final mask=Uint8List(indices.length*4);
+  for(int i=0;i<indices.length;i++){
+    if((visibility&(1<<indices[i]))!=0)continue;
+    final at=i*4;
+    final shade=((i%1200~/8+i~/1200~/8)&1)==0?112:144;
+    mask[at]=shade;mask[at+1]=shade;mask[at+2]=shade;mask[at+3]=255;
+  }
+  return mask;
+}
+
+Uint8List _pigmentMaskJob((Uint8List,int) args)=>desktopPigmentMask(args.$1,args.$2);
+
+Future<ui.Image> desktopPigmentOverlay(Uint8List indices,int visibility)async{
+  final mask=await compute(_pigmentMaskJob,(indices,visibility));
+  final buffer=await ui.ImmutableBuffer.fromUint8List(mask);
+  try{
+    final descriptor=ui.ImageDescriptor.raw(buffer,width:1200,height:1600,
+      pixelFormat:ui.PixelFormat.rgba8888);
+    try{
+      final codec=await descriptor.instantiateCodec();
+      try{return (await codec.getNextFrame()).image;}
+      finally{codec.dispose();}
+    }finally{descriptor.dispose();}
+  }finally{buffer.dispose();}
+}

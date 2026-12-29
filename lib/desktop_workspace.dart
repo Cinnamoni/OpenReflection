@@ -467,7 +467,11 @@ extension _DesktopStudioWorkspace on _StudioState{
       try{pigments=desktopValidatedPigmentCounts(await bridge.invokeMethod<Object>('desktopPigmentCounts'));}
       catch(_){/* RGB inspection remains available without pigment metadata. */}
       if(!current())return;
-      await openPage<void>(context,_DesktopOriginalCompare(source!,rendered!,pigments),
+      Uint8List? indices;
+      try{indices=desktopValidatedPigmentIndices(await bridge.invokeMethod<Object>('desktopPigmentIndices'));}
+      catch(_){/* Never infer physical ink indices from the simulated RGB proof. */}
+      if(!current())return;
+      await openPage<void>(context,_DesktopOriginalCompare(source!,rendered!,pigments,indices),
         waitForExit:true,conserveMotion:motionConserve);
     }catch(_){
       if(current())notice(context,tr('Preview unavailable'));

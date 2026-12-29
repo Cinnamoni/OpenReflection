@@ -1849,6 +1849,10 @@
     "Play slideshow": "Spill av lysbildefremvisning",
     "Pause slideshow": "Sett lysbildefremvisning på pause",
     "Slide duration": "Visningstid per bilde",
-    "Could not restore window mode": "Kunne ikke gjenopprette vindusmodus"
+    "Could not restore window mode": "Kunne ikke gjenopprette vindusmodus",
+    "Pigment visibility": "Pigmentsynlighet",
+    "Pigment visibility unavailable": "Pigmentsynlighet er utilgjengelig",
+    "Hidden ink pixels appear gray; inspection only.": "Skjulte pigmentpiksler vises grått; kun inspeksjon.",
+    "Show all pigments": "Vis alle pigmenter"
   }
 }

@@ -1849,6 +1849,10 @@
     "Play slideshow": "スライドショーを再生",
     "Pause slideshow": "スライドショーを一時停止",
     "Slide duration": "スライドの表示時間",
-    "Could not restore window mode": "ウィンドウモードを復元できませんでした"
+    "Could not restore window mode": "ウィンドウモードを復元できませんでした",
+    "Pigment visibility": "顔料の表示",
+    "Pigment visibility unavailable": "顔料の表示を利用できません",
+    "Hidden ink pixels appear gray; inspection only.": "非表示のインクピクセルは灰色で表示されます。確認専用です。",
+    "Show all pigments": "すべての顔料を表示"
   }
 }

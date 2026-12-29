@@ -1849,6 +1849,10 @@
     "Play slideshow": "स्लाइड शो चलाएँ",
     "Pause slideshow": "स्लाइड शो रोकें",
     "Slide duration": "स्लाइड की अवधि",
-    "Could not restore window mode": "विंडो मोड बहाल नहीं किया जा सका"
+    "Could not restore window mode": "विंडो मोड बहाल नहीं किया जा सका",
+    "Pigment visibility": "वर्णक दृश्यता",
+    "Pigment visibility unavailable": "वर्णक दृश्यता उपलब्ध नहीं",
+    "Hidden ink pixels appear gray; inspection only.": "छिपे हुए स्याही पिक्सेल धूसर दिखते हैं; केवल निरीक्षण।",
+    "Show all pigments": "सभी वर्णक दिखाएँ"
   }
 }

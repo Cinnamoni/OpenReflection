@@ -155,6 +155,22 @@ final class DesktopHost extends Context {
         return counts;
     }
 
+    // Decode the exact approved wire indices. This is inspection-only and
+    // deliberately independent of the simulated display RGB palette.
+    private static byte[] proofPigmentIndices(byte[] raw){
+        if(raw.length!=Studio.SIZE)throw new IllegalArgumentException("Invalid proof size");
+        int[] lookup=new int[16];
+        Arrays.fill(lookup,-1);
+        for(int i=0;i<Photo.codes.length;i++)lookup[Photo.codes[i]]=i;
+        byte[] indices=new byte[Photo.W*Photo.H];
+        for(int i=0;i<raw.length;i++){
+            int a=lookup[(raw[i]>>>4)&15],b=lookup[raw[i]&15];
+            if(a<0||b<0)throw new IllegalStateException("Unknown pigment code");
+            indices[2*i]=(byte)a;indices[2*i+1]=(byte)b;
+        }
+        return indices;
+    }
+
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
             case "desktopFiles":{
@@ -344,6 +360,7 @@ final class DesktopHost extends Context {
                 return savedProofPng(pixels,Photo.W,Photo.H);
             }
             case "desktopPigmentCounts":return proofPigmentCounts(target(false));
+            case "desktopPigmentIndices":return proofPigmentIndices(target(false));
             case "snapshot":{
                 byte[] bytes=target(false);
                 if(!paperProof)return png(bytes,false);
@@ -670,7 +687,18 @@ final class DesktopHost extends Context {
         byte[] known=new byte[Studio.SIZE];
         for(int i=0;i<known.length;i++)known[i]=(byte)(i%3==0?0x01:i%3==1?0x23:0x56);
         for(int n:proofPigmentCounts(known))if(n!=320000)throw new AssertionError("Wire nibble order");
+        byte[] indices=proofPigmentIndices(known);
+        for(int i=0;i<indices.length;i++)if(indices[i]!=i%6)throw new AssertionError("Pigment index order");
+        byte[] inspected=(byte[])action(new MethodCall("desktopPigmentIndices",null));
+        int[] inspectedCounts=new int[6];
+        for(byte index:inspected)inspectedCounts[index]++;
+        if(!Arrays.equals(inspectedCounts,counts)||!Arrays.equals(approved,raw))
+            throw new AssertionError("Approved pigment visibility snapshot");
+        inspected[0]=(byte)((inspected[0]+1)%6);
+        if(!Arrays.equals(approved,raw))throw new AssertionError("Pigment indices alias approved raster");
         known[0]=(byte)0x04;
+        try{proofPigmentIndices(known);throw new AssertionError("Unknown pigment index accepted");}
+        catch(IllegalStateException expected){/* reject unknown wire symbols */}
         try{proofPigmentCounts(known);throw new AssertionError("Unknown pigment accepted");}
         catch(IllegalStateException expected){/* reject unknown wire symbols */}
 
