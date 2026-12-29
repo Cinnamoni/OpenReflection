@@ -121,6 +121,7 @@ void main(){
     expect(find.byKey(const ValueKey('windows-command-menu')),findsNothing);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
   testWidgets('desktop keyboard, inspection wheel and command palette preserve edit recipe',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
