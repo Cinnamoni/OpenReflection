@@ -193,9 +193,9 @@ not authorize unrelated changes or bypass normal review and CI.
 | 132 | 8 | Smooth inertial image zooming | Partial baseline | lib/gallery.dart: shared InteractiveViewer and reset animation. |
 | 133 | 8 | Desktop-optimised Cover Flow animations | Partial baseline | lib/library.dart: gallery movement and desktop mouse drag. |
 | 134 | 8 | Skeleton loading placeholders | Existing source | lib/workbench.dart: library loading placeholder. |
-| 135 | 8 | Subtle hover animations | Partial baseline | Flutter Material buttons and tiles have hover states. |
+| 135 | 8 | Subtle hover animations | Phase 8 — implemented, verification pending | Desktop command hints and pane divider hover/focus transitions animate a tint/indicator within unchanged hit targets; reduced motion and continuous edits snap. Physical Windows verification pending. |
 | 136 | 8 | Follow Windows reduced-motion preference | Partial baseline | lib/motion.dart / lib/animation_policy.dart: MediaQuery motion preference. |
-| 137 | 8 | Avoid animations during continuous image adjustments | Partial baseline | lib/controls.dart: motion suppressed during slider drag. |
+| 137 | 8 | Avoid animations during continuous image adjustments | Phase 8 — implemented, verification pending | Desktop shell freezes any in-flight panel reveal during continuous edits, disables panel toggles/divider input, resumes once settled; shared adjustment controls and approved proof behavior retained. Physical Windows verification pending. |
 | 138 | 8 | Non-blocking progress overlays | Partial baseline | lib/drawer.dart: separate progress and frame, editing lock during Auto. |
 | 139 | 1 | Proper high-DPI support | Implemented — physical Windows verification pending | Claim #603. Per-monitor Flutter logical layout with DPI-aware restoration and simulated 100/125/150/200% widget tests. |
 | 140 | 1 | Per-monitor DPI scaling | Implemented — physical Windows verification pending | Claim #603. Per-monitor runner scaling and monitor-relative restore with DPI conversion, device lookup and surviving display fallback. |

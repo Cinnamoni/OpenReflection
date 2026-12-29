@@ -269,7 +269,7 @@ extension _DesktopCommands on _StudioState{
   Widget desktopCommandHint(String label,String id,Widget child,{bool enabled=true}){
     if(!_desktop)return child;
     return Tooltip(message:desktopCommandTooltip(label,id,enabled:enabled),
-      excludeFromSemantics:true,child:child);
+      excludeFromSemantics:true,child:DesktopHoverSurface(enabled:enabled,continuousEdit:dragging,child:child));
   }
 
   List<DesktopCommand> desktopDefaultCommands(){
