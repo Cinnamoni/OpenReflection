@@ -223,26 +223,27 @@ IconData? desktopIconFor(IconData? source,{required bool fluent})=>
 
 /// Resolve at build time, so appearance changes also update const callers
 /// and off-home routes. Keep the original size, colour and semantic label.
-class _StudioIcon extends StatelessWidget{
-  final IconData? icon;
-  final double? size;
-  final Color? color;
-  final String? semanticLabel;
-  const _StudioIcon(this.icon,{super.key,this.size,this.color,this.semanticLabel});
+class _StudioIcon extends Icon{
+  const _StudioIcon(IconData? source,{Key? key,double? size,Color? color,String? semanticLabel}):
+    super(source,key:key,size:size,color:color,semanticLabel:semanticLabel);
+
+  // Keep the Icon interface used by shared controls and accessibility
+  // inspection. The getter describes the actual displayed glyph.
+  @override IconData? get icon=>desktopIconFor(super.icon,fluent:_fluentDesktop);
+
   @override Widget build(BuildContext context){
     // Subscribe in Shared mode too: switching Windows appearance rebuilds
     // an otherwise unchanged const icon.
     if(_desktop)Theme.of(context);
-    final glyph=desktopIconFor(icon,fluent:_fluentDesktop);
-    if(glyph==icon||glyph==null||icon==null){
-      return Icon(icon,size:size,color:color,semanticLabel:semanticLabel);
-    }
-    // Fluent and Material font glyphs do not always carry identical RTL
-    // mirroring metadata. Retain the original Material direction contract.
+    final glyph=icon,original=super.icon;
+    if(glyph==original||glyph==null||original==null)return super.build(context);
+    // Preserve the original icon's RTL contract even where the Fluent
+    // font carries different directional metadata. Build the standard
+    // Icon directly to avoid a duplicate Icon in the widget tree.
     final rtl=Directionality.of(context)==TextDirection.rtl;
     final rendered=Icon(glyph,size:size,color:color,semanticLabel:semanticLabel,
-      textDirection:icon!.matchTextDirection?null:TextDirection.ltr);
-    return rtl&&icon!.matchTextDirection&&!glyph.matchTextDirection
+      textDirection:original.matchTextDirection?null:TextDirection.ltr).build(context);
+    return rtl&&original.matchTextDirection&&!glyph.matchTextDirection
       ?Transform.flip(flipX:true,child:rendered):rendered;
   }
 }
