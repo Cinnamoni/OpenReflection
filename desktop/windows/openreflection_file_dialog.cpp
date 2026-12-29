@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "openreflection_file_dialog.h"
+
+#include <shobjidl.h>
+#include <wrl/client.h>
+
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+using flutter::EncodableList;
+using flutter::EncodableMap;
+using flutter::EncodableValue;
+using Microsoft::WRL::ComPtr;
+
+void Check(HRESULT result) {
+  if (FAILED(result)) {
+    throw std::runtime_error("Windows file dialog failed (" +
+                             std::to_string(result) + ")");
+  }
+}
+
+std::wstring Wide(const std::string& value) {
+  if (value.empty()) return {};
+  const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                    value.data(), static_cast<int>(value.size()),
+                                    nullptr, 0);
+  if (!n) throw std::runtime_error("Invalid UTF-8 file dialog argument");
+  std::wstring result(n, L'\0');
+  if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+                           static_cast<int>(value.size()), result.data(), n)) {
+    throw std::runtime_error("Invalid UTF-8 file dialog argument");
+  }
+  return result;
+}
+
+std::string Utf8(const std::wstring& value) {
+  if (value.empty()) return {};
+  const int n = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(),
+                                    static_cast<int>(value.size()), nullptr, 0,
+                                    nullptr, nullptr);
+  if (!n) throw std::runtime_error("Invalid Windows file path");
+  std::string result(n, '\0');
+  if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(),
+                           static_cast<int>(value.size()), result.data(), n,
+                           nullptr, nullptr)) {
+    throw std::runtime_error("Invalid Windows file path");
+  }
+  return result;
+}
+
+EncodableValue Path(IShellItem* item) {
+  PWSTR raw = nullptr;
+  Check(item->GetDisplayName(SIGDN_FILESYSPATH, &raw));
+  // IShellItem returns memory allocated by COM.
+  std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> path(raw, CoTaskMemFree);
+  return EncodableValue(Utf8(path.get()));
+}
+
+EncodableValue Choose(HWND owner, const EncodableMap& args) {
+  if (!IsWindow(owner)) throw std::runtime_error("App window is unavailable");
+  const bool save = std::get<bool>(args.at(EncodableValue("save")));
+  const bool multiple = std::get<bool>(args.at(EncodableValue("multiple")));
+  if (save && multiple) throw std::runtime_error("Invalid dialog mode");
+  const auto description = Wide(std::get<std::string>(
+      args.at(EncodableValue("description"))));
+  const auto name = Wide(std::get<std::string>(args.at(EncodableValue("name"))));
+  const auto extensions = std::get<EncodableList>(
+      args.at(EncodableValue("extensions")));
+  if (extensions.empty()) throw std::runtime_error("Missing file extension");
+  std::wstring pattern;
+  for (const auto& value : extensions) {
+    if (!pattern.empty()) pattern += L";";
+    pattern += L"*." + Wide(std::get<std::string>(value));
+  }
+  const auto extension = Wide(std::get<std::string>(extensions.front()));
+
+  ComPtr<IFileOpenDialog> open;
+  ComPtr<IFileSaveDialog> output;
+  ComPtr<IFileDialog> dialog;
+  if (save) {
+    Check(CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER,
+                           IID_PPV_ARGS(output.GetAddressOf())));
+    Check(output.As(&dialog));
+  } else {
+    Check(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                           IID_PPV_ARGS(open.GetAddressOf())));
+    Check(open.As(&dialog));
+  }
+  FILEOPENDIALOGOPTIONS options;
+  Check(dialog->GetOptions(&options));
+  options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR;
+  if (save) {
+    options |= FOS_OVERWRITEPROMPT | FOS_STRICTFILETYPES;
+  } else {
+    options |= FOS_FILEMUSTEXIST;
+    if (multiple) options |= FOS_ALLOWMULTISELECT;
+  }
+  Check(dialog->SetOptions(options));
+  const COMDLG_FILTERSPEC filters[] = {
+      {description.c_str(), pattern.c_str()},
+      {L"All files", L"*.*"},
+  };
+  Check(dialog->SetFileTypes(save ? 1 : 2, filters));
+  Check(dialog->SetFileTypeIndex(1));
+  Check(dialog->SetTitle(save ? L"Save to file" : L"Open file"));
+  if (save) {
+    Check(dialog->SetDefaultExtension(extension.c_str()));
+    Check(dialog->SetFileName(name.c_str()));
+  }
+  // Run on Flutter's Windows platform thread, with the actual top-level
+  // application HWND as owner. No detached JVM window or focus race.
+  const HRESULT result = dialog->Show(owner);
+  if (result == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return EncodableValue();
+  Check(result);
+  EncodableList paths;
+  if (multiple) {
+    ComPtr<IShellItemArray> items;
+    Check(open->GetResults(items.GetAddressOf()));
+    DWORD count = 0;
+    Check(items->GetCount(&count));
+    for (DWORD i = 0; i < count; ++i) {
+      ComPtr<IShellItem> item;
+      Check(items->GetItemAt(i, item.GetAddressOf()));
+      paths.push_back(Path(item.Get()));
+    }
+  } else {
+    ComPtr<IShellItem> item;
+    Check(dialog->GetResult(item.GetAddressOf()));
+    paths.push_back(Path(item.Get()));
+  }
+  return EncodableValue(paths);
+}
+}  // namespace
+
+std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
+    flutter::BinaryMessenger* messenger, HWND owner) {
+  auto channel = std::make_unique<FileDialogChannel>(
+      messenger, "org.openreflection/file_dialog",
+      &flutter::StandardMethodCodec::GetInstance());
+  channel->SetMethodCallHandler(
+      [owner, busy = false](const auto& call, auto result) mutable {
+        if (call.method_name() != "choose") {
+          result->NotImplemented();
+          return;
+        }
+        // IFileDialog pumps a nested Windows message loop while modal.
+        if (busy) {
+          result->Error("file_dialog_busy", "A file dialog is already open");
+          return;
+        }
+        busy = true;
+        try {
+          const auto* args = std::get_if<EncodableMap>(call.arguments());
+          if (!args) throw std::runtime_error("Missing file dialog arguments");
+          auto paths = Choose(owner, *args);
+          busy = false;
+          result->Success(paths);
+        } catch (const std::exception& error) {
+          busy = false;
+          result->Error("file_dialog", error.what());
+        }
+      });
+  return channel;
+}

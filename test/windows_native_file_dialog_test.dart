@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/desktop_bridge.dart';
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  late List<MethodCall> dialogs;
+  late List<Map<String,Object?>> work;
+  late WindowsFileActions actions;
+
+  setUp((){
+    dialogs=[];
+    work=[];
+    actions=WindowsFileActions((method,args,{paths})async{
+      work.add({'method':method,'args':args,'paths':paths});
+      return method=='batchZip'?2:true;
+    });
+  });
+  tearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
+
+  void select(Future<Object?> Function(MethodCall) answer){
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      dialogs.add(call);
+      expect(call.method,'choose');
+      return answer(call);
+    });
+  }
+
+  test('Windows import opens one native dialog and passes selected Unicode path to the renderer',()async{
+    final chosen=Completer<Object?>();
+    select((_)=>chosen.future);
+    const photo=r'C:\Users\Example\Pictures\Fjell 写真.jpg';
+    final imported=actions.invoke('pick',null);
+    await Future<void>.delayed(Duration.zero);
+    expect(dialogs.single.arguments,{
+      'save':false,'multiple':false,'name':'',
+      'description':'Photos (PNG, JPEG, BMP, GIF)',
+      'extensions':['png','jpg','jpeg','bmp','gif'],
+    });
+    expect(work,isEmpty);
+    chosen.complete([photo]);
+    expect(await imported,isTrue);
+    expect(work,[{'method':'pick','args':null,'paths':[photo]}]);
+  });
+
+  test('Windows cancellation and dialog failure do not invoke the worker; a retry can import',()async{
+    int attempt=0;
+    select((_)async{
+      attempt++;
+      if(attempt==1)return null;
+      if(attempt==2)throw PlatformException(code:'file_dialog',message:'Picker unavailable');
+      return [r'C:\Photos\retry.png'];
+    });
+    expect(await actions.invoke('pick',null),isFalse);
+    await expectLater(actions.invoke('pick',null),throwsA(isA<PlatformException>()));
+    expect(work,isEmpty);
+    expect(await actions.invoke('pick',null),isTrue);
+    expect(dialogs,hasLength(3));
+    expect(work.single['paths'],[r'C:\Photos\retry.png']);
+  });
+
+  test('Windows collage replacement is single selection while Add is multiple',()async{
+    select((call)async=>
+      (call.arguments as Map)['multiple']==true
+        ?[r'C:\Photos\first.png',r'C:\Photos\second.jpg']
+        :[r'C:\Photos\replacement.png']);
+    await actions.invoke('photos',false);
+    await actions.invoke('photos',true);
+    expect(dialogs.map((call)=>(call.arguments as Map)['multiple']),[false,true]);
+    expect(work[0],{'method':'photos','args':false,'paths':[r'C:\Photos\replacement.png']});
+    expect(work[1],{'method':'photos','args':true,'paths':[r'C:\Photos\first.png',r'C:\Photos\second.jpg']});
+  });
+
+  test('Windows batch cancels before touching the renderer and sends both selected inputs and output',()async{
+    final recipe={'Color':42,'Strength':100};
+    int count=0;
+    const a=r'C:\Photos\a.jpg',b=r'C:\Photos\b.png',zip=r'C:\Exports\batch.zip';
+    select((call)async{
+      count++;
+      if(count==1)return null;
+      if(count==3)return null;
+      return (call.arguments as Map)['save']==true?[zip]:[a,b];
+    });
+    expect(await actions.invoke('batchZip',recipe),isNull);
+    expect(dialogs,hasLength(1));
+    expect(await actions.invoke('batchZip',recipe),isNull);
+    expect(dialogs,hasLength(3));
+    expect(work,isEmpty);
+    expect(await actions.invoke('batchZip',recipe),2);
+    expect(work.single,{'method':'batchZip','args':recipe,'paths':[a,b,zip]});
+    expect((dialogs.last.arguments as Map)['name'],'OpenReflection.zip');
+  });
+
+  test('Windows native save and import routes preserve their existing arguments and cancellation values',()async{
+    final cases=<String,Map<String,Object?>>{
+      'export':{'args':true,'save':true,'ext':['png'],'name':'OpenReflection.png','cancel':false},
+      'sharePhoto':{'args':false,'save':true,'ext':['png'],'name':'OpenReflection.png','cancel':false},
+      'libraryExport':{'args':[{'id':'one'},{'id':'two'}],'save':true,'ext':['zip'],'name':'OpenReflection.zip','cancel':false},
+      'workspaceSave':{'args':['settings'],'save':true,'ext':['zip'],'name':'OpenReflection-workspace.zip','cancel':false},
+      'workspaceRestore':{'args':['projects'],'save':false,'ext':['zip'],'name':'','cancel':false},
+      'exportCalibrationLut':{'args':'Skipper','save':true,'ext':['bin'],'name':'OpenReflection-calibration.bin','cancel':false},
+      'importLook':{'args':null,'save':false,'ext':['orlook'],'name':'','cancel':null},
+      'exportLook':{'args':'look','save':true,'ext':['orlook'],'name':'OpenReflection.orlook','cancel':false},
+      'importPlus':{'args':null,'save':false,'ext':['orlut','bin'],'name':'','cancel':false},
+      'photos':{'args':true,'save':false,'ext':['png','jpg','jpeg','bmp','gif'],'name':'','cancel':null},
+    };
+    const file=r'C:\Photos\chosen.file';
+    for(final entry in cases.entries){
+      final details=entry.value;
+      select((_)async=>null);
+      final previous=work.length;
+      expect(await actions.invoke(entry.key,details['args']),details['cancel'],reason:entry.key);
+      expect(work,hasLength(previous));
+      final options=dialogs.last.arguments as Map;
+      expect(options['save'],details['save'],reason:entry.key);
+      expect(options['extensions'],details['ext'],reason:entry.key);
+      expect(options['name'],details['name'],reason:entry.key);
+      select((_)async=>[file]);
+      expect(await actions.invoke(entry.key,details['args']),isTrue);
+      expect(work.last,{'method':entry.key,'args':details['args'],'paths':[file]});
+    }
+    final before=dialogs.length;
+    await actions.invoke('settings',null);
+    expect(dialogs,hasLength(before));
+    expect(work.last,{'method':'settings','args':null,'paths':null});
+  });
+}

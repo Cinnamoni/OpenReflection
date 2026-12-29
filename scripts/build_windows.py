@@ -21,6 +21,37 @@ def run(*args):
 def flutter(*args):
     run('cmd.exe', '/d', '/c', 'flutter', *args)
 
+
+def install_file_dialog(windows):
+    """Add the native top-level-window-owned file picker to the SDK runner."""
+    runner=windows/'runner'
+    def replace(path, old, new):
+        text=path.read_text(encoding='utf-8')
+        if text.count(old)!=1:
+            raise ValueError(f'Unexpected Flutter runner template: {path.name}: {old}')
+        path.write_text(text.replace(old,new),encoding='utf-8')
+    for name in ('openreflection_file_dialog.h','openreflection_file_dialog.cpp'):
+        shutil.copy2(ROOT/'desktop/windows'/name,runner/name)
+    replace(runner/'flutter_window.h','#include <memory>',
+            '#include <memory>\n#include "openreflection_file_dialog.h"')
+    replace(runner/'flutter_window.h','std::unique_ptr<flutter::FlutterViewController> flutter_controller_;',
+            'std::unique_ptr<flutter::FlutterViewController> flutter_controller_;\n'
+            '  std::unique_ptr<FileDialogChannel> file_dialog_channel_;')
+    replace(runner/'flutter_window.cpp','RegisterPlugins(flutter_controller_->engine());',
+            'RegisterPlugins(flutter_controller_->engine());\n'
+            '  file_dialog_channel_ = RegisterOpenReflectionFileDialogs(\n'
+            '      flutter_controller_->engine()->messenger(), GetHandle());')
+    replace(runner/'flutter_window.cpp','void FlutterWindow::OnDestroy() {',
+            'void FlutterWindow::OnDestroy() {\n'
+            '  if (file_dialog_channel_) {\n'
+            '    file_dialog_channel_->SetMethodCallHandler(nullptr);\n'
+            '    file_dialog_channel_.reset();\n'
+            '  }')
+    with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
+        cmake.write('\n# OpenReflection native file dialogs\n'
+                    'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp")\n'
+                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid)\n')
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--version', default='2.0.0')
@@ -49,6 +80,7 @@ def main():
     for path in (windows/'CMakeLists.txt', windows/'runner/main.cpp',windows/'runner/Runner.rc'):
         text=path.read_text(encoding='utf-8')
         path.write_text(text.replace('openreflection_flutter','OpenReflection'),encoding='utf-8')
+    install_file_dialog(windows)
     flutter('pub','get')
     flutter('build','windows','--release','--build-name',args.version)
     release=ROOT/'build/windows/x64/runner/Release'

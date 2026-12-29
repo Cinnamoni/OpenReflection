@@ -97,8 +97,12 @@ for name in tracked:
     if p.suffix in {'.gradle','.kts','.properties','.yaml','.lock'}:
         require(name in reviewed, 'Unreviewed dependency file ' + name)
     language = language_path.fullmatch(name)
+    # The generated Windows runner compiles only these app-owned C++ sources.
+    # Keep arbitrary C/C++ and binary payloads disallowed.
+    native_dialog = name in {'desktop/windows/openreflection_file_dialog.cpp',
+                             'desktop/windows/openreflection_file_dialog.h'}
     require(p.suffix in {'.java','.xml','.dart','.gradle','.sh','.py','.properties','.md','.yaml',
-                         '.yml','.toml','.sha256','.bat'} or name in {'.gitignore','android/gradlew','docs/Gradle-NOTICE.txt'} or language is not None,
+                         '.yml','.toml','.sha256','.bat'} or name in {'.gitignore','android/gradlew','docs/Gradle-NOTICE.txt'} or language is not None or native_dialog,
             'Unexpected asset ' + name)
     source = p.read_text()
     require('\0' not in source, 'Binary data ' + name)
