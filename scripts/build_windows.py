@@ -32,6 +32,7 @@ def install_file_dialog(windows):
         path.write_text(text.replace(old,new),encoding='utf-8')
     for name in ('openreflection_file_dialog.h','openreflection_file_dialog.cpp',
                  'openreflection_preview_window.h','openreflection_preview_window.cpp',
+                 'openreflection_placement.h','openreflection_placement_test.cpp',
                  'openreflection_preview_geometry.h','openreflection_preview_geometry_test.cpp',
                  'openreflection_recent_files.h','openreflection_recent_files_test.cpp',
                  'openreflection_export_drag.h','openreflection_export_drag_test.cpp'):
@@ -87,7 +88,12 @@ def install_file_dialog(windows):
     with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
         cmake.write('\n# OpenReflection native Windows services\n'
                     'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp" "openreflection_preview_window.cpp")\n'
-                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32 propsys)\n'
+                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32 propsys shcore)\n'
+                    'add_executable(openreflection_placement_test "openreflection_placement_test.cpp")\n'
+                    'target_compile_features(openreflection_placement_test PRIVATE cxx_std_17)\n'
+                    'set_target_properties(openreflection_placement_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
+                    'add_custom_command(TARGET openreflection_placement_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_placement_test> VERBATIM)\n'
+                    'add_dependencies(${BINARY_NAME} openreflection_placement_test)\n'
                     'add_executable(openreflection_preview_geometry_test "openreflection_preview_geometry_test.cpp")\n'
                     'target_compile_features(openreflection_preview_geometry_test PRIVATE cxx_std_17)\n'
                     'set_target_properties(openreflection_preview_geometry_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
