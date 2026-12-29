@@ -1108,6 +1108,11 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
           return false;
         },child:PageView.builder(
           key:const ValueKey('favourites-gallery-pages'),controller:pages,itemCount:widget.ids.length,
+          // Windows mouse drags should follow the same live photo motion
+          // as touch. Keep this opt-in on the artwork carousel only, so
+          // text selection and other desktop scrollables are unaffected.
+          scrollBehavior:_desktop?ScrollConfiguration.of(ctx).copyWith(
+            dragDevices:{...ScrollConfiguration.of(ctx).dragDevices,ui.PointerDeviceKind.mouse}):null,
           physics:animate?const _CoverFlowPhysics():null,
           onPageChanged:(next){
             if(remapping||next<0||next>=widget.ids.length)return;
