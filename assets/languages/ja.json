@@ -3,6 +3,13 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Keyboard shortcuts": "キーボードショートカット",
+    "Command": "コマンド",
+    "Modifiers": "修飾キー",
+    "Key": "キー",
+    "Invalid shortcut": "無効なショートカット",
+    "Shortcut already assigned": "既に割り当てられたショートカット",
+    "Reset all": "すべてリセット",
     "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "表示されないサムネイルのプレビューを再試行をタップすると、スコアを再計算せずに再試行できます。比較用のプレビューが表示されない場合は、もう一度長押しで比較を使います。",
     "Pattern size": "パターンサイズ",
     "Star and Sakura patterns": "星と桜のパターン",

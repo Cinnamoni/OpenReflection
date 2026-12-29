@@ -3,6 +3,13 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Keyboard shortcuts": "Keyboard shortcuts",
+    "Command": "Command",
+    "Modifiers": "Modifiers",
+    "Key": "Key",
+    "Invalid shortcut": "Invalid shortcut",
+    "Shortcut already assigned": "Shortcut already assigned",
+    "Reset all": "Reset all",
     "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.",
     "Pattern size": "Pattern size",
     "Star and Sakura patterns": "Star and Sakura patterns",

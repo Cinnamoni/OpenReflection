@@ -3,6 +3,13 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Keyboard shortcuts": "Phím tắt",
+    "Command": "Lệnh",
+    "Modifiers": "Phím bổ trợ",
+    "Key": "Phím",
+    "Invalid shortcut": "Phím tắt không hợp lệ",
+    "Shortcut already assigned": "Phím tắt đã được gán",
+    "Reset all": "Đặt lại tất cả",
     "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "Chạm Thử lại xem trước trên hình thu nhỏ bị thiếu để thử lại mà không tính lại điểm. Nếu bản xem trước tham chiếu bị lỗi, hãy dùng Giữ để so sánh lần nữa.",
     "Pattern size": "Kích thước họa tiết",
     "Star and Sakura patterns": "Họa tiết sao và hoa anh đào",

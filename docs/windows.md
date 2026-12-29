@@ -126,6 +126,10 @@ commands as Android buttons. Recent commands keep the last eight distinct
 command IDs across launches, excluding commands unavailable in the current
 context from the menu and palette. History is stored in the local
 `desktop-recent-commands.json` file, not in portable workspace archives.
+Open Help → Keyboard shortcuts (also searchable through Ctrl+K) to change,
+disable or reset a desktop command binding. Conflicting or invalid bindings
+are rejected; Ctrl+K remains the recovery route and Escape still exits the
+native fullscreen editor. Changes are local to `desktop-shortcuts.json`.
 Ctrl+O opens a photo, Ctrl+L opens Library,
 Ctrl+Z/Y undo/redo, Ctrl+Enter finishes the edit, Ctrl+S exports on the
 Ready screen, F11 toggles native full-screen editing, and Ctrl+0 resets proof

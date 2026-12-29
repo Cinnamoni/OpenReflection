@@ -92,7 +92,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 31 | 3 | Marquee selection in Library | Planned | No complete implementation identified in the baseline. |
 | 32 | 3 | Ctrl/Shift multiple-item selection | Phase 3 merged | Ctrl toggle and Shift inclusive visible Library range selection. |
 | 33 | 3 | Full keyboard navigation | Phase 3 merged — partial | Keyboard command scope and menus; full traversal audit pending. |
-| 34 | 3 | Customisable keyboard shortcuts | Planned | No complete implementation identified in the baseline. |
+| 34 | 3 | Customisable keyboard shortcuts | Phase 3 follow-up — implemented, verification pending | Windows-local shortcut bindings for desktop commands, with change, disable, reset, duplicate rejection and persistence. Shared command menu and guarded keyboard dispatcher use effective bindings; Ctrl+K remains the recovery route. Physical Windows input validation pending. |
 | 35 | 4 | Side-by-side original and rendered preview | Phase 4 — implemented, verification pending | Dedicated Windows side-by-side original crop and approved rendered proof, using the renderer’s exact 1200 × 1600 pre-colour geometry and mat. Physical Windows validation pending. |
 | 36 | 4 | Synchronised zoom and pan | Phase 4 — implemented, verification pending | Both independent panes share normalized image centre and physical-pixel magnification; wheel zoom and drag updates synchronize both. Physical Windows input validation pending. |
 | 37 | 4 | Horizontal and vertical comparison modes | Phase 4 — implemented, verification pending | Side-by-side, stacked, left/right wipe and top/bottom wipe modes preserve the same read-only inspection state. Physical Windows validation pending. |

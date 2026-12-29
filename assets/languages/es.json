@@ -3,6 +3,13 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Keyboard shortcuts": "Atajos de teclado",
+    "Command": "Comando",
+    "Modifiers": "Modificadores",
+    "Key": "Tecla",
+    "Invalid shortcut": "Atajo no válido",
+    "Shortcut already assigned": "El atajo ya está asignado",
+    "Reset all": "Restablecer todo",
     "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "Toca Reintentar vista previa en la miniatura que falta para volver a intentarlo sin recalcular las puntuaciones. Si falla la vista previa de referencia, vuelve a usar Mantén para comparar.",
     "Pattern size": "Tamaño del patrón",
     "Star and Sakura patterns": "Patrones de estrellas y Sakura",

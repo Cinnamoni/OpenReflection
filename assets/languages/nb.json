@@ -3,6 +3,13 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Keyboard shortcuts": "Tastatursnarveier",
+    "Command": "Kommando",
+    "Modifiers": "Modifikatortaster",
+    "Key": "Tast",
+    "Invalid shortcut": "Ugyldig snarvei",
+    "Shortcut already assigned": "Snarveien er allerede i bruk",
+    "Reset all": "Tilbakestill alle",
     "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "Trykk på Prøv forhåndsvisning på nytt på den manglende miniatyren for å prøve igjen uten å beregne poengene på nytt. Hvis referansebildet ikke vises, bruk Hold for å sammenligne igjen.",
     "Pattern size": "Mønsterstørrelse",
     "Star and Sakura patterns": "Stjerne- og sakuramønstre",
