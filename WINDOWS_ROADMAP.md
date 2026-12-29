@@ -189,7 +189,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 128 | 8 | Animated sidebar expansion | Implemented — physical Windows verification pending | Claim #550: navigation expands/collapses with interruptible eased width and clipped fade, stable scroll and artwork state; instant in Off/Minimal/system reduced motion; direct resizing and minimum proof width maintained. Actual desktop widget regressions. |
 | 129 | 8 | Smooth adjustment-panel transitions | Partial baseline | lib/drawer.dart: shared drawer/tool transitions. |
 | 130 | 8 | Crossfade between rendered previews | Planned | No complete implementation identified in the baseline. |
-| 131 | 8 | Animated Library thumbnail resizing | Planned | No complete implementation identified in the baseline. |
+| 131 | 8 | Animated Library thumbnail resizing | Implemented — physical Windows verification pending | Claim #580: explicit desktop thumbnail size changes ease matched visible cards from prior to new viewport geometry in one lazy grid, preserve anchor, selection and cached artwork; direct input or resize settles motion, Off/Minimal/system reduced motion instant. Actual Windows widget regressions verify dimensions, interruption and no redundant reads of retained cards. |
 | 132 | 8 | Smooth inertial image zooming | Partial baseline | lib/gallery.dart: shared InteractiveViewer and reset animation. |
 | 133 | 8 | Desktop-optimised Cover Flow animations | Partial baseline | lib/library.dart: gallery movement and desktop mouse drag. |
 | 134 | 8 | Skeleton loading placeholders | Existing source | lib/workbench.dart: library loading placeholder. |
