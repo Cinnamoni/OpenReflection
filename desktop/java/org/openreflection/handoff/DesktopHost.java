@@ -92,6 +92,10 @@ final class DesktopHost extends Context {
     private static Bitmap load(File file)throws IOException{
         // Inspect dimensions before decoding; downsample very large inputs.
         try(var stream=javax.imageio.ImageIO.createImageInputStream(file)){
+            return decodePhoto(stream,JpegOrientation.read(file));
+        }
+    }
+    private static Bitmap decodePhoto(javax.imageio.stream.ImageInputStream stream,int orientation)throws IOException{
             if(stream==null)throw new IOException("Could not open photo");
             var readers=javax.imageio.ImageIO.getImageReaders(stream);
             if(!readers.hasNext())throw new IOException("Unsupported photo format");
@@ -108,9 +112,8 @@ final class DesktopHost extends Context {
                 double scale=Math.min(1,3200.0/Math.max(w,h));
                 Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
                 bitmap.setPixels(decoded.getRGB(0,0,w,h,null,0,w),0,w,0,0,w,h);
-                return JpegOrientation.apply(Bitmap.createScaledBitmap(bitmap,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true),JpegOrientation.read(file));
+                return JpegOrientation.apply(Bitmap.createScaledBitmap(bitmap,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true),orientation);
             }finally{reader.dispose();}
-        }
     }
     private static byte[] bitmapPng(Bitmap b)throws IOException{
         var stream=new ByteArrayOutputStream();
@@ -175,6 +178,15 @@ final class DesktopHost extends Context {
             case "pick":{
                 replaceSource(load(selectedFile(m)));return true;
             }
+            case "pickClipboard":{
+                if(!(m.arguments instanceof byte[] data)||data.length==0||data.length>64*1024*1024)
+                    throw new IOException("Invalid clipboard photo");
+                try(var stream=new javax.imageio.stream.MemoryCacheImageInputStream(new ByteArrayInputStream(data))){
+                    replaceSource(decodePhoto(stream,1));
+                }
+                return true;
+            }
+            case "copyImage":return png(target(false),false);
             case "source":{
                 if(source==null)return null;
                 double factor=Math.min(1,1600.0/Math.max(source.getWidth(),source.getHeight()));
@@ -369,7 +381,15 @@ final class DesktopHost extends Context {
         var input=new File(home,"photo-é-写真.png");write(input,bitmapPng(fixture));
         if(!Boolean.TRUE.equals(action(new MethodCall("pick",null,List.of(input.getAbsolutePath()))))||source==null)
             throw new AssertionError("Selected photo import");
+        if(!Boolean.TRUE.equals(action(new MethodCall("pickClipboard",bitmapPng(fixture))))||
+            source.getWidth()!=160||source.getHeight()!=120)
+            throw new AssertionError("Clipboard photo import");
         Bitmap imported=source;
+        try{
+            action(new MethodCall("pickClipboard",new byte[]{1,2,3}));
+            throw new AssertionError("Invalid clipboard photo accepted");
+        }catch(IOException expected){/* Preserve existing source. */}
+        if(source!=imported)throw new AssertionError("Failed clipboard import changed source");
         try{
             action(new MethodCall("pick",null));
             throw new AssertionError("Missing picker paths did not fail");
@@ -394,6 +414,8 @@ final class DesktopHost extends Context {
         if(output==null||output.getWidth()!=1200||output.getHeight()!=1600)throw new AssertionError("Export dimensions");
         int[] actual=new int[Photo.W*Photo.H];output.getPixels(actual,0,Photo.W,0,0,Photo.W,Photo.H);
         if(!Arrays.equals(actual,Studio.preview(raw,Photo.palette)))throw new AssertionError("Export pixel parity");
+        if(!Arrays.equals((byte[])action(new MethodCall("copyImage",null)),Files.readAllBytes(dest.toPath())))
+            throw new AssertionError("Clipboard PNG parity");
         if(library().list(false).length!=1)throw new AssertionError("Export history");
         Map<String,Object> score=new HashMap<>(recipe);
         score.put("previewWidth",150);score.put("autoMetrics",true);

@@ -32,7 +32,15 @@ extension _DesktopCommands on _StudioState{
     return [
       DesktopCommand('open','File','Choose photo',shortcut:const SingleActivator(LogicalKeyboardKey.keyO,control:true),
         run:available&&!busy&&!catalog.isEmpty?()=>pick():null),
-      DesktopCommand('collage','File','Create collage',run:homeReady?createCollage:null),
+      DesktopCommand('collage','File','Create collage',run:homeReady?()=>createCollage():null),
+      DesktopCommand('paste','Edit','Paste photo',shortcut:const SingleActivator(LogicalKeyboardKey.keyV,control:true),
+        run:available&&!busy&&!catalog.isEmpty?()=>pick(selected:()async{
+          final imported=await bridge.invokeMethod<bool>('pastePhoto');
+          if(imported==false&&mounted)notice(context,tr('No photo on the clipboard'));
+          return imported;
+        }):null),
+      DesktopCommand('copy','Edit','Copy rendered image',shortcut:const SingleActivator(LogicalKeyboardKey.keyC,control:true),
+        run:settled&&hasPhoto?desktopCopyRenderedImage:null),
       DesktopCommand('library','File','Library',shortcut:const SingleActivator(LogicalKeyboardKey.keyL,control:true),
         run:available&&!busy?()=>libraryManager():null),
       DesktopCommand('save','File','Export PNG',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
@@ -67,6 +75,44 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('palette','Help','Search commands',shortcut:const SingleActivator(LogicalKeyboardKey.keyK,control:true),
         run:available?openDesktopCommandPalette:null),
     ];
+  }
+
+  Future<void> desktopCopyRenderedImage()async{
+    if(!desktopCommandsAvailable||!ready)return;
+    setState(()=>openingTransfer=true);
+    try{
+      final copied=await bridge.invokeMethod<bool>('copyRenderedImage');
+      if(mounted)notice(context,tr(copied==true?'Image copied':'Could not copy image'));
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>openingTransfer=false);}
+  }
+
+  Future<void> desktopFilesDropped(Object? args)async{
+    if(!desktopCommandsAvailable||busy||catalog.isEmpty)return;
+    try{
+      final paths=WindowsFileActions.checkedPhotoPaths(args);
+      if(paths.length==1){
+        await pick(selected:()=>bridge.invokeMethod<bool>('pickPaths',paths));
+        return;
+      }
+      final canBatch=ready&&!editing;
+      final ticket=generation,id=project;
+      ModalRoute<dynamic>? route;
+      final selection=await showDialog<String>(context:context,builder:(ctx){
+        route=ModalRoute.of(ctx);
+        return AlertDialog(title:Text(tr('Choose photos')),
+          content:Text('${paths.length} ${tr('Photos')}'),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            if(canBatch)TextButton(onPressed:()=>Navigator.pop(ctx,'batch'),child:Text(tr('Batch export'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,'collage'),child:Text(tr('Create collage'))),
+          ]);
+      });
+      await route?.completed;
+      if(!desktopCommandsAvailable||generation!=ticket||project!=id||busy)return;
+      if(selection=='batch'&&canBatch)await saveReadyPhoto('batchZip',desktopInputs:paths);
+      if(selection=='collage')await createCollage(desktopInputs:paths);
+    }catch(e){if(mounted)notice(context,e);}
   }
 
   bool desktopTextInputFocused(){

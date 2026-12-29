@@ -824,7 +824,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     });
     snap=AnimationController(vsync:this,duration:const Duration(milliseconds:150));
     load().whenComplete(checkAutomaticUpdates);
-    if(_desktop){unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());}
+    if(_desktop){
+      unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());
+      WindowsFileActions.picker.setMethodCallHandler((call)async{
+        if(call.method=='filesDropped')unawaited(desktopFilesDropped(call.arguments));
+        if(call.method=='dropRejected'&&mounted)notice(context,tr('Choose 2–12 photos'));
+      });
+    }
   }
   String? notifiedUpdate;
   bool checkingUpdates=false;
@@ -900,6 +906,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   @override void dispose(){
     completeHomeReturn();
+    if(_desktop)WindowsFileActions.picker.setMethodCallHandler(null);
     if(identical(_accentOwner,this)){
       _accentOwner=null;
       // Ancestor listeners can still be mounted during disposal.
@@ -1041,7 +1048,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       finally{if(mounted)setState((){picking=false;receivingShared=false;});}
     }
   }
-  Future<void> pick({_Edit? look})async{
+  Future<void> pick({_Edit? look,Future<bool?> Function()? selected})async{
     if(picking||busy||returningHome||catalog.isEmpty)return;
     setState(()=>picking=true);
     try{
@@ -1051,14 +1058,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
       while(mounted){
         bool? picked;
-        try{picked=await bridge.invokeMethod<bool>('pick');}
+        try{picked=await (selected?.call()??bridge.invokeMethod<bool>('pick'));}
         catch(_){
+          if(selected!=null){if(mounted)notice(context,tr('Could not open photo'));return;}
           if(await _retryPhotoImport('Try choosing the photo again. Your library has not changed.'))continue;
           return;
         }
         // A cancelled system picker is not a failed photo read.
         if(picked==false||!mounted)return;
         if(picked==null){
+          if(selected!=null){notice(context,tr('Could not open photo'));return;}
           if(await _retryPhotoImport('Try choosing the photo again. Your library has not changed.'))continue;
           return;
         }
@@ -1258,7 +1267,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
 
-  Future<void> saveReadyPhoto(String action,{Future<dynamic>? menuExit})async{
+  Future<void> saveReadyPhoto(String action,{Future<dynamic>? menuExit,List<String>? desktopInputs})async{
     if(!ready||openingTransfer)return;
     // The native export resolves the approved raster after the document
     // picker returns. Keep the same photo and edit until that reply arrives.
@@ -1282,7 +1291,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           content:Text(tr('Choose up to 12 photos. Apply this look with Fit or Fill to each photo and save a ZIP of PNGs. Rotation, zoom and local masks are excluded.')),
           actions:[
             TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Choose photos'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(desktopInputs==null?'Choose photos':'Save to file'))),
           ]);
         }
         final navigator=Navigator.of(context,rootNavigator:true);
@@ -1296,7 +1305,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(!current())return;
         final recipe={...values,'zoom':1.0,'x':0,'y':0,'rotation':0,'flip':0}
           ..removeWhere((k,v)=>k.startsWith('@'));
-        final count=await bridge.invokeMethod<int>('batchZip',recipe);
+        final count=await bridge.invokeMethod<int>(desktopInputs==null?'batchZip':'batchPaths',
+          desktopInputs==null?recipe:{'recipe':recipe,'paths':desktopInputs});
         if(mounted&&count!=null)notice(context,'$count PNG · ZIP');
         return;
       }

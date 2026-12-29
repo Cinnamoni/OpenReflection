@@ -4,6 +4,9 @@
 #include <shobjidl.h>
 #include <shlobj.h>
 #include <dwmapi.h>
+#include <shellapi.h>
+#include <wincodec.h>
+#include <cstring>
 #include <cstdint>
 #include <wrl/client.h>
 
@@ -51,6 +54,166 @@ std::string Utf8(const std::wstring& value) {
     throw std::runtime_error("Invalid Windows file path");
   }
   return result;
+}
+
+constexpr size_t kMaxClipboardBytes = 64u * 1024u * 1024u;
+constexpr uint64_t kMaxClipboardPixels = 16000000u;
+
+class ClipboardSession {
+ public:
+  explicit ClipboardSession(HWND owner) {
+    if (!OpenClipboard(owner)) throw std::runtime_error("Clipboard is busy");
+  }
+  ~ClipboardSession() { CloseClipboard(); }
+  ClipboardSession(const ClipboardSession&) = delete;
+  ClipboardSession& operator=(const ClipboardSession&) = delete;
+};
+
+std::vector<uint8_t> GlobalBytes(HGLOBAL handle, size_t size) {
+  if (!handle || !size || size > kMaxClipboardBytes ||
+      size > GlobalSize(handle)) {
+    throw std::runtime_error("Invalid clipboard image size");
+  }
+  const auto* bytes = static_cast<const uint8_t*>(GlobalLock(handle));
+  if (!bytes) throw std::runtime_error("Could not read clipboard image");
+  try {
+    std::vector<uint8_t> result(bytes, bytes + size);
+    GlobalUnlock(handle);
+    return result;
+  } catch (...) {
+    GlobalUnlock(handle);
+    throw;
+  }
+}
+
+ComPtr<IWICImagingFactory> ImagingFactory() {
+  ComPtr<IWICImagingFactory> factory;
+  Check(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                         IID_PPV_ARGS(factory.GetAddressOf())));
+  return factory;
+}
+
+void CheckDimensions(UINT width, UINT height) {
+  if (!width || !height || uint64_t(width) * height > kMaxClipboardPixels) {
+    throw std::runtime_error("Clipboard bitmap is too large");
+  }
+}
+
+// The PNG registered format preserves the original encoded bytes. For
+// ordinary Windows bitmap copies, WIC handles the system-synthesised HBITMAP.
+EncodableValue ReadClipboardImage(HWND owner) {
+  ClipboardSession clipboard(owner);
+  const UINT pngFormat = RegisterClipboardFormatW(L"PNG");
+  if (pngFormat && IsClipboardFormatAvailable(pngFormat)) {
+    HGLOBAL data = GetClipboardData(pngFormat);
+    return EncodableValue(GlobalBytes(data, GlobalSize(data)));
+  }
+  if (!IsClipboardFormatAvailable(CF_BITMAP)) return EncodableValue();
+  auto bitmap = static_cast<HBITMAP>(GetClipboardData(CF_BITMAP));
+  if (!bitmap) throw std::runtime_error("Could not read clipboard bitmap");
+  BITMAP info{};
+  if (!GetObjectW(bitmap, sizeof(info), &info) ||
+      info.bmWidth <= 0 || info.bmHeight <= 0) {
+    throw std::runtime_error("Invalid clipboard bitmap");
+  }
+  CheckDimensions(static_cast<UINT>(info.bmWidth),
+                  static_cast<UINT>(info.bmHeight));
+  auto factory = ImagingFactory();
+  ComPtr<IWICBitmap> source;
+  Check(factory->CreateBitmapFromHBITMAP(bitmap, nullptr, WICBitmapIgnoreAlpha,
+                                        source.GetAddressOf()));
+  ComPtr<IStream> stream;
+  Check(CreateStreamOnHGlobal(nullptr, TRUE, stream.GetAddressOf()));
+  ComPtr<IWICBitmapEncoder> encoder;
+  Check(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr,
+                               encoder.GetAddressOf()));
+  Check(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache));
+  ComPtr<IWICBitmapFrameEncode> frame;
+  Check(encoder->CreateNewFrame(frame.GetAddressOf(), nullptr));
+  Check(frame->Initialize(nullptr));
+  Check(frame->WriteSource(source.Get(), nullptr));
+  Check(frame->Commit());
+  Check(encoder->Commit());
+  STATSTG stat{};
+  Check(stream->Stat(&stat, STATFLAG_NONAME));
+  if (stat.cbSize.QuadPart > kMaxClipboardBytes) {
+    throw std::runtime_error("Clipboard image is too large");
+  }
+  HGLOBAL data = nullptr;
+  Check(GetHGlobalFromStream(stream.Get(), &data));
+  return EncodableValue(GlobalBytes(data, static_cast<size_t>(stat.cbSize.QuadPart)));
+}
+
+// Prepare both formats before EmptyClipboard. CF_DIB is understood by
+// conventional Windows applications and PNG retains the exact render bytes.
+class ClipboardMemory {
+ public:
+  explicit ClipboardMemory(size_t bytes)
+      : handle_(GlobalAlloc(GMEM_MOVEABLE, bytes)) {
+    if (!handle_) throw std::runtime_error("Clipboard allocation failed");
+  }
+  ~ClipboardMemory() { if (handle_) GlobalFree(handle_); }
+  ClipboardMemory(const ClipboardMemory&) = delete;
+  ClipboardMemory& operator=(const ClipboardMemory&) = delete;
+  void Write(const void* data, size_t bytes) {
+    void* dest = GlobalLock(handle_);
+    if (!dest) throw std::runtime_error("Clipboard allocation failed");
+    std::memcpy(dest, data, bytes);
+    GlobalUnlock(handle_);
+  }
+  bool Publish(UINT format) {
+    if (!SetClipboardData(format, handle_)) return false;
+    handle_ = nullptr;  // Ownership transferred to the operating system.
+    return true;
+  }
+ private:
+  HGLOBAL handle_;
+};
+
+bool WriteClipboardImage(HWND owner, const std::vector<uint8_t>& png) {
+  if (png.empty() || png.size() > kMaxClipboardBytes)
+    throw std::runtime_error("Invalid clipboard PNG");
+  auto factory = ImagingFactory();
+  ComPtr<IWICStream> stream;
+  Check(factory->CreateStream(stream.GetAddressOf()));
+  // WIC's memory stream does not modify the input bytes.
+  Check(stream->InitializeFromMemory(const_cast<BYTE*>(png.data()),
+                                     static_cast<DWORD>(png.size())));
+  ComPtr<IWICBitmapDecoder> decoder;
+  Check(factory->CreateDecoderFromStream(stream.Get(), nullptr,
+      WICDecodeMetadataCacheOnDemand, decoder.GetAddressOf()));
+  ComPtr<IWICBitmapFrameDecode> frame;
+  Check(decoder->GetFrame(0, frame.GetAddressOf()));
+  UINT width = 0, height = 0;
+  Check(frame->GetSize(&width, &height));
+  CheckDimensions(width, height);
+  ComPtr<IWICFormatConverter> converter;
+  Check(factory->CreateFormatConverter(converter.GetAddressOf()));
+  Check(converter->Initialize(frame.Get(), GUID_WICPixelFormat24bppBGR,
+      WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom));
+  const UINT stride = (width * 3u + 3u) & ~3u;
+  const UINT pixelBytes = stride * height;
+  BITMAPINFOHEADER header{};
+  header.biSize = sizeof(header);
+  header.biWidth = static_cast<LONG>(width);
+  header.biHeight = -static_cast<LONG>(height);
+  header.biPlanes = 1;
+  header.biBitCount = 24;
+  header.biCompression = BI_RGB;
+  header.biSizeImage = pixelBytes;
+  std::vector<uint8_t> dib(sizeof(header) + pixelBytes, 0);
+  std::memcpy(dib.data(), &header, sizeof(header));
+  Check(converter->CopyPixels(nullptr, stride, pixelBytes,
+                             dib.data() + sizeof(header)));
+  ClipboardMemory dibMemory(dib.size()), pngMemory(png.size());
+  dibMemory.Write(dib.data(), dib.size());
+  pngMemory.Write(png.data(), png.size());
+  const UINT pngFormat = RegisterClipboardFormatW(L"PNG");
+  ClipboardSession clipboard(owner);
+  if (!EmptyClipboard()) throw std::runtime_error("Could not open clipboard");
+  const bool dibCopied = dibMemory.Publish(CF_DIB);
+  const bool pngCopied = pngFormat && pngMemory.Publish(pngFormat);
+  return dibCopied || pngCopied;
 }
 
 EncodableValue Path(IShellItem* item) {
@@ -148,6 +311,7 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
   auto channel = std::make_unique<FileDialogChannel>(
       messenger, "org.openreflection/file_dialog",
       &flutter::StandardMethodCodec::GetInstance());
+  DragAcceptFiles(owner, TRUE);
   channel->SetMethodCallHandler(
       [owner, busy = false](const auto& call, auto result) mutable {
         if (call.method_name() == "systemAccent") {
@@ -157,6 +321,22 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
             result->Success(EncodableValue(static_cast<int64_t>(argb | 0xff000000u)));
           } else {
             result->Success(EncodableValue());
+          }
+          return;
+        }
+        if (call.method_name() == "readClipboardImage" ||
+            call.method_name() == "writeClipboardImage") {
+          try {
+            if (busy) throw std::runtime_error("A file dialog is already open");
+            if (call.method_name() == "readClipboardImage") {
+              result->Success(ReadClipboardImage(owner));
+            } else {
+              const auto* png = std::get_if<std::vector<uint8_t>>(call.arguments());
+              if (!png) throw std::runtime_error("Missing clipboard PNG");
+              result->Success(EncodableValue(WriteClipboardImage(owner, *png)));
+            }
+          } catch (const std::exception& error) {
+            result->Error("clipboard_image", error.what());
           }
           return;
         }
@@ -197,6 +377,37 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
         }
       });
   return channel;
+}
+
+void StopOpenReflectionDrops(HWND owner) {
+  DragAcceptFiles(owner, FALSE);
+}
+
+void HandleOpenReflectionDrop(FileDialogChannel* channel, WPARAM parameter) {
+  // Always release Explorer's HDROP, even when the app cannot accept it.
+  const auto drop = reinterpret_cast<HDROP>(parameter);
+  EncodableList paths;
+  try {
+    const UINT count = DragQueryFileW(drop, 0xffffffffu, nullptr, 0);
+    if (!count || count > 12) throw std::runtime_error("Invalid drop count");
+    for (UINT i = 0; i < count; ++i) {
+      const UINT length = DragQueryFileW(drop, i, nullptr, 0);
+      if (!length || length > 32767) throw std::runtime_error("Invalid drop path");
+      std::wstring path(length + 1, L'\0');
+      if (DragQueryFileW(drop, i, path.data(), length + 1) != length)
+        throw std::runtime_error("Invalid drop path");
+      path.resize(length);
+      paths.emplace_back(Utf8(path));
+    }
+  } catch (const std::exception&) {
+    paths.clear();
+  }
+  DragFinish(drop);
+  if (paths.empty()) {
+    channel->InvokeMethod("dropRejected", nullptr);
+  } else {
+    channel->InvokeMethod("filesDropped", std::make_unique<EncodableValue>(paths));
+  }
 }
 
 namespace {
