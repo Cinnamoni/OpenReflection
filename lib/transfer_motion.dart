@@ -755,7 +755,7 @@ class _ReviewState extends State<Review>
     return _OperationFade(key: const ValueKey('transfer-preview'),
         animate: animate,child: !_desktop||widget.extra?content:
           Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            _SkipperDestination(onPressed:fileActionPending?null:()=>showPhoneTap(context)),
+            _SkipperDestination(onPressed:fileActionPending?null:()=>showPhoneTap(context,conserveMotion:reduced)),
             const SizedBox(height:16),
             content,
           ]));
@@ -872,7 +872,7 @@ class _ReviewState extends State<Review>
                 if (!locked && !otherDevice && !_desktop) shareAction(),
                 if (_desktop && done && !locked && !widget.extra) IconButton(
                   tooltip:'Send to Skipper via phone NFC',
-                  onPressed:fileActionPending?null:()=>showPhoneTap(context),
+                  onPressed:fileActionPending?null:()=>showPhoneTap(context,conserveMotion:reduced),
                   icon:const _StudioIcon(Icons.send_outlined)),
                 if (!locked)
                   _PhotoActionMenu(enabled:!fileActionPending,conserveMotion:reduced,

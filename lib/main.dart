@@ -1508,12 +1508,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Future<void> sendReadyToSkipper() async {
     if(!ready||openingTransfer)return;
     setState(()=>openingTransfer=true);
-    try { await showPhoneTap(context); }
+    try { await showPhoneTap(context,conserveMotion:motionConserve); }
     finally { if(mounted)setState(()=>openingTransfer=false); }
   }
 
   Future<void> openWindowsRemote() async {
-    await showPhoneTap(context);
+    await showPhoneTap(context,conserveMotion:motionConserve);
     if(!mounted)return;
     savedShelfVersion++;
     await refreshProjects();

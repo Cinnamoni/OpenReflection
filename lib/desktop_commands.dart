@@ -317,7 +317,7 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('phoneTap','File','Send to Skipper via phone NFC',
         run:settled&&!editing&&hasPhoto?()async{
           setState(()=>openingTransfer=true);
-          try{await showPhoneTap(context);}finally{if(mounted)setState(()=>openingTransfer=false);}
+          try{await showPhoneTap(context,conserveMotion:motionConserve);}finally{if(mounted)setState(()=>openingTransfer=false);}
         }:null),
       DesktopCommand('defaultExport','File','Export to default folder',
         run:settled&&!editing&&hasPhoto&&WindowsFileActions.filePreferences.folder.isNotEmpty?()=>saveReadyPhoto('exportDefault'):null),

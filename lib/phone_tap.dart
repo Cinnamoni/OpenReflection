@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
-Future<void> showPhoneTap(BuildContext context) async {
+Future<void> showPhoneTap(BuildContext context,{bool conserveMotion=false}) async {
+  final navigator=Navigator.of(context,rootNavigator:true);
+  final route=_motionDialogRoute<void>(context,(_)=>const _PhoneTapDialog(),
+    conserveMotion:conserveMotion,barrierDismissible:false);
   try {
-    await showDialog<void>(context:context,barrierDismissible:false,
-      builder:(_)=>const _PhoneTapDialog());
+    await navigator.push<void>(route);
   } finally {
+    // Stop native polling/transfer immediately on dismissal, not after the fade.
     try { await bridge.invokeMethod<bool>('tapStop'); } catch (_) {}
   }
+  // Keep the caller's UI handoff blocked until the dialog has actually left.
+  await route.completed;
 }
 
 class _PhoneTapDialog extends StatefulWidget {
