@@ -366,6 +366,11 @@ public class FlutterHome extends TransferHost {
             catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Could not save history",0).show());}
         });
     }
+    // Called by the phone link thread only after the frame accepted the photo.
+    // Do not replace the editor source, its undo history or the current project.
+    int saveWindowsPhoto(byte[] raw) throws Exception {
+        return worker.submit(() -> WindowsPhoto.save(getFilesDir(),prefs(),raw,this::pruneProjects)).get();
+    }
     private byte[] png(byte[] raw,boolean thumb){
         Bitmap b=Bitmap.createBitmap(Studio.preview(raw,Photo.palette),1200,1600,Bitmap.Config.ARGB_8888);
         if(thumb){Bitmap small=Bitmap.createScaledBitmap(b,180,240,true);b.recycle();b=small;}

@@ -8,7 +8,7 @@ import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.spec.*;
 
-/** A single NFC selection. No pictures, filenames or frame commands on the LAN. */
+/** One NFC selection and an optional encrypted return of the accepted frame raster. */
 final class TapLink {
     static final int PORT = 43873;
     static byte[] random(int size) {
@@ -45,5 +45,48 @@ final class TapLink {
         byte[] id = crypt(key, Cipher.DECRYPT_MODE, challenge, read(socket, 12), read(socket, 22));
         socket.getOutputStream().write(1);
         return id;
+    }
+
+    // The legacy tap handshake is unchanged. Only a new phone requests a
+    // return image. Bind it to a fresh phone challenge, with distinct AAD
+    // domains for the image and receipt, separate from the 32-byte tap AAD.
+    static final int RASTER_BYTES = 1200 * 1600 / 2;
+    static final int BOTH = 1, RECENT = 2, PARTIAL = 3;
+    static byte[] requestCopy(Socket phone) throws IOException {
+        byte[] challenge = random(32);
+        phone.getOutputStream().write(challenge);
+        if (phone.getInputStream().read() != 2) throw new EOFException();
+        return challenge;
+    }
+    static byte[] acceptCopy(Socket pc) throws IOException {
+        byte[] challenge = read(pc, 32);
+        pc.getOutputStream().write(2);
+        return challenge;
+    }
+    private static byte[] context(byte[] challenge, int kind) {
+        if (challenge.length != 32) throw new IllegalArgumentException();
+        byte[] aad = java.util.Arrays.copyOf(challenge, 33);
+        aad[32] = (byte)kind;
+        return aad;
+    }
+    private static void writeRecord(Socket socket, String key, byte[] aad, byte[] data) throws Exception {
+        byte[] nonce = random(12);
+        byte[] sealed = crypt(key, Cipher.ENCRYPT_MODE, aad, nonce, data);
+        socket.getOutputStream().write(nonce);
+        socket.getOutputStream().write(sealed);
+    }
+    private static byte[] readRecord(Socket socket, String key, byte[] aad, int size) throws Exception {
+        return crypt(key, Cipher.DECRYPT_MODE, aad, read(socket, 12), read(socket, size + 16));
+    }
+    static int sendAccepted(Socket pc, String key, byte[] challenge, byte[] raster) throws Exception {
+        if (raster.length != RASTER_BYTES) throw new IOException("Invalid frame size");
+        writeRecord(pc, key, context(challenge, 1), raster);
+        return readRecord(pc, key, context(challenge, 2), 1)[0];
+    }
+    static byte[] readAccepted(Socket phone, String key, byte[] challenge) throws Exception {
+        return readRecord(phone, key, context(challenge, 1), RASTER_BYTES);
+    }
+    static void receipt(Socket phone, String key, byte[] challenge, int saved) throws Exception {
+        writeRecord(phone, key, context(challenge, 2), new byte[]{(byte)saved});
     }
 }

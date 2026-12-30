@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openreflection.handoff;
 
-import android.app.Activity;
+import android.view.WindowManager;
 import android.content.SharedPreferences;
 import java.net.*;
 
 final class PhoneTap {
-    private final Activity host;
+    private final FlutterHome host;
+    private boolean awake;
     private final SharedPreferences prefs;
     private FrameReader reader;
     private volatile Socket active;
     private String status = "Ready";
-    PhoneTap(Activity host) {
+    PhoneTap(FlutterHome host) {
         this.host = host;
         prefs = host.getSharedPreferences("phoneTap", 0);
     }
@@ -19,6 +20,10 @@ final class PhoneTap {
     boolean paired() { return prefs.contains("key"); }
     void forget() { stop(); prefs.edit().clear().apply(); }
     void stop() {
+        if (awake) {
+            host.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            awake = false;
+        }
         if (reader != null) {
             reader.close();
             reader = null;
@@ -50,20 +55,38 @@ final class PhoneTap {
                 host.getSystemService(android.os.VibratorManager.class).getDefaultVibrator()
                     .vibrate(android.os.VibrationEffect.createOneShot(65, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
             } catch (RuntimeException ignored) {}
+            int flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+            if ((host.getWindow().getAttributes().flags & flag) == 0) {
+                host.getWindow().addFlags(flag);
+                awake = true;
+            }
             status = "Contacting Windows…";
             Socket socket = active = new Socket();
             new Thread(() -> {
-                boolean ok = false;
+                String outcome = "Could not send tap. Check Wi-Fi, pairing and Windows firewall.";
                 try (socket) {
                     InetAddress dest = InetAddress.getByName(ip);
                     if (!dest.isSiteLocalAddress()) throw new IllegalArgumentException();
                     socket.connect(new InetSocketAddress(dest, TapLink.PORT), 3000);
                     socket.setSoTimeout(4000);
                     TapLink.send(socket, key, id);
-                    ok = true;
+                    outcome = "Tap sent. Check Windows for progress.";
+                    byte[] challenge = TapLink.requestCopy(socket);
+                    outcome = "Tap sent. No copy received. Check the transfer on Windows.";
+                    host.runOnUiThread(() -> {
+                        if (reader == attempt) status = "Windows is sending to Skipper. Keep this screen open to save the photo.";
+                    });
+                    socket.setSoTimeout(600000);
+                    byte[] raw = TapLink.readAccepted(socket, key, challenge);
+                    if (active != socket) return;
+                    outcome = "Frame accepted the photo. Could not save the Android copy. Check free space.";
+                    int saved = host.saveWindowsPhoto(raw);
+                    outcome = "Frame accepted the photo. " + (saved == TapLink.BOTH ?
+                        "Saved to Recent and Sent." : saved == TapLink.RECENT ?
+                        "Saved to Recent. Sent history is off." : "Saved to Recent. Could not save to Sent.");
+                    TapLink.receipt(socket, key, challenge, saved);
                 } catch (Exception ignored) {}
-                String result = ok ? "Tap sent. Check Windows for progress." :
-                    "Could not send tap. Check Wi-Fi, pairing and Windows firewall.";
+                String result = outcome;
                 host.runOnUiThread(() -> {
                     if (reader == attempt) { stop(); status = result; }
                 });
