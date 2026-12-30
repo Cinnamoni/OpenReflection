@@ -76,6 +76,12 @@ final class Main {
     if shared.count(hardware_read)!=1:
         raise ValueError('Expected one shared hardware settings read')
     shared=shared.replace(hardware_read,'opts.put("hardware",prefs().getString("hardware","skipper"));',1)
+    # Keep the settings read one round trip. The host's existing budget
+    # refresh above applies the native cap before reporting it.
+    budget_read='opts.put("constrained",refreshBudget());'
+    if shared.count(budget_read)!=1:
+        raise ValueError('Expected one shared budget settings read')
+    shared=shared.replace(budget_read,budget_read+'\n            opts.put("desktopCpuBudget",desktopCpuStatus());',1)
     # These Android values affect caches/diagnostics only.
     shared=shared.replace('getApplicationInfo().sourceDir','DesktopHost.class.getProtectionDomain().getCodeSource().getLocation().toString()')
     template=(DESKTOP / PACKAGE / 'DesktopHost.java').read_text(encoding='utf-8')

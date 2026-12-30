@@ -1954,6 +1954,15 @@
     "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "在浏览器中打开官方发布版本。对于便携版，请关闭应用并将整个 ZIP 解压到新文件夹。对于已安装的版本，请使用 Windows x64 安装程序。不会自动下载或安装。",
     "Could not open the browser. Try again.": "无法打开浏览器。请重试。",
     "Open official stable release": "打开官方稳定版",
-    "No newer stable Windows release found": "未找到更新的 Windows 稳定版"
+    "No newer stable Windows release found": "未找到更新的 Windows 稳定版",
+    "Desktop CPU utilisation": "桌面 CPU 使用设置",
+    "CPU control unavailable": "CPU 控制不可用",
+    "Effective render thread limit": "实际渲染线程上限",
+    "Limited by this computer": "受此计算机限制",
+    "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.": "限制并行渲染工作（包括调用线程）。省电模式可能使用更少的线程。串行抖动和应用的其他任务保持不变。",
+    "1 render thread": "1 个渲染线程",
+    "2 render threads": "2 个渲染线程",
+    "3 render threads": "3 个渲染线程",
+    "4 render threads": "4 个渲染线程"
   }
 }

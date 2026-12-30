@@ -1954,6 +1954,15 @@
     "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "ब्राउज़र में आधिकारिक रिलीज़ खोलें। पोर्टेबल कॉपी के लिए ऐप बंद करें और पूरा ZIP नए फ़ोल्डर में निकालें। इंस्टॉल की गई कॉपी के लिए Windows x64 इंस्टॉलर उपयोग करें। कुछ भी अपने आप डाउनलोड या इंस्टॉल नहीं होता।",
     "Could not open the browser. Try again.": "ब्राउज़र नहीं खुल सका। फिर कोशिश करें।",
     "Open official stable release": "आधिकारिक स्थिर रिलीज़ खोलें",
-    "No newer stable Windows release found": "कोई नया स्थिर Windows रिलीज़ नहीं मिला"
+    "No newer stable Windows release found": "कोई नया स्थिर Windows रिलीज़ नहीं मिला",
+    "Desktop CPU utilisation": "डेस्कटॉप CPU उपयोग",
+    "CPU control unavailable": "CPU नियंत्रण उपलब्ध नहीं",
+    "Effective render thread limit": "प्रभावी रेंडर थ्रेड सीमा",
+    "Limited by this computer": "इस कंप्यूटर द्वारा सीमित",
+    "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.": "समानांतर रेंडर कार्य को सीमित करता है, जिसमें कॉल करने वाला थ्रेड भी शामिल है। पावर सेविंग में कम थ्रेड उपयोग हो सकते हैं। सीरियल डिथरिंग और अन्य ऐप कार्य नहीं बदलते।",
+    "1 render thread": "1 रेंडर थ्रेड",
+    "2 render threads": "2 रेंडर थ्रेड",
+    "3 render threads": "3 रेंडर थ्रेड",
+    "4 render threads": "4 रेंडर थ्रेड"
   }
 }

@@ -1954,6 +1954,15 @@
     "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Abre la versión oficial en el navegador. Para una copia portátil, cierra la aplicación y extrae todo el ZIP en una carpeta nueva. Para una copia instalada, usa el instalador de Windows x64. No se descarga ni instala nada automáticamente.",
     "Could not open the browser. Try again.": "No se pudo abrir el navegador. Inténtalo de nuevo.",
     "Open official stable release": "Abrir versión estable oficial",
-    "No newer stable Windows release found": "No se encontró una versión estable de Windows más reciente"
+    "No newer stable Windows release found": "No se encontró una versión estable de Windows más reciente",
+    "Desktop CPU utilisation": "Uso de CPU en escritorio",
+    "CPU control unavailable": "Control de CPU no disponible",
+    "Effective render thread limit": "Límite efectivo de hilos de renderizado",
+    "Limited by this computer": "Limitado por este equipo",
+    "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.": "Limita el trabajo de renderizado paralelo, incluido el hilo que lo invoca. El ahorro de energía puede usar menos hilos. El tramado en serie y otras tareas de la aplicación no cambian.",
+    "1 render thread": "1 hilo de renderizado",
+    "2 render threads": "2 hilos de renderizado",
+    "3 render threads": "3 hilos de renderizado",
+    "4 render threads": "4 hilos de renderizado"
   }
 }

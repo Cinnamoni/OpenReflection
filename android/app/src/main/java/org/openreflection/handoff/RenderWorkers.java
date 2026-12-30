@@ -11,6 +11,16 @@ final class RenderWorkers {
     private static final int WORKERS=Math.min(3,Math.max(0,Runtime.getRuntime().availableProcessors()-1));
     private static volatile int allowed=WORKERS;
     static void budget(boolean low){allowed=low?Math.min(1,WORKERS):WORKERS;}
+    // Desktop-only preference. The pre-existing Android budget entrypoint
+    // remains untouched; never resize this pool or alter the algorithm.
+    // Counts include the caller. Auto (0) preserves the original default.
+    static int desktopMaximumThreads(){return WORKERS+1;}
+    static int desktopBudget(boolean low,int requested){
+        if(requested<0||requested>4)throw new IllegalArgumentException("Invalid desktop CPU limit");
+        int ceiling=requested==0?WORKERS:Math.min(WORKERS,requested-1);
+        allowed=low?Math.min(1,ceiling):ceiling;
+        return allowed+1;
+    }
     private static final ExecutorService POOL=Executors.newFixedThreadPool(Math.max(1,WORKERS),job->{
         Thread thread=new Thread(job,"openreflection-render");thread.setDaemon(true);return thread;
     });

@@ -1954,6 +1954,15 @@
     "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Mở bản phát hành chính thức trong trình duyệt. Với bản di động, đóng ứng dụng và giải nén toàn bộ ZIP vào thư mục mới. Với bản đã cài đặt, dùng trình cài đặt Windows x64. Không có tải xuống hay cài đặt tự động.",
     "Could not open the browser. Try again.": "Không thể mở trình duyệt. Hãy thử lại.",
     "Open official stable release": "Mở bản phát hành ổn định chính thức",
-    "No newer stable Windows release found": "Không tìm thấy bản phát hành Windows ổn định mới hơn"
+    "No newer stable Windows release found": "Không tìm thấy bản phát hành Windows ổn định mới hơn",
+    "Desktop CPU utilisation": "Mức sử dụng CPU trên máy tính",
+    "CPU control unavailable": "Không có điều khiển CPU",
+    "Effective render thread limit": "Giới hạn luồng kết xuất hiệu dụng",
+    "Limited by this computer": "Giới hạn bởi máy tính này",
+    "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.": "Giới hạn công việc kết xuất song song, bao gồm luồng gọi. Tiết kiệm điện có thể sử dụng ít luồng hơn. Dithering tuần tự và các tác vụ khác của ứng dụng không thay đổi.",
+    "1 render thread": "1 luồng kết xuất",
+    "2 render threads": "2 luồng kết xuất",
+    "3 render threads": "3 luồng kết xuất",
+    "4 render threads": "4 luồng kết xuất"
   }
 }

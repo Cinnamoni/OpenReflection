@@ -27,6 +27,7 @@ final class DesktopHost extends Context {
     private boolean paperProof,constrained,motionConstrained;
     private int proofLight,proofDistance;
     private long nextBudgetCheck;
+    private int desktopCpuLimit,desktopCpuEffective;
     private Main.State lastLook;
     private String approvedGeometry;
     private int[] sampled,scanPixels;
@@ -43,6 +44,8 @@ final class DesktopHost extends Context {
         this.home=home;this.cache=cache;this.storage=storage;
         Files.createDirectories(cache.toPath());
         preferences=new SharedPreferences(new File(home,"preferences.json"));
+        desktopCpuLimit=readDesktopCpuLimit();
+        refreshBudget();
         // The untouched desktop paper default is supplied by the shared
         // settings read. Only a user's explicit choice belongs in storage,
         // so an Android workspace may restore its own paper preference.
@@ -54,9 +57,26 @@ final class DesktopHost extends Context {
     private File getNoBackupFilesDir(){return home;}
     private int val(MethodCall m,String key){return ((Number)m.argument(key)).intValue();}
     private synchronized void discardDerivedTables(){tables=null;}
+    // A separate Windows-local preference, not a portable workspace recipe.
+    private File desktopCpuFile(){return new File(home,"desktop-cpu-limit.txt");}
+    private int readDesktopCpuLimit(){
+        File file=desktopCpuFile();
+        if(!file.isFile()||file.length()>8)return 0;
+        try{
+            int value=Integer.parseInt(Files.readString(file.toPath()));
+            return value>=0&&value<=4?value:0;
+        }catch(IOException|NumberFormatException invalid){return 0;}
+    }
+    private Map<String,Object> desktopCpuStatus(){
+        return Map.of("limit",desktopCpuLimit,"effective",desktopCpuEffective,
+            "maximum",RenderWorkers.desktopMaximumThreads());
+    }
     private boolean refreshBudget(){
         boolean low="Power saving".equals(prefs().getString("renderBudget","Balanced"));
-        if(low!=constrained){constrained=low;RenderWorkers.budget(low);}
+        constrained=low;
+        // A changed CPU preference must take effect even when low is unchanged.
+        // All desktop render/score/batch requests share the serial host lane.
+        desktopCpuEffective=RenderWorkers.desktopBudget(low,desktopCpuLimit);
         nextBudgetCheck=android.os.SystemClock.elapsedRealtime()+5000;
         return low;
     }
@@ -341,6 +361,13 @@ final class DesktopHost extends Context {
                     throw new IllegalArgumentException("Invalid notification preference");
                 write(new File(home,"desktop-notifications.json"),enabled.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
+            }
+            case "saveDesktopCpuBudget":{
+                if(!(m.arguments instanceof Integer value)||value<0||value>4)
+                    throw new IllegalArgumentException("Invalid desktop CPU limit");
+                // Commit before applying; a failed write retains the old cap.
+                write(desktopCpuFile(),Integer.toString(value).getBytes(StandardCharsets.UTF_8));
+                desktopCpuLimit=value;refreshBudget();return desktopCpuStatus();
             }
             case "desktopCacheMiB":{
                 File file=new File(home,"desktop-cache-budget.txt");
@@ -727,8 +754,92 @@ final class DesktopHost extends Context {
             Files.move(temp,file.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
         }finally{Files.deleteIfExists(temp);}
     }
+    // Rendezvous verifies the actual independent range partition count, not
+    // merely the settings readback. Nested work is serial and joins normally.
+    private static void verifyCpuRanges(int threads)throws Exception{
+        var entered=new CountDownLatch(threads);
+        var seen=ConcurrentHashMap.<Thread>newKeySet();
+        int[] visited=new int[16];
+        RenderWorkers.ranges(16,240000,(start,end)->{
+            seen.add(Thread.currentThread());
+            entered.countDown();
+            try{
+                if(!entered.await(10,TimeUnit.SECONDS))throw new AssertionError("CPU range workers did not enter");
+            }catch(InterruptedException interrupted){
+                Thread.currentThread().interrupt();throw new CancellationException();
+            }
+            for(int i=start;i<end;i++)visited[i]++;
+            RenderWorkers.ranges(2,240000,(nestedStart,nestedEnd)->{
+                if(nestedStart!=0||nestedEnd!=2)throw new AssertionError("Nested range oversubscribed");
+            });
+        });
+        if(seen.size()!=threads||Arrays.stream(visited).anyMatch(n->n!=1))
+            throw new AssertionError("CPU range concurrency or partition coverage");
+    }
+
+    private void testDesktopCpuPreferences()throws Exception{
+        var mode=prefs().getString("renderBudget","Balanced");
+        if(desktopCpuLimit!=0||desktopCpuEffective!=RenderWorkers.desktopMaximumThreads())
+            throw new AssertionError("Initial CPU auto budget");
+        try{
+            for(int value:new int[]{1,2,3,4,0}){
+                var status=(Map<?,?>)action(new MethodCall("saveDesktopCpuBudget",value));
+                int maximum=RenderWorkers.desktopMaximumThreads();
+                int expected=value==0?maximum:Math.min(value,maximum);
+                if(!Integer.valueOf(value).equals(status.get("limit"))||
+                   !Integer.valueOf(expected).equals(status.get("effective")))
+                    throw new AssertionError("CPU preference or hardware bound");
+                var settings=(Map<?,?>)action(new MethodCall("settings",null));
+                if(!status.equals(settings.get("desktopCpuBudget")))
+                    throw new AssertionError("CPU settings readback");
+                verifyCpuRanges(expected);
+            }
+            action(new MethodCall("saveDesktopCpuBudget",3));
+            for(Object invalid:List.of(-1,5,100,2.5,"2")){
+                try{
+                    action(new MethodCall("saveDesktopCpuBudget",invalid));
+                    throw new AssertionError("Invalid CPU limit accepted");
+                }catch(IllegalArgumentException expected){/* preserve cap */}
+            }
+            if(desktopCpuLimit!=3||!Files.readString(desktopCpuFile().toPath()).equals("3"))
+                throw new AssertionError("Invalid CPU limit replaced preference");
+            action(new MethodCall("setRenderBudget","Power saving"));
+            if(desktopCpuEffective!=Math.min(2,RenderWorkers.desktopMaximumThreads()))
+                throw new AssertionError("Power saving CPU cap");
+            verifyCpuRanges(desktopCpuEffective);
+            action(new MethodCall("saveDesktopCpuBudget",1));
+            verifyCpuRanges(1);
+            action(new MethodCall("setRenderBudget","Performance"));
+            verifyCpuRanges(1);
+            action(new MethodCall("saveDesktopCpuBudget",3));
+            var fresh=new DesktopHost(home);
+            try{
+                if(fresh.desktopCpuLimit!=3||fresh.desktopCpuEffective!=Math.min(3,RenderWorkers.desktopMaximumThreads()))
+                    throw new AssertionError("Startup CPU preference");
+                verifyCpuRanges(fresh.desktopCpuEffective);
+            }finally{fresh.worker.shutdownNow();}
+            write(desktopCpuFile(),"broken".getBytes(StandardCharsets.UTF_8));
+            var malformed=new DesktopHost(home);
+            try{
+                if(malformed.desktopCpuLimit!=0||malformed.desktopCpuEffective!=RenderWorkers.desktopMaximumThreads())
+                    throw new AssertionError("Malformed CPU preference fallback");
+            }finally{malformed.worker.shutdownNow();}
+            FrameTools.superseded.set(()->true);
+            try{
+                RenderWorkers.ranges(16,240000,(start,end)->{throw new AssertionError("Cancelled CPU range ran");});
+                throw new AssertionError("Cancelled CPU range completed");
+            }catch(CancellationException expected){/* no work started */}
+            finally{FrameTools.superseded.remove();}
+            verifyCpuRanges(RenderWorkers.desktopMaximumThreads());
+        }finally{
+            action(new MethodCall("saveDesktopCpuBudget",0));
+            action(new MethodCall("setRenderBudget",mode));
+        }
+    }
+
     private void selfTest()throws Exception{
         DesktopStorage.selfTest(home.toPath());
+        testDesktopCpuPreferences();
         if(!Integer.valueOf(32).equals(action(new MethodCall("desktopCacheMiB",null))))
             throw new AssertionError("Default desktop cache budget");
         for(int mib:new int[]{16,32,64,128}){
@@ -840,7 +951,7 @@ final class DesktopHost extends Context {
             new WorkspaceArchive(home,home,cache,prefs()).save(archive);
             try(var zip=new java.util.zip.ZipInputStream(new ByteArrayInputStream(archive.toByteArray()))){
                 for(var entry=zip.getNextEntry();entry!=null;entry=zip.getNextEntry())
-                    if((entry.getName().contains("desktop-recent-commands")||entry.getName().contains("desktop-shortcuts")||entry.getName().contains("desktop-favourite-commands")||entry.getName().contains("desktop-toolbar")))throw new AssertionError("Local history in archive");
+                    if((entry.getName().contains("desktop-recent-commands")||entry.getName().contains("desktop-shortcuts")||entry.getName().contains("desktop-favourite-commands")||entry.getName().contains("desktop-toolbar")||entry.getName().contains("desktop-cpu-limit")))throw new AssertionError("Local history in archive");
             }
         }finally{reopened.worker.shutdownNow();}
         var slice=new JSONObject((String)action(new MethodCall("desktopLutSlice",Map.of("id",0,"axis",2,"level",127))));
@@ -921,6 +1032,19 @@ final class DesktopHost extends Context {
         Map<?,?> rendered=(Map<?,?>)action(new MethodCall("render",recipe));
         if(rendered==null||((byte[])rendered.get("bytes")).length<100||approved.length!=Studio.SIZE)throw new AssertionError("Rendered preview");
         byte[] raw=approved.clone();
+        // Force a fresh native render at each limit, not a cache hit. Keep
+        // this same source/recipe and compare the actual approved wire bytes.
+        // Log timings for this desktop CI JVM as diagnostics, not thresholds.
+        for(int cpu:new int[]{1,2,4,0}){
+            action(new MethodCall("saveDesktopCpuBudget",cpu));
+            action(new MethodCall("pickClipboard",bitmapPng(fixture)));
+            long started=System.nanoTime();
+            rendered=(Map<?,?>)action(new MethodCall("render",recipe));
+            long milliseconds=(System.nanoTime()-started)/1000000;
+            if(rendered==null||!Arrays.equals(raw,approved))
+                throw new AssertionError("CPU cap changed approved packed raster");
+            System.out.println("Desktop CPU proof cap "+desktopCpuEffective+" (requested "+cpu+"): "+milliseconds+" ms; exact packed parity");
+        }
         int[] counts=(int[])action(new MethodCall("desktopPigmentCounts",null));
         int[] referenceCounts=new int[6];
         for(int colour:Studio.preview(raw,Photo.palette))
