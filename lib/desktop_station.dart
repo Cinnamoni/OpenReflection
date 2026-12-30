@@ -170,7 +170,7 @@ extension _Station on _StudioState {
             for(final name in [...desktopStationLayouts.keys,'Save layout',if(stationCustom!=null)'Custom'])
               PopupMenuItem(value:name,child:Text(tr(name)))]),
         for(final entry in const [
-          ('undo','Undo',Icons.undo),('redo','Redo',Icons.redo),('auto','Auto',Icons.auto_awesome),
+          ('open','Open',Icons.folder_open),('undo','Undo',Icons.undo),('redo','Redo',Icons.redo),('auto','Auto',Icons.auto_awesome),
           ('originalCompare','Compare',Icons.compare),('saveProject','Save project',Icons.save_outlined),
           ('save','Export PNG',Icons.file_download_outlined),('phoneTap','Send to Skipper',Icons.send_outlined),
           ('settings','Settings',Icons.settings_outlined)])
@@ -208,5 +208,93 @@ extension _Station on _StudioState {
         }),child:const Divider(height:14,thickness:2))),
       SizedBox(height:height,child:SingleChildScrollView(primary:false,child:desktopHistoryPanel(locked))),
     ]);
+  });
+
+  void stationSelect(List<String> ids,String id){
+    final keyboard=HardwareKeyboard.instance;
+    if(!keyboard.isShiftPressed&&!keyboard.isControlPressed){
+      setState((){stationAnchor=id;stationSelection.clear();});
+      if(id!=project)resumeProject(id);
+      return;
+    }
+    final selected=desktopStripSelection(ids,stationSelection,stationAnchor??project,id,
+      range:keyboard.isShiftPressed,additive:keyboard.isControlPressed);
+    setState((){
+      stationSelection..clear()..addAll(selected);
+      if(!keyboard.isShiftPressed)stationAnchor=id;
+    });
+  }
+
+  Future<void> stationStripMenu(String id,Offset location)async{
+    final overlay=Overlay.of(context).context.findRenderObject() as RenderBox;
+    final selected=stationSelection.contains(id)?stationSelection.where((key)=>projects.any((p)=>p[0]==key)).toList():[id];
+    final action=await showMenu<String>(context:context,position:RelativeRect.fromRect(
+      Rect.fromLTWH(location.dx,location.dy,1,1),Offset.zero&overlay.size),
+      items:[
+        PopupMenuItem(value:'batch',child:Text('${tr("Prepare favourites")} (${selected.length})')),
+        PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
+        PopupMenuItem(value:'star',child:Text(tr(tags[id]?['star']==true?'Unfavourite':'Favourite'))),
+        CheckedPopupMenuItem(value:'names',checked:stationNames,child:Text(tr('Show names'))),
+        CheckedPopupMenuItem(value:'sort',checked:stationSort,child:Text(tr('Sort by name'))),
+        if(stationSelection.isNotEmpty)PopupMenuItem(value:'clear',child:Text(tr('Clear selection'))),
+      ]);
+    if(action==null||!mounted||!editing||!desktopCommandsAvailable||!ready||dragging)return;
+    if(action=='batch'){await stationBatch(selected);return;}
+    if(action=='star'||action=='copy'){
+      if(action=='copy'&&id==project&&!await saveProject(flush:true))return;
+      if(mounted&&desktopCommandsAvailable)await projectAction(id,action);
+      return;
+    }
+    setState((){
+      if(action=='names')stationNames=!stationNames;
+      if(action=='sort')stationSort=!stationSort;
+      if(action=='clear')stationSelection.clear();
+    });
+  }
+
+  // Render separate favourites. Never write recipes into the target projects.
+  Future<void> stationBatch(List<String> ids)async{
+    final ticket=generation,source=project;
+    final recipe=desktopAdjustmentRecipe(values);
+    final groups={'Profile and dithering','Tone and colour','Filters'};
+    final selected={...groups};
+    String group(String k){
+      if(const ['Filter','Texture','Texture mix'].contains(k))return 'Filters';
+      if(k=='Profile'||commands('Dither').contains(k))return 'Profile and dithering';
+      return 'Tone and colour';
+    }
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>AlertDialog(
+      scrollable:true,title:Text('${tr("Prepare favourites")} (${ids.length})'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('Keep each project’s framing and save new images to Favourites.')),
+        for(final g in groups)CheckboxListTile(title:Text(tr(g)),value:selected.contains(g),
+          onChanged:(v)=>update((){if(v==true){selected.add(g);}else{selected.remove(g);}})),
+      ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Apply')))])));
+    if(ok!=true||!mounted||ticket!=generation||source!=project||!desktopCommandsAvailable||dragging)return;
+    setState(()=>picking=true);
+    var saved=0;
+    try{
+      if(!await saveProject(flush:true)){if(mounted)notice(context,tr('Could not save project. Please try again.'));return;}
+      for(final id in ids){
+        if(!mounted||!foreground||project!=source||ticket!=generation)break;
+        try{
+          final raw=await bridge.invokeMethod<String>('libraryEdit',id);
+          if(!mounted||raw==null)continue;
+          final edit=restoreEdit(jsonDecode(raw) as Map,defaults,catalog);
+          final merged={...edit,for(final e in recipe.entries)
+            if(selected.contains(group(e.key))&&edit.containsKey(e.key))e.key:e.value};
+          final safe=restoreEdit(merged,defaults,catalog);
+          final result=await bridge.invokeMethod<bool>('libraryPin',{
+            'id':id,'kind':'project','edit':safe,
+            'details':jsonEncode({'project':id,'edit':safe,if(tags[id]?['album']!=null)'album':tags[id]['album']}),
+          });
+          if(result==true)saved++;
+        }catch(_){/* Report partial success and leave selection available for retry. */}
+      }
+      if(mounted)notice(context,'${tr("Favourites")} · $saved / ${ids.length}');
+    }finally{
+      if(mounted)setState((){picking=false;savedShelfVersion++;if(saved==ids.length)stationSelection.clear();});
+    }
   }
 }

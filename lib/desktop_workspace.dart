@@ -1090,24 +1090,36 @@ extension _DesktopStudioWorkspace on _StudioState{
               ],
             ]))));
       final stripHeight=desktopLayout.filmstripHeight.toDouble();
+      final stripRows=List.of(projects);
+      if(stationSort)stripRows.sort((a,b)=>_projectTitle(a,tags).compareTo(_projectTitle(b,tags)));
+      final ids=[for(final row in stripRows)row[0] as String];
       final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:stripHeight,
         child:ListView.builder(
           key:const ValueKey('windows-editor-filmstrip'),primary:false,scrollDirection:Axis.horizontal,
           padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemExtent:stripHeight*.75-1,itemCount:projects.length,
           findChildIndexCallback:(key){
-            final index=key is ValueKey<String>?projects.indexWhere((row)=>row[0]==key.value):-1;
+            final index=key is ValueKey<String>?stripRows.indexWhere((row)=>row[0]==key.value):-1;
             return index<0?null:index;
           },
           itemBuilder:(context,i){
-            final row=projects[i] as List,id=row[0] as String;
-            final selected=id==project,name=_projectTitle(row,tags);
+            final row=stripRows[i] as List,id=row[0] as String;
+            final selected=id==project||stationSelection.contains(id),name=_projectTitle(row,tags);
             return DesktopStripWheel(key:ValueKey(id),child:Tooltip(message:name,child:Padding(padding:const EdgeInsetsDirectional.only(end:6),
               child:Semantics(selected:selected,label:name,button:true,
                 child:_DesktopFeedback(highlighted:selected,revealOnMount:projects.length>1,
                   animate:!dragging&&!motionConserve&&_decorativeMotionEnabled(context),
-                  child:InkWell(onTap:canOpen&&!selected?()=>resumeProject(id):null,
+                  child:InkWell(onTap:canOpen&&!dragging?()=>stationSelect(ids,id):null,
+                    onSecondaryTapDown:canOpen&&!dragging?(d)=>stationStripMenu(id,d.globalPosition):null,
                     child:SizedBox(width:stripHeight*.75-7,child:Padding(padding:const EdgeInsets.all(3),
-                      child:projectPreviews.image(row,120,enabled:true)))),
+                      child:Column(children:[
+                        Expanded(child:Stack(fit:StackFit.expand,children:[
+                          projectPreviews.image(row,120,enabled:true),
+                          if(stationSelection.contains(id)||tags[id]?['star']==true)
+                            Align(alignment:Alignment.topRight,child:ColoredBox(color:Colors.black54,
+                              child:Icon(stationSelection.contains(id)?Icons.check_circle:Icons.favorite,size:16,color:Colors.white))),
+                        ])),
+                        if(stationNames)Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
+                      ])))),
                   builder:(ctx,progress,child)=>Material(
                     key:ValueKey('windows-filmstrip-card-$id'),
                     animationDuration:Duration.zero,color:Color.lerp(surface,_lilacWash,progress),
@@ -1128,6 +1140,9 @@ extension _DesktopStudioWorkspace on _StudioState{
             changeDesktopLayout(desktopLayout.copyWith(filmstripVisible:!desktopLayout.filmstripVisible));
             saveDesktopLayout();
           }),
+        if(stationSelection.isNotEmpty)TextButton(onPressed:canOpen&&!dragging
+            ?()=>stationBatch(ids.where(stationSelection.contains).toList()):null,
+            child:Text('${stationSelection.length} ✓')),
         if(desktopLayout.filmstripVisible)PopupMenuButton<int>(
           key:const ValueKey('windows-filmstrip-size'),tooltip:tr('Filmstrip size'),
           icon:const _StudioIcon(Icons.arrow_drop_down,size:16),padding:EdgeInsets.zero,
