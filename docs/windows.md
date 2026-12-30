@@ -1,8 +1,37 @@
 # Windows x64
 
-OpenReflection for Windows 10/11 x64 is the file-only edition of the
-same Flutter application. No NFC, Bluetooth, frame authentication or
-manufacturer app is required. It does not communicate with the frame.
+OpenReflection for Windows 10/11 x64 defaults to local file export.
+The experimental Skipper command requires a matching Android build and a
+Bluetooth LE adapter on the PC.
+
+## Test a phone tap with Skipper
+
+1. Use a replaceable picture and a trusted private Wi-Fi network. Keep the
+   PC in Bluetooth range of the frame. Turn on phone NFC and PC Bluetooth.
+   To isolate the transfer path, turn off Bluetooth on the phone.
+2. Finish the edit on Windows. In the Save photo preview, choose the send
+   icon. Select the PC's Wi-Fi IPv4 address and create a pairing code.
+3. On Android open Settings → Frame & transfer → Transfer → Windows NFC
+   remote. Enter the PC address and private code exactly once. On Windows
+   choose **Wait for tap**. Allow the bundled Java worker on the private
+   network only if prompted. On Android choose **Start NFC** and tap Skipper.
+4. Move the phone away. Check Windows for progress, final acceptance and
+   disconnection. Check the physical panel separately against the preview.
+   Only the NFC selection goes over Wi-Fi. Windows sends the image over BLE
+   using acknowledged writes and the existing open-mode checks.
+5. Repeat with a second image using the saved pairing. Test cancellation
+   during the wait and upload, a second tap, Bluetooth disabled, an unrelated
+   advertising frame, and a refused session. A failure must never report
+   acceptance. Verify that ordinary Android sends and Windows export still work.
+
+The PC listens on TCP 43873 on the selected private IPv4 interface for one
+selection, for roughly 90 seconds. There is no background discovery.
+Use **Forget pairing** on both devices and repeat setup if the address
+changes or the code is exposed. The code is a reusable shared secret kept
+in Android private preferences and in the Windows user's local application
+data (OpenReflection/phone.key). It is not protected by a hardware keystore.
+Keep it out of screenshots and reports. Forgetting on Windows revokes it.
+Record only OS builds, adapter model, firmware, timings and outcome.
 
 ## Using the portable build
 
@@ -88,7 +117,7 @@ render recipes, the script generates desktop-only entry points from explicitly
 bounded methods in Main.java and FlutterHome.java. A missing boundary is a
 build error. The small desktop-specific pixel and preference adapters use
 Java2D, ImageIO and ordinary files. The same project metadata and library
-logic are compiled for both editions. The worker has no network listener.
+logic are compiled for both editions. The worker listens only during an explicitly armed phone tap.
 
 For future changes to the Android bridge, update the platform boundary
 generator and desktop host if the channel contract changes. The smoke test

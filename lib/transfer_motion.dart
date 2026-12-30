@@ -838,6 +838,10 @@ class _ReviewState extends State<Review>
                 if(done&&widget.allowRating)IconButton(tooltip:tr('Rate frame result'),onPressed:fileActionPending||rated?null:rateResult,
                   icon:_StudioIcon(rated?Icons.check:Icons.rate_review_outlined)),
                 if (!locked && !otherDevice && !_desktop) shareAction(),
+                if (_desktop && !locked && !widget.extra) IconButton(
+                  tooltip:'Send to Skipper via phone NFC (experimental)',
+                  onPressed:fileActionPending?null:()=>_showPhoneTap(context),
+                  icon:const _StudioIcon(Icons.send_outlined)),
                 if (!locked)
                   _PhotoActionMenu(enabled:!fileActionPending,conserveMotion:reduced,
                     items:[

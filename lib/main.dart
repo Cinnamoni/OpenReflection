@@ -57,6 +57,7 @@ part 'desktop_visual.dart';
 part 'desktop_cpu.dart';
 part 'desktop_icons.dart';
 part 'desktop_commands.dart';
+part 'phone_tap.dart';
 part 'gallery.dart';
 part 'library.dart';
 part 'desktop_smart_collections.dart';

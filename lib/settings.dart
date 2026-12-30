@@ -730,6 +730,9 @@ class _WorkspaceState extends State<Workspace>{
             else ...[
             toggle('confirmSend','Confirm before sending',Icons.check_circle_outline,
               detail:'Review the image before sending it to the frame.'),
+            ListTile(leading:const _StudioIcon(Icons.computer),title:const Text('Windows NFC remote (experimental)'),
+              subtitle:const Text('Tap a frame to send the photo prepared on your PC.'),
+              onTap:()=>_showPhoneTap(context)),
             toggle('fast','Fast Bluetooth transfer',Icons.bluetooth,
               detail:'Use the faster transfer mode when available.'),
             ],

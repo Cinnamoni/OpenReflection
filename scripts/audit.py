@@ -99,7 +99,8 @@ for name in tracked:
     language = language_path.fullmatch(name)
     # The generated Windows runner compiles only these app-owned C++ sources.
     # Keep arbitrary C/C++ and binary payloads disallowed.
-    native_source = name in {'desktop/windows/openreflection_file_dialog.cpp',
+    native_source = name in {'desktop/windows/openreflection_ble.cpp',
+                             'desktop/windows/openreflection_file_dialog.cpp',
                              'desktop/windows/openreflection_file_dialog.h',
                              'desktop/windows/openreflection_preview_window.cpp',
                              'desktop/windows/openreflection_preview_window.h',

@@ -1055,8 +1055,32 @@ public class FlutterHome extends TransferHost {
             }catch(Exception e){runOnUiThread(()->result.error("share","Could not prepare the image",null));}
         });
     }
+    private PhoneTap phoneTap;
+    @Override protected void onPause() {
+        if (phoneTap != null) phoneTap.stop();
+        super.onPause();
+    }
     private void call(MethodCall call,MethodChannel.Result result) {
         switch(call.method) {
+            case "tapPaired": case "tapForget": case "tapStart": case "tapStatus": case "tapStop":{
+                if (phoneTap == null) phoneTap = new PhoneTap(this);
+                try {
+                    switch (call.method) {
+                        case "tapPaired": result.success(phoneTap.paired()); break;
+                        case "tapStatus": result.success(phoneTap.status()); break;
+                        case "tapForget": phoneTap.forget(); result.success(true); break;
+                        case "tapStop": phoneTap.stop(); result.success(true); break;
+                        default:
+                            if (sending()) throw new IllegalStateException();
+                            phoneTap.arm(call.argument("ip"), call.argument("code"));
+                            result.success(true);
+                    }
+                } catch (RuntimeException failed) {
+                    phoneTap.stop();
+                    result.error("tap", "Check NFC and pairing details", null);
+                }
+                break;
+            }
             case "claimLaunchAnimation":{
                 boolean cold=STARTUP.claim(restoredActivity);
                 result.success(cold&&!sharedLaunch);break;
