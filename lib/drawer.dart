@@ -106,6 +106,26 @@ extension _EditorDrawer on _StudioState {
   Widget expandedTools()=>Padding(padding:const EdgeInsets.all(_inset),child:Column(
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Wrap(spacing:_gap,runSpacing:_gap,children:[
+        if(!_desktop&&proEdit)...[
+          for(final action in <String,Future<void> Function()>{
+            'Mixer':mixer,'Selective':local,'Lab':laboratory,
+            'Simulation':simulation,'History':timeline,
+          }.entries)
+            ActionChip(key:ValueKey('pro-tool-${action.key}'),label:Text(tr(action.key)),
+              onPressed:ready&&!autoLocked&&reason(action.key)==null?action.value:null),
+          ActionChip(key:const ValueKey('pro-dither-preview'),
+            label:Text('${tr("Dither")} · ${tr("Try options live")}'),
+            onPressed:!ready||autoLocked||dragging?null:()async{
+              rememberAdjustment();
+              setState(()=>tab='Dither');
+              await browse(audition:true);
+            }),
+          ActionChip(label:Text(tr('Reset inspection zoom')),
+            onPressed:autoLocked||dragging?null:()=>updatePreview((){
+              inspectMode=false;
+              resetInspection();
+            })),
+        ],
         for(final key in commands(section))
           if(sliders.containsKey(key)&&reason(key)==null)
             ActionChip(label:Text('${sectionName(key)} · ${values[key]!.round()}'),
