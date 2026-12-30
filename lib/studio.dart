@@ -8,7 +8,10 @@ void notice(BuildContext context,Object text){
 Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false,bool conserveMotion=false,
     bool sideTransition=false})async{
   final direction=sideTransition?Directionality.of(context):null;
-  final panel=_desktopToolWidth(child);
+  // Home has no editor proof to preserve. Retire its menus on entry.
+  final owner=context is StatefulElement?context.state:null;
+  final panel=owner is _StudioState&&!owner.editing&&child is LayoutEditor
+      ?null:_desktopToolWidth(child);
   final route=PageRouteBuilder<T>(
     opaque:panel==null,
     transitionDuration:conserveMotion?Duration.zero:_motion(context,_Motion.emphasis),
@@ -958,7 +961,7 @@ class _ToolDockState extends State<_ToolDock>{
         Expanded(child:MediaQuery(data:MediaQuery.of(context).copyWith(size:Size(w-8,box.maxHeight)),
           child:CallbackShortcuts(child:Focus(
             autofocus:widget.child is _Mixer||widget.child is ColourComparison,
-            skipTraversal:true,child:widget.child),bindings:{
+            skipTraversal:true,child:ScaffoldMessenger(child:widget.child)),bindings:{
             const SingleActivator(LogicalKeyboardKey.escape):()=>Navigator.maybePop(context),
           }))),
       ]))));
