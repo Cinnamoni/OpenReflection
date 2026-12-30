@@ -135,7 +135,7 @@ class _SelectiveState extends State<_Selective>{
   }
   @override Widget build(BuildContext context){
     final key='@$property';
-    return Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
+    return _toolKeys(Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
       IconButton(tooltip:tr('Clear mask'),icon:const _StudioIcon(Icons.layers_clear),onPressed:(){setState((){cancelStroke();clear();});refresh();}),
       TextButton(onPressed:drawing||loading||failed?null:apply,child:Text(tr('Apply')))]),
       body:SafeArea(child:LayoutBuilder(builder:(context,viewport){
@@ -186,7 +186,15 @@ class _SelectiveState extends State<_Selective>{
               child:SingleChildScrollView(primary:false,child:controls)),
           ],
         ]);
-      })));
+      }))),{
+        const SingleActivator(LogicalKeyboardKey.enter):(){if(!drawing&&!loading&&!failed)apply();},
+        for(final d in [-5,5])SingleActivator(d<0?LogicalKeyboardKey.bracketLeft:LogicalKeyboardKey.bracketRight):(){
+          if(tool==0&&!drawing){setState((){edit['@radius']=(edit['@radius']!+d).clamp(10,320);touched.add('@radius');});refresh();}
+        },
+        for(int i=0;i<3;i++)SingleActivator([LogicalKeyboardKey.digit1,LogicalKeyboardKey.digit2,LogicalKeyboardKey.digit3][i]):(){
+          if(!drawing&&tool!=i){setState((){cancelStroke();clear();edit['@tool']=i;property='brightness';});refresh();}
+        },
+      });
   }
 }
 

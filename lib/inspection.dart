@@ -98,7 +98,7 @@ class _ShadowInspectorState extends State<ShadowInspector>{
     setState(()=>cutoff=value);
     debounce=Timer(const Duration(milliseconds:90),(){if(mounted)setState(refresh);});
   }
-  @override Widget build(BuildContext context)=>Scaffold(
+  @override Widget build(BuildContext context)=>_toolKeys(Scaffold(
     appBar:AppBar(title:Text(tr('Shadow inspection'))),
     body:SafeArea(child:Column(children:[
       Expanded(child:FutureBuilder<_ProofFrame?>(future:image,builder:(_,snapshot){
@@ -123,7 +123,11 @@ class _ShadowInspectorState extends State<ShadowInspector>{
             child:SizedBox(width:double.infinity,child:FilledButton(
               onPressed:()=>Navigator.pop(context),child:Text(tr('Done'))))),
         ])),
-    ])));
+    ]))),{
+      const SingleActivator(LogicalKeyboardKey.keyO):()=>setState((){debounce?.cancel();overlay=!overlay;refresh();}),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft):()=>schedule(math.max(16.0,cutoff-1)),
+      const SingleActivator(LogicalKeyboardKey.arrowRight):()=>schedule(math.min(128.0,cutoff+1)),
+    });
 }
 
 // Keep the complete diagnostic key in the same compact footprint. Unavailable

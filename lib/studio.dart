@@ -8,10 +8,12 @@ void notice(BuildContext context,Object text){
 Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false,bool conserveMotion=false,
     bool sideTransition=false})async{
   final direction=sideTransition?Directionality.of(context):null;
+  final panel=_desktopToolWidth(child);
   final route=PageRouteBuilder<T>(
+    opaque:panel==null,
     transitionDuration:conserveMotion?Duration.zero:_motion(context,_Motion.emphasis),
     reverseTransitionDuration:conserveMotion?Duration.zero:_motion(context,_Motion.fast),
-    pageBuilder:(_,a,b)=>child,transitionsBuilder:(_,a,b,page)=>sideTransition?
+    pageBuilder:(_,a,b)=>panel==null?child:_ToolDock(panel,child),transitionsBuilder:(_,a,b,page)=>sideTransition?
       SlideTransition(textDirection:direction,position:Tween<Offset>(begin:const Offset(1,0),end:Offset.zero)
         .animate(a.drive(CurveTween(curve:_Motion.settle))),child:page):
       FadeTransition(opacity:a.drive(CurveTween(curve:Curves.easeOut)),child:SlideTransition(
@@ -902,4 +904,40 @@ class _PanelReport extends StatelessWidget{
       Row(children:[for(final c in reference)Expanded(child:Container(height:15,color:Color(c)))])
     ]);
   }
+}
+
+// Keep the original proof visible while a draft owns input and its own undo boundary.
+double? _desktopToolWidth(Widget page){
+  if(!_desktop)return null;
+  if(page is _Mixer||page is ShadowInspector)return 490;
+  if(page is _Selective||page is _Audition)return 680;
+  return null;
+}
+
+Widget _toolKeys(Widget child,Map<ShortcutActivator,VoidCallback> keys)=>
+  !_desktop?child:CallbackShortcuts(bindings:keys,child:Focus(autofocus:true,child:child));
+
+class _ToolDock extends StatefulWidget {
+  final double initial;
+  final Widget child;
+  const _ToolDock(this.initial,this.child);
+  @override State<_ToolDock> createState()=>_ToolDockState();
+}
+class _ToolDockState extends State<_ToolDock>{
+  double? width;
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
+    final maxWidth=box.maxWidth>=780?box.maxWidth-160:box.maxWidth;
+    final w=box.maxWidth<780?maxWidth:(width??widget.initial).clamp(420.0,maxWidth).toDouble();
+    return Align(alignment:Alignment.centerRight,child:Material(elevation:14,
+      child:SizedBox(width:w,height:box.maxHeight,child:Row(textDirection:TextDirection.ltr,children:[
+        MouseRegion(cursor:SystemMouseCursors.resizeColumn,child:GestureDetector(
+          behavior:HitTestBehavior.opaque,onDoubleTap:()=>setState(()=>width=null),
+          onHorizontalDragUpdate:(d)=>setState(()=>width=(w-d.delta.dx).clamp(420.0,math.max(420.0,maxWidth)).toDouble()),
+          child:const VerticalDivider(width:8))),
+        Expanded(child:MediaQuery(data:MediaQuery.of(context).copyWith(size:Size(w-8,box.maxHeight)),
+          child:_toolKeys(widget.child,{
+            const SingleActivator(LogicalKeyboardKey.escape):()=>Navigator.maybePop(context),
+          }))),
+      ]))));
+  });
 }
