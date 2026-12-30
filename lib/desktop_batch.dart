@@ -196,14 +196,16 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     if(sources.length+jobs.length>256){
       notice(context,tr('Queue is limited to 256 images'));return;
     }
-    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    // A native destination chooser must not appear under the confirmation's
+    // closing route or start if the batch workspace has since been left.
+    final confirmed=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
       title:Text(tr('Import image folder')),
       content:Text('${sources.length} ${tr("Photos")} · ${tr("Choose an output folder to add these photos to the batch queue.")}'),
       actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Choose folder'))),
-      ]));
-    if(mounted&&confirmed==true)await add(sources:sources);
+      ]),conserveMotion:widget.studio.motionConserve);
+    if(mounted&&confirmed==true&&ModalRoute.isCurrentOf(context)==true)await add(sources:sources);
   }
   Future<void> persist(List<DesktopBatchJob> rows,{List<DesktopBatchPreset>? saved})async{
     if(await bridge.invokeMethod<bool>('saveDesktopBatchQueue',encodeDesktopBatchQueue(rows,presets:saved??presets))!=true)
