@@ -21,7 +21,13 @@ Bluetooth LE adapter on the PC.
 4. Expect one short vibration at frame detection. Move the phone away. Check Windows for progress, final acceptance and
    disconnection. Check the physical panel separately against the preview.
    Only the NFC selection goes over Wi-Fi. Windows sends the image over BLE
-   using acknowledged writes and the existing open-mode checks.
+   with the existing open-mode checks. **Fast Bluetooth transfer** uses
+   writes without response for interior image fragments on supported frames.
+   The first, every eighth and last fragment of each block, plus all control
+   commands, still require acknowledgement. Compare the same photo with
+   the switch on and off. Record the reported KiB/s and write counts.
+   Unsupported frames should report zero fast writes. If a send stalls,
+   close the dialog and retry with the switch off.
 5. Repeat with a second image using the saved pairing. Test cancellation
    during the wait and upload, a second tap, Bluetooth disabled, an unrelated
    advertising frame, and a refused session. A failure must never report

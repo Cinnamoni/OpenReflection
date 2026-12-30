@@ -275,7 +275,9 @@ final class DesktopHost extends Context {
             case "tapPaired": return WindowsTap.paired();
             case "tapPair": return windowsTap.pair();
             case "tapForget": windowsTap.forget(); return true;
-            case "tapStart": windowsTap.start(target(false).clone(), (String)m.arguments); return true;
+            case "tapStartFast":
+            case "tapStart": windowsTap.start(target(false).clone(), (String)m.arguments,
+                "tapStartFast".equals(m.method)); return true;
             case "tapStatus": return windowsTap.status();
             case "tapStop": windowsTap.stop(); return true;
             case "desktopStorageInfo":

@@ -93,6 +93,9 @@ int main() try {
     auto channel = chars.Characteristics().GetAt(0);
     auto required = GattCharacteristicProperties::Notify | GattCharacteristicProperties::Write;
     if ((channel.CharacteristicProperties() & required) != required) return 1;
+    constexpr int fastFlag = 0x8000;
+    const bool fast = (channel.CharacteristicProperties() & GattCharacteristicProperties::WriteWithoutResponse)
+        == GattCharacteristicProperties::WriteWithoutResponse;
     auto token = channel.ValueChanged([](auto const&, GattValueChangedEventArgs const& args) {
         try {
             auto data = read_buffer(args.CharacteristicValue());
@@ -107,7 +110,7 @@ int main() try {
     if (limit < 20) return 1;
     {
         std::lock_guard<std::mutex> lock(output);
-        putchar(limit >> 8);
+        putchar((limit | (fast ? fastFlag : 0)) >> 8);
         putchar(limit & 255);
         putchar(match.extended ? 1 : 0);
         fflush(stdout);
@@ -115,14 +118,19 @@ int main() try {
     for (;;) {
         int hi = getchar(), lo = getchar();
         if (hi < 0 || lo < 0) return 1;
-        int length = hi * 256 + lo;
-        if (!length) break;
+        const int header = hi * 256 + lo;
+        if (!header) break;
+        const bool quick = (header & fastFlag) != 0;
+        const int length = header & 0x7fff;
+        if (!length || (quick && !fast)) return 1;
         if (length > limit) return 1;
         Bytes packet(length);
         if (fread(packet.data(), 1, length, stdin) != packet.size()) return 1;
         DataWriter writer;
         writer.WriteBytes(packet);
-        if (channel.WriteValueAsync(writer.DetachBuffer(), GattWriteOption::WriteWithResponse).get()
+        // Wait for local completion even when no remote ATT response is required.
+        const auto mode = quick ? GattWriteOption::WriteWithoutResponse : GattWriteOption::WriteWithResponse;
+        if (channel.WriteValueAsync(writer.DetachBuffer(), mode).get()
                 != GattCommunicationStatus::Success) return 1;
         last = GetTickCount64();
         send_event({});

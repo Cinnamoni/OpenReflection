@@ -64,16 +64,16 @@ final class WindowsTap {
         if (ticket != generation) throw new IOException();
         status = message;
     }
-    synchronized void start(byte[] raster, String ip) throws Exception {
+    synchronized void start(byte[] raster, String ip, boolean fast) throws Exception {
         if (closed) throw new IOException("Phone tap is closed");
         stop();
         String key = Files.readString(keyPath());
         if (!Arrays.asList(addresses().split(", ")).contains(ip) || ip.isEmpty()) throw new IOException();
         startListener(raster, new ServerSocket(TapLink.PORT, 4, InetAddress.getByName(ip)),
-            key, InetAddress::isSiteLocalAddress);
+            key, InetAddress::isSiteLocalAddress, fast);
     }
     private synchronized void startListener(byte[] raster, ServerSocket server, String key,
-                                            Predicate<InetAddress> allowedPeer) {
+                                            Predicate<InetAddress> allowedPeer, boolean fast) {
         long ticket = generation;
         listener = server;
         status = "Waiting for phone tap (90 seconds)";
@@ -98,8 +98,8 @@ final class WindowsTap {
                 server.close();
                 if (id == null) { update(ticket, "Tap timed out. Try again."); return; }
                 update(ticket, "Looking for the tapped frame…");
-                upload(ticket, id, new Photo().encode(raster));
-                update(ticket, "Frame accepted the photo. Check the display.");
+                String stats = upload(ticket, id, new Photo().encode(raster), fast);
+                update(ticket, "Frame accepted the photo. Check the display.\n" + stats);
             } catch (Exception error) {
                 try { update(ticket, "Transfer stopped. Check Bluetooth, frame access and range."); }
                 catch (IOException cancelled) {}
@@ -112,13 +112,25 @@ final class WindowsTap {
     // Exercise the real listener with a synthetic loopback peer. No saved
     // pairing, private LAN access or Bluetooth hardware is needed.
     static void selfTest() throws Exception {
+        for (int limit : new int[]{20, 244, 509, 512}) {
+            int length = Photo.message(new byte[Photo.PART], 0).length;
+            int count = (length + limit - 2) / (limit - 1);
+            for (int i = 0; i < count; i++) {
+                int size = Math.min(limit, 1 + length - i * (limit - 1));
+                int header = packetHeader(size, Speed.quick(true, i, length, limit));
+                boolean expected = i > 0 && i < count - 1 && i % 8 != 7;
+                if ((header & 0x7fff) != size || ((header & FAST) != 0) != expected ||
+                    packetHeader(size, Speed.quick(false, i, length, limit)) != size)
+                    throw new AssertionError("Incorrect Windows BLE fragment pacing");
+            }
+        }
         var tap = new WindowsTap();
         var loopback = InetAddress.getLoopbackAddress();
         try {
             for (boolean shutdown : new boolean[]{false, true}) {
                 try (var server = new ServerSocket(0, 1, loopback);
                      var phone = new Socket()) {
-                    tap.startListener(new byte[0], server, TapLink.newKey(), InetAddress::isLoopbackAddress);
+                    tap.startListener(new byte[0], server, TapLink.newKey(), InetAddress::isLoopbackAddress, false);
                     phone.connect(new InetSocketAddress(loopback, server.getLocalPort()));
                     phone.setSoTimeout(3000);
                     // The challenge proves the peer is accepted and blocked
@@ -139,7 +151,7 @@ final class WindowsTap {
                 }
             }
             try {
-                tap.start(new byte[0], "");
+                tap.start(new byte[0], "", false);
                 throw new AssertionError("Closed transfer session restarted");
             } catch (IOException expected) {
                 if (!"Phone tap is closed".equals(expected.getMessage())) throw expected;
@@ -148,26 +160,39 @@ final class WindowsTap {
         System.out.println("Windows phone tap: accepted socket cancellation, retry and host shutdown passed");
     }
 
+    // High bit is private pipe metadata, never sent over Bluetooth.
+    private static final int FAST = 0x8000;
+    private static int packetHeader(int length, boolean quick) {
+        return length | (quick ? FAST : 0);
+    }
+
     // The helper owns the WinRT objects. Only the shared Java session can issue commands.
-    private void upload(long ticket, byte[] id, byte[] image) throws Exception {
+    private String upload(long ticket, byte[] id, byte[] image, boolean fast) throws Exception {
         Process radio;
         synchronized (this) {
-            if (generation != ticket) return;
+            if (generation != ticket) throw new IOException();
             helper = radio = new ProcessBuilder(Path.of("openreflection_ble.exe").toAbsolutePath().toString()).start();
         }
         try (var out = new DataOutputStream(radio.getOutputStream());
              var in = new DataInputStream(radio.getInputStream())) {
             out.write(id);
             out.flush();
-            int limit = in.readUnsignedShort();
+            int header = in.readUnsignedShort();
+            int limit = header & 0x7fff;
+            boolean quick = fast && (header & FAST) != 0;
+            int accelerated = 0, checked = 0;
+            long started = System.nanoTime();
             boolean extended = in.readBoolean();
-            try (var session = new UploadSession(image, id, extended ? LocalDateTime.now() : null, limit, false)) {
+            try (var session = new UploadSession(image, id, extended ? LocalDateTime.now() : null, limit, quick)) {
                 while (session.stage() != UploadSession.Stage.ACCEPTED) {
                     int percent = session.percent();
                     update(ticket, percent < 0 ? "Checking frame access…" : "Sending photo · " + percent + "%");
                     if (session.ready()) {
+                        // quick() uses the current fragment index. send() advances it.
+                        boolean unchecked = session.quick();
                         byte[] packet = session.send();
-                        out.writeShort(packet.length);
+                        if (unchecked) accelerated++; else checked++;
+                        out.writeShort(packetHeader(packet.length, unchecked));
                         out.write(packet);
                         out.flush();
                     }
@@ -180,9 +205,11 @@ final class WindowsTap {
                         session.receive(reply);
                     }
                 }
+                long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
                 out.writeShort(0);
                 out.flush();
                 if (!radio.waitFor(5, TimeUnit.SECONDS) || radio.exitValue() != 0) throw new IOException();
+                return Speed.stats(image.length, elapsed, accelerated, checked);
             }
         } finally {
             radio.destroyForcibly();
