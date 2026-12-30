@@ -41,7 +41,7 @@ void main(){
         }
         await tester.pump();
         await tester.pump(const Duration(milliseconds:250));
-        expect(calls,contains(windows?'tapStartFast':'tapStart'));
+        expect(calls,contains('tapStart'));
         expect(find.text(windows?'Scan with Android':'Tap Skipper'),findsOneWidget);
         if(windows){
           status='Sending photo · 54%\n2048 2000';
@@ -56,7 +56,7 @@ void main(){
           expect(find.textContaining('bytes written'),findsNothing);
           status='Waiting for phone tap';
           await tester.tap(find.text('Try again'));await tester.pump();
-          expect(calls.where((name)=>name=='tapStartFast'),hasLength(2));
+          expect(calls.where((name)=>name=='tapStart'),hasLength(2));
         }
         status=windows?'Frame accepted the photo. Check the display.':'Tap sent. Check Windows for progress.';
         await tester.pump(const Duration(milliseconds:500));

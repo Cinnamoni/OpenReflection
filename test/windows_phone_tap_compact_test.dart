@@ -39,7 +39,7 @@ void main(){
       expect(item.hitTestable(),findsOneWidget);await tester.tap(item);await tester.pump();
     }
     await tap('Pair and wait for tap');await tester.pump(const Duration(milliseconds:250));
-    expect(calls,containsAllInOrder(['tapPair','tapStartFast','tapStatus']));
+    expect(calls,containsAllInOrder(['tapPair','tapStart','tapStatus']));
     expect(tester.takeException(),isNull,reason:'Waiting dialog must fit a short window');
     final dialog=find.byType(Dialog);
     final scroll=find.descendant(of:dialog,matching:find.byType(Scrollable)).first;

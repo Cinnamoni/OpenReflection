@@ -4,7 +4,7 @@ package org.openreflection.handoff;
 import java.io.*;
 import java.net.*;
 import java.nio.file.*;
-import java.time.LocalDateTime;
+import org.openreflection.WindowsRadio;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Predicate;
@@ -113,7 +113,7 @@ final class WindowsTap {
                 server.close();
                 if (id == null) { update(ticket, "Tap timed out. Try again."); return; }
                 update(ticket, "Looking for the tapped frame…");
-                String stats = upload(ticket, id, new Photo().encode(raster), fast);
+                String stats = upload(ticket, id, raster, fast);
                 String copy = "Android copy unavailable. Update both apps and keep the remote open.";
                 if (peer != null) {
                     update(ticket, "Skipper accepted the photo. Saving to Android…");
@@ -146,18 +146,6 @@ final class WindowsTap {
     // Exercise the real listener with a synthetic loopback peer. No saved
     // pairing, private LAN access or Bluetooth hardware is needed.
     static void selfTest() throws Exception {
-        for (int limit : new int[]{20, 244, 509, 512}) {
-            int length = Photo.message(new byte[Photo.PART], 0).length;
-            int count = (length + limit - 2) / (limit - 1);
-            for (int i = 0; i < count; i++) {
-                int size = Math.min(limit, 1 + length - i * (limit - 1));
-                int header = packetHeader(size, Speed.quick(true, i, length, limit));
-                boolean expected = i > 0 && i < count - 1 && i % 8 != 7;
-                if ((header & 0x7fff) != size || ((header & FAST) != 0) != expected ||
-                    packetHeader(size, Speed.quick(false, i, length, limit)) != size)
-                    throw new AssertionError("Incorrect Windows BLE fragment pacing");
-            }
-        }
         var tap = new WindowsTap();
         var loopback = InetAddress.getLoopbackAddress();
         try {
@@ -194,66 +182,19 @@ final class WindowsTap {
         System.out.println("Windows phone tap: accepted socket cancellation, retry and host shutdown passed");
     }
 
-    // High bit is private pipe metadata, never sent over Bluetooth.
-    private static final int FAST = 0x8000;
-    private static int packetHeader(int length, boolean quick) {
-        return length | (quick ? FAST : 0);
-    }
-
-    // The helper owns the WinRT objects. Only the shared Java session can issue commands.
-    private String upload(long ticket, byte[] id, byte[] image, boolean fast) throws Exception {
+    // A fresh native radio owns each attempt; shared Transfer owns all commands.
+    private String upload(long ticket, byte[] id, byte[] raster, boolean fast) throws Exception {
         Process radio;
         synchronized (this) {
             if (generation != ticket) throw new IOException();
-            helper = radio = new ProcessBuilder(Path.of("openreflection_ble.exe").toAbsolutePath().toString()).start();
+            helper = radio = new ProcessBuilder(Path.of("openreflection_ble.exe").toAbsolutePath().toString())
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
         }
-        try (var out = new DataOutputStream(radio.getOutputStream());
-             var in = new DataInputStream(radio.getInputStream())) {
-            out.write(id);
-            out.flush();
-            int header = in.readUnsignedShort();
-            int limit = header & 0x7fff;
-            boolean quick = fast && (header & FAST) != 0;
-            int accelerated = 0, checked = 0;
-            long started = System.nanoTime();
-            long writtenBytes = 0;
-            int pendingBytes = 0;
-            boolean extended = in.readBoolean();
-            try (var session = new UploadSession(image, id, extended ? LocalDateTime.now() : null, limit, quick)) {
-                while (session.stage() != UploadSession.Stage.ACCEPTED) {
-                    int percent = session.percent();
-                    long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
-                    String metrics = writtenBytes > 0 && elapsedMs > 0 ? "\n" + writtenBytes + " " + elapsedMs : "";
-                    update(ticket, percent < 0 ? "Checking frame access…" : "Sending photo · " + percent + "%" + metrics);
-                    if (session.ready()) {
-                        // quick() uses the current fragment index. send() advances it.
-                        boolean unchecked = session.quick();
-                        byte[] packet = session.send();
-                        pendingBytes = packet.length;
-                        if (unchecked) accelerated++; else checked++;
-                        out.writeShort(packetHeader(packet.length, unchecked));
-                        out.write(packet);
-                        out.flush();
-                    }
-                    int size = in.readUnsignedShort();
-                    if (size == 0) {
-                        session.written();
-                        writtenBytes += pendingBytes;
-                        pendingBytes = 0;
-                    }
-                    else {
-                        if (size > 512) throw new IOException();
-                        byte[] reply = new byte[size];
-                        in.readFully(reply);
-                        session.receive(reply);
-                    }
-                }
-                long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
-                out.writeShort(0);
-                out.flush();
-                if (!radio.waitFor(5, TimeUnit.SECONDS) || radio.exitValue() != 0) throw new IOException();
-                return Speed.stats(image.length, elapsed, accelerated, checked);
-            }
+        try {
+            return WindowsRadio.send(radio, id, raster, fast, (percent, bytes, elapsedMs) -> {
+                String metrics = bytes > 0 && elapsedMs > 0 ? "\n" + bytes + " " + elapsedMs : "";
+                update(ticket, percent < 0 ? "Checking frame access…" : "Sending photo · " + percent + "%" + metrics);
+            });
         } finally {
             radio.destroyForcibly();
             synchronized (this) { if (helper == radio) helper = null; }

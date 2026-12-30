@@ -42,7 +42,9 @@ Bluetooth LE adapter on the PC.
    Closing the remote early can prevent the copy. If Windows reports an
    unconfirmed save, check Android before repeating a successful send.
    Older builds still support tap-only operation. Windows sends to Skipper over BLE
-   with the existing open-mode checks. **Fast Bluetooth transfer** uses
+   with the independent open-mode checks. Reliable writes are the default.
+   Only after successful physical reliable-mode tests, optionally enable
+   **Fast Bluetooth transfer**, which uses
    writes without response for interior image fragments on supported frames.
    The first, every eighth and last fragment of each block, plus all control
    commands, still require acknowledgement. Compare the same photo with
