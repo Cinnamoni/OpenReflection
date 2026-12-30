@@ -105,6 +105,28 @@ final class DesktopStorage implements AutoCloseable {
         for(Path component=named;component!=null;component=component.getParent())rejectLink(component);
         return real;
     }
+    // The shared archive format is unchanged. The desktop entry points must
+    // apply the same link policy as workspace migration and atomic writes:
+    // linked media folders can otherwise redirect restore or backup outside
+    // the selected workspace. Regular hard-linked history records are valid.
+    static void validateArchivePaths(Path workspace,List<String> groups,boolean saving)throws IOException{
+        Path root=existingDirectory(workspace.toAbsolutePath().normalize());
+        for(String name:WorkspaceArchive.folders){
+            if(!saving&&!groups.contains(name))continue;
+            Path folder=root.resolve(name);
+            if(!present(folder))continue;
+            existingDirectory(folder);
+            if(saving)try(var entries=Files.newDirectoryStream(folder)){
+                for(Path entry:entries)if(WorkspaceArchive.valid(name+"/"+entry.getFileName()))
+                    rejectLink(entry);
+            }
+        }
+        for(String group:List.of("settings","lut")){
+            if(!saving&&!groups.contains(group))continue;
+            Path file=root.resolve(group.equals("settings")?"preferences.json":PlusPack.NAME);
+            if(present(file))rejectLink(file);
+        }
+    }
     private static Path path(String value)throws IOException{
         if(value==null||value.isBlank())throw new IOException("Missing storage path");
         try{return Path.of(value);}
