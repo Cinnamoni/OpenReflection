@@ -1029,34 +1029,40 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final albums=desktopAlbums();
     final album=desktopAlbum;
     final enabled=desktopCanNavigate;
+    final theme=Theme.of(context);
     Widget item(String key,String label,String semantic,IconData icon,bool active,VoidCallback action,
         {bool nested=false})=>Semantics(
       key:ValueKey(key),button:true,selected:active,enabled:enabled,label:semantic,
       excludeSemantics:true,onTap:enabled?action:null,
-      child:Padding(padding:EdgeInsetsDirectional.only(start:nested?12:0),child:ListTile(
-        dense:true,enabled:enabled,selected:active,
+      child:Padding(padding:EdgeInsetsDirectional.only(start:nested?10:0,bottom:2),child:ListTile(
+        dense:true,visualDensity:highContrast?null:const VisualDensity(vertical:-1),
+        minVerticalPadding:highContrast?null:6,
+        enabled:enabled,selected:active,
         selectedColor:highContrast?_onAccent:_accentInk,
         selectedTileColor:highContrast?_accentInk:_lilacWash,
-        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(9)),
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
         contentPadding:const EdgeInsets.symmetric(horizontal:8),
-        minLeadingWidth:24,horizontalTitleGap:8,
-        leading:_StudioIcon(icon,size:20),
-        title:Tooltip(message:label,triggerMode:TooltipTriggerMode.manual,
-          child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis)),
+        minLeadingWidth:20,horizontalTitleGap:8,
+        leading:_StudioIcon(icon,size:18),
+        title:Tooltip(message:label,
+          child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis,
+            style:active?const TextStyle(fontWeight:FontWeight.w600):null)),
         onTap:enabled?action:null)));
-    return Material(key:const ValueKey('windows-library-navigation'),color:surface,
+    return Material(key:const ValueKey('windows-library-navigation'),
+      color:highContrast?surface:theme.colorScheme.surfaceContainerLow,
       child:DecoratedBox(decoration:BoxDecoration(
         border:BorderDirectional(end:BorderSide(color:_hairline))),
         child:ListView.builder(key:const ValueKey('home-library-tabs'),
-          padding:const EdgeInsets.all(8),
+          padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
           itemCount:desktopCollectionLabels.length+(albums.isEmpty?0:1+albums.length),
           itemBuilder:(_,i){
             if(i<desktopCollectionLabels.length)return item(desktopCollectionKeys[i],
               tr(desktopCollectionLabels[i]),tr(desktopCollectionSemantics[i]),desktopCollectionIcons[i],
               tab==i&&album==null,()=>desktopChooseCollection(i));
             if(i==desktopCollectionLabels.length)return Padding(
-              padding:const EdgeInsets.fromLTRB(8,14,8,4),
-              child:Semantics(header:true,child:Text(tr('Album'),style:Theme.of(context).textTheme.labelMedium)));
+              padding:const EdgeInsetsDirectional.fromSTEB(8,14,8,6),
+              child:Semantics(header:true,child:Text(tr('Album'),
+                style:theme.textTheme.labelMedium?.copyWith(fontWeight:FontWeight.w600))));
             final name=albums[i-desktopCollectionLabels.length-1];
             return albumTarget(name,item('windows-library-album:$name',name,name,Icons.folder_outlined,
               album==name,()=>desktopChooseAlbum(name),nested:true));
@@ -1075,12 +1081,30 @@ class _LibraryManagerState extends State<_LibraryManager>{
           else ...[
             TextButton(key:const ValueKey('windows-library-location-root'),
               onPressed:desktopCanNavigate?()=>desktopChooseAlbum(null):null,
+              style:TextButton.styleFrom(minimumSize:const Size(0,36),
+                padding:const EdgeInsets.symmetric(horizontal:8)),
               child:Text(collection)),
             const _StudioIcon(Icons.chevron_right,size:16),
             Semantics(header:true,child:Tooltip(message:album,triggerMode:TooltipTriggerMode.manual,
               child:Text(album,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.titleSmall))),
           ],
         ])));
+  }
+  Widget desktopEmptyCollection(String label,bool filtered){
+    final theme=Theme.of(context);
+    final icon=filtered?Icons.search_off:const [
+      Icons.photo_library_outlined,Icons.favorite_border,Icons.send_outlined,Icons.delete_outline,
+    ][tab];
+    return LayoutBuilder(builder:(ctx,box)=>Center(child:SingleChildScrollView(
+      primary:false,padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),
+      child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:360),
+        child:Column(key:const ValueKey('windows-library-empty'),mainAxisSize:MainAxisSize.min,children:[
+          if(box.maxHeight>=100)...[
+            ExcludeSemantics(child:_StudioIcon(icon,size:32,color:theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height:12),
+          ],
+          Text(label,textAlign:TextAlign.center,style:theme.textTheme.titleSmall),
+        ])))));
   }
   void resetGrid(){
     if(activeSmartId!=null){jumpSmart(tab,0);return;}
@@ -2015,7 +2039,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(tab!=3)...[
             if(!desktopRail)Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
               selected:tab,enabled:!picking,animate:!studio.motionConserve,onSelected:switchTab,allProjects:true)),
-            Padding(padding:EdgeInsets.symmetric(horizontal:12,vertical:combinedHeader?6:12),child:wide?
+            Padding(padding:EdgeInsets.symmetric(horizontal:12,vertical:combinedHeader?6:desktopRail?8:12),child:wide?
               Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 searchField,Row(mainAxisAlignment:MainAxisAlignment.end,children:searchActions),
               ]):Row(children:[Expanded(child:combinedHeader?IndexedStack(
@@ -2045,9 +2069,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
         final boundedHeader=compactHeader?ConstrainedBox(
           constraints:BoxConstraints(maxHeight:box.maxHeight*.65),
           child:SingleChildScrollView(primary:false,child:header)):header;
-        final content=list.isEmpty?Center(child:Text(busy?'':tr(
-          search.text.isNotEmpty||filters.isNotEmpty?'No matching projects':
-          tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted'))):
+        final filtered=search.text.isNotEmpty||filters.isNotEmpty;
+        final emptyLabel=tr(filtered?'No matching projects':
+          tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted');
+        final content=list.isEmpty?(_desktop&&!busy&&!full?desktopEmptyCollection(emptyLabel,filtered):
+          Center(child:Text(busy?'':emptyLabel))):
           showingGallery?(galleryRoom?_MuseumGallery(
             ids:ids,focusedId:galleryFocusedId,animate:_animationPolicy.mode!=null||!studio.economy,
             onFocus:(id)=>galleryFocusedId=id,onCoverFlow:()=>switchGalleryRoom(false),

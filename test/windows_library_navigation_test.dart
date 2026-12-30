@@ -21,6 +21,7 @@ void main(){
     testWidgets('Library Explorer navigation uses existing collections and album filters ($desktop)',(tester)async{
       debugDefaultTargetPlatformOverride=desktop?TargetPlatform.windows:TargetPlatform.android;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      addTearDown(()=>app.selectAppLanguage('en'));
       f.size(tester,desktop?const Size(1280,800):const Size(390,844));
       final calls=<String>[];
       final moves=<Map>[];
@@ -84,6 +85,9 @@ void main(){
         expect(rail,findsOneWidget);
         expect(location,findsOneWidget);
         expect(selected(projects),true);
+        final navTile=find.descendant(of:projects,matching:find.byType(ListTile));
+        expect(tester.getSize(navTile).height,inInclusiveRange(44,52));
+        expect(tester.widget<ListTile>(navTile).visualDensity!.vertical,-1);
         expect(album('Field studies'),findsOneWidget);
         expect(album('Night scenes'),findsOneWidget);
         await click(sent);
@@ -181,9 +185,39 @@ void main(){
         expect(rail,findsOneWidget);
         expect(selected(sent),true);
         expect(calls.where((c)=>['render','draft','saveProject'].contains(c)),isEmpty);
+        // Empty searches retain the real collection and filter controls.
+        final empty=find.byKey(const ValueKey('windows-library-empty'));
+        await tester.enterText(find.byType(TextField),'not-a-photo-123');
+        await tester.pumpAndSettle();
+        expect(empty,findsOneWidget);
+        final message=find.descendant(of:empty,matching:find.text('No matching projects'));
+        expect(message,findsOneWidget);
+        expect(tester.widget<Text>(message).textAlign,TextAlign.center);
+        expect(tester.getSize(empty).width,lessThanOrEqualTo(360));
+        // The rail mirrors with magnified RTL labels; the empty state
+        // remains visible in both rail and compact tab presentations.
+        app.selectAppLanguage('ar');
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        tester.view.physicalSize=const Size(900,640);
+        await tester.pumpAndSettle();
+        expect(rail,findsOneWidget);
+        expect(Directionality.of(tester.element(rail)),TextDirection.rtl);
+        expect(find.descendant(of:empty,matching:find.text(app.tr('No matching projects'))),findsOneWidget);
+        expect(tester.takeException(),isNull);
+        tester.view.physicalSize=const Size(560,760);
+        await tester.pumpAndSettle();
+        expect(rail,findsNothing);
+        expect(empty,findsOneWidget);
+        expect(tester.takeException(),isNull);
+        await tester.enterText(find.byType(TextField),'');
+        await tester.pumpAndSettle();
+        expect(empty,findsNothing);
+        expect(record('sent/s3'),findsOneWidget);
+        expect(calls.where((c)=>['render','draft','saveProject'].contains(c)),isEmpty);
       }
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
+      app.selectAppLanguage('en');
       debugDefaultTargetPlatformOverride=null;
     });
   }
