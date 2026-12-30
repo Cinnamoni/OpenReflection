@@ -2524,8 +2524,18 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           onPressed:(returningHome&&!homeReturnPrepared)||(!homeVisualReady&&picking)||changingLanguage?null:chooseLanguage)]:[
           if(_desktop)DesktopExportDragHandle(enabled:desktopCommandsAvailable&&!busy),
           _PhotoActionMenu(enabled:ready&&!openingTransfer,conserveMotion:motionConserve,
-            items:const [('star','Save to Favourites'),('export','Export PNG'),('batchZip','Batch export')],
-            onSelected:(action,exit)=>unawaited(saveReadyPhoto(action,menuExit:exit))),
+            items:[('star','Save to Favourites'),('export','Export PNG'),
+              if(_desktop)...[('phoneTap','Send to Skipper via phone NFC'),('copy','Copy rendered image'),
+                if(WindowsFileActions.lastExportPath!=null)('reveal','Reveal last export')],
+              ('batchZip','Batch export')],
+            onSelected:(action,exit)async{
+              if(_desktop&&const ['phoneTap','copy','reveal'].contains(action)){
+                final owner=project;
+                await exit;
+                if(!mounted||editing||project!=owner||!ready)return;
+                desktopExecuteCommand(desktopCommands().firstWhere((item)=>item.id==action));
+              }else{await saveReadyPhoto(action,menuExit:exit);}
+            }),
         ]),
       // Absorbing touches alone does not stop a focused keyboard control.
       // Match the existing navigation lock for keyboard/switch traversal too.

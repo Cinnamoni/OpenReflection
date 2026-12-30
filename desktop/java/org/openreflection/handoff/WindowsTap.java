@@ -183,22 +183,31 @@ final class WindowsTap {
             boolean quick = fast && (header & FAST) != 0;
             int accelerated = 0, checked = 0;
             long started = System.nanoTime();
+            long writtenBytes = 0;
+            int pendingBytes = 0;
             boolean extended = in.readBoolean();
             try (var session = new UploadSession(image, id, extended ? LocalDateTime.now() : null, limit, quick)) {
                 while (session.stage() != UploadSession.Stage.ACCEPTED) {
                     int percent = session.percent();
-                    update(ticket, percent < 0 ? "Checking frame access…" : "Sending photo · " + percent + "%");
+                    long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+                    String metrics = writtenBytes > 0 && elapsedMs > 0 ? "\n" + writtenBytes + " " + elapsedMs : "";
+                    update(ticket, percent < 0 ? "Checking frame access…" : "Sending photo · " + percent + "%" + metrics);
                     if (session.ready()) {
                         // quick() uses the current fragment index. send() advances it.
                         boolean unchecked = session.quick();
                         byte[] packet = session.send();
+                        pendingBytes = packet.length;
                         if (unchecked) accelerated++; else checked++;
                         out.writeShort(packetHeader(packet.length, unchecked));
                         out.write(packet);
                         out.flush();
                     }
                     int size = in.readUnsignedShort();
-                    if (size == 0) session.written();
+                    if (size == 0) {
+                        session.written();
+                        writtenBytes += pendingBytes;
+                        pendingBytes = 0;
+                    }
                     else {
                         if (size > 512) throw new IOException();
                         byte[] reply = new byte[size];
