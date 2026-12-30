@@ -1675,17 +1675,34 @@ class _LibraryManagerState extends State<_LibraryManager>{
         'Colour label':tr(classification(row).labelName),
       },
     };
-    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Image metadata')),scrollable:true,
-      content:SizedBox(width:420,child:Column(crossAxisAlignment:CrossAxisAlignment.start,
-        mainAxisSize:MainAxisSize.min,children:[
-          for(final field in fields.entries)Padding(padding:const EdgeInsets.only(bottom:10),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text(tr(field.key),style:Theme.of(ctx).textTheme.labelMedium),
-              SelectableText(field.value),
-            ])),
-        ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
+    await showDialog<void>(context:context,builder:(ctx){
+      final theme=Theme.of(ctx),media=MediaQuery.of(ctx);
+      final wide=media.size.width>=720&&media.textScaler.scale(16)<=20.8;
+      final labelStyle=theme.textTheme.labelMedium?.copyWith(
+        color:highContrast?theme.colorScheme.onSurface:theme.colorScheme.onSurfaceVariant);
+      Widget entry(MapEntry<String,String> field){
+        final label=Text(tr(field.key),style:labelStyle);
+        final value=SelectableText(field.value,style:theme.textTheme.bodyMedium);
+        return Padding(key:ValueKey('windows-metadata-field-${field.key}'),
+          padding:EdgeInsets.symmetric(vertical:wide?6:8),child:wide?
+            Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              SizedBox(width:148,child:label),const SizedBox(width:12),Expanded(child:value),
+            ]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              label,const SizedBox(height:4),value,
+            ]));
+      }
+      return AlertDialog(key:const ValueKey('windows-image-metadata'),
+        title:Text(tr('Image metadata')),scrollable:true,
+        titlePadding:const EdgeInsetsDirectional.fromSTEB(20,18,20,8),
+        contentPadding:const EdgeInsetsDirectional.fromSTEB(20,4,20,8),
+        actionsPadding:const EdgeInsetsDirectional.fromSTEB(12,0,16,8),
+        content:Align(alignment:AlignmentDirectional.centerStart,widthFactor:1,
+          child:SizedBox(width:wide?520:420,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,
+            mainAxisSize:MainAxisSize.min,children:[
+              for(final field in fields.entries)entry(field),
+            ]))),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
+    });
   }
   Future<void> _applyActionChoice(String? choice,List<_RowData> list,{Future<dynamic>? actionExit})async{
     final r=list.first;

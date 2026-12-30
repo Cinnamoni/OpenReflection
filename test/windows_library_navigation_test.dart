@@ -168,8 +168,28 @@ void main(){
         expect(find.byWidgetPredicate((w)=>w is SelectableText&&w.data=='Exported'),findsOneWidget);
         expect(find.byType(AlertDialog),findsOneWidget);
         expect(find.byWidgetPredicate((w)=>w is SelectableText&&w.data=='Night scenes'),findsOneWidget);
-        await click(find.text('Close'));
+        final metadata=find.byKey(const ValueKey('windows-image-metadata'));
+        final nameField=find.byKey(const ValueKey('windows-metadata-field-Name'));
+        final value=find.descendant(of:nameField,matching:find.byType(SelectableText));
+        Finder nameLabel()=>find.descendant(of:nameField,matching:find.text(app.tr('Name')));
+        expect(tester.getRect(nameLabel()).right,lessThan(tester.getRect(value).left));
+        // Wide desktop properties align in columns. In a narrow Arabic
+        // dialog with magnified text the same selectable data stacks.
+        app.selectAppLanguage('ar');
+        tester.view.physicalSize=const Size(560,640);
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        await tester.pumpAndSettle();
+        expect(Directionality.of(tester.element(metadata)),TextDirection.rtl);
+        expect(tester.getRect(value).top,greaterThan(tester.getRect(nameLabel()).bottom));
+        expect(tester.widget<SelectableText>(value).data,'Gamma proof');
+        expect(tester.takeException(),isNull);
+        await click(find.descendant(of:metadata,matching:find.text(app.tr('Close'))));
+        app.selectAppLanguage('en');
+        tester.view.physicalSize=const Size(1280,800);
+        tester.platformDispatcher.textScaleFactorTestValue=1;
+        await tester.pumpAndSettle();
         expect(moves,isEmpty);
+        expect(calls.where((c)=>['render','draft','saveProject','libraryEdit','libraryPin','libraryAlbum','libraryTrash'].contains(c)),isEmpty);
         final start=tester.getCenter(source);
         final drag=await tester.startGesture(start,kind:PointerDeviceKind.mouse);
         await drag.moveBy(const Offset(-30,0));await tester.pump();
