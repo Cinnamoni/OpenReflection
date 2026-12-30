@@ -2624,7 +2624,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             foregroundColor:_accentInk,shape:const StadiumBorder()),
             onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:_desktop?Text(tr('Done')):ConstrainedBox(
               constraints:BoxConstraints(maxWidth:math.max(48.0,MediaQuery.sizeOf(context).width-300)),
-              child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr('Done')))))),
+              child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr('Done'))))),
             enabled:ready&&!analysing&&!openingTransfer),
         ]:!hasProject?[
           if(_desktop)DesktopExportDragHandle(enabled:desktopCommandsAvailable&&!busy),
