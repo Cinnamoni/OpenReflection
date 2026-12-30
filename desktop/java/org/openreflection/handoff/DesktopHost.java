@@ -850,6 +850,7 @@ final class DesktopHost extends Context {
 
     private void selfTest()throws Exception{
         android.util.WorkspaceJournal.selfTest(home.toPath());
+        WindowsTap.selfTest();
         DesktopStorage.selfTest(home.toPath());
         testDesktopCpuPreferences();
         DesktopPreviewReply.selfTest(DesktopHost::encode);
@@ -1553,7 +1554,7 @@ final class DesktopHost extends Context {
             savedThumbnails.offer(task,()->reply(id,null,new IOException("Thumbnail queue closed")));
         else worker.execute(task);
     }
-    private void shutdownWorker(){savedThumbnails.close();worker.shutdownNow();}
+    private void shutdownWorker(){windowsTap.shutdown();savedThumbnails.close();worker.shutdownNow();}
     // Standalone developer benchmark: actual reply encoder, no real workspace
     // or image access. Only synthetic six-ink PNGs, cached before timing.
     private static void previewTransportBenchmark()throws Exception{
