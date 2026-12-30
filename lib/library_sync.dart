@@ -8,7 +8,7 @@ Future<String?> showLibrarySync(BuildContext context,{required bool conserveMoti
     conserveMotion:conserveMotion,barrierDismissible:false);
   try{return await Navigator.of(context,rootNavigator:true).push<String>(route);}
   finally{
-    try{await bridge.invokeMethod<bool>('librarySyncStop');}catch(_){}
+    try{await bridge.invokeMethod<bool>('librarySyncDismiss');}catch(_){}
     await route.completed;
   }
 }

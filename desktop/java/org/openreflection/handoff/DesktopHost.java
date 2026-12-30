@@ -280,6 +280,25 @@ final class DesktopHost extends Context {
     }
 
     private final WindowsTap windowsTap = new WindowsTap();
+    private final ScheduledExecutorService syncClock=Executors.newSingleThreadScheduledExecutor();
+    private boolean automaticSyncEnabled(){return prefs().getBoolean("autoLibrarySync",false);}
+    private boolean automaticSync(boolean enable)throws Exception{
+        if(enable&&!WindowsTap.paired())throw new IOException("Pair Android first");
+        if(!prefs().edit().putBoolean("autoLibrarySync",enable).commit())throw new IOException("Cannot save sync setting");
+        if(!enable)librarySync().stopAutomatic();
+        else listenForSync();
+        return true;
+    }
+    private void listenForSync(){
+        if(!automaticSyncEnabled()||!WindowsTap.paired())return;
+        try{
+            List<String> addresses=Arrays.asList(WindowsTap.addresses().split(", "));
+            String ip=prefs().getString("syncInterface","");
+            if(ip.isEmpty()&&addresses.size()==1)ip=addresses.get(0);
+            if(ip.isEmpty()||!addresses.contains(ip))return;
+            librarySync().automatic(true,java.net.InetAddress.getByName(ip),WindowsTap.pairingCode(),null);
+        }catch(Exception unavailable){/* Retry when the chosen interface returns. */}
+    }
     private LibrarySyncSession librarySync;
     private LibrarySyncSession librarySync(){
         if(librarySync==null)librarySync=new LibrarySyncSession(worker,new LibrarySyncStore(home,prefs()));
@@ -291,20 +310,22 @@ final class DesktopHost extends Context {
             case "librarySyncAllowReimport":
                 new LibrarySyncStore(home,prefs()).allowReimport((String)m.arguments);return true;
             case "librarySyncHistory":return new LibrarySyncStore(home,prefs()).history();
+            case "librarySyncDismiss":librarySync().stopManual();return true;
             case "librarySyncStop":librarySync().stop();return true;
             case "librarySyncStart":{
                 String ip=(String)m.arguments;
                 if(!Arrays.asList(WindowsTap.addresses().split(", ")).contains(ip)||ip.isEmpty())
                     throw new IOException("Choose a private Wi-Fi address");
+                prefs().edit().putString("syncInterface",ip).apply();
                 librarySync().start(true,java.net.InetAddress.getByName(ip),WindowsTap.pairingCode());return true;
             }
             case "tapAddresses": return WindowsTap.addresses();
             case "tapPaired": return WindowsTap.paired();
-            case "tapPair": librarySync().stop();return windowsTap.pair();
+            case "tapPair": automaticSync(false);librarySync().stop();return windowsTap.pair();
             case "tapShowCode": return WindowsTap.pairingCode();
-            case "tapForget": librarySync().stop();windowsTap.forget(); return true;
+            case "tapForget": automaticSync(false);librarySync().stop();windowsTap.forget(); return true;
             case "tapStartFast":
-            case "tapStart": windowsTap.start(target(false).clone(), (String)m.arguments,
+            case "tapStart": prefs().edit().putString("syncInterface",(String)m.arguments).apply();windowsTap.start(target(false).clone(), (String)m.arguments,
                 "tapStartFast".equals(m.method)); return true;
             case "tapStatus": return windowsTap.status();
             case "tapStop": windowsTap.stop(); return true;
@@ -2007,7 +2028,7 @@ final class DesktopHost extends Context {
             savedThumbnails.offer(task,()->reply(id,null,new IOException("Thumbnail queue closed")));
         else worker.execute(task);
     }
-    private void shutdownWorker(){if(librarySync!=null)librarySync.stop();windowsTap.shutdown();savedThumbnails.close();worker.shutdownNow();}
+    private void shutdownWorker(){syncClock.shutdownNow();if(librarySync!=null)librarySync.stop();windowsTap.shutdown();savedThumbnails.close();worker.shutdownNow();}
     // Standalone developer benchmark: actual reply encoder, no real workspace
     // or image access. Only synthetic six-ink PNGs, cached before timing.
     private static void previewTransportBenchmark()throws Exception{
@@ -2068,6 +2089,7 @@ final class DesktopHost extends Context {
             if(opened!=null)android.util.AtomicFile.setWorkspace(opened.home);
             var host=opened==null?new DesktopHost(new File(args[0])):
                 new DesktopHost(opened.home.toFile(),opened.cache.toFile(),opened);
+            host.syncClock.scheduleWithFixedDelay(()->host.worker.execute(host::listenForSync),0,10,TimeUnit.SECONDS);
             try(var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){
                 String line;while((line=reader.readLine())!=null)host.accept(new JSONObject(line));
             }finally{host.shutdownWorker();}

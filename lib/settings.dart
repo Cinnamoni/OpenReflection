@@ -976,6 +976,8 @@ class _WorkspaceState extends State<Workspace>{
           section('Storage',[
             if(_desktop)row(Icons.storage,'Desktop storage locations',desktopStorageLocations,
               detail:'Workspace, cache and portable mode · changes apply on restart'),
+            toggle('autoLibrarySync','Automatic Library sync',Icons.refresh,
+              detail:'Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.'),
             toggle('keep','Keep sent photos',Icons.save_outlined,
               detail:'Keep a local copy of images sent to the frame.'),
             row(Icons.delete_sweep_outlined,'Auto-delete old projects',chooseProjectLimit,

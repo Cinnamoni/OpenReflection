@@ -3,6 +3,8 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Automatic Library sync": "लाइब्रेरी का स्वचालित सिंक",
+    "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "दोनों पेयर किए गए डिवाइस पर चालू करें। Windows पर OpenReflection चलने के दौरान Android समय-समय पर Wi-Fi से सिंक करता है।",
     "Previous": "पिछला",
     "Auto suggestions recommends a result or the current edit. In a wide window, sort the grid by Quality, Saturation, Detail or Smoothness. Pin candidate keeps a suggestion at the top; Inspect scores shows its scores and changed settings. Select Apply to use a result or Compare any two. Scores are estimates. Use Previous and Next or the arrow keys to browse.": "Auto सुझाव एक परिणाम या वर्तमान संपादन सुझाता है। चौड़ी विंडो में ग्रिड को गुणवत्ता, सैचुरेशन, बारीकियाँ या चिकनापन के अनुसार क्रमबद्ध करें। सुझाव पिन करें उसे ऊपर रखता है; स्कोर देखें उसके स्कोर और बदली हुई सेटिंग दिखाता है। परिणाम के लिए लागू करें या किन्हीं दो की तुलना करें चुनें। स्कोर अनुमान हैं। सुझावों को देखने के लिए पिछला और आगे या तीर कुंजियों का उपयोग करें।",
     "Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.": "प्रूफ़ साथ-साथ देखने के लिए किसी सुझाव पर तुलना करें या किन्हीं दो की तुलना करें चुनें। परिणाम लागू करने के लिए A इस्तेमाल करें या B इस्तेमाल करें चुनें। मुख्य प्रीव्यू में तुलना के लिए दबाए रखें, बदलाव देखें और ज़ूम रीसेट करें से विवरण देखें। जोड़ी का क्रम बदलने के लिए अदला-बदली करें का उपयोग करें और E Ink पूर्वावलोकन या रंगद्रव्य पिक्सेल चुनें।",

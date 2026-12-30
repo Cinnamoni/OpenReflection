@@ -55,7 +55,19 @@ final class LibrarySyncCheck {
             String favourite=al.record(true,raw,new JSONObject().put("project",PROJECT));
             String sent=bl.record(false,raw,new JSONObject().put("frame","skipper"));
             String key=TapLink.newKey();
-            sync(pc,phone,key);
+            InetAddress loop=InetAddress.getLoopbackAddress();
+            check(pc.automatic(true,loop,key,null,0),"Automatic listener failed");
+            check(!pc.automatic(true,loop,key,null,0),"Duplicate listener");
+            pc.stopManual();
+            check(pc.automaticRunning()&&pc.port()>0,"Dialog dismissal stopped automatic job");
+            pc.stopAutomatic();waitFor(pc);
+            check(!pc.automaticRunning()&&pc.port()==-1,"Disabled listener still bound");
+            check(pc.automatic(true,loop,key,null,0),"Re-enable failed");
+            java.util.concurrent.atomic.AtomicBoolean bound=new java.util.concurrent.atomic.AtomicBoolean();
+            check(phone.automatic(false,loop,key,socket->bound.set(true),pc.port()),"Client failed");
+            waitFor(pc,phone);
+            check(bound.get()&&"success".equals(phone.status().get("phase"))&&"success".equals(pc.status().get("phase")),
+                "Scheduled exchange failed");
             check(new Projects(b).read(PROJECT).contains("10"),"Missing synced project");
             check(bl.image(true,favourite).isFile()&&al.image(false,sent).isFile(),"Missing bidirectional photo");
             check(bl.tags().getJSONObject(PROJECT).getString("name").equals("Original"),"Lost project name");

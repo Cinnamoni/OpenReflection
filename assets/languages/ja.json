@@ -3,6 +3,8 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Automatic Library sync": "ライブラリの自動同期",
+    "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "ペアリング済みの両方の端末で有効にしてください。Windows で OpenReflection の起動中、Android が Wi-Fi 経由で定期的に同期します。",
     "Previous": "前へ",
     "Auto suggestions recommends a result or the current edit. In a wide window, sort the grid by Quality, Saturation, Detail or Smoothness. Pin candidate keeps a suggestion at the top; Inspect scores shows its scores and changed settings. Select Apply to use a result or Compare any two. Scores are estimates. Use Previous and Next or the arrow keys to browse.": "Auto の候補では、結果または現在の編集が推奨されます。ウィンドウが広い場合は、品質、彩度、ディテール、滑らかさでグリッドを並べ替えます。候補を固定すると上部に残り、スコアを確認するとスコアと変更された設定を確認できます。適用で結果を使用するか、任意の 2 つを比較します。スコアは推定値です。 前へと次へ、または矢印キーで候補を移動します。",
     "Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.": "候補の比較または任意の 2 つを比較を選び、プレビューを左右に並べます。A を使用または B を使用を選ぶと、その結果を適用できます。メインのプレビューでは長押しで比較、変更箇所を確認、ズームをリセットを使って細部を確認します。 入れ替えで 2 枚の順序を逆にし、E Ink プレビューまたは顔料ピクセルを選びます。",
