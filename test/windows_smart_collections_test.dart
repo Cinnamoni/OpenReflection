@@ -155,4 +155,67 @@ void main(){
       await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
     });
   }
+
+  testWidgets('Compact Windows smart collection editor keeps save and settings reachable',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    f.size(tester,const Size(1280,900));
+    final saved=<Map<String,dynamic>>[];
+    f.messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
+          'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+          'languageCode':'en','projectTags':jsonEncode({a:{'name':'Compact artwork'}})};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':return [[a,1700000000001,f.png,1048576,1]];
+        case 'list':return [];
+        case 'librarySummaries':return jsonEncode({a:{'Profile':0}});
+        case 'libraryEdit':return jsonEncode({'Profile':0});
+        case 'thumb':return f.png;
+        case 'libraryBrowse':return true;
+        case 'libraryIndex':return jsonEncode({'tags':{a:{'name':'Compact artwork'}},'trash':[],'photos':[],'browse':{}});
+        case 'desktopLibraryClassification':return '{}';
+        case 'desktopSmartCollections':return jsonEncode(saved);
+        case 'saveDesktopSmartCollection':
+          saved.add(Map<String,dynamic>.from(jsonDecode(call.arguments as String)));
+          return jsonEncode(saved);
+      }
+      return null;
+    });
+    addTearDown(()=>f.messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('windows-home-library')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('windows-smart-menu')));await tester.pumpAndSettle();
+    await tester.tap(find.text('New smart collection'));await tester.pumpAndSettle();
+    final dialog=find.byType(AlertDialog);
+    expect(dialog,findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('windows-smart-name')),'Compact study');
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize=const Size(480,320);await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull);
+    tester.view.physicalSize=const Size(320,240);await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull);
+    final order=find.byKey(const ValueKey('windows-smart-order'));
+    await tester.ensureVisible(order);await tester.pumpAndSettle();
+    expect(order.hitTestable(),findsOneWidget);
+    final save=find.byKey(const ValueKey('windows-smart-save'));
+    await tester.ensureVisible(save);await tester.pumpAndSettle();
+    expect(save.hitTestable(),findsOneWidget);
+    await tester.tap(save);await tester.pumpAndSettle();
+    expect(saved.single['name'],'Compact study');
+    expect(tester.takeException(),isNull);
+    final search=find.byType(TextField);
+    await tester.ensureVisible(search);await tester.pumpAndSettle();
+    expect(search.hitTestable(),findsOneWidget);
+    final record=find.byKey(ValueKey('record-project/$a'));
+    expect(record,findsOneWidget);
+    expect(tester.getRect(record).top,lessThan(tester.view.physicalSize.height));
+    await tester.enterText(search,'Compact');await tester.pumpAndSettle();
+    expect(record,findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+  });
+
 }
