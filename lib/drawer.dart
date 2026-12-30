@@ -69,8 +69,8 @@ extension _EditorDrawer on _StudioState {
     // so prefer the icon/labelled switch instead of clipping either action.
     final large=scaler.scale(15)>22;
     final sidebar=_desktop&&!allowFold;
-    final compact=sidebar?pinWidth+paperWidth+176>box.maxWidth:
-        pinWidth+(allowFold?205:157)+(large?paperWidth:24)>box.maxWidth;
+    // The preview caption is flexible. Keep Pin A visible when only the caption needs to shrink.
+    final compact=pinWidth+(allowFold?205:157)+(large?paperWidth:24)>box.maxWidth;
     final paperSwitch=Tooltip(message:paperLabel,excludeFromSemantics:true,
       child:Semantics(label:paperLabel,child:Switch(
         key:const ValueKey('drawer-paper-preview'),value:values['paper']==1,
