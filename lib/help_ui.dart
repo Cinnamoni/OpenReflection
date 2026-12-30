@@ -421,6 +421,30 @@ class _HelpUiExample extends StatelessWidget {
         return windowsSavePreview(ctx,ready:true);
       case ('windows-save',3):
         return windowsSavePreview(ctx,ready:false);
+      case ('windows-storage',0):
+        return screen(ctx,'Photo library',[
+          _SettingsGroup('Workspace',[tile('Back up workspace',Icons.archive_outlined)]),
+          _SettingsGroup('Storage',[tile('Desktop storage locations',Icons.storage)]),
+        ]);
+      case ('windows-storage',1):
+        return screen(ctx,'Desktop storage locations',[
+          Text(tr('Workspace location')),const SelectableText(r'C:\OpenReflection-data'),
+          const SizedBox(height:8),Text(tr('Cache location')),const SelectableText(r'C:\OpenReflection-cache'),
+          const Divider(),
+          tile('Copy workspace to another folder',Icons.folder_copy_outlined),
+          tile('Choose cache folder',Icons.folder_open_outlined),
+          tile('Enable portable mode',Icons.computer_outlined),
+        ]);
+      case ('windows-storage',2):
+        return screen(ctx,'Desktop storage locations',[
+          Text(tr('Apply storage change on restart?')),
+          button('Apply on restart'),
+          const Divider(),
+          Text(tr('Pending restart')),const SelectableText(r'D:\OpenReflection-data'),
+          button('Cancel pending change',primary:false),
+          Text(tr('Storage change paused until interrupted writes are reviewed.'),
+            style:Theme.of(ctx).textTheme.bodySmall),
+        ]);
       // These guided states use the actual English labels shown by the
       // phone remote. The QR icon is illustrative, never a pairing secret.
       case ('phone-tap',0):
