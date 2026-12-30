@@ -945,6 +945,9 @@ extension _DesktopCommands on _StudioState{
                 favourites,commands.firstWhere((command)=>command.id=='customToolbar'))),
             IconButton(key:const ValueKey('windows-command-search'),
               tooltip:desktopCommandTooltip('Search commands','palette'),
+              // Keep the locked Home surface visually stable during editor teardown.
+              color:colors.onSurfaceVariant,
+              disabledColor:showHome&&homeReturnPrepared?colors.onSurfaceVariant:null,
               padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.search,size:17),onPressed:search.run),
           ]))),
         Expanded(child:child),
