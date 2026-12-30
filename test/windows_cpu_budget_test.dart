@@ -48,9 +48,17 @@ void main(){
       await tester.tap(category);await tester.pumpAndSettle();
     }
     Finder choice(int n)=>find.byKey(ValueKey('desktop-cpu-limit-$n'));
-    Future<void> show(Finder target,{double delta=200})async{
-      if(target.evaluate().isEmpty)
-        await tester.scrollUntilVisible(target,delta,scrollable:find.byType(Scrollable).first);
+    Future<void> show(Finder target)async{
+      final list=find.byKey(const PageStorageKey('settings-editor'));
+      final scrollable=find.descendant(of:list,matching:find.byType(Scrollable)).first;
+      if(target.evaluate().isEmpty){
+        // Settings uses a lazy list. Reset this specific viewport, not an
+        // underlying Home/other Scrollable, before looking in either direction.
+        tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+        await tester.pumpAndSettle();
+        if(target.evaluate().isEmpty)
+          await tester.scrollUntilVisible(target,200,scrollable:scrollable);
+      }
       await tester.ensureVisible(target);await tester.pumpAndSettle();
     }
     Future<void> select(int n)async{
@@ -73,8 +81,8 @@ void main(){
     await select(4);expect(cap(),'3 render threads');
     expect(tester.widget<RadioListTile<int>>(choice(4)).groupValue,4);
     expect(find.text('Limited by this computer'),findsOneWidget);
-    final power=find.widgetWithText(RadioListTile<String>,'Power saving');
-    await show(power,delta:-200);await tester.tap(power);await tester.pumpAndSettle();
+    final power=find.byWidgetPredicate((w)=>w is RadioListTile<String>&&w.value=='Power saving');
+    await show(power);await tester.tap(power);await tester.pumpAndSettle();
     await show(choice(4));expect(cap(),'2 render threads');
     expect(tester.widget<RadioListTile<int>>(choice(4)).groupValue,4);
     await select(0);expect(cap(),'2 render threads');expect(cpu,0);
