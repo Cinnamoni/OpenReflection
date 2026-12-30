@@ -66,22 +66,23 @@ class _SkipperDestination extends StatelessWidget {
   @override
   Widget build(BuildContext context){
     final theme=Theme.of(context).textTheme;
-    return Material(color:_lilacWash,borderRadius:_cardRadius,child:InkWell(
+    final radius=BorderRadius.circular(8);
+    return Material(color:_lilacWash,borderRadius:radius,child:InkWell(
       key:const ValueKey('windows-send-skipper'),
-      borderRadius:_cardRadius,onTap:onPressed,
+      borderRadius:radius,onTap:onPressed,
       child:Semantics(button:true,enabled:onPressed!=null,child:Padding(
-        padding:const EdgeInsets.all(16),child:Row(children:[
-          _StudioIcon(Icons.phone_android,size:26,color:onPressed==null?_secondaryText:_accentInk),
-          const SizedBox(width:12),
+        padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),child:Row(children:[
+          _StudioIcon(Icons.phone_android,size:22,color:onPressed==null?_secondaryText:_accentInk),
+          const SizedBox(width:10),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,
             mainAxisSize:MainAxisSize.min,children:[
-              Text(tr('Send to Skipper'),style:theme.titleMedium?.copyWith(fontWeight:FontWeight.w600)),
-              const SizedBox(height:4),
+              Text(tr('Send to Skipper'),style:theme.titleSmall?.copyWith(fontWeight:FontWeight.w600)),
+              const SizedBox(height:3),
               Text(tr('Tap with Android NFC. This PC sends the photo over Bluetooth.'),
                 style:theme.bodySmall?.copyWith(color:_secondaryText,height:1.35)),
             ])),
           const SizedBox(width:8),
-          const _StudioIcon(Icons.chevron_right),
+          _StudioIcon(Directionality.of(context)==TextDirection.rtl?Icons.chevron_left:Icons.chevron_right,size:20),
         ])))));
   }
 }
@@ -715,7 +716,7 @@ class _ReviewState extends State<Review>
       return OutlinedButton(
         style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
           textStyle:_transferKeepLabel(context),
-          minimumSize:const Size(0,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+          minimumSize:const Size(0,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(_desktop?8:16))),
         onPressed:fileActionPending||saved?null:()=>keepTransfer(favorite),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           _StudioIcon(favorite?(saved?Icons.favorite:Icons.favorite_border):
@@ -756,7 +757,7 @@ class _ReviewState extends State<Review>
         animate: animate,child: !_desktop||widget.extra?content:
           Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             _SkipperDestination(onPressed:fileActionPending?null:()=>showPhoneTap(context,conserveMotion:reduced)),
-            const SizedBox(height:16),
+            const SizedBox(height:10),
             content,
           ]));
   }
@@ -783,8 +784,10 @@ class _ReviewState extends State<Review>
     const inset = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
     if (_desktop) {
       return FilledButton.icon(key:const ValueKey('transfer-primary'),
-        style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:shape,padding:inset),
-        icon:_StudioIcon(done?Icons.check_rounded:Icons.save_alt_rounded),
+        style:FilledButton.styleFrom(minimumSize:const Size(0,44),
+          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
+          padding:const EdgeInsets.symmetric(horizontal:12,vertical:8)),
+        icon:_StudioIcon(done?Icons.check_rounded:Icons.save_alt_rounded,size:20),
         onPressed:fileActionPending?null:done?()=>Navigator.pop(context,true):saveDesktop,
         label:Text(tr(done?'Done':fileActionPending?'Preparing…':'Save to file')));
     }
@@ -861,6 +864,8 @@ class _ReviewState extends State<Review>
               // across the toolbar; no hidden action remains interactive.
               leading: locked && (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
                   ? const SizedBox.shrink() : null,
+              centerTitle:_desktop?false:null,
+              toolbarHeight:_desktop?math.max(48.0,MediaQuery.textScalerOf(context).scale(20)+16):null,
               title: Text(done
                   ? tr(_desktop?'Saved photo':'Sent photo')
                   : widget.title == 'Review photo'
@@ -871,7 +876,7 @@ class _ReviewState extends State<Review>
                   icon:_StudioIcon(rated?Icons.check:Icons.rate_review_outlined)),
                 if (!locked && !otherDevice && !_desktop) shareAction(),
                 if (_desktop && done && !locked && !widget.extra) IconButton(
-                  tooltip:'Send to Skipper via phone NFC',
+                  tooltip:tr('Send to Skipper via phone NFC'),
                   onPressed:fileActionPending?null:()=>showPhoneTap(context,conserveMotion:reduced),
                   icon:const _StudioIcon(Icons.send_outlined)),
                 if (!locked)
@@ -953,11 +958,11 @@ class _GalleryTransferStage extends StatelessWidget {
             child: DecoratedBox(
                 decoration: BoxDecoration(
                     color: surface,
-                    borderRadius: const BorderRadius.all(Radius.circular(30)),
+                    borderRadius:BorderRadius.circular(_desktop?8:30),
                     border: Border.all(color: _hairline)),
                 child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    padding:_desktop?const EdgeInsets.symmetric(horizontal:10,vertical:4):
+                        const EdgeInsets.symmetric(horizontal:14,vertical:7),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       _StudioIcon(Icons.crop_portrait, size: 17, color: _accentInk),
                       const SizedBox(width: 7),
@@ -975,7 +980,7 @@ class _GalleryTransferStage extends StatelessWidget {
   Widget frame(BuildContext context, {bool compact = false}) => Column(children: [
         if (!compact) ...[
           hardwareBadge(context),
-          const SizedBox(height: 12),
+          SizedBox(height:_desktop?8:12),
         ],
         Expanded(
             child: _OperationRoom(active: spotlight, animate: animateSpotlight,
@@ -1007,14 +1012,14 @@ class _GalleryTransferStage extends StatelessWidget {
                       if (frameLight != null) frameLight!,
                     ]))))),
         if (!compact) ...[
-          const SizedBox(height: 8),
+          SizedBox(height:_desktop?6:8),
           artworkCaption(context),
         ],
       ]);
 
   BoxDecoration dockDecoration({bool highlight = true}) => BoxDecoration(
       color: surface,
-      borderRadius: const BorderRadius.all(Radius.circular(24)),
+      borderRadius:BorderRadius.circular(_desktop?10:24),
       border: Border.all(color: highlight && spotlight && !highContrast
           ? Color.lerp(_hairline, _accentInk, .24)! : _hairline));
 
@@ -1038,7 +1043,7 @@ class _GalleryTransferStage extends StatelessWidget {
         ])
       : content;
 
-  Widget dock(BuildContext context, {bool compact = false,bool snug=false}) {
+  Widget dock(BuildContext context, {bool compact = false,bool snug=false,bool desktopRail=false}) {
     final scroll=SingleChildScrollView(child:SizedBox(width:double.infinity,
       child:details(context,compact)));
     final panel=dockPanel(key:const ValueKey('gallery-transfer-dock'),
@@ -1052,7 +1057,8 @@ class _GalleryTransferStage extends StatelessWidget {
     // Keep the same animated surface mounted as the dock changes height.
     // Otherwise its border starts
     // directly at the new colour rather than easing with the frame.
-    return Align(alignment:_desktop&&snug?Alignment.center:Alignment.bottomCenter,child:panel);
+    return Align(alignment:desktopRail?Alignment.topCenter:
+      _desktop&&snug?Alignment.center:Alignment.bottomCenter,child:panel);
   }
 
   double completionHeight(BuildContext context,double width){
@@ -1099,7 +1105,7 @@ class _GalleryTransferStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding:_desktop?const EdgeInsets.fromLTRB(12,4,12,12):const EdgeInsets.fromLTRB(16,4,16,12),
       child: LayoutBuilder(builder: (_, box) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final wide = box.maxWidth >= 580 && (box.maxWidth > box.maxHeight || (_desktop && box.maxWidth >= 840));
@@ -1115,9 +1121,9 @@ class _GalleryTransferStage extends StatelessWidget {
         if (wide) {
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(child: frame(context, compact: compact)),
-            const SizedBox(width: 16),
+            SizedBox(width:_desktop?12:16),
             SizedBox(width: math.min(box.maxWidth * .48, 380),
-                child: dock(context, compact: compact, snug: snugDock)),
+                child: dock(context, compact: compact, snug: snugDock,desktopRail:_desktop)),
           ]);
         }
         if (compact) return compactStage(context, frameHeight);
