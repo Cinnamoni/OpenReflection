@@ -9,8 +9,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # Windows release-asset verification. BSD-3-Clause, Dart authors (2015).
+  crypto: 3.0.6
   # MIT-licensed desktop icons; exact version for reproducible builds.
-  crypto: ^3.0.3
   fluentui_system_icons: 1.1.273
 flutter:
   uses-material-design: true
