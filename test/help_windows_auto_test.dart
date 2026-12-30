@@ -11,6 +11,9 @@ import 'support/help_fixture.dart';
 void main(){
   final f=HelpFixture();
   const refreshBody='If saved Auto scores are out of date after feedback or preference changes, open the suggestions and tap Refresh scores. Your recipes, selected edit and earlier suggestion sets remain available.';
+  const gridBody='Auto suggestions recommends a result or the current edit. In a wide window, sort the grid by Quality, Saturation, Detail or Smoothness. Pin candidate keeps a suggestion at the top; Inspect scores shows its scores and changed settings. Select Apply to use a result or Compare any two. Scores are estimates. Use Previous and Next or the arrow keys to browse.';
+  const compareBody='Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.';
+  const variationsBody='Use Generate variations and choose Refine to explore a goal. Open More options for Combine or Save as Profile. Auto respects locks. Select Apply to use a result or Previous suggestions to revisit an earlier set.';
   const frameBody='Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.';
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed)
   testWidgets('Windows Auto Help teaches local score refresh instead of frame rating ($code)',(tester)async{
@@ -38,10 +41,10 @@ void main(){
     expect(find.descendant(of:learning,matching:find.text(app.tr('Save preferences'))),findsOneWidget);
     pager.controller!.jumpToPage(6);await tester.pumpAndSettle();
     final example=find.byKey(const ValueKey('help-example-auto-5'));
-    Future<void> capture(String phase)async{
+    Future<void> capture(String phase,{Finder? target})async{
       final dir=Platform.environment['OPENREFLECTION_WINDOWS_AUTO_CAPTURE'];
       if(dir==null||!['en','nb'].contains(code))return;
-      await tester.ensureVisible(example);await tester.pumpAndSettle();
+      await tester.ensureVisible(target??example);await tester.pumpAndSettle();
       await tester.runAsync(()async{
         final layer=tester.binding.renderViews.first.debugLayer! as OffsetLayer;
         final image=await layer.toImage(Offset.zero&tester.view.physicalSize);
@@ -61,6 +64,42 @@ void main(){
     expect(find.byKey(const ValueKey('help-art-auto-refresh')),findsOneWidget);
     expect(find.byKey(const ValueKey('help-art-auto-feedback')),findsNothing);
     await f.readDetails(tester,app.tr(refreshBody),title:app.tr('Refresh scores'));
+    pager.controller!.jumpToPage(2);await tester.pumpAndSettle();
+    final gridExample=find.byKey(const ValueKey('help-example-auto-1'));
+    expect(gridExample,findsOneWidget);
+    expect(find.descendant(of:gridExample,matching:find.text('1 / 2')),findsOneWidget);
+    for(final label in ['Quality','Inspect scores','Compare any two','Apply']){
+      final control=find.descendant(of:gridExample,matching:find.text(app.tr(label)));
+      expect(control,findsOneWidget);await tester.ensureVisible(control);await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(const PageStorageKey('help-slide-scroll-auto-2'))).contains(tester.getCenter(control)),isTrue,reason:label);
+    }
+    for(final label in ['Previous','Next','Inspect scores','Pin candidate','Unpin candidate','Score breakdown','Compare']){
+      final target=find.descendant(of:gridExample,matching:find.byTooltip(app.tr(label)));
+      expect(target,findsWidgets);expect(target.hitTestable(),findsNothing);
+    }
+    await capture('grid',target:gridExample);
+    pager.controller!.jumpToPage(4);await tester.pumpAndSettle();
+    final compareExample=find.byKey(const ValueKey('help-example-auto-3'));
+    for(final label in ['Side by side','Swap','Score breakdown','E Ink preview','Ink pixels','Use A','Use B']){
+      final control=find.descendant(of:compareExample,matching:find.text(app.tr(label)));
+      expect(control,findsOneWidget);await tester.ensureVisible(control);await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(const PageStorageKey('help-slide-scroll-auto-4'))).contains(tester.getCenter(control)),isTrue,reason:label);
+    }
+    expect(find.descendant(of:compareExample,matching:find.byType(OutlinedButton)).hitTestable(),findsNothing);
+    await capture('compare',target:compareExample);
+    pager.controller!.jumpToPage(5);await tester.pumpAndSettle();
+    final variants=find.byKey(const ValueKey('help-example-auto-4'));
+    expect(find.descendant(of:variants,matching:find.text(app.tr('Generate variations')+' ▾')),findsOneWidget);
+    for(final (body,labels) in [
+      (gridBody,['Quality','Saturation','Detail','Smoothness','Pin candidate','Inspect scores','Apply','Compare any two','Previous','Next']),
+      (compareBody,['Compare','Compare any two','Use A','Use B','Hold to compare','Inspect changes','Reset zoom','Swap','E Ink preview','Ink pixels']),
+      (variationsBody,['Generate variations','Refine','More options','Combine','Save as Profile','Apply','Previous suggestions']),
+    ]){
+      expect(app.currentLanguage.strings.containsKey(body),isTrue);
+      for(final label in labels)expect(app.tr(body),contains(app.tr(label)),reason:label);
+      await f.readDetails(tester,app.tr(body));
+    }
+
     pager.controller!.jumpToPage(7);await tester.pumpAndSettle();
     final retryExample=find.byKey(const ValueKey('help-example-auto-6'));
     expect(retryExample,findsOneWidget);

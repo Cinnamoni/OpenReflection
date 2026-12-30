@@ -3,6 +3,10 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Previous": "Forrige",
+    "Auto suggestions recommends a result or the current edit. In a wide window, sort the grid by Quality, Saturation, Detail or Smoothness. Pin candidate keeps a suggestion at the top; Inspect scores shows its scores and changed settings. Select Apply to use a result or Compare any two. Scores are estimates. Use Previous and Next or the arrow keys to browse.": "Auto-forslag anbefaler et resultat eller gjeldende redigering. I et bredt vindu kan du sortere rutenettet etter Kvalitet, Metning, Detaljer eller Jevnhet. Fest forslag beholder det øverst; Se delpoeng viser poeng og endrede innstillinger. Velg Bruk for å bruke resultatet, eller Sammenlign to valg. Poengene er estimater. Bruk Forrige og Neste eller piltastene for å bla.",
+    "Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.": "Velg Sammenlign på et forslag eller Sammenlign to valg for å se prøvene side ved side. Velg Bruk A eller Bruk B for å bruke resultatet. I hovedforhåndsvisningen kan du bruke Hold for å sammenligne, Se endringer og Tilbakestill zoom for å studere detaljer. Bruk Bytt for å bytte om på paret, og velg Vis E Ink eller Blekkpiksler.",
+    "Use Generate variations and choose Refine to explore a goal. Open More options for Combine or Save as Profile. Auto respects locks. Select Apply to use a result or Previous suggestions to revisit an earlier set.": "Velg Lag varianter og Finjuster for å utforske et mål. Åpne Flere valg for Kombiner eller Lagre som profil. Auto respekterer låste innstillinger. Velg Bruk for å bruke resultatet, eller Tidligere forslag for å gå tilbake til et tidligere sett.",
     "Pin candidate": "Fest forslag",
     "Unpin candidate": "Løsne forslag",
     "Inspect scores": "Se delpoeng",

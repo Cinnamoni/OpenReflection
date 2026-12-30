@@ -3,6 +3,10 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Previous": "السابق",
+    "Auto suggestions recommends a result or the current edit. In a wide window, sort the grid by Quality, Saturation, Detail or Smoothness. Pin candidate keeps a suggestion at the top; Inspect scores shows its scores and changed settings. Select Apply to use a result or Compare any two. Scores are estimates. Use Previous and Next or the arrow keys to browse.": "تقترح نتائج Auto نتيجة أو التعديل الحالي. في نافذة عريضة، رتّب الشبكة حسب الجودة أو التشبّع أو التفاصيل أو النعومة. تثبيت الاقتراح يبقيه في الأعلى؛ فحص الدرجات يعرض درجاته والإعدادات المتغيرة. اختر تطبيق لاستخدام النتيجة أو مقارنة أي صورتين. الدرجات تقديرية. استخدم السابق والتالي أو مفاتيح الأسهم للتصفح.",
+    "Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.": "اختر مقارنة على أحد الاقتراحات أو مقارنة أي صورتين لرؤية النسختين جنبًا إلى جنب. اختر استخدام A أو استخدام B لتطبيق تلك النتيجة. في المعاينة الرئيسية، استخدم اضغط مطولًا للمقارنة وتفحّص التغييرات وإعادة ضبط التكبير لفحص التفاصيل. استخدم تبديل لعكس ترتيب الصورتين، واختر معاينة E Ink أو بكسلات الحبر.",
+    "Use Generate variations and choose Refine to explore a goal. Open More options for Combine or Save as Profile. Auto respects locks. Select Apply to use a result or Previous suggestions to revisit an earlier set.": "استخدم إنشاء تنويعات واختر ضبط دقيق لاستكشاف هدف. افتح خيارات إضافية لـ دمج أو حفظ كملف تعريف. يحترم Auto الإعدادات المقفلة. اختر تطبيق لاستخدام النتيجة أو الاقتراحات السابقة للرجوع إلى مجموعة سابقة.",
     "Pin candidate": "تثبيت الاقتراح",
     "Unpin candidate": "إلغاء تثبيت الاقتراح",
     "Inspect scores": "فحص الدرجات",

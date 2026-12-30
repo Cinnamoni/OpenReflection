@@ -276,9 +276,9 @@ class _HelpUiExample extends StatelessWidget {
     ]);
   // Crop two ranked alternatives from the real result-card layout. Scores
   // describe this illustrative scene only; no native proof is requested.
-  Widget autoCards(BuildContext ctx,{required bool inspect,required bool refine,bool refresh=false,bool retry=false})=>
+  Widget autoCards(BuildContext ctx,{required bool inspect,required bool refine,bool refresh=false,bool retry=false,bool desktopHelp=false})=>
     LayoutBuilder(builder:(context,box){
-      final width=math.min(136.0,box.maxWidth/2);
+      final width=math.min(desktopHelp?160.0:136.0,box.maxWidth/2);
       final labels=refine?['Too dark 1','Starting point']:['Recommended','Natural'];
       final titles=labels.map(_recipeTitle).toList();
       final inks=refine?['bright','art']:['art','soft'];
@@ -296,7 +296,10 @@ class _HelpUiExample extends StatelessWidget {
                 tooltip:tr('Zoom preview'),onPressed:_noop,icon:const _StudioIcon(Icons.zoom_in_outlined))),
             ]),
             onPick:_noop,footer:[
-              if(!refine)TextButton(onPressed:_noop,child:Text(tr(i==0?'Best score':'Error diffusion'),
+              if(desktopHelp)Wrap(alignment:WrapAlignment.center,children:[
+                icon(i==0?Icons.push_pin:Icons.push_pin_outlined,tooltip:i==0?'Unpin candidate':'Pin candidate'),
+                icon(Icons.analytics_outlined,tooltip:'Score breakdown'),icon(Icons.compare_outlined,tooltip:'Compare'),
+              ])else if(!refine)TextButton(onPressed:_noop,child:Text(tr(i==0?'Best score':'Error diffusion'),
                 textAlign:TextAlign.center)),
               if(!refine&&i==0)Text(tr('Applied')),
             ]),
@@ -348,12 +351,62 @@ class _HelpUiExample extends StatelessWidget {
               decoration:BoxDecoration(color:_interactive,borderRadius:BorderRadius.circular(24)),
               constraints:const BoxConstraints(minHeight:48),
               padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
-              child:Text(tr('Refine')+' ▾',textAlign:TextAlign.center))),
+              child:Text(tr(_desktop?'Generate variations':'Refine')+' ▾',textAlign:TextAlign.center))),
             const SizedBox(width:10),Expanded(child:button('Apply')),
           ]),
         ]),
       ),
     ]);
+
+  // Crop the desktop results grid and inspector into a readable walkthrough.
+  // This uses the same cards and labels; all sample scores are illustrative.
+  Widget desktopAutoReview(BuildContext ctx)=>screen(ctx,'Auto suggestions',[
+    Wrap(spacing:6,crossAxisAlignment:WrapCrossAlignment.center,children:[
+      Text('${tr('Sort')}: '),
+      DropdownButton<String>(value:'Quality',onChanged:(_){},items:[
+        for(final mode in ['Quality','Saturation','Detail','Smoothness'])
+          DropdownMenuItem(value:mode,child:Text(tr(mode))),
+      ]),
+      icon(Icons.chevron_left,tooltip:'Previous'),
+      Text('1 / 2',style:Theme.of(ctx).textTheme.labelMedium),
+      icon(Icons.chevron_right,tooltip:'Next'),
+      icon(Icons.info_outline,tooltip:'Inspect scores'),
+    ]),
+    LayoutBuilder(builder:(context,box){
+      final scores=Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(tr('Inspect scores'),style:Theme.of(ctx).textTheme.titleMedium),
+        const SizedBox(height:4),
+        Wrap(spacing:8,runSpacing:4,children:[
+          Text('${tr('Colour accuracy')} 94/100'),Text('${tr('Neutral accuracy')} 90/100'),
+          Text('${tr('Brightness')} 0 → 8'),
+        ]),
+      ]);
+      final cards=autoCards(ctx,inspect:false,refine:false,desktopHelp:true);
+      // Wide Auto places the details beside the grid; a readable narrow
+      // illustration puts the score inspector above it, like the real UI.
+      return box.maxWidth>=520&&MediaQuery.textScalerOf(ctx).scale(16)<=21?
+        Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(child:cards),const SizedBox(width:12),SizedBox(width:180,child:scores),
+        ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          scores,const Divider(),cards,
+        ]);
+    }),
+    TextButton(onPressed:_noop,child:Text(tr('Compare any two'))),
+    button('Apply'),
+  ],actions:[icon(Icons.more_horiz_rounded,tooltip:'More options')]);
+  Widget desktopAutoCompare(BuildContext ctx)=>screen(ctx,'Compare',[
+    Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      for(final (label,kind) in [('A','art'),('B','soft')])
+        Expanded(child:Column(children:[Text(label),artwork(ctx,kind:kind,height:110)])),
+    ]),
+    Text(tr('Side by side'),textAlign:TextAlign.center),
+    choices(['E Ink preview','Ink pixels'],'E Ink preview'),
+    Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:8,children:[
+      button('Swap',primary:false,glyph:Icons.swap_horiz),
+      button('Score breakdown',primary:false),
+      button('Use A',primary:false),button('Use B',primary:false),
+    ]),
+  ],actions:[icon(Icons.zoom_out_map,tooltip:'Reset zoom')]);
 
   Widget settings(BuildContext ctx,String page,String group,List<Widget> rows,{String? description})=>
     screen(ctx,page,[_SettingsGroup(group,rows,description:description)]);
@@ -596,7 +649,7 @@ class _HelpUiExample extends StatelessWidget {
             OperationProgressBar(progress:const AlwaysStoppedAnimation<double>(.48),color:_accentInk,track:_hairline),
           ]))]);
       case ('auto',1):
-        return autoSuggestions(ctx);
+        return _desktop?desktopAutoReview(ctx):autoSuggestions(ctx);
       case ('auto',2):
         return bottomSheet(ctx,'Auto preferences',[
           SwitchListTile(contentPadding:EdgeInsets.zero,value:true,
@@ -606,7 +659,7 @@ class _HelpUiExample extends StatelessWidget {
           action('Reset learned preferences'),button('Save preferences'),
         ]);
       case ('auto',3):
-        return autoSuggestions(ctx,inspect:true);
+        return _desktop?desktopAutoCompare(ctx):autoSuggestions(ctx,inspect:true);
       case ('auto',4):
         return autoSuggestions(ctx,refine:true);
       case ('auto',5):
@@ -1142,8 +1195,11 @@ class _HelpUiExample extends StatelessWidget {
     // readers; the real caption and detailed guide remain accessible. Clamp
     // only the illustration's scale so the actual UI crop remains recognizable.
     final scale=math.min(1.15,MediaQuery.textScalerOf(context).scale(16)/16);
+    // Give the Windows Auto grid and comparison the extra presentation space
+    // they have in the real workspace, while retaining the same Help material.
+    final width=_desktop&&guide=='auto'?(index==1?560.0:index==3?460.0:360.0):360.0;
     return ExcludeSemantics(child:ExcludeFocus(excluding:true,child:IgnorePointer(child:
-      ConstrainedBox(constraints:const BoxConstraints(maxWidth:360),
+      ConstrainedBox(constraints:BoxConstraints(maxWidth:width),
         child:MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(scale)),
           child:Builder(builder:(ctx)=>RepaintBoundary(
             key:preservesPainter(panel.art)?ValueKey('help-ui-$guide-$index'):ValueKey('help-art-${panel.art}'),

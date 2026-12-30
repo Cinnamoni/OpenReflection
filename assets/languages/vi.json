@@ -3,6 +3,10 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Previous": "Trước",
+    "Auto suggestions recommends a result or the current edit. In a wide window, sort the grid by Quality, Saturation, Detail or Smoothness. Pin candidate keeps a suggestion at the top; Inspect scores shows its scores and changed settings. Select Apply to use a result or Compare any two. Scores are estimates. Use Previous and Next or the arrow keys to browse.": "Gợi ý Auto đề xuất một kết quả hoặc bản chỉnh sửa hiện tại. Trong cửa sổ rộng, sắp xếp lưới theo Chất lượng, Độ bão hòa, Chi tiết hoặc Độ mượt. Ghim đề xuất giữ mục đó ở trên cùng; Xem điểm chi tiết cho biết điểm và các cài đặt đã thay đổi. Chọn Áp dụng để dùng kết quả hoặc So sánh hai tùy chọn bất kỳ. Điểm chỉ là ước tính. Dùng Trước và Tiếp theo hoặc các phím mũi tên để duyệt.",
+    "Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.": "Chọn So sánh trên một đề xuất hoặc So sánh hai tùy chọn bất kỳ để xem hai bản thử song song. Chọn Dùng A hoặc Dùng B để áp dụng kết quả. Trong bản xem trước chính, dùng Giữ để so sánh, Kiểm tra thay đổi và Đặt lại thu phóng để xem chi tiết. Dùng Hoán đổi để đảo thứ tự hai ảnh và chọn Xem trước E Ink hoặc Điểm ảnh mực.",
+    "Use Generate variations and choose Refine to explore a goal. Open More options for Combine or Save as Profile. Auto respects locks. Select Apply to use a result or Previous suggestions to revisit an earlier set.": "Dùng Tạo biến thể và chọn Tinh chỉnh để thử một mục tiêu. Mở Tùy chọn khác để Kết hợp hoặc Lưu thành cấu hình. Auto tuân thủ các khóa. Chọn Áp dụng để dùng kết quả hoặc Gợi ý trước để quay lại nhóm trước đó.",
     "Pin candidate": "Ghim đề xuất",
     "Unpin candidate": "Bỏ ghim đề xuất",
     "Inspect scores": "Xem điểm chi tiết",
