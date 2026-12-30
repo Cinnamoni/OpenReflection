@@ -39,9 +39,9 @@ final class RenderWorkers {
             for(int y=start;y<end;y++){FrameTools.checkpoint(y);row.accept(y);}
         });
     }
-    // Keep the original serial shadow passes on Android.
+    // Android parallelizes native-size independent shadow passes using its existing pool.
     static void desktopRanges(int count,long work,Range range){
-        if(desktopPool==null)range.run(0,count);
+        if(desktopPool==null&&(work<960000||allowed==0))range.run(0,count);
         else ranges(count,work,range);
     }
     static void ranges(int count,long work,Range range){
