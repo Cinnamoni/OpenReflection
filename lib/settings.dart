@@ -762,7 +762,13 @@ class _WorkspaceState extends State<Workspace>{
     }
     String? parent;
     if(choice!='portable'){
-      parent=await bridge.invokeMethod<String>('chooseFolder');
+      try{parent=await bridge.invokeMethod<String>('chooseFolder');}
+      catch(e){
+        // The native picker can fail (including when another dialog is busy).
+        // Keep the current storage settings intact and allow another attempt.
+        if(mounted&&ModalRoute.isCurrentOf(context)==true)notice(context,e);
+        return;
+      }
       if(!mounted||parent==null||ModalRoute.isCurrentOf(context)!=true)return;
     }
     final confirmed=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(

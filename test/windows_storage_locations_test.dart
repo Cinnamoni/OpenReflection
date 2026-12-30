@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
@@ -14,12 +15,16 @@ void main(){
     tester.view.physicalSize=const Size(1280,850);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     final schedules=<Map>[];
+    var failPicker=true;
+    String? selectedFolder='D:/new';
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
         case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
         case 'desktopStorageInfo':return {'workspace':'C:/current','cache':'C:/current/cache','portable':false,'status':'','recoveryStatus':'Interrupted workspace writes need review. Existing files and recovery data were retained.'};
-        case 'chooseFolder':return 'D:/new';
+        case 'chooseFolder':
+          if(failPicker)throw PlatformException(code:'file_dialog',message:'Folder picker unavailable');
+          return selectedFolder;
         case 'desktopScheduleStorage':schedules.add(Map.of(call.arguments as Map));return true;
       }
       return null;
@@ -33,6 +38,19 @@ void main(){
       expect(find.text('Interrupted workspace writes need review. Existing files and recovery data were retained.'),findsOneWidget);
       await tester.tap(find.text('Copy workspace to another folder'));await tester.pumpAndSettle();
     }
+    // A native dialog error must return to the storage settings, not leak an
+    // unhandled asynchronous exception or offer to schedule a move.
+    await choose();
+    expect(tester.takeException(),isNull);
+    expect(find.textContaining('Folder picker unavailable'),findsOneWidget);
+    expect(find.text('Apply on restart'),findsNothing);
+    expect(schedules,isEmpty);
+    await tester.pump(const Duration(seconds:6));await tester.pumpAndSettle();
+    failPicker=false;selectedFolder=null;
+    await choose();expect(schedules,isEmpty);
+    expect(find.text('Apply on restart'),findsNothing);
+    expect(tester.takeException(),isNull);
+    selectedFolder='D:/new';
     await choose();expect(schedules,isEmpty);
     await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
     expect(schedules,isEmpty);
