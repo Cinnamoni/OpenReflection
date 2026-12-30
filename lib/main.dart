@@ -72,7 +72,7 @@ part 'updates.dart';
 part 'desktop_update_page.dart';
 part 'inspection.dart';
 part 'editor_options.dart';
-const bridge = StudioBridge();
+const bridge = StudioBridge(translate:tr);
 bool get _desktop => defaultTargetPlatform==TargetPlatform.windows;
 String tableBrightnessKey(int id)=>'Table brightness $id';
 bool isTableBrightness(String key)=>key.startsWith('Table brightness ');

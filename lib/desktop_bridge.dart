@@ -10,11 +10,12 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 /// Android retains its existing native MethodChannel. Windows talks to the
 /// persistent Java renderer shipped beside the Flutter executable.
 class StudioBridge extends MethodChannel {
-  const StudioBridge():super('org.openreflection/studio');
+  final String Function(String)? translate;
+  const StudioBridge({this.translate}):super('org.openreflection/studio');
   @override
   Future<T?> invokeMethod<T>(String method,[dynamic arguments]) {
     if(!Platform.isWindows)return super.invokeMethod<T>(method,arguments);
-    return WindowsFileActions(DesktopWorker.instance.call,recentFile:WindowsFileActions.submitRecentFile).invoke(method,arguments).then((value)=>value as T?);
+    return WindowsFileActions(DesktopWorker.instance.call,translate:translate,recentFile:WindowsFileActions.submitRecentFile).invoke(method,arguments).then((value)=>value as T?);
   }
 }
 
@@ -93,7 +94,8 @@ class DesktopFilePreferences {
 }
 
 class WindowsFileActions {
-  WindowsFileActions(this.request,{this.recentFile});
+  final String Function(String)? translate;
+  WindowsFileActions(this.request,{this.recentFile,this.translate});
   final DesktopRequest request;
   final Future<void> Function(String path)? recentFile;
   static Future<void> submitRecentFile(String path)async{
@@ -143,7 +145,7 @@ class WindowsFileActions {
       'save':saveName!=null,
       'multiple':multiple,
       'name':saveName??'',
-      'description':description,
+      'description':translate?.call(description)??description,
       'extensions':extensions,
     });
     if(selected==null||selected.isEmpty)return null;

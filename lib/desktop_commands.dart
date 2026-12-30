@@ -431,7 +431,7 @@ extension _DesktopCommands on _StudioState{
     setState(()=>desktopFavouritesSaving=true);
     try{
       if(await bridge.invokeMethod<bool>('saveDesktopFavouriteCommands',jsonEncode(applied))!=true)
-        throw StateError('Could not save favourite commands');
+        throw StateError(tr('Could not save favourite commands'));
       if(mounted){
         final pruned=desktopToolbar.prune(applied);
         final changed=!listEquals(pruned.order,desktopToolbar.order);
@@ -503,7 +503,7 @@ extension _DesktopCommands on _StudioState{
     setState(()=>desktopToolbarSaving=true);
     try{
       if(await bridge.invokeMethod<bool>('saveDesktopToolbar',jsonEncode(applied.toJson()))!=true)
-        throw StateError('Could not save toolbar preferences');
+        throw StateError(tr('Could not save toolbar preferences'));
       if(mounted)setState(()=>desktopToolbar=applied);
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>desktopToolbarSaving=false);}
@@ -619,7 +619,7 @@ extension _DesktopCommands on _StudioState{
     setState(()=>desktopShortcutsSaving=true);
     try{
       if(await bridge.invokeMethod<bool>('saveDesktopShortcuts',jsonEncode(applied))!=true)
-        throw StateError('Could not save keyboard shortcuts');
+        throw StateError(tr('Could not save keyboard shortcuts'));
       if(mounted)setState(()=>desktopShortcutOverrides=applied);
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>desktopShortcutsSaving=false);}
@@ -699,7 +699,7 @@ extension _DesktopCommands on _StudioState{
       await route?.completed;
       if(applied==null||!mounted)return;
       if(await bridge.invokeMethod<bool>('saveDesktopFiles',jsonEncode(applied.toJson()))!=true)
-        throw StateError('Could not save export settings');
+        throw StateError(tr('Could not save export settings'));
       if(mounted)setState(()=>WindowsFileActions.filePreferences=applied);
     }catch(e){if(mounted)notice(context,e);}
     finally{

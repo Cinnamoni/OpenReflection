@@ -650,9 +650,9 @@ extension _DesktopStudioWorkspace on _StudioState{
       }
       desktopLivePreviewToken=session;desktopLivePreviewProject=id;
       if(anotherDisplay&&!result.onOtherDisplay){
-        notice(context,result.displayCount<2?'No other display is connected':'Could not move the preview to another display');
+        notice(context,tr(result.displayCount<2?'No other display is connected':'Could not move the preview to another display'));
       }
-    }catch(_){if(same())notice(context,'Detached preview unavailable');}
+    }catch(_){if(same())notice(context,tr('Detached preview unavailable'));}
     finally{if(mounted)setState(()=>comparingReference=false);}
   }
 
