@@ -79,18 +79,32 @@ final class WindowsTap {
         listener = server;
         status = "Waiting for phone tap (90 seconds)";
         Thread thread = new Thread(() -> {
+            Socket peer = null;
+            byte[] challenge = null;
             try (server) {
                 byte[] id = null;
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
                 while (id == null && System.nanoTime() < deadline && !server.isClosed()) {
                     server.setSoTimeout(1000);
-                    try (Socket phone = server.accept()) {
-                        if (!allowedPeer.test(phone.getInetAddress())) continue;
-                        if (!register(ticket, phone)) return;
+                    try {
+                        Socket phone = server.accept();
                         try {
+                            if (!allowedPeer.test(phone.getInetAddress())) continue;
+                            if (!register(ticket, phone)) return;
                             phone.setSoTimeout(2500);
                             id = TapLink.receive(phone, key);
-                        } finally { release(phone); }
+                            try {
+                                challenge = TapLink.acceptCopy(phone);
+                                peer = phone;
+                            } catch (IOException legacy) {
+                                // Older Android versions close immediately after tap acknowledgement.
+                            }
+                        } finally {
+                            if (peer != phone) {
+                                release(phone);
+                                try { phone.close(); } catch (IOException ignored) {}
+                            }
+                        }
                     } catch (SocketTimeoutException ignored) {
                     } catch (Exception rejected) {
                         update(ticket, "Tap rejected. Check pairing and retry.");
@@ -100,10 +114,29 @@ final class WindowsTap {
                 if (id == null) { update(ticket, "Tap timed out. Try again."); return; }
                 update(ticket, "Looking for the tapped frame…");
                 String stats = upload(ticket, id, new Photo().encode(raster), fast);
-                update(ticket, "Frame accepted the photo. Check the display.\n" + stats);
+                String copy = "Android copy unavailable. Update both apps and keep the remote open.";
+                if (peer != null) {
+                    update(ticket, "Skipper accepted the photo. Saving to Android…");
+                    copy = "Android save unconfirmed. Check Recent and Sent.";
+                    try {
+                        peer.setSoTimeout(20000);
+                        int saved = TapLink.sendAccepted(peer, key, challenge, raster);
+                        if (saved == TapLink.BOTH) copy = "Saved to Recent and Sent on Android.";
+                        else if (saved == TapLink.RECENT) copy = "Saved to Recent. Sent history is off on Android.";
+                        else if (saved == TapLink.PARTIAL) copy = "Saved to Recent. Could not save to Sent.";
+                    } catch (Exception unavailable) {
+                        // An interrupted copy must never turn acceptance into a BLE retry.
+                    }
+                }
+                update(ticket, "Frame accepted the photo. " + copy + "\n" + stats);
             } catch (Exception error) {
                 try { update(ticket, "Transfer stopped. Check Bluetooth, frame access and range."); }
                 catch (IOException cancelled) {}
+            } finally {
+                if (peer != null) {
+                    release(peer);
+                    try { peer.close(); } catch (IOException ignored) {}
+                }
             }
         }, "WindowsTap");
         thread.setDaemon(true);

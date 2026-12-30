@@ -9,7 +9,9 @@ Bluetooth LE adapter on the PC.
 1. Use a replaceable picture and a trusted private Wi-Fi network. Keep the
    PC in Bluetooth range of the frame. Turn on phone NFC and PC Bluetooth.
    To isolate the transfer path, turn off Bluetooth on the phone.
-2. In Windows, choose **File → Send to Skipper via phone NFC**. Check the
+2. On Windows, choose **Send to Skipper** next to the preview after
+   editing, or use **File → Send to Skipper via phone NFC**. **Save to file**
+   remains available for a local PNG without pairing. Check the
    PC address under **Transfer options** if multiple networks are available.
    Choose **Pair and wait for tap**. Allow the Java worker on the private
    network only if prompted. Keep the QR code private.
@@ -23,7 +25,14 @@ Bluetooth LE adapter on the PC.
    not panel refresh. After **Photo accepted**, choose **Done** to finish or
    **Send again** to repeat the same photo with a new phone tap. Check the
    physical panel separately against the preview.
-   Only the NFC selection goes over Wi-Fi. Windows sends the image over BLE
+   Leave the remote open until Android confirms the copy. After Skipper
+   accepts the photo, Windows sends the exact 1200 × 1600 frame raster back
+   over the encrypted Wi-Fi link. Recent contains a flattened working copy.
+   Sent holds the frame data if **Keep sent photos** is on. The original
+   file and edit history stay on the PC. Existing retention limits apply.
+   Closing the remote early can prevent the copy. If Windows reports an
+   unconfirmed save, check Android before repeating a successful send.
+   Older builds still support tap-only operation. Windows sends to Skipper over BLE
    with the existing open-mode checks. **Fast Bluetooth transfer** uses
    writes without response for interior image fragments on supported frames.
    The first, every eighth and last fragment of each block, plus all control

@@ -59,6 +59,33 @@ double transferRevealTarget(TransferPhase phase, int confirmedPercent) =>
         ? 1.0
         : (confirmedPercent / 100).clamp(0.0, .99).toDouble();
 
+class _SkipperDestination extends StatelessWidget {
+  final VoidCallback? onPressed;
+  const _SkipperDestination({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context){
+    final theme=Theme.of(context).textTheme;
+    return Material(color:_lilacWash,borderRadius:_cardRadius,child:InkWell(
+      key:const ValueKey('windows-send-skipper'),
+      borderRadius:_cardRadius,onTap:onPressed,
+      child:Semantics(button:true,enabled:onPressed!=null,child:Padding(
+        padding:const EdgeInsets.all(16),child:Row(children:[
+          _StudioIcon(Icons.phone_android,size:26,color:onPressed==null?_secondaryText:_accentInk),
+          const SizedBox(width:12),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,
+            mainAxisSize:MainAxisSize.min,children:[
+              Text(tr('Send to Skipper'),style:theme.titleMedium?.copyWith(fontWeight:FontWeight.w600)),
+              const SizedBox(height:4),
+              Text(tr('Tap with Android NFC. This PC sends the photo over Bluetooth.'),
+                style:theme.bodySmall?.copyWith(color:_secondaryText,height:1.35)),
+            ])),
+          const SizedBox(width:8),
+          const _StudioIcon(Icons.chevron_right),
+        ])))));
+  }
+}
+
 class Review extends StatefulWidget {
   final Uint8List image;
   final String title;
@@ -726,7 +753,12 @@ class _ReviewState extends State<Review>
     // The dock border, guide and acceptance check carry the motion instead.
     if(attempted)return content;
     return _OperationFade(key: const ValueKey('transfer-preview'),
-        animate: animate,child: content);
+        animate: animate,child: !_desktop||widget.extra?content:
+          Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            _SkipperDestination(onPressed:fileActionPending?null:()=>showPhoneTap(context,conserveMotion:reduced)),
+            const SizedBox(height:16),
+            content,
+          ]));
   }
 
   Future<void> saveDesktop() async {
@@ -832,13 +864,13 @@ class _ReviewState extends State<Review>
               title: Text(done
                   ? tr(_desktop?'Saved photo':'Sent photo')
                   : widget.title == 'Review photo'
-                      ? tr(_desktop?'Save photo':otherDevice ? 'Share photo' : 'Send photo')
+                      ? tr(_desktop&&!widget.extra?'Review photo':_desktop?'Save photo':otherDevice ? 'Share photo' : 'Send photo')
                       : tr(widget.title)),
               actions: [
                 if(done&&widget.allowRating)IconButton(tooltip:tr('Rate frame result'),onPressed:fileActionPending||rated?null:rateResult,
                   icon:_StudioIcon(rated?Icons.check:Icons.rate_review_outlined)),
                 if (!locked && !otherDevice && !_desktop) shareAction(),
-                if (_desktop && !locked && !widget.extra) IconButton(
+                if (_desktop && done && !locked && !widget.extra) IconButton(
                   tooltip:'Send to Skipper via phone NFC',
                   onPressed:fileActionPending?null:()=>showPhoneTap(context,conserveMotion:reduced),
                   icon:const _StudioIcon(Icons.send_outlined)),
@@ -859,7 +891,7 @@ class _ReviewState extends State<Review>
                   completionSummary: widget.completionSummary,
                   // Keep the artwork reserve, but fit native status and progress
                   // closely around their actual content and the action.
-                  snugDock: attempted || done || widget.summary == null,
+                  snugDock: _desktop || attempted || done || widget.summary == null,
                   artwork: artwork(),
                   spotlight: locked && !done,
                   animateSpotlight: animate,
@@ -1020,7 +1052,7 @@ class _GalleryTransferStage extends StatelessWidget {
     // Keep the same animated surface mounted as the dock changes height.
     // Otherwise its border starts
     // directly at the new colour rather than easing with the frame.
-    return Align(alignment:Alignment.bottomCenter,child:panel);
+    return Align(alignment:_desktop&&snug?Alignment.center:Alignment.bottomCenter,child:panel);
   }
 
   double completionHeight(BuildContext context,double width){
@@ -1070,11 +1102,11 @@ class _GalleryTransferStage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: LayoutBuilder(builder: (_, box) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final wide = box.maxWidth >= 580 && box.maxWidth > box.maxHeight;
+        final wide = box.maxWidth >= 580 && (box.maxWidth > box.maxHeight || (_desktop && box.maxWidth >= 840));
         // Fixed across stages, adaptive to the viewport and accessibility
         // text size. In a short window the artwork's metadata must scroll
         // with the other details, rather than consume the image's space.
-        final standard=200.0+math.max(0.0,scale-1)*90;
+        final standard=(_desktop?324.0:200.0)+math.max(0.0,scale-1)*90;
         final desired=reserveCompletion&&!wide?math.max(standard,completionHeight(context,box.maxWidth)):standard;
         final height=math.min(desired,box.maxHeight*.57);
         final frameHeight = wide ? box.maxHeight : box.maxHeight - height - 12;
