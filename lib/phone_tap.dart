@@ -36,8 +36,9 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     if(bytes==null||ms==null||ms<=0||bytes<=0)return null;
     final rate=(bytes*1000/ms/1024).toStringAsFixed(1);
     final pct=percent!;
-    final eta=pct>=5&&pct<99&&ms>=1000?' · ~${(ms*(100-pct)/pct/1000).ceil()} s left':'';
-    return '$bytes bytes written · $rate KiB/s$eta';
+    if(pct>=5&&pct<99&&ms>=1000)return trFormat('{bytes} bytes written · {rate} KiB/s · ~{seconds} s left',
+      {'bytes':bytes,'rate':rate,'seconds':(ms*(100-pct)/pct/1000).ceil()});
+    return trFormat('{bytes} bytes written · {rate} KiB/s',{'bytes':bytes,'rate':rate});
   }
   bool get done=>phase==TapPhase.accepted||phase==TapPhase.handedOff;
   bool get running=>!done&&phase!=TapPhase.setup&&phase!=TapPhase.failed;
@@ -174,15 +175,15 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   ]);
 
   Widget options()=>ExpansionTile(
-    tilePadding:EdgeInsets.zero,title:const Text('Transfer options'),
+    tilePadding:EdgeInsets.zero,title:Text(tr('Transfer options')),
     leading:const _StudioIcon(Icons.tune),
     children:[
       if(_desktop)...[
         if(addresses.isNotEmpty)DropdownButton<String>(value:selected,isExpanded:true,
           items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text('PC address · $ip'))],
           onChanged:busy?null:(ip)=>setState(()=>selected=ip!)),
-        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Fast Bluetooth transfer'),
-          subtitle:const Text('Turn off if sending stalls.'),value:fast,
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Fast Bluetooth transfer')),
+          subtitle:Text(tr('Turn off if sending stalls.')),value:fast,
           onChanged:busy?null:(value)=>setState(()=>fast=value)),
         if(paired&&selected.isNotEmpty)TextButton.icon(icon:const _StudioIcon(Icons.qr_code),
           onPressed:busy?null:()=>perform(()async{
@@ -261,16 +262,18 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
               textAlign:TextAlign.center,style:theme.bodyMedium?.copyWith(color:_secondaryText,height:1.4))),
             const SizedBox(height:16),
             if(_desktop&&loaded)Padding(padding:const EdgeInsets.only(bottom:10),child:Column(children:[
-              Text('${paired?"Pairing configured":"Pairing needed"} · ${selected.isEmpty?"Offline":selected} · ${fast?"Fast":"Standard"} Bluetooth',
+              Text(trFormat('{pairing} · {address} · {speed} Bluetooth',{
+                'pairing':tr(paired?'Pairing configured':'Pairing needed'),
+                'address':selected.isEmpty?tr('Offline'):selected,'speed':tr(fast?'Fast':'Standard')}),
                 key:const ValueKey('windows-connection-summary'),textAlign:TextAlign.center,style:theme.bodySmall),
               if(running||done)Wrap(alignment:WrapAlignment.center,spacing:10,children:[
                 for(final stage in const [(TapPhase.waiting,'Tap'),(TapPhase.connecting,'Connect'),
-                  (TapPhase.sending,'Send'),(TapPhase.accepted,'Accepted')])
-                  Semantics(selected:phase==stage.$1,child:Text(stage.$2,style:theme.labelMedium?.copyWith(
+                  (TapPhase.sending,'Send to frame'),(TapPhase.accepted,'Accepted')])
+                  Semantics(selected:phase==stage.$1,child:Text(tr(stage.$2),style:theme.labelMedium?.copyWith(
                     color:phase==stage.$1?_accentInk:_secondaryText,
                     fontWeight:phase==stage.$1?FontWeight.bold:FontWeight.normal))),
               ]),
-              if(failed)const Text('Check Wi-Fi and Bluetooth. If sending stalls, turn off Fast Bluetooth transfer in Transfer options.'),
+              if(failed)Text(tr('Check Wi-Fi and Bluetooth. If sending stalls, turn off Fast Bluetooth transfer in Transfer options.')),
             ])),
             if(!loaded&&!failed)const LinearProgressIndicator(),
             if(phase==TapPhase.waiting)Padding(padding:const EdgeInsets.only(bottom:12),
@@ -310,7 +313,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
             onPressed:busy?null:done?()=>Navigator.pop(context):()=>perform(action),
             child:Text(label))),
           if(_desktop&&phase==TapPhase.accepted)TextButton(
-            onPressed:busy?null:()=>perform(start),child:const Text('Send again')),
+            onPressed:busy?null:()=>perform(start),child:Text(tr('Send again'))),
           if(!done)SizedBox(width:double.infinity,child:TextButton(
             onPressed:()=>Navigator.pop(context),child:Text(running?'Stop and close':'Close'))),
     ]));
