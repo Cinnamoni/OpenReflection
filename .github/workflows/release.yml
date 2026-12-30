@@ -180,6 +180,8 @@ jobs:
           fetch-depth: 2
       - run: python3 scripts/audit.py
       - id: version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/version.py --remote-tags
       - run: python3 scripts/test_android_ci.py
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -328,6 +330,8 @@ jobs:
           cache: true
           pub-cache: true
       - id: windows_version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/version.py --remote-tags
       - name: Verify Windows build orchestration
         run: python scripts/test_windows_build.py

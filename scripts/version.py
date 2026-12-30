@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Advance the highest published vM.nn tag without counting failed workflow runs."""
 import argparse
+import base64
 import os
 import re
 import subprocess
@@ -19,7 +20,20 @@ def next_version(tags):
 def remote_tags():
     # Query refs directly. Shallow checkouts can omit release tags even with
     # fetch-tags enabled. Do not fetch tag history just to calculate a version.
-    output = subprocess.check_output(['git', 'ls-remote', '--refs', '--tags', 'origin'], text=True)
+    env = os.environ.copy()
+    token = env.pop('GITHUB_TOKEN', None)
+    if token:
+        # Checkout deliberately does not persist credentials. Authenticate only
+        # this read-only query so private repositories can resolve release tags.
+        # Keep credentials out of git config files and the command arguments.
+        index = int(env.get('GIT_CONFIG_COUNT', '0'))
+        env['GIT_CONFIG_COUNT'] = str(index + 1)
+        env[f'GIT_CONFIG_KEY_{index}'] = 'http.https://github.com/.extraheader'
+        encoded = base64.b64encode(f'x-access-token:{token}'.encode()).decode()
+        env[f'GIT_CONFIG_VALUE_{index}'] = f'AUTHORIZATION: basic {encoded}'
+    env['GIT_TERMINAL_PROMPT'] = '0'
+    output = subprocess.check_output(['git', 'ls-remote', '--refs', '--tags', 'origin'],
+                                     text=True, env=env)
     return [line.split('\t', 1)[1].removeprefix('refs/tags/')
             for line in output.splitlines() if '\trefs/tags/' in line]
 
