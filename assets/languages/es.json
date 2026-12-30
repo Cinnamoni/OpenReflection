@@ -2370,6 +2370,11 @@
     "Reimport allowed": "Reimportación permitida",
     "Allow reimport?": "¿Permitir reimportación?",
     "The next sync may restore this record from the paired device.": "La próxima sincronización puede recuperar este registro del dispositivo emparejado.",
-    "Allow reimport": "Permitir reimportación"
+    "Allow reimport": "Permitir reimportación",
+    "Open folder": "Abrir carpeta",
+    "Paste from clipboard": "Pegar desde el portapapeles",
+    "Process multiple photos": "Procesar varias fotos",
+    "Drop photos here": "Suelta fotos aquí",
+    "Click to browse or drag photos from File Explorer.": "Haz clic para buscar fotos o arrástralas desde el Explorador de archivos."
   }
 }

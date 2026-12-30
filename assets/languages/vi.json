@@ -2370,6 +2370,11 @@
     "Reimport allowed": "Đã cho phép nhập lại",
     "Allow reimport?": "Cho phép nhập lại?",
     "The next sync may restore this record from the paired device.": "Lần đồng bộ tiếp theo có thể khôi phục bản ghi này từ thiết bị ghép nối.",
-    "Allow reimport": "Cho phép nhập lại"
+    "Allow reimport": "Cho phép nhập lại",
+    "Open folder": "Mở thư mục",
+    "Paste from clipboard": "Dán từ bảng tạm",
+    "Process multiple photos": "Xử lý nhiều ảnh",
+    "Drop photos here": "Thả ảnh vào đây",
+    "Click to browse or drag photos from File Explorer.": "Nhấp để chọn ảnh hoặc kéo ảnh từ File Explorer vào đây."
   }
 }

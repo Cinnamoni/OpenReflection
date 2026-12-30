@@ -2370,6 +2370,11 @@
     "Reimport allowed": "Ny import tillatt",
     "Allow reimport?": "Tillate ny import?",
     "The next sync may restore this record from the paired device.": "Neste synkronisering kan gjenopprette denne posten fra den parede enheten.",
-    "Allow reimport": "Tillat ny import"
+    "Allow reimport": "Tillat ny import",
+    "Open folder": "Åpne mappe",
+    "Paste from clipboard": "Lim inn fra utklippstavlen",
+    "Process multiple photos": "Behandle flere bilder",
+    "Drop photos here": "Slipp bilder her",
+    "Click to browse or drag photos from File Explorer.": "Klikk for å velge bilder, eller dra dem hit fra Filutforsker."
   }
 }

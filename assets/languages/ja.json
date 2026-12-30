@@ -2370,6 +2370,11 @@
     "Reimport allowed": "再インポートを許可済み",
     "Allow reimport?": "再インポートを許可しますか？",
     "The next sync may restore this record from the paired device.": "次回の同期でペアリング済みデバイスからこの項目が復元される場合があります。",
-    "Allow reimport": "再インポートを許可"
+    "Allow reimport": "再インポートを許可",
+    "Open folder": "フォルダーを開く",
+    "Paste from clipboard": "クリップボードから貼り付け",
+    "Process multiple photos": "複数の写真を一括処理",
+    "Drop photos here": "ここに写真をドロップ",
+    "Click to browse or drag photos from File Explorer.": "クリックして写真を選択するか、エクスプローラーから写真をドラッグしてください。"
   }
 }
