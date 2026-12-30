@@ -137,7 +137,7 @@ extension _Navigation on _StudioState {
       return;
     }
     final general=group=='Tools';
-    final items=general?['Edit mode','Send','History',if(!_desktop)'Settings','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
+    final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset',if(!_desktop)'Settings']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
     final sourceProject=project;
     ModalRoute<dynamic>? menuRoute;
     Widget menu(BuildContext ctx){
