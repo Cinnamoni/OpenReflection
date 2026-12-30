@@ -91,5 +91,8 @@ void main(){
       reason:'Changing the destination panel must not move the approved artwork.');
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    // Flutter verifies debug platform overrides before registered tearDowns.
+    debugDefaultTargetPlatformOverride=null;
+    app.selectAppLanguage('en');
   });
 }
