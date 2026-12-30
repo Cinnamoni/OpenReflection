@@ -421,6 +421,116 @@ class _HelpUiExample extends StatelessWidget {
         return windowsSavePreview(ctx,ready:true);
       case ('windows-save',3):
         return windowsSavePreview(ctx,ready:false);
+      case ('windows-storage',0):
+        return screen(ctx,'Photo library',[
+          _SettingsGroup('Workspace',[tile('Back up workspace',Icons.archive_outlined)]),
+          _SettingsGroup('Storage',[tile('Desktop storage locations',Icons.storage)]),
+        ]);
+      case ('windows-storage',1):
+        return screen(ctx,'Desktop storage locations',[
+          Text(tr('Workspace location')),const SelectableText(r'C:\OpenReflection-data'),
+          const SizedBox(height:8),Text(tr('Cache location')),const SelectableText(r'C:\OpenReflection-cache'),
+          const Divider(),
+          tile('Copy workspace to another folder',Icons.folder_copy_outlined),
+          tile('Choose cache folder',Icons.folder_open_outlined),
+          tile('Enable portable mode',Icons.computer_outlined),
+        ]);
+      case ('windows-storage',2):
+        return screen(ctx,'Desktop storage locations',[
+          Text(tr('Apply storage change on restart?')),
+          button('Apply on restart'),
+          const Divider(),
+          Text(tr('Pending restart')),const SelectableText(r'D:\OpenReflection-data'),
+          button('Cancel pending change',primary:false),
+          Text(tr('Storage change paused until interrupted writes are reviewed.'),
+            style:Theme.of(ctx).textTheme.bodySmall),
+        ]);
+      case ('windows-backup',0):
+        return Padding(padding:const EdgeInsets.all(8),child:screen(ctx,'Back up workspace',[
+          Text(tr('This unencrypted ZIP contains private images, projects and settings. Store it securely.')),
+          const SizedBox(height:12),
+          Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:4,children:[action('Cancel'),button('Continue')]),
+        ],back:false));
+      case ('windows-backup',1):
+        return Padding(padding:const EdgeInsets.all(8),child:screen(ctx,'Restore workspace',[
+          Text(tr('Only open your own backups. Existing files or conflicting settings stop the restore.')),
+          for(final group in _workspaceArchiveLabels.keys)
+            CheckboxListTile(contentPadding:const EdgeInsets.symmetric(horizontal:4),dense:true,
+              title:Text(tr(_workspaceArchiveLabels[group]!)),value:const {'projects','favourites','sent'}.contains(group),onChanged:(_){}),
+          Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:4,children:[action('Cancel'),button('Continue')]),
+        ],back:false));
+      case ('windows-updates',0):
+        return screen(ctx,'Software updates',[
+          _SettingsGroup('Automatic updates',[
+            SwitchListTile(title:Text(tr('Automatic updates')),value:true,onChanged:(_){}),
+          ]),
+          _SettingsGroup('Status',[
+            ListTile(leading:const _StudioIcon(Icons.info_outline),title:Text(tr('Installed version'))),
+            Padding(padding:const EdgeInsets.all(12),child:Text(tr('No update check yet'))),
+          ]),
+          button('Check for updates',glyph:Icons.refresh),
+        ]);
+      case ('windows-updates',1):
+        return screen(ctx,'Software updates',[
+          _SettingsGroup('Automatic updates',[
+            SwitchListTile(title:Text(tr('Automatic updates')),value:true,onChanged:(_){}),
+          ]),
+          _SettingsGroup('Status',[
+            ListTile(leading:_StudioIcon(Icons.check_circle_outline,color:_accentInk),
+              title:Text(tr('Ready to install on exit'))),
+          ]),
+          button('Open official stable release',glyph:Icons.open_in_new,primary:false),
+        ]);
+      case ('windows-updates',2):
+        return screen(ctx,'Software updates',[
+          _SettingsGroup('Latest stable Windows release',[
+            ListTile(leading:const _StudioIcon(Icons.install_desktop),title:Text(tr('Windows x64 installer'))),
+            ListTile(leading:const _StudioIcon(Icons.archive_outlined),title:Text(tr('Portable ZIP'))),
+          ]),
+          button('Open official stable release',glyph:Icons.open_in_new,primary:false),
+        ]);
+      // These guided states use the actual English labels shown by the
+      // phone remote. The QR icon is illustrative, never a pairing secret.
+      case ('phone-tap',0):
+        return screen(ctx,'Send to Skipper',[
+          Center(child:_StudioIcon(Icons.devices,size:44,color:_accentInk)),
+          const SizedBox(height:8),
+          const Text('Pair your phone',textAlign:TextAlign.center),
+          button('Pair and wait for tap'),
+          const Divider(),
+          const Text('Scan with Android',textAlign:TextAlign.center),
+          const Center(child:_StudioIcon(Icons.qr_code_2,size:80)),
+          const Text('192.168.1.10',textAlign:TextAlign.center),
+          action('Enter manually'),
+        ]);
+      case ('phone-tap',1):
+        return screen(ctx,'Windows NFC remote',[
+          const Center(child:_StudioIcon(Icons.qr_code_scanner,size:44)),
+          const Text('Pair with Windows',textAlign:TextAlign.center),
+          button('Scan QR code'),
+          action('Enter manually'),
+          const Divider(),
+          const Text('Check your PC',textAlign:TextAlign.center),
+          const Text('192.168.1.10',textAlign:TextAlign.center),
+          button('Start NFC'),
+          const SizedBox(height:8),
+          photo(ctx,'tap',height:90,width:140),
+        ]);
+      case ('phone-tap',2):
+        return screen(ctx,'Windows NFC remote',[
+          const Center(child:_StudioIcon(Icons.check_circle_outline,size:32)),
+          const Text('Tap sent to Windows',textAlign:TextAlign.center),
+          const Divider(),
+          const Text('Send to Skipper',textAlign:TextAlign.center),
+          Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+            const _StudioIcon(Icons.computer,size:38),
+            const Padding(padding:EdgeInsets.symmetric(horizontal:8),child:_StudioIcon(Icons.bluetooth,size:22)),
+            artwork(ctx,height:70),
+          ]),
+          const SizedBox(height:8),
+          const Text('Photo accepted',textAlign:TextAlign.center),
+          button('Done'),
+        ]);
       case ('first',0):
       case ('home',0):
         return screen(ctx,'OpenReflection',[homeCreate(ctx)],actions:[icon(Icons.language_rounded,tooltip:'Language')],back:false);
@@ -950,6 +1060,7 @@ class _HelpUiExample extends StatelessWidget {
         ]);
       case ('settings',1):
         return settings(ctx,'Appearance','Display',[tile('Theme',Icons.palette_outlined,detail:appearance.value),
+          if(_desktop)tile('Windows appearance',Icons.desktop_windows_outlined,detail:'${tr(_desktopVisual.style)} · ${tr(_desktopVisual.density)}'),
           toggle('High contrast',Icons.contrast,detail:'Increase contrast for text and controls.')]);
       case ('settings',2):
         return settings(ctx,'Editor & rendering','Rendering budget',
@@ -957,6 +1068,18 @@ class _HelpUiExample extends StatelessWidget {
       case ('settings',3):
         return settings(ctx,'Editor & rendering','Animations',
           _animationModeRows('Adaptive',(_){}),description:_animationModeDescription);
+      case ('settings',4):
+        return settings(ctx,'Editor & rendering','Desktop CPU utilisation',[
+          ListTile(leading:const _StudioIcon(Icons.memory),title:Text(tr('Effective render thread limit')),
+            subtitle:Text(tr(_desktopCpuLabels[4]!))),
+          for(final count in _desktopCpuChoices)RadioListTile<int>(
+            title:Text(tr(_desktopCpuLabels[count]!)),value:count,groupValue:0,onChanged:(_){}),
+        ]);
+      case ('settings',5):
+        return settings(ctx,'Editor & rendering','Image cache budget',[
+          for(final mib in desktopCacheBudgets)RadioListTile<int>(
+            title:Text('$mib MiB'),value:mib,groupValue:32,onChanged:(_){}),
+        ]);
       case ('frameprefs',0):
         return settings(ctx,'Frame & transfer','Frame',[tile('Frame hardware',Icons.devices_outlined,
           detail:'Skipper')]);

@@ -446,66 +446,85 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final failed=jobs.where((j)=>j.state=='Failed').length;
     final eta=desktopBatchRemainingMs(durations,queued,active:jobs.any((j)=>j.state=='Rendering'),
       activeElapsedMs:activeClock?.elapsedMilliseconds??0);
+    final header=<Widget>[
+      if(loading)const LinearProgressIndicator(),
+      if(problem!=null)Padding(padding:const EdgeInsets.all(12),child:Text(problem!)),
+      Padding(padding:const EdgeInsets.all(12),child:Wrap(spacing:10,runSpacing:8,
+        crossAxisAlignment:WrapCrossAlignment.center,children:[
+        FilledButton.icon(key:const ValueKey('windows-batch-add'),onPressed:working||loading||problem!=null?null:add,
+          icon:const _StudioIcon(Icons.add),label:Text(tr('Choose photos'))),
+        FilledButton.tonal(onPressed:working||loading||problem!=null||queued+paused==0?null:run,
+          child:Text(tr(paused>0?'Resume batch':'Start batch'))),
+        if(processing)TextButton(onPressed:stopMode==null?()=>stop('pause'):null,
+          child:Text(tr('Pause after current image'))),
+        if(processing||paused>0||queued>0)TextButton(
+          onPressed:loading||problem!=null?null:processing?stopMode=='cancel'?null:()=>stop('cancel'):working?null:cancelPaused,
+          child:Text(tr('Cancel batch'))),
+        if(stopMode!=null)Text(tr(stopMode=='pause'?'Pausing after current image':'Cancelling')),
+        TextButton(onPressed:idle&&jobs.any(pending)?renameBatch:null,child:Text(tr('Batch rename'))),
+        TextButton(onPressed:idle&&presets.isNotEmpty?managePresets:null,child:Text(tr('Export presets'))),
+        TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued'||j.state=='Paused')?null:clearFinished,
+          child:Text(tr('Clear finished'))),
+        Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}${failed>0?' · $failed ${tr('Failed')}':''}'),
+      ])),
+      if(processing)Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
+        child:Text(eta==null?tr('Estimating remaining time…'):
+          '${tr("Estimated time remaining")}: ${desktopBatchEta(eta)}',
+          key:const ValueKey('windows-batch-eta'))),
+      if(jobs.isNotEmpty)LinearProgressIndicator(value:complete/jobs.length),
+    ];
+    Widget jobTile(int i,{required bool compact}){
+      final job=jobs[i],name=job.source.split(RegExp(r'[/\\]')).last;
+      final detail=Text([profileLabel(job),job.output.isEmpty?job.folder:job.output,
+        if(job.output.isEmpty&&job.outputStem!=null)'${job.outputStem}.png',
+        if(job.error.isNotEmpty)job.error].join('\n'));
+      final actions=<Widget>[
+        Text(tr(job.state)),
+        if(editable(job))PopupMenuButton<String>(
+          tooltip:tr('Batch job actions'),enabled:idle,
+          itemBuilder:(_)=>[
+            PopupMenuItem(value:'profile',child:Text(tr('Change profile'))),
+            PopupMenuItem(value:'preset',enabled:presets.length<16,child:Text(tr('Save export preset'))),
+          ],
+          onSelected:(action)=>action=='profile'?changeProfile(job):savePreset(job),
+        ),
+        if(job.state=='Completed'&&job.output.isNotEmpty)IconButton(
+          tooltip:tr('Reveal in Explorer'),icon:const _StudioIcon(Icons.folder_open),
+          onPressed:()async{
+            try{if(await WindowsFileActions.revealExport(job.output))return;}catch(_){}
+            if(mounted)notice(context,tr('Could not reveal export'));
+          }),
+        if(['Failed','Interrupted','Cancelled'].contains(job.state))TextButton(
+          onPressed:working||problem!=null||job.catalogIdentity!=widget.identity?null:()=>retry(job),
+          child:Text(tr('Queue retry'))),
+      ];
+      return ListTile(key:ValueKey('windows-batch-job-$i'),
+        leading:job.state=='Rendering'?const SizedBox.square(dimension:24,child:CircularProgressIndicator()):
+          _StudioIcon(job.state=='Completed'?Icons.check_circle_outline:
+            job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule),
+        title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
+        subtitle:compact?Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          detail,Wrap(spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:actions),
+        ]):detail,
+        trailing:compact?null:Row(mainAxisSize:MainAxisSize.min,children:actions));
+    }
     return PopScope(canPop:!working,child:Scaffold(
       appBar:AppBar(title:Text(tr('Batch processing'))),
-      body:SafeArea(child:Column(children:[
-        if(loading)const LinearProgressIndicator(),
-        if(problem!=null)Padding(padding:const EdgeInsets.all(12),child:Text(problem!)),
-        Padding(padding:const EdgeInsets.all(12),child:Wrap(spacing:10,runSpacing:8,
-          crossAxisAlignment:WrapCrossAlignment.center,children:[
-          FilledButton.icon(key:const ValueKey('windows-batch-add'),onPressed:working||loading||problem!=null?null:add,
-            icon:const _StudioIcon(Icons.add),label:Text(tr('Choose photos'))),
-          FilledButton.tonal(onPressed:working||loading||problem!=null||queued+paused==0?null:run,
-            child:Text(tr(paused>0?'Resume batch':'Start batch'))),
-          if(processing)TextButton(onPressed:stopMode==null?()=>stop('pause'):null,
-            child:Text(tr('Pause after current image'))),
-          if(processing||paused>0||queued>0)TextButton(
-            onPressed:loading||problem!=null?null:processing?stopMode=='cancel'?null:()=>stop('cancel'):working?null:cancelPaused,
-            child:Text(tr('Cancel batch'))),
-          if(stopMode!=null)Text(tr(stopMode=='pause'?'Pausing after current image':'Cancelling')),
-          TextButton(onPressed:idle&&jobs.any(pending)?renameBatch:null,child:Text(tr('Batch rename'))),
-          TextButton(onPressed:idle&&presets.isNotEmpty?managePresets:null,child:Text(tr('Export presets'))),
-          TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued'||j.state=='Paused')?null:clearFinished,
-            child:Text(tr('Clear finished'))),
-          Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}${failed>0?' · $failed ${tr('Failed')}':''}'),
-        ])),
-        if(processing)Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
-          child:Text(eta==null?tr('Estimating remaining time…'):
-            '${tr("Estimated time remaining")}: ${desktopBatchEta(eta)}',
-            key:const ValueKey('windows-batch-eta'))),
-        if(jobs.isNotEmpty)LinearProgressIndicator(value:complete/jobs.length),
-        Expanded(child:jobs.isEmpty?Center(child:Text(tr('Choose photos'))):ListView.builder(
-          itemCount:jobs.length,itemBuilder:(_,i){
-            final job=jobs[i],name=job.source.split(RegExp(r'[/\\]')).last;
-            return ListTile(key:ValueKey('windows-batch-job-$i'),
-              leading:job.state=='Rendering'?const SizedBox.square(dimension:24,child:CircularProgressIndicator()):
-                _StudioIcon(job.state=='Completed'?Icons.check_circle_outline:
-                  job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule),
-              title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
-              subtitle:Text([profileLabel(job),job.output.isEmpty?job.folder:job.output,
-                if(job.output.isEmpty&&job.outputStem!=null)'${job.outputStem}.png',
-                if(job.error.isNotEmpty)job.error].join('\n')),
-              trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-                Text(tr(job.state)),
-                if(editable(job))PopupMenuButton<String>(
-                  tooltip:tr('Batch job actions'),enabled:idle,
-                  itemBuilder:(_)=>[
-                    PopupMenuItem(value:'profile',child:Text(tr('Change profile'))),
-                    PopupMenuItem(value:'preset',enabled:presets.length<16,child:Text(tr('Save export preset'))),
-                  ],
-                  onSelected:(action)=>action=='profile'?changeProfile(job):savePreset(job),
-                ),
-                if(job.state=='Completed'&&job.output.isNotEmpty)IconButton(
-                  tooltip:tr('Reveal in Explorer'),icon:const _StudioIcon(Icons.folder_open),
-                  onPressed:()async{
-                    try{if(await WindowsFileActions.revealExport(job.output))return;}catch(_){}
-                    if(mounted)notice(context,tr('Could not reveal export'));
-                  }),
-                if(['Failed','Interrupted','Cancelled'].contains(job.state))TextButton(
-                  onPressed:working||problem!=null||job.catalogIdentity!=widget.identity?null:()=>retry(job),
-                  child:Text(tr('Queue retry'))),
-              ]));
-          })),
-      ]))));
+      body:SafeArea(child:LayoutBuilder(builder:(ctx,box){
+        final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+        // When magnified controls would fill the window, allow the toolbar
+        // and virtualized jobs to scroll together. Stack each job's status
+        // and actions beneath its details rather than squeezing the filename.
+        final compact=box.maxHeight<360||box.maxHeight<250*scale||box.maxWidth<400*scale;
+        if(compact)return CustomScrollView(slivers:[
+          SliverToBoxAdapter(child:Column(children:header)),
+          if(jobs.isEmpty)SliverFillRemaining(hasScrollBody:false,child:Center(child:Text(tr('Choose photos'))))
+          else SliverList(delegate:SliverChildBuilderDelegate((ctx,i)=>jobTile(i,compact:true),childCount:jobs.length)),
+        ]);
+        return Column(children:[...header,
+          Expanded(child:jobs.isEmpty?Center(child:Text(tr('Choose photos'))):ListView.builder(
+            itemCount:jobs.length,itemBuilder:(ctx,i)=>jobTile(i,compact:false))),
+        ]);
+      }))));
   }
 }

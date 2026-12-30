@@ -111,6 +111,20 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
       guide.steps[4],
     ],guide.tip,warning:guide.warning);
   }
+  if(guide.id=='settings'){
+    return _HelpGuide(guide.id,guide.title,
+      const _HelpText('Make the app comfortable to use on your computer.'),guide.icon,[
+        ...guide.panels,
+        const _HelpPanel(_HelpText('Desktop CPU utilisation'),Icons.memory,'windows-cpu-budget'),
+        const _HelpPanel(_HelpText('Image cache budget'),Icons.image_outlined,'windows-cache-budget'),
+      ],[
+        const _HelpStep(_HelpText('Appearance'),_HelpText('Open Tools › Settings (Ctrl+Comma). Appearance › Theme offers Light, Dark and OLED. Windows appearance controls window style and density; High contrast increases text and control separation.')),
+        ...guide.steps.skip(1).take(2),
+        const _HelpStep(_HelpText('Device conditions'),_HelpText('A smaller interactive preview does not reduce the final image resolution. Windows system motion settings still apply.')),
+        const _HelpStep(_HelpText('Desktop CPU utilisation'),_HelpText('Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.')),
+        const _HelpStep(_HelpText('Image cache budget'),_HelpText('Limit cached decoded images; visible previews and rendering quality are unchanged.')),
+      ],guide.tip,warning:guide.warning);
+  }
   if(guide.id!='auto')return guide;
   return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,[
     for(final panel in guide.panels)
@@ -124,9 +138,61 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
   ],guide.tip,warning:guide.warning);
 }
 
+// The phone handoff is available on both devices, but the Windows
+// first-save guide remains the ordinary, local export workflow.
+const _phoneTapHelp=_HelpGuide('phone-tap',_HelpText('Send from Windows with a phone tap'),
+  _HelpText('Use Android for NFC; Windows sends the photo to Skipper.'),
+  Icons.nfc_outlined,[
+    _HelpPanel(_HelpText('Pair Windows'),Icons.computer,'phone-pc-pair'),
+    _HelpPanel(_HelpText('Pair and tap with Android'),Icons.nfc_outlined,'phone-android-tap'),
+    _HelpPanel(_HelpText('Check Windows and the frame'),Icons.bluetooth,'phone-pc-transfer'),
+  ],[
+    _HelpStep(_HelpText('Pair Windows'),_HelpText('Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.')),
+    _HelpStep(_HelpText('Pair and tap with Android'),_HelpText('On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.')),
+    _HelpStep(_HelpText('Check Windows and the frame'),_HelpText('A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.')),
+  ],_HelpText('Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.'),warning:true);
+
+// Windows workspace changes are optional and take effect only on restart.
+const _windowsStorageHelp=_HelpGuide('windows-storage',_HelpText('Desktop storage locations'),
+  _HelpText('Move or protect your local projects on Windows.'),Icons.storage_outlined,[
+    _HelpPanel(_HelpText('Workspace location'),Icons.folder_outlined,'windows-storage-settings'),
+    _HelpPanel(_HelpText('Copy workspace to another folder'),Icons.folder_copy_outlined,'windows-storage-move'),
+    _HelpPanel(_HelpText('Pending restart'),Icons.restart_alt,'windows-storage-pending'),
+  ],[
+    _HelpStep(_HelpText('Workspace location'),_HelpText('Open Tools › Settings › Photo library › Desktop storage locations. Back up workspace creates a separate ZIP before moving projects.')),
+    _HelpStep(_HelpText('Copy workspace to another folder'),_HelpText('Choose a new destination and Apply on restart. The previous workspace stays intact. Choose cache folder changes only the cache. Enable portable mode copies the workspace beside the app and requires a writable application folder. Downloading the portable ZIP alone does not enable this mode.')),
+    _HelpStep(_HelpText('Pending restart'),_HelpText('Cancel pending change if the destination is wrong. If interrupted writes need review, storage changes pause; existing files and recovery data are retained.')),
+  ],_HelpText('Keep your previous workspace until the new one opens with the projects you expect.'),warning:true);
+
+// Backups are archives, distinct from the active workspace location.
+const _windowsBackupHelp=_HelpGuide('windows-backup',_HelpText('Back up and restore workspace'),
+  _HelpText('Keep a separate copy of your projects and preferences.'),Icons.archive_outlined,[
+    _HelpPanel(_HelpText('Back up workspace'),Icons.archive_outlined,'windows-backup-create'),
+    _HelpPanel(_HelpText('Restore workspace'),Icons.restore,'windows-backup-restore'),
+  ],[
+    _HelpStep(_HelpText('Back up workspace'),_HelpText('Open Tools › Settings › Photo library › Back up workspace. Continue and save the ZIP in a safe location. The archive is not encrypted.')),
+    _HelpStep(_HelpText('Restore workspace'),_HelpText('Choose Restore workspace and select the groups you need. For media only, leave LUT and Settings unchecked. Continue and select your own backup ZIP. Existing files or conflicting settings stop the restore. Restart after a successful restore.')),
+  ],_HelpText('A backup cannot recover edits made after it was saved. Keep your original files.'),warning:true);
+
+// The Windows installer can update itself on normal exit; portable ZIP
+// copies have a manual workflow. The Android APK guide stays separate.
+const _windowsUpdatesHelp=_HelpGuide('windows-updates',_HelpText('Software updates on Windows'),
+  _HelpText('Keep the installed or portable edition up to date.'),Icons.system_update_outlined,[
+    _HelpPanel(_HelpText('Automatic updates'),Icons.system_update_outlined,'windows-updates-auto'),
+    _HelpPanel(_HelpText('Ready to install on exit'),Icons.restart_alt,'windows-updates-ready'),
+    _HelpPanel(_HelpText('Open official stable release'),Icons.open_in_new,'windows-updates-manual'),
+  ],[
+    _HelpStep(_HelpText('Automatic updates'),_HelpText('Open Tools › Settings › Software updates. Installer copies with automatic updates enabled check for stable releases on startup and daily. Check for updates also starts a manual check.')),
+    _HelpStep(_HelpText('Ready to install on exit'),_HelpText('When the download is ready, finish your edits and close OpenReflection normally. Setup installs the update after installed copies close. Turn off Automatic updates to cancel the pending installation.')),
+    _HelpStep(_HelpText('Open official stable release'),_HelpText('Portable ZIP copies update manually. Open the official stable release, verify SHA256SUMS, close OpenReflection and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer.')),
+  ],_HelpText('If the update fails, reopen the app and check Software updates again.'),warning:true);
+
 // Exclude Android-only instructions from the Windows help catalogue.
 List<_HelpGroup> get _platformHelpGroups {
-  if(!_desktop)return _helpGroups;
+  // Keep the optional Windows handoff separate from the existing guided
+  // first-photo walkthrough, including its final Contents action.
+  const phoneGroup=_HelpGroup(_HelpText('Windows'),[_phoneTapHelp]);
+  if(!_desktop)return [_helpGroups.first,phoneGroup,..._helpGroups.skip(1)];
   const excluded={'first','transfer','reading','calibration','wizard','lut','frameprefs','updates','troubleshoot'};
   return [
     const _HelpGroup(_HelpText('Getting started'),[
@@ -144,6 +210,9 @@ List<_HelpGroup> get _platformHelpGroups {
           _HelpStep(_HelpText('Save to file'),_HelpText('Select Save to file again and choose a folder for the PNG.')),
         ],_HelpText('The original photo stays unchanged.')),
     ]),
+    phoneGroup,
+    const _HelpGroup(_HelpText('Storage'),[_windowsStorageHelp,_windowsBackupHelp]),
+    const _HelpGroup(_HelpText('Updates'),[_windowsUpdatesHelp]),
     for(final group in _helpGroups)
       if(group.guides.any((g)=>!excluded.contains(g.id)))
         _HelpGroup(group.title,group.guides.where((g)=>!excluded.contains(g.id)).map(_windowsGuide).toList()),
@@ -259,12 +328,12 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'windows-save':[0,1,2,3], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
+  'windows-save':[0,1,2,3], 'windows-storage':[0,1,2], 'windows-backup':[0,1], 'windows-updates':[0,1,2], 'phone-tap':[0,1,2], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
   'auto':[0,1,4,5,6,8,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3,4],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
   'looks':[0,0,1,2], 'collage':[0,1,2,4,3], 'reading':[0,1,2], 'table_styles':[0,1,2],
-  'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1,1],
+  'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1,1,4,5],
   'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
 };
 
@@ -451,6 +520,10 @@ class _GuideScene extends StatelessWidget {
         _StudioIcon(b,size:42,color:_accentInk)]));
     final layers = switch(id) {
       'windows-save' => [picture('art',16,3,100,133),mark(Icons.laptop_windows,3,108,43),mark(Icons.save_alt_rounded,81,116,44)],
+      'windows-updates' => [picture('art',16,3,100,133),mark(Icons.system_update_outlined,3,108,43),mark(Icons.check_circle_outline,81,116,44)],
+      'windows-backup' => [picture('gallery',0,12,132,94),mark(Icons.archive_outlined,3,110,45),mark(Icons.restore,81,110,45)],
+      'windows-storage' => [picture('art',16,3,100,133),mark(Icons.storage_outlined,3,108,43),mark(Icons.folder_copy_outlined,81,116,44)],
+      'phone-tap' => [picture('tap',0,8,132,104),mark(Icons.laptop_windows,4,112,40),mark(Icons.wifi,46,112,40),mark(Icons.bluetooth,88,112,40)],
       'first' => [picture('art',14,8,104,139),mark(Icons.add_a_photo_outlined,80,114,48)],
       'home' => [picture('gallery',3,45,126,86),mark(Icons.home_outlined,44,5,44),mark(Icons.add,48,126)],
       'frame' => [at(0,30,132,88,pair('fit','fill')),mark(Icons.crop,48,122)],

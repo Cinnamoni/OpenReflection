@@ -67,7 +67,11 @@ final class LibraryStore {
         File favorite=image(true,key+".e13");
         if(favorite.exists()&&Arrays.equals(Studio.read(favorite),raw))return favorite;
         for(File f:list(false)){
-            if(meta(f).exists()&&!key.equals(read(meta(f)).optString("hash")))continue;
+            // Metadata is only a deduplication hint. A damaged sidecar
+            // must not prevent recording this or any later delivery. Fall
+            // back to the checked packed pixels without rewriting the sidecar.
+            try{if(meta(f).exists()&&!key.equals(read(meta(f)).optString("hash")))continue;}
+            catch(IOException|JSONException damaged){/* Compare the actual artwork below. */}
             try{if(Arrays.equals(Studio.read(f),raw))return f;}
             catch(IOException damaged){/* keep unreadable history independent */}
         }
@@ -106,6 +110,12 @@ final class LibraryStore {
         if(!key.matches("[a-f0-9-]{36}"))throw new IllegalArgumentException();
         return new File(bin,key);
     }
+    // An unreadable favorite association is unknown, not an unstarred
+    // project. Never remove project protection based on damaged metadata.
+    private static String favoriteProject(File sidecar)throws Exception{
+        try{return read(sidecar).optString("project");}
+        catch(IOException|JSONException damaged){return null;}
+    }
     // Stage every part before removing anything. The manifest commits the
     // recovery copy. Interrupted copies never replace an active file.
     String trash(String kind,String id)throws Exception{
@@ -123,10 +133,13 @@ final class LibraryStore {
         if(kind.equals("project")){
             JSONObject all=tags();all.remove(id);tags(all);
         }else if(kind.equals("favorite")){
-            String project=read(new File(dst,id+".meta")).optString("project");
-            if(!project.isEmpty()){
+            String project=favoriteProject(new File(dst,id+".meta"));
+            if(project!=null&&!project.isEmpty()){
                 boolean keep=false;
-                for(File f:list(true))if(project.equals(read(meta(f)).optString("project"))){keep=true;break;}
+                for(File f:list(true)){
+                    String associated=favoriteProject(meta(f));
+                    if(associated==null||project.equals(associated)){keep=true;break;}
+                }
                 if(!keep)mark(project,false);
             }
         }
@@ -146,7 +159,10 @@ final class LibraryStore {
         RecoveryFiles.restore(files,dir);
         if(kind.equals("project")){
             JSONObject all=tags();all.put(id,rec.optJSONObject("tags"));tags(all);
-        }else if(kind.equals("favorite"))mark(read(meta(files[1])).optString("project"),true);
+        }else if(kind.equals("favorite")){
+            String project=favoriteProject(meta(files[1]));
+            if(project!=null)mark(project,true);
+        }
         erase(dir);
     }
     JSONArray deleted(boolean clean)throws Exception{
@@ -175,8 +191,17 @@ final class LibraryStore {
         catch(JSONException ignored){}
         JSONArray rows=new JSONArray();
         for(boolean star:new boolean[]{true,false})for(File f:list(star)){
-            JSONObject info=read(meta(f));
-            if(!info.has("hash")){
+            JSONObject info;
+            boolean unreadable=false;
+            try{info=read(meta(f));}
+            catch(IOException|JSONException damaged){
+                // One unreadable sidecar must not hide the entire Library.
+                // Keep its artwork accessible using filesystem information;
+                // retain the damaged metadata verbatim for possible recovery.
+                info=new JSONObject().put("date",f.lastModified());
+                unreadable=true;
+            }
+            if(!unreadable&&!info.has("hash")){
                 // Lazy index only. Never rename, prune or rewrite legacy images.
                 try{
                     info.put("hash",hash(Studio.read(f))).put("date",f.lastModified());

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
+  for(final small in [const Size(480,320),const Size(320,240)])
+  testWidgets('Windows batch workspace stays usable in a magnified short window ($small)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    String? saved;final held=Completer<String?>();final renders=<Map>[],cancelled=<String>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
+          'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+          'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'desktopBatchQueue':return saved;
+        case 'saveDesktopBatchQueue':saved=call.arguments as String;return true;
+        case 'chooseBatchPhotos':return ['C:/photos/Artwork A.png','C:/photos/Artwork B.png'];
+        case 'chooseFolder':return 'C:/out';
+        case 'desktopBatchProgress':return true;
+        case 'renderBatchItem':renders.add(Map.of(call.arguments as Map));return held.future;
+        case 'cancelBatchItem':cancelled.add(call.arguments as String);return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last,'Batch processing');await tester.pumpAndSettle();
+    await tester.tap(find.text('Batch processing').last);await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar,'Batch processing'),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('windows-batch-add')));await tester.pumpAndSettle();
+    expect(app.readDesktopBatchQueue(saved).map((j)=>j.state),['Queued','Queued']);
+    tester.view.physicalSize=small;tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull,reason:'Batch controls and jobs must fit or scroll');
+    Finder scroll()=>find.byType(Scrollable).first;
+    Future<void> tap(Finder item,{bool settle=true})async{
+      if(item.evaluate().isEmpty)await tester.scrollUntilVisible(item,80,scrollable:scroll(),maxScrolls:40);
+      await tester.ensureVisible(item);await tester.pump();
+      expect(item.hitTestable(),findsOneWidget);await tester.tap(item);await tester.pump();
+      if(settle)await tester.pumpAndSettle();
+    }
+    await tap(find.text('Start batch'),settle:false);
+    expect(renders.length,1);expect(tester.takeException(),isNull);
+    await tap(find.text('Cancel batch'),settle:false);
+    expect(cancelled,[renders.single['requestId']]);
+    held.complete(null);await tester.pumpAndSettle();
+    expect(app.readDesktopBatchQueue(saved).map((j)=>j.state),['Cancelled','Cancelled']);
+    final first=find.byKey(const ValueKey('windows-batch-job-0'));
+    if(first.evaluate().isEmpty)await tester.scrollUntilVisible(first,80,scrollable:scroll(),maxScrolls:40);
+    await tester.ensureVisible(first);await tester.pumpAndSettle();
+    expect(first.hitTestable(),findsOneWidget);expect(tester.takeException(),isNull);
+    final retry=find.descendant(of:first,matching:find.text('Queue retry'));
+    await tap(retry);
+    expect(app.readDesktopBatchQueue(saved).map((j)=>j.state),['Queued','Cancelled']);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+  });
+}

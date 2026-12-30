@@ -335,16 +335,24 @@ Widget _readerPageNavigation({required int position,required int count,
 
 // The actual reader menu also supplies the inert Help illustration, so
 // supported page options, order and check states cannot drift apart.
-List<PopupMenuEntry<String>> _readerMenuItems(String type,{required bool mono,required bool manga})=>[
-  CheckedPopupMenuItem(value:'mono',checked:mono,child:const Text('Monochrome')),
-  CheckedPopupMenuItem(value:'manga',checked:manga,child:const Text('Manga')),
-  if(type=='EPUB')...[
-    PopupMenuItem(value:'size+',child:Text(tr('Larger text'))),
-    PopupMenuItem(value:'size-',child:Text(tr('Smaller text'))),
-  ],
-  PopupMenuItem(value:'margin+',child:Text(tr('Wider margins'))),
-  PopupMenuItem(value:'margin-',child:Text(tr('Narrower margins'))),
-];
+List<PopupMenuEntry<String>> _readerMenuItems(String type,{required bool mono,required bool manga,
+    ValueChanged<ModalRoute<dynamic>?>? captureRoute}){
+  Widget label(String text,{bool localized=true}){
+    final child=Text(localized?tr(text):text);
+    if(captureRoute==null)return child;
+    return Builder(builder:(ctx){captureRoute(ModalRoute.of(ctx));return child;});
+  }
+  return [
+    CheckedPopupMenuItem(value:'mono',checked:mono,child:label('Monochrome',localized:false)),
+    CheckedPopupMenuItem(value:'manga',checked:manga,child:label('Manga',localized:false)),
+    if(type=='EPUB')...[
+      PopupMenuItem(value:'size+',child:label('Larger text')),
+      PopupMenuItem(value:'size-',child:label('Smaller text')),
+    ],
+    PopupMenuItem(value:'margin+',child:label('Wider margins')),
+    PopupMenuItem(value:'margin-',child:label('Narrower margins')),
+  ];
+}
 
 class Reader extends StatefulWidget{
   final Map data;
@@ -355,6 +363,7 @@ class Reader extends StatefulWidget{
 class _ReaderState extends State<Reader> with SingleTickerProviderStateMixin{
   late Map data=widget.data;
   bool loading=false;
+  ModalRoute<dynamic>? optionsRoute;
   int turnDirection=0;
   late final turn=AnimationController(vsync:this,value:1,
     duration:const Duration(milliseconds:_Motion.normal));
@@ -362,7 +371,7 @@ class _ReaderState extends State<Reader> with SingleTickerProviderStateMixin{
   void finishTurn(){if(turn.value!=1){turn.stop();turn.value=1;}}
   @override void didChangeDependencies(){super.didChangeDependencies();if(!animateTurn)finishTurn();}
   @override void dispose(){turn.dispose();super.dispose();}
-  Future<void> page(int index,[Map changes=const {}])async{
+  Future<void> page(int index,[Map changes=const {},Future<dynamic>? revealAfter])async{
     if(loading||index<0||index>=data['count'])return;
     finishTurn();
     setState(()=>loading=true);
@@ -379,12 +388,16 @@ class _ReaderState extends State<Reader> with SingleTickerProviderStateMixin{
       await precacheImage(MemoryImage(bytes),context,onError:(error,_)=>failure=error);
       if(!mounted)return;
       if(failure!=null)throw StateError(tr('Preview unavailable'));
+      // Prepare typography immediately, but retain the visible proof
+      // until the outgoing options overlay has fully departed.
+      await revealAfter;
+      if(!mounted)return;
       // A page turn starts only when its decoded pixels can be shown.
       // Same-page typography changes keep the existing zoom and never turn.
       turnDirection=(next['page'] as int).compareTo(data['page'] as int);
       if(animateTurn&&turnDirection!=0)turn.forward(from:0);
       setState(()=>data=next);
-    }catch(e){if(mounted)notice(context,e);}
+    }catch(e){await revealAfter;if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>loading=false);}
   }
   Future<void> jump()async{
@@ -399,12 +412,20 @@ class _ReaderState extends State<Reader> with SingleTickerProviderStateMixin{
     final int n=data['page'];
     return PopScope(canPop:!loading,child:Scaffold(
       appBar:AppBar(title:Text(data['type']),actions:[
-        PopupMenuButton<String>(enabled:!loading,onSelected:(k){
-          if(k=='mono'||k=='manga'){page(n,{k:!data[k]});return;}
-          final size=k.startsWith('size');
-          final field=size?'size':'margin';
-          page(n,{field:(data[field]+(k.endsWith('+')?1:-1)*(size?4:12)).clamp(size?24:0,size?90:132)});
-        },itemBuilder:(_)=>_readerMenuItems(data['type'],mono:data['mono'],manga:data['manga']))]),
+        PopupMenuButton<String>(enabled:!loading,
+          popUpAnimationStyle:_visualMotionConserve(context,widget.legacyEconomy)||!_decorativeMotionEnabled(context)?
+            AnimationStyle.noAnimation:AnimationStyle(duration:const Duration(milliseconds:_Motion.fast)),
+          onSelected:(k){
+            final exit=optionsRoute?.completed;optionsRoute=null;
+            if(k=='mono'||k=='manga'){page(n,{k:!data[k]},exit);return;}
+            final size=k.startsWith('size');
+            final field=size?'size':'margin';
+            page(n,{field:(data[field]+(k.endsWith('+')?1:-1)*(size?4:12)).clamp(size?24:0,size?90:132)},exit);
+          },onCanceled:()=>optionsRoute=null,itemBuilder:(_){
+            optionsRoute=null;
+            return _readerMenuItems(data['type'],mono:data['mono'],manga:data['manga'],
+              captureRoute:(route)=>optionsRoute=route);
+          })]),
       body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:LayoutBuilder(builder:(context,box){
         // Preserve the full page height on short, wide screens. Keep the
         // viewer in the same flex slot when rotating, so its page identity

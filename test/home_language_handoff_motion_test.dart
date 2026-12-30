@@ -24,7 +24,7 @@ void main(){
     f.mock(code:'en',mode:large?'Light':'Dark',animationMode:mode,renderBudget:power?'Power saving':null);
     app.main();await tester.pumpAndSettle();
     final globe=find.byKey(const ValueKey('home-language'));
-    final sheet=find.byType(BottomSheet,skipOffstage:false);
+    final sheet=desktop?find.byKey(const ValueKey('windows-tool-dialog'),skipOffstage:false):find.byType(BottomSheet,skipOffstage:false);
     Iterable<String> writes()=>f.calls.where((c)=>c.method=='setLanguage').map((c)=>c.arguments as String);
     TextDirection direction()=>Directionality.of(tester.element(globe.first));
     final choose=find.byKey(const ValueKey('home-choose-photo'));

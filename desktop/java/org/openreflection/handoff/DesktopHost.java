@@ -13,6 +13,7 @@ import org.json.*;
 
 /** Persistent, private stdio worker. Phone tap listener is opt-in for one send. */
 final class DesktopHost extends Context {
+    private static final int BATCH_QUEUE_BYTES=4*1024*1024;
     private final File home, cache;
     private final DesktopStorage storage;
     private final SharedPreferences preferences;
@@ -631,17 +632,31 @@ final class DesktopHost extends Context {
                 return true;
             }
             case "desktopBatchQueue":{
-                File file=new File(home,"desktop-batch-queue.json");
-                return file.isFile()&&file.length()<=4194304?Files.readString(file.toPath()):null;
+                Path file=home.toPath().resolve("desktop-batch-queue.json");
+                // Only a genuinely absent queue is new. An unreadable or
+                // oversized existing file must lock the workspace instead
+                // of allowing its queued jobs to be replaced as empty.
+                if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return null;
+                if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))
+                    throw new IOException("Batch queue is unreadable. Existing file retained.");
+                try(var in=Files.newInputStream(file)){
+                    byte[] bytes=in.readNBytes(BATCH_QUEUE_BYTES+1);
+                    if(bytes.length>BATCH_QUEUE_BYTES)
+                        throw new IOException("Batch queue is too large. Existing file retained.");
+                    return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+                }
             }
             case "saveDesktopBatchQueue":{
-                if(!(m.arguments instanceof String json)||json.length()>4194304)
+                if(!(m.arguments instanceof String json)||json.length()>BATCH_QUEUE_BYTES)
                     throw new IllegalArgumentException("Invalid batch queue");
                 JSONObject input=new JSONObject(json);
                 if(input.getInt("version")!=1||input.getJSONArray("jobs").length()>256||
                     input.has("presets")&&input.getJSONArray("presets").length()>16)
                     throw new IllegalArgumentException("Invalid batch queue");
-                writeWorkspace(new File(home,"desktop-batch-queue.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                byte[] bytes=input.toString().getBytes(StandardCharsets.UTF_8);
+                if(bytes.length>BATCH_QUEUE_BYTES)
+                    throw new IllegalArgumentException("Batch queue is too large. Existing file retained.");
+                writeWorkspace(new File(home,"desktop-batch-queue.json"),bytes);
                 return true;
             }
             case "renderBatchItem":{
@@ -918,7 +933,75 @@ final class DesktopHost extends Context {
         System.out.println("Windows workspace archive: linked media backup/restore rejected, settings-only restore preserved");
     }
 
+    private static void damagedHistorySelfTest(Path base)throws Exception{
+        Path root=Files.createTempDirectory(base,"damaged-history-");
+        try{
+            var store=new LibraryStore(root.toFile(),new SharedPreferences(root.resolve("preferences.json").toFile()));
+            byte[] first=Studio.chart(), second=first.clone();
+            second[0]=(byte)(Photo.codes[1]*17);
+            if(Arrays.equals(first,second))throw new AssertionError("Distinct history fixtures");
+            String original=store.record(false,first,new JSONObject());
+            File older=store.image(false,original),sidecar=LibraryStore.meta(older);
+            byte[] damaged="{broken metadata".getBytes(StandardCharsets.UTF_8);
+            Files.write(sidecar.toPath(),damaged);
+            String same=store.record(false,first,new JSONObject());
+            String different=store.record(false,second,new JSONObject());
+            if(store.list(false).length!=3||
+                !Arrays.equals(first,Studio.read(older))||
+                !Arrays.equals(first,Studio.read(store.image(false,same)))||
+                !Arrays.equals(second,Studio.read(store.image(false,different)))||
+                !Arrays.equals(damaged,Files.readAllBytes(sidecar.toPath())))
+                throw new AssertionError("Damaged history prevented independent delivery records");
+            if(!LibraryStore.read(LibraryStore.meta(store.image(false,same))).has("hash")||
+                !LibraryStore.read(LibraryStore.meta(store.image(false,different))).has("hash"))
+                throw new AssertionError("New history metadata was not saved");
+            System.out.println("Windows history: damaged metadata does not prevent subsequent records; exact pixels and damaged sidecar preserved");
+        }finally{
+            try(var files=Files.walk(root)){
+                for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
+            }
+        }
+    }
+    private static void damagedFavoriteRecoverySelfTest(Path base)throws Exception{
+        Path root=Files.createTempDirectory(base,"damaged-favorite-");
+        try{
+            var store=new LibraryStore(root.toFile(),new SharedPreferences(root.resolve("preferences.json").toFile()));
+            String project="1234567890123456";
+            new Projects(root.toFile()).save(project,Bitmap.createBitmap(2,2,Bitmap.Config.ARGB_8888),"{}",null);
+            byte[] first=Studio.chart(),second=first.clone();
+            second[0]=(byte)(Photo.codes[1]*17);
+            JSONObject details=new JSONObject().put("project",project);
+            String a=store.record(true,first,details),b=store.record(true,second,details);
+            File damagedFile=store.image(true,b),sidecar=LibraryStore.meta(damagedFile);
+            byte[] original=Files.readAllBytes(sidecar.toPath()),damaged="{broken metadata".getBytes(StandardCharsets.UTF_8);
+            Files.write(sidecar.toPath(),damaged);
+            // An unknown association must never remove protection from a project.
+            String aToken=store.trash("favorite",a);
+            if(store.image(true,a).exists()||!store.tags().getJSONObject(project).optBoolean("star"))
+                throw new AssertionError("Damaged peer caused incorrect favorite trash or removed project protection");
+            store.restore(aToken,false);
+            if(!Arrays.equals(first,Studio.read(store.image(true,a))))throw new AssertionError("Valid favorite restore");
+            String bToken=store.trash("favorite",b);
+            if(damagedFile.exists()||sidecar.exists())throw new AssertionError("Damaged favorite remained active");
+            store.restore(bToken,false);
+            if(!Arrays.equals(second,Studio.read(damagedFile))||
+                !Arrays.equals(damaged,Files.readAllBytes(sidecar.toPath()))||
+                store.deleted(false).length()!=0||!store.tags().getJSONObject(project).optBoolean("star"))
+                throw new AssertionError("Damaged favorite recovery lost data or protection");
+            Files.write(sidecar.toPath(),original);
+            store.trash("favorite",a);store.trash("favorite",b);
+            if(store.tags().getJSONObject(project).optBoolean("star"))
+                throw new AssertionError("Last known favorite no longer clears project protection");
+            System.out.println("Windows favorite recovery: damaged metadata survives trash and restore; uncertain project protection retained");
+        }finally{
+            try(var files=Files.walk(root)){
+                for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
+            }
+        }
+    }
     private void selfTest()throws Exception{
+        damagedFavoriteRecoverySelfTest(home.toPath());
+        damagedHistorySelfTest(home.toPath());
         android.util.WorkspaceJournal.selfTest(home.toPath());
         WindowsTap.selfTest();
         DesktopStorage.selfTest(home.toPath());
@@ -1262,6 +1345,50 @@ final class DesktopHost extends Context {
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopBatchQueue",queue)))||
             !new JSONObject(queue).similar(new JSONObject((String)action(new MethodCall("desktopBatchQueue",null)))))
             throw new AssertionError("Batch queue persistence");
+        // Non-ASCII path bytes can exceed the durable queue limit even
+        // when the JSON character count is well below it. An oversized
+        // existing queue is not an empty queue and must never be discarded.
+        Path queuePath=home.toPath().resolve("desktop-batch-queue.json");
+        byte[] savedQueue=Files.readAllBytes(queuePath);
+        var longPaths=new JSONArray();
+        String longPhoto="C:/Photos/"+"漢".repeat(10000)+".png";
+        for(int i=0;i<150;i++)longPaths.put(new JSONObject().put("source",longPhoto)
+            .put("folder","C:/Output").put("catalog","test").put("recipe",new JSONObject().put("Profile",1))
+            .put("state","Queued").put("output","").put("error",""));
+        String largeQueue=new JSONObject().put("version",1).put("jobs",longPaths).toString();
+        byte[] largeBytes=largeQueue.getBytes(StandardCharsets.UTF_8);
+        if(largeQueue.length()>=4194304||largeBytes.length<=4194304)
+            throw new AssertionError("Invalid oversized queue fixture");
+        boolean readRejected=false,writeRejected=false,preserved=false;
+        try{
+            Files.write(queuePath,largeBytes);
+            try{action(new MethodCall("desktopBatchQueue",null));}
+            catch(IOException expected){readRejected=true;}
+            preserved=Arrays.equals(largeBytes,Files.readAllBytes(queuePath));
+            Files.write(queuePath,savedQueue);
+            try{action(new MethodCall("saveDesktopBatchQueue",largeQueue));}
+            catch(IllegalArgumentException expected){writeRejected=true;}
+            preserved&=Arrays.equals(savedQueue,Files.readAllBytes(queuePath));
+        }finally{Files.write(queuePath,savedQueue);}
+        if(!readRejected||!writeRejected||!preserved)
+            throw new AssertionError("Batch queue byte limit or preservation: read="+readRejected+
+                ", write="+writeRejected+", preserved="+preserved);
+        try{
+            Files.delete(queuePath);
+            if(action(new MethodCall("desktopBatchQueue",null))!=null)
+                throw new AssertionError("Absent batch queue is not new");
+            Files.createDirectory(queuePath);
+            try{
+                action(new MethodCall("desktopBatchQueue",null));
+                throw new AssertionError("Non-file batch queue treated as empty");
+            }catch(IOException expected){/* The workspace must remain locked. */}
+        }finally{
+            if(Files.isDirectory(queuePath))Files.delete(queuePath);
+            Files.write(queuePath,savedQueue);
+        }
+        System.out.println("Windows batch queue: oversized UTF-8 read/write rejected; previous queue retained");
+
+
         boolean keep=prefs().getBoolean("keep",true);
         prefs().edit().putBoolean("keep",false).apply();
         try{
@@ -1290,6 +1417,27 @@ final class DesktopHost extends Context {
         rendered=(Map<?,?>)action(new MethodCall("render",recipe));
         if(rendered==null||!Arrays.equals(approved,raw))throw new AssertionError("Reopen parity");
         action(new MethodCall("star",false));if(library().list(true).length!=1)throw new AssertionError("Favourite");
+        // A damaged metadata sidecar must not hide the entire Library.
+        File favoriteFile=library().list(true)[0], sidecar=LibraryStore.meta(favoriteFile);
+        byte[] originalMetadata=Files.readAllBytes(sidecar.toPath());
+        byte[] damagedMetadata="{broken metadata".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try{
+            Files.write(sidecar.toPath(),damagedMetadata);
+            JSONArray photos=new JSONObject((String)action(new MethodCall("libraryIndex",null))).getJSONArray("photos");
+            boolean favoriteVisible=false,sentVisible=false;
+            for(int i=0;i<photos.length();i++){
+                JSONObject row=photos.getJSONObject(i);
+                if(row.getString("kind").equals("favorite")&&row.getString("id").equals(favoriteFile.getName())){
+                    favoriteVisible=true;
+                    if(row.getLong("size")!=favoriteFile.length()||row.getLong("date")!=favoriteFile.lastModified())
+                        throw new AssertionError("Invalid fallback metadata");
+                }
+                if(row.getString("kind").equals("sent"))sentVisible=true;
+            }
+            if(!favoriteVisible||!sentVisible||
+                !Arrays.equals(damagedMetadata,Files.readAllBytes(sidecar.toPath())))
+                throw new AssertionError("Damaged sidecar hid Library images or was overwritten");
+        }finally{Files.write(sidecar.toPath(),originalMetadata);}
         verifyDesktopThumbnailAdmission(id);
         for(boolean enabled:new boolean[]{true,false}){
             if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopNotifications",enabled)))||

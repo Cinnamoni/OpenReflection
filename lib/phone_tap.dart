@@ -239,14 +239,10 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       (needsScan?'Scan QR code':'Start NFC');
     final action=!loaded||offline?load:needsScan?scan:start;
     final animate=_operationArtworkEnabled(context);
-    return Dialog(
-      insetPadding:const EdgeInsets.symmetric(horizontal:16,vertical:24),
-      backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:_panelRadius),
-      child:SizedBox(width:424,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Padding(padding:const EdgeInsets.fromLTRB(20,16,20,10),
-          child:Text(_desktop?'Send to Skipper':'Windows NFC remote',style:theme.titleMedium)),
-        Flexible(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(20,8,20,12),
-          child:Column(mainAxisSize:MainAxisSize.min,children:[
+    final heading=Padding(padding:const EdgeInsets.fromLTRB(20,16,20,10),
+      child:Text(_desktop?'Send to Skipper':'Windows NFC remote',style:theme.titleMedium));
+    final contents=Padding(padding:const EdgeInsets.fromLTRB(20,8,20,12),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
             if(!showCode)...[
               AnimatedSwitcher(duration:animate?const Duration(milliseconds:180):Duration.zero,
                 child:Container(key:ValueKey(icon),width:72,height:72,
@@ -308,9 +304,8 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
               ],
               if(_desktop||paired)options(),
             ],
-          ]))),
-        Divider(height:1,color:_hairline),
-        Padding(padding:const EdgeInsets.all(14),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      ]));
+    final actions=Padding(padding:const EdgeInsets.all(14),child:Column(mainAxisSize:MainAxisSize.min,children:[
           if(!running)SizedBox(width:double.infinity,child:FilledButton(
             onPressed:busy?null:done?()=>Navigator.pop(context):()=>perform(action),
             child:Text(label))),
@@ -318,7 +313,22 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
             onPressed:busy?null:()=>perform(start),child:const Text('Send again')),
           if(!done)SizedBox(width:double.infinity,child:TextButton(
             onPressed:()=>Navigator.pop(context),child:Text(running?'Stop and close':'Close'))),
-        ])),
-      ])));
+    ]));
+    final divider=Divider(height:1,color:_hairline);
+    return Dialog(
+      insetPadding:const EdgeInsets.symmetric(horizontal:16,vertical:24),
+      backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:_panelRadius),
+      child:SizedBox(width:424,child:LayoutBuilder(builder:(ctx,box){
+        final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+        // At short or magnified sizes the header and fixed actions can
+        // consume the whole dialog. Keep every control in one scrollable
+        // column instead of clipping pair, retry, or close.
+        final compact=box.maxHeight<340||box.maxHeight<220*scale;
+        if(compact)return SingleChildScrollView(child:Column(
+          mainAxisSize:MainAxisSize.min,children:[heading,contents,divider,actions]));
+        return Column(mainAxisSize:MainAxisSize.min,children:[
+          heading,Flexible(child:SingleChildScrollView(child:contents)),divider,actions,
+        ]);
+      })));
   }
 }

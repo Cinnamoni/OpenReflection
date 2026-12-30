@@ -1,5 +1,10 @@
 part of 'main.dart';
 
+// Archive identifiers stay stable; display labels use the same localized
+// names as the rest of the Library rather than raw file-group codes.
+const _workspaceArchiveLabels={'projects':'Projects','favourites':'Favourites',
+  'sent':'Sent photos','lut':'LUT','settings':'Settings'};
+
 Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSettings=false,bool conserveMotion=false})async{
   ModalRoute<dynamic>? route;
   final result=await _adaptiveTool<bool>(context:context,showDragHandle:true,isScrollControlled:true,
@@ -324,11 +329,18 @@ class _WorkspaceState extends State<Workspace>{
     trFormat('Keep {count} projects + favourites',{'count':projectLimit});
 
   Future<void> chooseSentLimit()async{
+    ModalRoute<dynamic>? route;
     final limit=await _adaptiveTool<int>(context:context,showDragHandle:true,
-      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
-        for(final n in [12,24,48,100,0])RadioListTile<int>(value:n,groupValue:settings['sentLimit']??24,
-          title:Text(n==0?tr('Unlimited'):'$n'),onChanged:(v)=>Navigator.pop(ctx,v))
-      ])));
+      sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
+      builder:(ctx){
+        route=ModalRoute.of(ctx);
+        return SafeArea(child:ListView(shrinkWrap:true,children:[
+          for(final n in [12,24,48,100,0])RadioListTile<int>(value:n,groupValue:settings['sentLimit']??24,
+            title:Text(n==0?tr('Unlimited'):'$n'),onChanged:(v)=>Navigator.pop(ctx,v))
+        ]));
+      });
+    // Keep the outgoing picker and its original selection stable until it closes.
+    await route?.completed;
     if(!mounted||limit==null)return;
     await task(()async{
       if(await bridge.invokeMethod('sentLimit',limit)!=true)throw StateError(tr('Could not save project limit'));
@@ -433,14 +445,14 @@ class _WorkspaceState extends State<Workspace>{
     finally{if(mounted)setState(()=>profileMenuPending=false);}
   }
   void backupWorkspace(bool restore)=>task(()async{
-    final groups={'projects','favourites','sent','lut','settings'};
+    final groups=_workspaceArchiveLabels.keys.toSet();
     final selected={...groups};
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
       title:Text(tr(restore?'Restore workspace':'Back up workspace')),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text(tr(restore?'Only open your own backups. Existing files or conflicting settings stop the restore.':
           'This unencrypted ZIP contains private images, projects and settings. Store it securely.')),
-        if(restore)for(final group in groups)CheckboxListTile(title:Text(tr(group)),value:selected.contains(group),
+        if(restore)for(final group in groups)CheckboxListTile(title:Text(tr(_workspaceArchiveLabels[group]!)),value:selected.contains(group),
           onChanged:(on)=>refresh((){if(on==true){selected.add(group);}else{selected.remove(group);}})),
       ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
         FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Continue')))])));

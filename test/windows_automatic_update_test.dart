@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
@@ -76,4 +77,58 @@ void main(){
     expect(next.enabled,isFalse);
     expect(checks,1);
   });
+
+  for(final disableAgain in [false,true]){
+    test('Re-enable during a cancelled check respects final preference (disable again: $disableAgain)',()async{
+      final dir=await Directory.systemTemp.createTemp();
+      addTearDown(()=>dir.delete(recursive:true));
+      await File('${dir.path}/$digest.exe').writeAsString('abc');
+      final scheduled=<String>[];
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const channel=MethodChannel('org.openreflection/file_dialog');
+      messenger.setMockMethodCallHandler(channel,(call)async{
+        if(call.method=='windowsUpdateInstall')return ['4.00',dir.path];
+        if(call.method=='scheduleWindowsUpdate'){
+          scheduled.add(call.arguments as String);return true;
+        }
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(channel,null));
+      final old=Completer<WindowsUpdateResponse>();
+      final fresh=Completer<WindowsUpdateResponse>();
+      var checks=0;
+      final updates=WindowsAutomaticUpdates(service:WindowsUpdateService(installed:'4.00.0',
+        request:()=>++checks==1?old.future:fresh.future));
+      addTearDown(updates.dispose);
+      Future<void> waitFor(bool Function() condition)async{
+        for(var i=0;i<100&&!condition();i++){
+          await Future<void>.delayed(const Duration(milliseconds:10));
+        }
+        expect(condition(),isTrue);
+      }
+      await updates.start();
+      await waitFor(()=>checks==1);
+      await updates.setEnabled(false);
+      expect(updates.enabled,isFalse);
+      await updates.setEnabled(true);
+      expect(updates.enabled,isTrue);
+      if(disableAgain)await updates.setEnabled(false);
+      old.complete(const WindowsUpdateResponse(404,''));
+      if(disableAgain){
+        await waitFor(()=>!updates.busy);
+        expect(checks,1);
+        expect(updates.enabled,isFalse);
+        expect(updates.pending,isNull);
+        expect(scheduled,['','']);
+        return;
+      }
+      await waitFor(()=>checks==2);
+      expect(updates.result,isNull,reason:'The cancelled check must not update status');
+      fresh.complete(WindowsUpdateResponse(200,jsonEncode([release()])));
+      await waitFor(()=>!updates.busy);
+      expect(updates.pending,'4.01');
+      expect(scheduled,['',digest]);
+    });
+  }
+
 }
