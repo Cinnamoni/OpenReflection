@@ -641,11 +641,11 @@ class _WorkspaceState extends State<Workspace>{
     Map? info;
     try{info=await bridge.invokeMethod<Map>('desktopStorageInfo');}
     catch(e){if(mounted)notice(context,e);return;}
-    if(!mounted)return;
+    if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
     if(info==null){notice(context,tr('Storage settings unavailable'));return;}
     final data=info;
     final portable=data['portable']==true,pending=data['pending'] is String;
-    final choice=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+    final choice=await _motionActionDialog<String>(context,(ctx)=>AlertDialog(
       title:Text(tr('Desktop storage locations')),scrollable:true,
       content:SizedBox(width:520,child:Column(crossAxisAlignment:CrossAxisAlignment.start,
         mainAxisSize:MainAxisSize.min,children:[
@@ -670,8 +670,10 @@ class _WorkspaceState extends State<Workspace>{
             subtitle:Text(tr('Copy workspace beside this application on restart. Requires a writable application folder.')),
             enabled:!portable,onTap:portable?null:()=>Navigator.pop(ctx,'portable')),
         ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
-    if(!mounted||choice==null)return;
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]),conserveMotion:conserveMotion);
+    // Do not open a native folder picker or successor dialogue until the
+    // storage dialogue has actually departed.
+    if(!mounted||choice==null||ModalRoute.isCurrentOf(context)!=true)return;
     if(choice=='cancel'){
       await task(()async{
         if(await bridge.invokeMethod<bool>('desktopCancelStorage')!=true)throw StateError(tr('Could not save preferences'));
@@ -681,16 +683,16 @@ class _WorkspaceState extends State<Workspace>{
     String? parent;
     if(choice!='portable'){
       parent=await bridge.invokeMethod<String>('chooseFolder');
-      if(!mounted||parent==null)return;
+      if(!mounted||parent==null||ModalRoute.isCurrentOf(context)!=true)return;
     }
-    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final confirmed=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
       title:Text(tr('Apply storage change on restart?')),
       content:Text(tr('The selected destination must be new. Existing workspace data is kept. Finish your edits and restart OpenReflection to apply the change.')),
       actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply on restart'))),
-      ]));
-    if(!mounted||confirmed!=true)return;
+      ]),conserveMotion:conserveMotion);
+    if(!mounted||confirmed!=true||ModalRoute.isCurrentOf(context)!=true)return;
     await task(()async{
       if(await bridge.invokeMethod<bool>('desktopScheduleStorage',{'mode':choice,'parent':parent})!=true)
         throw StateError(tr('Could not save preferences'));
