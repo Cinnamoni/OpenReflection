@@ -82,9 +82,43 @@ Source: "{source}\\*"; DestDir: "{{app}}"; Flags: ignoreversion recursesubdirs c
 [Icons]
 Name: "{{userprograms}}\\OpenReflection\\OpenReflection"; Filename: "{{app}}\\OpenReflection.exe"; WorkingDir: "{{app}}"; AppUserModelID: "{APP_USER_MODEL_ID}"
 [Registry]
+Root: HKCU; Subkey: "Software\\OpenReflection\\Installation"; ValueType: string; ValueName: "Executable"; ValueData: "{{app}}\\OpenReflection.exe"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\\OpenReflection\\Installation"; ValueType: string; ValueName: "Version"; ValueData: "{version}"
 ; Advertise alternative handlers. Never modify extension defaults or UserChoice.
 """ + ''.join(association_entries(progid, description, extensions)
-              for progid, description, extensions in ASSOCIATIONS)
+              for progid, description, extensions in ASSOCIATIONS) + update_guard(version)
+
+
+def update_guard(version):
+    major, minor = map(int, version.split('.'))
+    return rf"""
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Previous, Exe: String;
+  I, Dot, Major, Minor: Integer;
+begin
+  Result := '';
+  if ExpandConstant('{{param:ORUPDATE|0}}') <> '1' then exit;
+  Result := 'Close OpenReflection and try the update again.';
+  for I := 1 to 100 do begin
+    if not CheckForMutexes('Local\OpenReflection.Installed') then break;
+    Sleep(100);
+  end;
+  if CheckForMutexes('Local\OpenReflection.Installed') then exit;
+  if not RegQueryStringValue(HKCU, 'Software\OpenReflection\Installation', 'Executable', Exe) then exit;
+  if CompareText(Exe, ExpandConstant('{{app}}\OpenReflection.exe')) <> 0 then exit;
+  if not FileExists(Exe) then exit;
+  if not RegQueryStringValue(HKCU, 'Software\OpenReflection\Installation', 'Version', Previous) then exit;
+  Dot := Pos('.', Previous);
+  if Dot < 2 then exit;
+  Major := StrToIntDef(Copy(Previous, 1, Dot - 1), -1);
+  Minor := StrToIntDef(Copy(Previous, Dot + 1, Length(Previous)), -1);
+  if (Major < 0) or (Minor < 0) or (Major > {major}) then exit;
+  if (Major = {major}) and (Minor >= {minor}) then exit;
+  Result := '';
+end;
+"""
 
 
 def association_entries(progid, description, extensions):
@@ -225,9 +259,9 @@ def verify_install(candidate, expected):
         probe_dir = Path(tempfile.mkdtemp(prefix='installer-preserve-', dir=workspace))
         probe = probe_dir / 'project.txt'
         probe.write_bytes(b'workspace remains untouched')
-        def run_setup():
+        def run_setup(*extra):
             subprocess.run([str(candidate), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
-                            '/SP-', f'/DIR={installed}', f'/LOG={scratch / "setup.log"}'],
+                            '/SP-', *extra, f'/DIR={installed}', f'/LOG={scratch / "setup.log"}'],
                            check=True, timeout=180)
             if not has_registration() or not link.is_file():
                 raise RuntimeError('Per-user install registration or Start menu entry missing')
@@ -256,6 +290,12 @@ def verify_install(candidate, expected):
                 raise RuntimeError(f'Invalid Start menu shortcut: {info}')
         try:
             run_setup()
+            # Exercise the unattended upgrade guard on the disposable install.
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\OpenReflection\Installation',
+                                0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as key:
+                winreg.SetValueEx(key, 'Version', 0, winreg.REG_SZ, '0.00')
+            run_setup('/ORUPDATE=1', '/NOCLOSEAPPLICATIONS')
             run_setup()  # Same AppId supports a normal in-place reinstall.
             runtime = installed / 'backend/runtime/bin/java.exe'
             cp = os.pathsep.join(str(installed / 'backend' / f)

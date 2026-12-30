@@ -3,7 +3,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:crypto/crypto.dart' show sha256;
+import 'package:flutter/foundation.dart' show visibleForTesting, ChangeNotifier;
 
 /// Only the official stable release naming scheme is accepted. Numeric minor
 /// versions are two digits in tags; the Windows binary has a trailing .0.
@@ -27,7 +28,9 @@ enum WindowsUpdateStatus { available, current, unavailable, failed, invalid, unk
 class WindowsStableRelease {
   final WindowsReleaseVersion version;
   final List<String> assets;
-  const WindowsStableRelease(this.version,this.assets);
+  final String? digest;
+  final int bytes;
+  const WindowsStableRelease(this.version,this.assets,{this.digest,this.bytes=0});
   String get url=>'https://github.com/Cinnamoni/OpenReflection/releases/tag/v$version';
   String assetUrl(String name)=>
     'https://github.com/Cinnamoni/OpenReflection/releases/download/v$version/$name';
@@ -45,6 +48,8 @@ class WindowsStableRelease {
     final prefix='OpenReflection-$version-Windows-x64';
     final allowed={'$prefix.zip','$prefix-Setup.exe'};
     final names=<String>{};
+    String? digest;
+    int bytes=0;
     final release=WindowsStableRelease(version,const []);
     if(raw['html_url']!=release.url)throw const FormatException('release URL');
     for(final asset in raw['assets'] as List){
@@ -53,9 +58,17 @@ class WindowsStableRelease {
       if(!allowed.contains(name))continue;
       if(asset['state']!='uploaded'||asset['size'] is! int||(asset['size'] as int)<=0||
           asset['browser_download_url']!=release.assetUrl(name))throw const FormatException('asset URL or state');
-      names.add(name);
+      if(!names.add(name))throw const FormatException('duplicate asset');
+      if(name.endsWith('-Setup.exe')){
+        final hash=asset['digest'];
+        if(hash is String&&RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(hash)&&
+            hash.length==71&&(asset['size'] as int)<=256*1024*1024){
+          digest=hash.substring(7);
+          bytes=asset['size'] as int;
+        }
+      }
     }
-    return names.isEmpty?null:WindowsStableRelease(version,List.unmodifiable(names.toList()..sort()));
+    return names.isEmpty?null:WindowsStableRelease(version,List.unmodifiable(names.toList()..sort()),digest:digest,bytes:bytes);
   }
 }
 class WindowsUpdateResult {
@@ -134,5 +147,171 @@ class WindowsUpdateService {
   static Future<bool> openRelease([WindowsStableRelease? release])async{
     try{return await _channel.invokeMethod<bool>('openStableWindowsRelease',release?.url??releasePage)==true;}
     catch(_){return false;}
+  }
+}
+
+class WindowsAutomaticUpdates extends ChangeNotifier {
+  static final instance=WindowsAutomaticUpdates();
+  static const _channel=MethodChannel('org.openreflection/file_dialog');
+  static const _day=Duration(days:1);
+  final WindowsUpdateService service;
+  WindowsAutomaticUpdates({this.service=const WindowsUpdateService()});
+  Directory? _root;
+  bool get supported=>_root!=null;
+  bool enabled=false,busy=false,saving=false,failed=false;
+  double? progress;
+  String? pending;
+  WindowsUpdateResult? result;
+  HttpClient? _client;
+  Timer? _timer;
+  Future<void>? _initializing;
+  int _epoch=0;
+  File _file(String name)=>File('${_root!.path}${Platform.pathSeparator}$name');
+  Future<void> start()=>_initializing??=_start();
+  Future<void> _start()async{
+    try{
+      final info=await _channel.invokeListMethod<String>('windowsUpdateInstall');
+      if(info==null||info.length!=2||info[1].isEmpty||
+          WindowsReleaseVersion.parse(service.installed)?.toString()!=info[0])return;
+      _root=await Directory(info[1]).create(recursive:true);
+      enabled=!await _file('disabled').exists();
+      notifyListeners();
+      if(enabled)unawaited(check());
+      _timer=Timer.periodic(const Duration(hours:1),(_)=>unawaited(check()));
+    }catch(_){/* Portable copies and older runners keep manual checks. */}
+  }
+
+  Future<void> setEnabled(bool value)async{
+    if(!supported||saving)return;
+    saving=true;
+    failed=false;
+    _epoch++;
+    _client?.close(force:true);
+    notifyListeners();
+    try{
+      final flag=_file('disabled');
+      if(!value){
+        if(await _channel.invokeMethod<bool>('scheduleWindowsUpdate','')!=true)throw StateError('cancel');
+        pending=null;
+        await flag.writeAsString('off',flush:true);
+      }else if(await flag.exists()){
+        await flag.delete();
+      }
+      enabled=value;
+    }catch(_){failed=true;}
+    finally{saving=false;notifyListeners();}
+    if(enabled&&!failed)unawaited(check(force:true));
+  }
+
+  Future<void> check({bool force=false})async{
+    if(!supported||!enabled||busy||saving||pending!=null)return;
+    final ticket=_epoch;
+    busy=true;
+    try{
+      final stamp=_file('last-check');
+      final now=DateTime.now();
+      if(!force&&await stamp.exists()){
+        final age=now.difference(await stamp.lastModified());
+        if(!age.isNegative&&age<_day)return;
+      }
+      if(ticket!=_epoch)return;
+      failed=false;
+      notifyListeners();
+      final reply=await service.check();
+      if(ticket!=_epoch)return;
+      result=reply;
+      if(reply.status==WindowsUpdateStatus.current){
+        await stamp.writeAsString('current');
+        await _clean();
+        return;
+      }
+      if(reply.status!=WindowsUpdateStatus.available)return;
+      final release=reply.release!;
+      final digest=release.digest;
+      if(digest==null){failed=true;return;}
+      final target=_file('$digest.exe');
+      progress=0;
+      notifyListeners();
+      if(!await matches(target,release)){
+        if(ticket!=_epoch)return;
+        await _download(release,target,ticket);
+      }
+      if(ticket!=_epoch)return;
+      if(await _channel.invokeMethod<bool>('scheduleWindowsUpdate',digest)!=true)throw StateError('schedule');
+      if(ticket==_epoch)pending=release.version.toString();
+    }catch(_){if(ticket==_epoch)failed=true;}
+    finally{
+      busy=false;
+      progress=null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _clean()async{
+    await for(final entry in _root!.list(followLinks:false)){
+      if(entry is File&&RegExp(r'^[0-9a-f]{64}\.exe$').hasMatch(entry.uri.pathSegments.last)){
+        try{await entry.delete();}on FileSystemException{/* Installer still running. */}
+      }
+    }
+  }
+
+  static Future<bool> matches(File file,WindowsStableRelease release)async=>
+      release.digest!=null&&await file.exists()&&await file.length()==release.bytes&&
+      (await sha256.bind(file.openRead()).first).toString()==release.digest;
+
+  static bool allowedRedirect(Uri uri)=>uri.scheme=='https'&&uri.port==443&&
+      uri.userInfo.isEmpty&&!uri.hasFragment&&
+      const {'release-assets.githubusercontent.com','objects.githubusercontent.com'}.contains(uri.host);
+
+  Future<void> _download(WindowsStableRelease release,File target,int ticket)async{
+    final client=HttpClient()..connectionTimeout=const Duration(seconds:15)..autoUncompress=false;
+    _client=client;
+    final deadline=Timer(const Duration(minutes:10),()=>client.close(force:true));
+    final partial=File('${target.path}.$pid.part');
+    try{
+      var uri=Uri.parse(release.assetUrl(release.assets.singleWhere((s)=>s.endsWith('-Setup.exe'))));
+      for(var hop=0;hop<=3;hop++){
+        if(ticket!=_epoch)return;
+        final request=await client.getUrl(uri);
+        request.followRedirects=false;
+        request.headers.set(HttpHeaders.userAgentHeader,'OpenReflection-Windows');
+        final response=await request.close();
+        if(response.isRedirect){
+          uri=uri.resolve(response.headers.value(HttpHeaders.locationHeader)??'');
+          if(!allowedRedirect(uri))throw const FormatException('redirect');
+          await response.listen(null).cancel();
+          continue;
+        }
+        if(response.statusCode!=200||(response.contentLength>=0&&response.contentLength!=release.bytes)){
+          throw const FormatException('installer response');
+        }
+        var received=0;
+        final sink=partial.openWrite();
+        try{
+          await sink.addStream(response.timeout(const Duration(seconds:40)).map((chunk){
+            received+=chunk.length;
+            if(ticket!=_epoch||received>release.bytes)throw const FormatException('installer size');
+            final fraction=received/release.bytes;
+            if(fraction-(progress??0)>=.01){progress=fraction;notifyListeners();}
+            return chunk;
+          }));
+        }finally{await sink.close();}
+        if(!await matches(partial,release))throw const FormatException('installer hash');
+        if(ticket==_epoch)await partial.rename(target.path);
+        return;
+      }
+      throw const FormatException('redirect limit');
+    }finally{
+      deadline.cancel();
+      client.close(force:true);
+      _client=null;
+      if(await partial.exists())await partial.delete();
+    }
+  }
+  @override void dispose(){
+    _epoch++;
+    _timer?.cancel();
+    _client?.close(force:true);
+    super.dispose();
   }
 }

@@ -38,7 +38,7 @@ def install_file_dialog(windows):
         if text.count(old)!=1:
             raise ValueError(f'Unexpected Flutter runner template: {path.name}: {old}')
         path.write_text(text.replace(old,new),encoding='utf-8')
-    for name in ('openreflection_file_dialog.h','openreflection_file_dialog.cpp',
+    for name in ('openreflection_update.h','openreflection_file_dialog.h','openreflection_file_dialog.cpp',
                  'openreflection_preview_window.h','openreflection_preview_window.cpp',
                  'openreflection_placement.h','openreflection_placement_test.cpp',
                  'openreflection_preview_geometry.h','openreflection_preview_geometry_test.cpp',
@@ -47,10 +47,10 @@ def install_file_dialog(windows):
                  'openreflection_notifications.h','openreflection_notifications_test.cpp'):
         shutil.copy2(ROOT/'desktop/windows'/name,runner/name)
     replace(runner/'main.cpp','#include <windows.h>',
-            '#include <windows.h>\n#include <shobjidl.h>\n#include "openreflection_recent_files.h"')
+            '#include <windows.h>\n#include <shobjidl.h>\n#include "openreflection_recent_files.h"\n#include "openreflection_update.h"')
     replace(runner/'main.cpp','flutter::DartProject project(L"data");',
             '::SetCurrentProcessExplicitAppUserModelID(kOpenReflectionAppId);\n'
-            '  flutter::DartProject project(L"data");')
+            '  or_update::Session update_session;\n  flutter::DartProject project(L"data");')
     replace(runner/'flutter_window.h','#include <memory>',
             '#include <memory>\n#include "openreflection_file_dialog.h"\n'
             '#include "openreflection_preview_window.h"')
