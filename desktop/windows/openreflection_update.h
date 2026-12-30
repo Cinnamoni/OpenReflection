@@ -35,6 +35,16 @@ inline std::wstring Directory() {
   return folder + L"\\OpenReflection\\Updates";
 }
 
+// The opt-out marker is shared by installed sessions. A pending digest is
+// session-local, so recheck the persisted choice before launching Setup.
+// An inaccessible marker or missing update directory must fail closed.
+inline bool UpdatesAllowed(const std::wstring& directory) {
+  if (directory.empty()) return false;
+  const auto flag = directory + L"\\disabled";
+  const DWORD attributes = GetFileAttributesW(flag.c_str());
+  return attributes == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND;
+}
+
 inline bool Matches(HANDLE file, const std::wstring& digest) {
   HCRYPTPROV provider = 0;
   HCRYPTHASH hash = 0;
@@ -70,7 +80,7 @@ class Session {
     const auto& digest = Pending();
     if (!mutex_ || directory_.empty() || digest.size() != 64 ||
         digest.find_first_not_of(L"0123456789abcdef") != std::wstring::npos ||
-        InstalledVersion() != version_) return;
+        InstalledVersion() != version_ || !UpdatesAllowed(directory_)) return;
     const auto path = directory_ + L"\\" + digest + L".exe";
     // Deny writes and deletion through verification and process creation.
     HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
@@ -85,7 +95,8 @@ class Session {
       STARTUPINFOW si = {};
       si.cb = sizeof(si);
       PROCESS_INFORMATION pi = {};
-      if (CreateProcessW(path.c_str(), &args[0], nullptr, nullptr, FALSE, 0,
+      if (UpdatesAllowed(directory_) &&
+          CreateProcessW(path.c_str(), &args[0], nullptr, nullptr, FALSE, 0,
                          nullptr, directory_.c_str(), &si, &pi)) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
