@@ -31,6 +31,8 @@ void main(){
     expect(toggle.hitTestable(),findsOneWidget);
     expect(tester.widget<SwitchListTile>(toggle).value,isFalse);
     expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
   testWidgets('Windows settings search finds choice descriptions without changing preferences',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
