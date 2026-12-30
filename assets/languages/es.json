@@ -3,6 +3,12 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "System": "Sistema",
+    "Use wallpaper colours": "Usar los colores del fondo de pantalla",
+    "Left-handed controls": "Controles para zurdos",
+    "Disable editing haptics": "Desactivar la vibración al editar",
+    "Prefer Android Photo Picker": "Preferir el selector de fotos de Android",
+    "Turn off to use Files. Older devices always use Files.": "Desactiva esta opción para usar Archivos. Los dispositivos antiguos siempre usan Archivos.",
     "Automatic Library sync": "Sincronización automática de la biblioteca",
     "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "Actívala en ambos dispositivos emparejados. Android se sincroniza periódicamente por Wi-Fi mientras OpenReflection se ejecuta en Windows.",
     "Previous": "Anterior",

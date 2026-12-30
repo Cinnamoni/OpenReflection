@@ -106,6 +106,11 @@ extension _EditorDrawer on _StudioState {
   Widget expandedTools()=>Padding(padding:const EdgeInsets.all(_inset),child:Column(
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Wrap(spacing:_gap,runSpacing:_gap,children:[
+        if(!_desktop)ActionChip(key:const ValueKey('android-switch-editor-mode'),
+          avatar:const _StudioIcon(Icons.swap_horiz),
+          label:Text(tr(proEdit?'Switch to Quick Edit':'Switch to Pro Edit')),
+          onPressed:ready&&!autoLocked&&!dragging&&!returningHome&&!openingTransfer&&
+              !finishingEditor&&!switchingEditorMode?switchEditorMode:null),
         if(!_desktop&&proEdit)...[
           for(final action in <String,Future<void> Function()>{
             'Mixer':mixer,'Selective':local,'Lab':laboratory,

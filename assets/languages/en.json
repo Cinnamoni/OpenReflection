@@ -3,6 +3,12 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "System": "System",
+    "Use wallpaper colours": "Use wallpaper colours",
+    "Left-handed controls": "Left-handed controls",
+    "Disable editing haptics": "Disable editing haptics",
+    "Prefer Android Photo Picker": "Prefer Android Photo Picker",
+    "Turn off to use Files. Older devices always use Files.": "Turn off to use Files. Older devices always use Files.",
     "Automatic Library sync": "Automatic Library sync",
     "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.",
     "Previous": "Previous",

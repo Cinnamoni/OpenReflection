@@ -2647,7 +2647,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(!_desktop&&future.isEmpty)const SizedBox(width:48),
           if(future.isNotEmpty)IconButton(tooltip:desktopCommandTooltip('Redo','redo'),
             onPressed:future.isEmpty||autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const _StudioIcon(Icons.redo_outlined)),
-          IconButton(tooltip:desktopCommandTooltip('Tools','tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:_desktop?_StudioIcon(Icons.tune_rounded,color:proEdit?_accentInk:null):Semantics(label:tr(proEdit?'Pro Edit':'Quick Edit'),child:ExcludeSemantics(child:SizedBox.square(dimension:32,child:FittedBox(child:Text(proEdit?'Pro':'Quick',style:TextStyle(fontWeight:FontWeight.bold,color:_accentInk))))))),
+          IconButton(tooltip:desktopCommandTooltip('Tools','tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:_desktop?_StudioIcon(Icons.tune_rounded,color:proEdit?_accentInk:null):Semantics(label:tr(proEdit?'Pro Edit':'Quick Edit'),child:ExcludeSemantics(child:SizedBox.square(dimension:32,child:FittedBox(child:Text(tr(proEdit?'Pro':'Quick'),style:TextStyle(fontWeight:FontWeight.bold,color:_accentInk))))))),
           if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
             IconButton(tooltip:desktopCommandTooltip('Done','finish'),icon:const _StudioIcon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)
