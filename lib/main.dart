@@ -229,6 +229,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   final optionPanelOffsets=<String,double>{};
   final cataloguePositions=<String,_CataloguePosition>{};
   final optionPanelExpanded=<String,bool>{};
+  void resetAndroidPanelMemory(){
+    if(_desktop)return;
+    optionPanelOffsets.clear();
+    optionPanelExpanded.clear();
+    adjustmentMemory.clear();
+    memoryProject=project;
+  }
   Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
   bool openingSettings=false;
   Future<void> studio({String? destination})async{
@@ -1380,7 +1387,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return;
       }
       if(!mounted)return;
-      savedSuggestions=null;project=DateTime.now().microsecondsSinceEpoch.toString();
+      savedSuggestions=null;project=DateTime.now().microsecondsSinceEpoch.toString();resetAndroidPanelMemory();
       homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
       inspectMode=false;resetInspection();original=input;stationView='Rendered';stationRaster=null;stationCatalog=null;stationHoverBytes=null;stationHover++;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();

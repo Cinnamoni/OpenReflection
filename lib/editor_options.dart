@@ -109,10 +109,12 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
   final tabSurface=GlobalKey();
   bool opening=false;
 
+  String memoryKey(String name)=>_desktop?name:'${editor.proEdit}/$name';
+
   ScrollController scrollFor(String name)=>scrolls.putIfAbsent(name,(){
-    final controller=ScrollController(initialScrollOffset:editor.optionPanelOffsets[name]??0,keepScrollOffset:false);
+    final controller=ScrollController(initialScrollOffset:editor.optionPanelOffsets[memoryKey(name)]??0,keepScrollOffset:false);
     controller.addListener((){
-      if(controller.hasClients)editor.optionPanelOffsets[name]=math.max(0.0,controller.offset);
+      if(controller.hasClients)editor.optionPanelOffsets[memoryKey(name)]=math.max(0.0,controller.offset);
     });
     return controller;
   });
@@ -315,8 +317,8 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     return Theme(data:Theme.of(context).copyWith(dividerColor:Colors.transparent),
       child:ExpansionTile(key:ValueKey(memory),tilePadding:EdgeInsets.zero,childrenPadding:EdgeInsets.zero,
         title:Text(tr(label),style:Theme.of(context).textTheme.titleSmall),
-        initiallyExpanded:editor.optionPanelExpanded[memory]??false,
-        onExpansionChanged:(on)=>editor.optionPanelExpanded[memory]=on,
+        initiallyExpanded:editor.optionPanelExpanded[memoryKey(memory)]??false,
+        onExpansionChanged:(on)=>editor.optionPanelExpanded[memoryKey(memory)]=on,
         children:[for(final key in keys)control(key,base)]));
   }
 
