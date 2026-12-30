@@ -116,8 +116,13 @@ final class LibraryStore {
     // An unreadable favorite association is unknown, not an unstarred
     // project. Never remove project protection based on damaged metadata.
     private static String favoriteProject(File sidecar)throws Exception{
-        try{return read(sidecar).optString("project");}
-        catch(IOException|JSONException damaged){return null;}
+        try{
+            Object project=read(sidecar).opt("project");
+            if(project==null||project==JSONObject.NULL)return "";
+            if(project instanceof String&&(project.equals("")||((String)project).matches("[0-9]{12,20}")))
+                return (String)project;
+            return null;
+        }catch(IOException|JSONException damaged){return null;}
     }
     // Stage every part before removing anything. The manifest commits the
     // recovery copy. Interrupted copies never replace an active file.
@@ -203,6 +208,24 @@ final class LibraryStore {
         if(children!=null)for(File f:children)bytes+=size(f);
         return bytes;
     }
+    // JSON syntax alone does not establish the types consumed by the Library.
+    // Treat malformed indexed metadata like an unreadable sidecar, without
+    // rewriting it or trusting associations taken from a damaged record.
+    private static boolean indexMetadataValid(JSONObject info){
+        if(info.has("date")||info.has("hash")){
+            Object date=info.opt("date");
+            if(!(date instanceof Integer||date instanceof Long))return false;
+            long stamp=((Number)date).longValue();
+            if(stamp<0||stamp>8640000000000000L)return false;
+        }
+        for(String key:new String[]{"hash","project","frame","album"}){
+            Object field=info.opt(key);
+            if(field!=null&&field!=JSONObject.NULL&&!(field instanceof String))return false;
+        }
+        Object created=info.opt("created");
+        if(created!=null&&created!=JSONObject.NULL&&!(created instanceof Integer||created instanceof Long))return false;
+        return true;
+    }
     String index()throws Exception{
         JSONObject result=new JSONObject().put("tags",tags()).put("trash",deleted(true)).put("limit",limit());
         // Browsing preferences are independent of project tags and recipes.
@@ -213,8 +236,10 @@ final class LibraryStore {
         for(boolean star:new boolean[]{true,false})for(File f:list(star)){
             JSONObject info;
             boolean unreadable=false;
-            try{info=read(meta(f));}
-            catch(IOException|JSONException damaged){
+            try{
+                info=read(meta(f));
+                if(!indexMetadataValid(info))throw new JSONException("Invalid indexed photo metadata");
+            }catch(IOException|JSONException damaged){
                 // One unreadable sidecar must not hide the entire Library.
                 // Keep its artwork accessible using filesystem information;
                 // retain the damaged metadata verbatim for possible recovery.
