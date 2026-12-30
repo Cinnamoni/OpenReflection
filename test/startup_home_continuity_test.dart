@@ -13,9 +13,10 @@ void main() {
           case 'claimLaunchAnimation':
             return true;
           case 'catalog':
-            return <String, dynamic>{};
+            return {'advanced': false};
           case 'settings':
-            return {'hardware': 'skipper', 'animationMode': 'Full'};
+            return {'hardware': 'skipper', 'animationMode': 'Full', 'highContrast': skip};
+          case 'list':
           case 'projects':
             return [];
           default:
@@ -41,7 +42,21 @@ void main() {
       await tester.pump();
       expect(splash, findsNothing);
       expect(tester.element(surface), same(home));
+      if (skip) {
+        // On the first frame the inverted label must already have its fill.
+        final tab = find.byKey(const ValueKey('home-favourites'));
+        await tester.ensureVisible(tab);
+        await tester.pump();
+        await tester.tap(tab);
+        await tester.pump();
+        final indicator = find.descendant(
+          of: find.byKey(const ValueKey('home-library-tabs')),
+          matching: find.byType(AnimatedPositionedDirectional),
+        );
+        expect(tester.getCenter(indicator).dx, closeTo(tester.getCenter(tab).dx, 0.1));
+      }
       await tester.pumpWidget(const SizedBox.shrink());
+      app.contrastMode.value = false;
     });
   }
 }
