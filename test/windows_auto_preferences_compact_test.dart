@@ -44,9 +44,17 @@ void main(){
     await tester.tap(button);await tester.pumpAndSettle();
     final form=find.byKey(const ValueKey('windows-form-dialog'));
     expect(form,findsOneWidget);
+    final general=find.byKey(const ValueKey('windows-auto-preference-general'));
+    final locks=find.byKey(const ValueKey('windows-auto-preference-locks'));
+    expect(find.byKey(const ValueKey('windows-auto-preference-columns')),findsOneWidget);
+    expect(tester.getSize(general).width,greaterThanOrEqualTo(300));
+    expect(tester.getSize(locks).width,greaterThanOrEqualTo(300));
+    expect(tester.getTopLeft(locks).dx-tester.getTopRight(general).dx,greaterThanOrEqualTo(28));
+    expect(tester.takeException(),isNull);
     tester.view.physicalSize=size;tester.platformDispatcher.textScaleFactorTestValue=2;
     await tester.pumpAndSettle();
     expect(tester.takeException(),isNull,reason:'Resizing while preferences are open must not overflow');
+    expect(find.byKey(const ValueKey('windows-auto-preference-stacked')),findsOneWidget);
     final scroll=find.descendant(of:form,matching:find.byType(Scrollable)).first;
     expect(tester.getSize(scroll).height,greaterThanOrEqualTo(160),
       reason:'The form must not be reduced to a narrow strip by fixed actions');

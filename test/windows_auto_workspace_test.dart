@@ -78,6 +78,11 @@ void main(){
       final cards=find.descendant(of:grid,matching:find.byWidgetPredicate((w)=>w.key is ValueKey<String>&&
         (w.key as ValueKey<String>).value.startsWith('auto-result-card-')));
       expect(cards.evaluate().length,greaterThan(1));
+      expect(tester.getSize(cards.first).width,greaterThanOrEqualTo(200));
+      final firstCard=tester.getRect(cards.first),secondCard=tester.getRect(cards.at(1));
+      expect(secondCard.top,firstCard.top);
+      expect(secondCard.left-firstCard.right,greaterThanOrEqualTo(12));
+      expect(tester.takeException(),isNull);
       final before=Map.of(last),count=renders,scored=scoreCalls;
       Future<void> press(LogicalKeyboardKey key)async{
         await tester.sendKeyEvent(key);await tester.pumpAndSettle();
