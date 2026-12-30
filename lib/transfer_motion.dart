@@ -532,7 +532,7 @@ class _ReviewState extends State<Review>
     final detail = _desktop&&done?'The PNG was saved to your computer.':phase == TransferPhase.tap
         ? (label.startsWith('Lift')
             ? null
-            : 'Hold the back of your phone against the NFC mark until it vibrates.')
+            : 'Hold the back of your phone against the NFC mark until the app confirms the tap.')
         : connection
             ? 'Move your phone away from the NFC corner'
             : phase == TransferPhase.accepted

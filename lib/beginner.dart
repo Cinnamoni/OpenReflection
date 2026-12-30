@@ -63,7 +63,7 @@ class _TourState extends State<WelcomeTour>{
       (Icons.auto_awesome,'Try a look','The star marks a suggestion for your photo. Tap a preview to apply it. Undo takes you back.'),
       (Icons.visibility_outlined,'Check the preview','Try the realistic preview to estimate how colours will look on E Ink. Lighting can change the result.'),
       if(_desktop)(Icons.save_alt_rounded,'Save to file','Choose Done, review the final image and save a PNG to your computer.')
-      else (Icons.nfc,'Send to frame','Turn on Bluetooth and NFC. Tap Send and hold the back of your phone against the NFC corner until it vibrates.'),
+      else (Icons.nfc,'Send to frame','Turn on Bluetooth and NFC. Tap Send and hold the back of your phone against the NFC corner until the app confirms the tap.'),
     ];
     final last=page==steps.length-1;
     void close()=>Navigator.pop(context);

@@ -108,7 +108,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(
         find.text(
-            'Hold the back of your phone against the NFC mark until it vibrates.'),
+            'Hold the back of your phone against the NFC mark until the app confirms the tap.'),
         findsOneWidget);
     expect(tester.widget<OutlinedButton>(active).onPressed, isNotNull);
     expect(find.text('Image settings'), findsNothing);
@@ -154,7 +154,7 @@ void main() {
       }
       if (call.method == 'armNfc') {
         expect(find.text(
-            'Hold the back of your phone against the NFC mark until it vibrates.'),
+            'Hold the back of your phone against the NFC mark until the app confirms the tap.'),
             findsOneWidget);
         armed = true;
       }
