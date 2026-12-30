@@ -832,7 +832,7 @@ public class FlutterHome extends TransferHost {
             org.json.JSONObject snapshot=new org.json.JSONObject().put("model",prefs().getString("hardware","skipper"))
                 .put("camera",prefs().getBoolean("measured",false)?new org.json.JSONArray(paper()):new org.json.JSONArray())
                 .put("profile",prefs().getString("defaultProfile",null)).put("base",derivativePreference())
-                .put("fast",prefs().getBoolean("fast",true)).put("confirm",prefs().getBoolean("confirmSend",false));
+                .put("fast",prefs().getBoolean("fast",false)).put("confirm",prefs().getBoolean("confirmSend",false));
             return prefs().edit().putString("frameWorkspaces",all.put(label,snapshot).toString()).commit();
         }
         case "openWorkspace":{
@@ -866,7 +866,7 @@ public class FlutterHome extends TransferHost {
         case "settings":
             Map<String,Object> opts=new HashMap<>();
             for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","highContrast","confirmSend"})
-                opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
+                opts.put(k,prefs().getBoolean(k,k.equals("keep")));
             opts.put("measurementCount",CalibrationPreferences.count(prefs()));
             opts.put("appearance",prefs().getString("appearance","Dark"));
             opts.put("defaultProfile",prefs().getString("defaultProfile",null));
@@ -1369,16 +1369,11 @@ public class FlutterHome extends TransferHost {
                     startedSend=android.os.SystemClock.elapsedRealtime();
                 }
                 catch(Exception err){result.error("preview",err.toString(),null);return;}
-                worker.execute(()->{
-                    try{
-                        byte[] bytes=new Photo().encode(transmitting);
-                        runOnUiThread(()->{
-                            if(!isDestroyed()&&hasWindowFocus())transmit(bytes);
-                            else {result.error("paused","Return to the app and retry",null);return;}
-                            result.success(transferState());
-                        });
-                    }catch(Exception err){runOnUiThread(()->result.error("send",err.toString(),null));}
-                });break;
+                if(isDestroyed()||!hasWindowFocus()){
+                    result.error("paused","Return to the app and retry",null);return;
+                }
+                transmit(transmitting);
+                result.success(transferState());break;
             case "armNfc":armTransferTap();result.success(transferState());break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
