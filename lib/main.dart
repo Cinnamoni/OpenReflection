@@ -2331,23 +2331,25 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     data:Theme.of(context),
     child:Builder(builder:(ctx){
       final page=studioBody(ctx);
-      if(!launching)return page;
-      if(!_decorativeMotionEnabled(ctx)){
+      final showSplash=launching&&_decorativeMotionEnabled(ctx);
+      if(launching&&!showSplash){
         WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)finishLaunch();});
-        return page;
       }
-      final splashOpacity=flight.drive(CurveTween(curve:StartupMosaicTimeline.fadeCurve))
-          .drive(Tween<double>(begin:1,end:0));
+      final splashOpacity=showSplash?flight.drive(CurveTween(curve:StartupMosaicTimeline.fadeCurve))
+          .drive(Tween<double>(begin:1,end:0)):null;
+      // Keep the same element path through completion, Skip and motion
+      // changes. Replacing the stack with page remounts the visible shelf.
       return Stack(fit:StackFit.expand,children:[
         // Home loads underneath, but don't allow taps or screen-reader
         // focus on controls hidden by the opaque startup splash.
         AnimatedBuilder(animation:flight,child:page,builder:(_,child){
-          final covered=flight.value*StartupMosaicTimeline.duration.inMilliseconds<=
+          final covered=showSplash&&flight.value*StartupMosaicTimeline.duration.inMilliseconds<=
               StartupMosaicTimeline.fadeStartsAt;
           return ExcludeFocus(excluding:covered,
             child:ExcludeSemantics(excluding:covered,
               child:IgnorePointer(ignoring:covered,child:child)));
         }),
+        if(splashOpacity!=null)...[
         Positioned.fill(child:IgnorePointer(child:ExcludeSemantics(
           child:FadeTransition(opacity:splashOpacity,
             child:DecoratedBox(key:const ValueKey('startup-backdrop'),
@@ -2371,6 +2373,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               return ExcludeFocus(excluding:retiring,child:ExcludeSemantics(excluding:retiring,
                 child:IgnorePointer(ignoring:retiring,child:child)));
             })))),
+        ],
       ]);
     }));
   Widget studioBody(BuildContext context){
