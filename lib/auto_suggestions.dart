@@ -862,20 +862,24 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
           SizedBox(height:48,child:utilities),
         ],
         if(desktopGrid)LayoutBuilder(builder:(ctx,bar){
-          final sort=Row(children:[
-            Text('${tr('Sort')}: '),
+          final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+          final sort=LayoutBuilder(builder:(ctx,space)=>Row(children:[
+            // Leave room for the dropdown arrow even when the translated
+            // label or system text scale increases in a narrow result pane.
+            ConstrainedBox(constraints:BoxConstraints(maxWidth:space.maxWidth*.45),
+              child:Text('${tr('Sort')}: ',maxLines:1,overflow:TextOverflow.ellipsis)),
             Expanded(child:DropdownButton<String>(key:const ValueKey('windows-auto-sort'),isExpanded:true,
               value:desktopSort,items:[for(final mode in ['Quality','Saturation','Detail','Smoothness'])
                 DropdownMenuItem(value:mode,child:Text(tr(mode),overflow:TextOverflow.ellipsis))],
               onChanged:(v){if(v!=null){setState(()=>desktopSort=v);revealCandidate();}})),
-          ]);
+          ]));
           final details=IconButton(key:const ValueKey('windows-auto-details-toggle'),tooltip:tr('Inspect scores'),
             isSelected:showDetails,onPressed:(){setState(()=>showDetails=!showDetails);revealCandidate();},
             icon:const _StudioIcon(Icons.info_outline));
           if(!spacious)return Row(children:[Expanded(child:sort),details]);
           return Padding(padding:const EdgeInsets.fromLTRB(8,0,8,8),child:Wrap(
             spacing:16,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
-              SizedBox(width:math.min(260.0,bar.maxWidth-16),child:sort),
+              SizedBox(width:math.min(260.0*scale,bar.maxWidth-16),child:sort),
               if(spacious)candidateNavigation(),details,
             ]));
         }),
