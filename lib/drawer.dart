@@ -167,7 +167,8 @@ extension _EditorDrawer on _StudioState {
         SizedBox(height:6,child:analysing?Center(key:ValueKey('auto-progress-$autoRun'),
           child:motion.bar(key:const ValueKey('auto-progress'),label:tr('Auto progress'),
             value:autoWidth==0?tr('Analysing colours'):'$autoProgressPercent%')):
-          busy||picking?LinearProgressIndicator(value:_motionEnabled(ctx)&&!motionConserve?null:0.0,semanticsLabel:tr('Rendering preview')):null),
+          busy||picking?(_desktop?_windowsRenderProgress(ctx,motionConserve):
+            LinearProgressIndicator(value:_motionEnabled(ctx)&&!motionConserve?null:0.0,semanticsLabel:tr('Rendering preview'))):null),
       ])),
       Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(
         key:const ValueKey('editor-controls-panel'),
