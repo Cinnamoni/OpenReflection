@@ -1226,8 +1226,13 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
 
   @override Widget build(BuildContext context){
     final browsing=input.text.trim().isEmpty;
-    final colors=Theme.of(context).colorScheme;
-    extent=math.max(62.0,MediaQuery.textScalerOf(context).scale(16)*3+14);
+    final theme=Theme.of(context),colors=theme.colorScheme;
+    final scaled=MediaQuery.textScalerOf(context).scale(16);
+    // Normal desktop text can fit more two-line command rows. Retain the
+    // roomy extent for enlarged text and high contrast, and keep fixed
+    // extents so keyboard paging/reveal uses the same actual row geometry.
+    extent=scaled>20.8||highContrast?math.max(62.0,scaled*3+14):
+      math.max(54.0,scaled*2.5+14);
     final field=TextField(controller:input,focusNode:focus,autofocus:true,onChanged:filter,
       decoration:InputDecoration(isDense:true,prefixIcon:const _StudioIcon(Icons.search,size:19),
         border:OutlineInputBorder(borderRadius:BorderRadius.circular(6)),
@@ -1235,7 +1240,9 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
           tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.clear),
           onPressed:(){input.clear();filter('');focus.requestFocus();})));
     final results=Expanded(child:rows.isEmpty?Center(child:Semantics(liveRegion:true,
-      child:Text(tr('No matching options')))):ListView.builder(controller:scroll,
+      child:Padding(padding:const EdgeInsets.all(8),child:Text(tr('No matching options'),
+        textAlign:TextAlign.center,style:theme.textTheme.bodyMedium)))):
+      ListView.builder(key:const ValueKey('windows-palette-results'),controller:scroll,
       itemExtent:extent,itemCount:rows.length,itemBuilder:(ctx,index){
         final entry=rows[index],id=entry.command.id;
         final favourite=browsing&&favourites.contains(id);
@@ -1243,21 +1250,26 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
         final key=favourite?'windows-favourite-palette-$id':history?
           'windows-recent-command-$id':'windows-palette-$id';
         return ListTile(key:ValueKey(key),enabled:entry.command.enabled,dense:true,
-          contentPadding:const EdgeInsets.symmetric(horizontal:12),
-          titleTextStyle:Theme.of(ctx).textTheme.bodyMedium?.copyWith(fontSize:14,fontWeight:FontWeight.w500),
-          subtitleTextStyle:Theme.of(ctx).textTheme.bodySmall?.copyWith(fontSize:12),
-          selected:selected==index,selectedTileColor:Theme.of(ctx).colorScheme.primary.withOpacity(.12),
-          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
-          title:Text(entry.title,maxLines:1,overflow:TextOverflow.ellipsis),
+          contentPadding:EdgeInsets.symmetric(horizontal:highContrast?12:10),
+          titleTextStyle:theme.textTheme.bodyMedium?.copyWith(fontWeight:
+            selected==index?FontWeight.w600:FontWeight.w500),
+          subtitleTextStyle:theme.textTheme.bodySmall,
+          selected:selected==index,selectedTileColor:colors.primary.withOpacity(.12),
+          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+          title:Tooltip(message:entry.title,excludeFromSemantics:true,
+            child:Text(entry.title,maxLines:1,overflow:TextOverflow.ellipsis)),
           subtitle:Text(favourite?tr('Favourites'):history?tr('Recent'):entry.menu,
             maxLines:1,overflow:TextOverflow.ellipsis),
-          trailing:entry.shortcut.isEmpty?null:ConstrainedBox(
-            constraints:BoxConstraints(maxWidth:math.min(128.0,MediaQuery.sizeOf(ctx).width*.24)),
-            child:FittedBox(fit:BoxFit.scaleDown,child:Container(
-              decoration:BoxDecoration(borderRadius:BorderRadius.circular(4),
-                border:Border.all(color:colors.outlineVariant)),
-              padding:const EdgeInsets.symmetric(vertical:2,horizontal:6),
-              child:Text(entry.shortcut,style:const TextStyle(fontSize:12))))),
+          trailing:entry.shortcut.isEmpty?null:Tooltip(message:entry.shortcut,excludeFromSemantics:true,
+            child:ConstrainedBox(
+              constraints:BoxConstraints(maxWidth:math.min(128.0,MediaQuery.sizeOf(ctx).width*.24)),
+              child:FittedBox(fit:BoxFit.scaleDown,child:Container(
+                decoration:BoxDecoration(borderRadius:BorderRadius.circular(4),
+                  color:highContrast?null:colors.surfaceContainerLow,
+                  border:Border.all(color:colors.outlineVariant)),
+                padding:const EdgeInsets.symmetric(vertical:2,horizontal:6),
+                child:Text(entry.shortcut,style:theme.textTheme.bodySmall?.copyWith(
+                  fontFeatures:const [ui.FontFeature.tabularFigures()])))))),
           onTap:entry.command.enabled?()=>choose(index):null);
       }));
     // Keep both search and results usable in snapped or short windows,
@@ -1274,11 +1286,14 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
             IconButton(tooltip:tr('Cancel'),onPressed:()=>Navigator.pop(context),
               icon:const _StudioIcon(Icons.close)),
           ]),
-          field,results,
+          field,const SizedBox(height:4),results,
         ]))));
     }
     return AlertDialog(title:Text(tr('Search commands')),
-      content:SizedBox(width:500,height:360,child:Column(children:[field,results])),
+      titlePadding:const EdgeInsets.fromLTRB(20,18,20,8),
+      contentPadding:const EdgeInsets.fromLTRB(20,0,20,8),
+      actionsPadding:const EdgeInsets.fromLTRB(12,0,16,8),
+      content:SizedBox(width:500,height:360,child:Column(children:[field,const SizedBox(height:6),results])),
       actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))]);
   }
 }
