@@ -1184,6 +1184,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       for(final e in labels(row).entries)(options[e.key]??=<String>{}).add(e.value);
     }
     await showModalBottomSheet<void>(context:context,showDragHandle:true,isScrollControlled:true,
+      sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:FractionallySizedBox(heightFactor:.72,
         child:ListView(padding:const EdgeInsets.symmetric(horizontal:20),children:[
           // At large text or in a long translation, allow the clear
