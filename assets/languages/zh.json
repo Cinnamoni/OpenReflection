@@ -2370,6 +2370,11 @@
     "Reimport allowed": "已允许重新导入",
     "Allow reimport?": "允许重新导入？",
     "The next sync may restore this record from the paired device.": "下次同步可能会从配对设备恢复此记录。",
-    "Allow reimport": "允许重新导入"
+    "Allow reimport": "允许重新导入",
+    "Open folder": "打开文件夹",
+    "Paste from clipboard": "从剪贴板粘贴",
+    "Process multiple photos": "批量处理照片",
+    "Drop photos here": "将照片拖放到此处",
+    "Click to browse or drag photos from File Explorer.": "点击选择照片，或从文件资源管理器中拖入照片。"
   }
 }
