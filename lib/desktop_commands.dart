@@ -100,10 +100,15 @@ class DesktopShortcutBindings {
       final id=entry.key,binding=entry.value;
       if(id is String&&known.contains(id)&&binding is String&&valid(binding))restored[id]=binding;
     }
-    // Existing assignments take precedence over new section defaults.
+    // Existing assignments take precedence over newly introduced defaults.
+    // The workstation split Save project and Export PNG and added a Ready
+    // send shortcut. A previously valid explicit chord can now overlap one
+    // of these defaults; do not throw away the user's entire shortcut file.
+    const workstationDefaults={'saveProject','save','phoneTap'};
     for(final command in defaults){
-      if(command.id.startsWith('section-')&&!restored.containsKey(command.id)&&
-          command.shortcut!=null&&restored.containsValue(token(command.shortcut))){
+      if((command.id.startsWith('section-')||workstationDefaults.contains(command.id))&&
+          !restored.containsKey(command.id)&&command.shortcut!=null&&
+          restored.containsValue(token(command.shortcut))){
         restored[command.id]=off;
       }
     }
