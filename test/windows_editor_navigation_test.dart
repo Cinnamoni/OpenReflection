@@ -10,11 +10,15 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final mode in ['default','customF6','narrow'])testWidgets(
+  for(final mode in ['default','customF6','narrow','localizedNb','localizedJa'])testWidgets(
       switch(mode){'customF6'=>'Custom F6 leaves reverse pane navigation available',
         'narrow'=>'F6 is safe when the menu bar is absent',
+        'localizedNb'=>'Compact Windows editor labels use Norwegian',
+        'localizedJa'=>'Compact Windows editor labels use Japanese',
         _=>'Quick and Pro share keyboard, mouse and inspector navigation'},(tester)async{
     final customF6=mode=='customF6';
+    final language=mode=='localizedNb'?'nb':mode=='localizedJa'?'ja':'en';
+    addTearDown(()=>app.selectAppLanguage('en'));
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     tester.view.physicalSize=const Size(1440,900);tester.view.devicePixelRatio=1;
@@ -32,7 +36,7 @@ void main(){
         case 'desktopShortcuts':return customF6?'{"historyPanel":"F6"}':null;
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
           'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
-          'languageCode':'en','projectTags':'{}'};
+          'languageCode':language,'projectTags':'{}'};
         case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
         case 'projects':case 'list':case 'smartImage':return [];
         case 'pick':case 'saveProject':case 'releaseSource':return true;
@@ -73,6 +77,37 @@ void main(){
     expect(by('quick-selectors'),findsOneWidget);
     expect(by('pro-tool-options'),findsNothing);
     for(final key in ['Profile','Color','Dither'])expect(by('editor-choice-$key'),findsOneWidget);
+    if(language!='en'){
+      expect(app.currentLanguage.code,language);
+      final labels=language=='nb'
+        ?const ['Enkel','Avansert','Sammenlign rastrering','Eget visningsvindu','Zoom inn','Zoom ut']
+        :const ['クイック','プロ','ディザー比較','別ウィンドウで表示','拡大','縮小'];
+      for(final (key,label) in [
+        ('mode-quick',labels[0]),('mode-pro',labels[1]),('side-compareDither',labels[2]),('side-detachPreview',labels[3]),
+      ])expect(find.descendant(of:by(key),matching:find.text(label)),findsOneWidget,reason:'$language $key');
+      await tap('section-Adjust');
+      expect(tester.widget<IconButton>(by('zoom-in')).tooltip,'${labels[4]} (Ctrl++)');
+      expect(tester.widget<IconButton>(by('zoom-out')).tooltip,'${labels[5]} (Ctrl+−)');
+      final inspector=find.byKey(const PageStorageKey('windows-adjustment-list'));
+      for(final label in ['Options','Reset section']){
+        final caption=find.descendant(of:inspector,matching:find.text(app.tr(label)));
+        expect(caption,findsOneWidget);
+        await tester.ensureVisible(caption);await tester.pumpAndSettle();
+        expect(caption.hitTestable(),findsOneWidget);
+      }
+      expect(tester.takeException(),isNull);
+      tester.view.physicalSize=const Size(1120,900);
+      tester.platformDispatcher.textScaleFactorTestValue=1.25;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      final reset=find.descendant(of:inspector,matching:find.text(app.tr('Reset section')));
+      expect(reset,findsOneWidget);
+      await tester.ensureVisible(reset);await tester.pumpAndSettle();
+      expect(reset.hitTestable(),findsOneWidget);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+      return;
+    }
     if(customF6){
       expect(find.byTooltip('Adjustment history (F6)'),findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.f6);await tester.pumpAndSettle();

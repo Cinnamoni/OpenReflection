@@ -27,6 +27,18 @@ void main(){
     }
   });
 
+  test('Compact editor captions and zoom controls exist in every language pack',(){
+    const keys=['Quick','Pro','Compare dithers','Detach preview','Zoom in','Zoom out'];
+    for(final pack in app.availableLanguages){
+      app.selectAppLanguage(pack.code);
+      for(final key in keys){
+        expect(pack.strings,contains(key),reason:'${pack.code} $key');
+        expect(pack.strings[key]!.trim(),isNotEmpty);
+        expect(app.tr(key),pack.strings[key]);
+      }
+    }
+  });
+
   test('Windows file filters update with language and preserve extensions',()async{
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final actions=WindowsFileActions((method,args,{paths})async=>throw StateError('Unexpected request'),translate:app.tr);
