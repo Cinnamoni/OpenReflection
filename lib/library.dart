@@ -994,12 +994,19 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   Future<void> batchProfile(List<_RowData> list)async{
     final profiles=studio.catalog['Profile'] as List;
+    ModalRoute<dynamic>? route;
     final id=await showModalBottomSheet<int>(context:context,showDragHandle:true,
-      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
-        ListTile(title:Text(tr('Prepare favourites')),subtitle:Text(tr('Keep each project’s framing and save new images to Favourites.'))),
-        for(int i=1;i<profiles.length;i++)if(profiles[i]!='')ListTile(title:Text(optionName('Profile',profiles[i],studio.proEdit)),
-          onTap:()=>Navigator.pop(ctx,i))
-      ])));
+      sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
+      builder:(ctx){
+        route=ModalRoute.of(ctx);
+        return SafeArea(child:ListView(shrinkWrap:true,children:[
+          ListTile(title:Text(tr('Prepare favourites')),subtitle:Text(tr('Keep each project’s framing and save new images to Favourites.'))),
+          for(int i=1;i<profiles.length;i++)if(profiles[i]!='')ListTile(title:Text(optionName('Profile',profiles[i],studio.proEdit)),
+            onTap:()=>Navigator.pop(ctx,i))
+        ]));
+      });
+    // Leave the selected artwork and its controls steady while the picker exits.
+    await route?.completed;
     if(!mounted||id==null||busy||pinning)return;
     queueFavorites([for(final r in list){...r,'batchProfile':id}]);
   }
