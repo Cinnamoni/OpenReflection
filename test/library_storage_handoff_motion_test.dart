@@ -38,7 +38,7 @@ void main(){
         case 'projects':return [['a',1700000000000,f.png,100,1],['b',1699990000000,f.png,100,1]];
         case 'libraryIndex':return jsonEncode({'tags':{'a':{'name':'Sunflower study'},'b':{'name':'Ocean study'}},'photos':[],'trash':[]});
         case 'list':return [];
-        case 'libraryStorage':reads++;return {'Projects':1024,'Favourites':512,'Sent':512,'Cache':0};
+        case 'libraryStorage':reads++;return {'Projects':2097152,'Favourites':1048576,'Sent':524288,'Cache':0,'invalid':'ignored'};
         case 'libraryTrash':case 'libraryPurge':case 'libraryPin':case 'projectTags':case 'removeProject':case 'saveProject':writes.add(call.method);return true;
         case 'libraryBrowse':return true;
       }
@@ -88,6 +88,43 @@ void main(){
     await tester.pumpAndSettle();
     expect(body,findsOneWidget);expect(reads,1);
     final sheet=ModalRoute.of(tester.element(body))!;
+    final summary=find.byKey(const ValueKey('windows-library-storage-summary'));
+    if(desktop){
+      expect(summary,findsOneWidget);
+      expect(tester.getSize(summary).width,lessThanOrEqualTo(460));
+      for(final (key,value) in [('Projects','2.0 MB'),('Favourites','1.0 MB'),('Sent','0.5 MB'),('Cache','0.0 MB')]){
+        final row=find.byKey(ValueKey('windows-storage-row-$key'));
+        await tester.ensureVisible(row);await tester.pumpAndSettle();
+        final label=find.descendant(of:row,matching:find.text(key));
+        final size=find.descendant(of:row,matching:find.text(value));
+        expect(label,findsOneWidget);expect(size,findsOneWidget);
+        if(power){
+          expect(tester.getTopLeft(size).dy,greaterThan(tester.getBottomLeft(label).dy));
+        }else{
+          expect(tester.getCenter(size).dy,closeTo(tester.getCenter(label).dy,1));
+          expect(tester.getTopRight(size).dx,closeTo(tester.getTopRight(row).dx,1));
+        }
+      }
+      expect(find.byKey(const ValueKey('windows-storage-row-invalid')),findsNothing);
+      if(!power){
+        tester.view.physicalSize=const Size(560,680);
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        await tester.pumpAndSettle();
+        final row=find.byKey(const ValueKey('windows-storage-row-Projects'));
+        await tester.ensureVisible(row);await tester.pumpAndSettle();
+        final label=find.descendant(of:row,matching:find.text('Projects'));
+        final value=find.descendant(of:row,matching:find.text('2.0 MB'));
+        expect(tester.getTopLeft(value).dy,greaterThan(tester.getBottomLeft(label).dy));
+        expect(tester.takeException(),isNull);
+        tester.view.physicalSize=const Size(980,680);
+        tester.platformDispatcher.textScaleFactorTestValue=1;
+        await tester.pumpAndSettle();
+      }
+
+      final close=find.descendant(of:summary,matching:find.widgetWithText(TextButton,'Close'));
+      await tester.ensureVisible(close);await tester.pumpAndSettle();
+      expect(close.hitTestable(),findsOneWidget);
+    }else{expect(summary,findsNothing);}
     bool sheetClosed=false;sheet.completed.then((_)=>sheetClosed=true);
     await capture('sheet');
     final go=find.ancestor(of:find.text('Photo library'),matching:find.byWidgetPredicate((w)=>w is FilledButton));
@@ -139,7 +176,11 @@ void main(){
       expect((ownSheet as ModalBottomSheetRoute).sheetAnimationStyle?.duration,animate?const Duration(milliseconds:180):Duration.zero);
     }
     expect(find.descendant(of:desktop?find.byKey(const ValueKey('windows-tool-dialog')):find.byType(BottomSheet),matching:find.text('Photo library')),findsNothing);
-    await tester.binding.handlePopRoute();await tester.pumpAndSettle();expect(body,findsNothing);
+    if(desktop){
+      final close=find.descendant(of:summary,matching:find.widgetWithText(TextButton,'Close'));
+      await tester.ensureVisible(close);await tester.pump();await tester.tap(close);
+    }else{await tester.binding.handlePopRoute();}
+    await tester.pumpAndSettle();expect(body,findsNothing);
     await tester.pageBack();await tester.pumpAndSettle();
     expect(photo,findsOneWidget);expect(tester.getRect(photo),rect);
     await openMenu();await tester.tap(find.text('Storage'));await tester.pumpAndSettle();
