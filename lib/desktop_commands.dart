@@ -501,14 +501,14 @@ extension _DesktopCommands on _StudioState{
   Widget desktopFavouriteStrip(List<DesktopCommand> favourites){
     return SizedBox(key:const ValueKey('windows-favourite-strip'),height:40,
       child:SingleChildScrollView(scrollDirection:Axis.horizontal,
-        child:Row(children:[
+        child:DesktopStripWheel(child:Row(children:[
           Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Text(tr('Favourites'),
             style:Theme.of(context).textTheme.labelMedium)),
           for(final command in favourites)TextButton(
             key:ValueKey('windows-favourite-command-${command.id}'),
             onPressed:command.enabled?()=>desktopExecuteCommand(command):null,
             child:Text(tr(command.label))),
-        ])));
+        ]))));
   }
 
   Future<void> restoreDesktopShortcuts()async{
@@ -828,32 +828,11 @@ extension _DesktopCommands on _StudioState{
   Future<void> openDesktopCommandPalette()async{
     if(!desktopCommandsAvailable)return;
     final commands=desktopCommands().where((c)=>c.id!='palette').toList();
-    var search='';
     ModalRoute<dynamic>? route;
     final selected=await showDialog<String>(context:context,builder:(ctx){
       route=ModalRoute.of(ctx);
-      return StatefulBuilder(builder:(ctx,update)=>AlertDialog(
-        title:Text(tr('Search commands')),
-        content:SizedBox(width:420,height:360,child:Column(children:[
-          TextField(autofocus:true,decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
-            hintText:tr('Search commands')),onChanged:(value)=>update(()=>search=value)),
-          Expanded(child:ListView(children:[
-            if(search.trim().isEmpty)...[
-              for(final command in DesktopFavouriteCommands.resolve(desktopFavouriteIds,commands).where((c)=>c.enabled))ListTile(
-                key:ValueKey('windows-favourite-palette-${command.id}'),
-                title:Text(tr(command.label)),subtitle:Text(tr('Favourites')),
-                onTap:()=>Navigator.pop(ctx,command.id)),
-              for(final command in desktopRecentCommands.available(commands))ListTile(
-                key:ValueKey('windows-recent-command-${command.id}'),
-                leading:const _StudioIcon(Icons.history,size:18),
-                title:Text(tr(command.label)),subtitle:Text(tr('Recent')),
-                onTap:()=>Navigator.pop(ctx,command.id)),
-            ],
-            for(final command in commands.where((c)=>c.matches(search)))ListTile(
-              title:Text(tr(command.label)),subtitle:Text(tr(command.menu)),
-              enabled:command.enabled,onTap:command.enabled?()=>Navigator.pop(ctx,command.id):null),
-          ])),
-        ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]));
+      return DesktopCommandPalette(commands:commands,favourites:desktopFavouriteIds,
+        recent:desktopRecentCommands.ids);
     });
     await route?.completed;
     if(!desktopCommandsAvailable||selected==null)return;
@@ -887,4 +866,145 @@ class DesktopDiagnosticsDialog extends StatelessWidget{
         },child:Text(tr('Copy'))),
         TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close'))),
       ]));
+}
+
+// Only vertical mouse wheels need translation. Let Flutter handle native
+// horizontal signals, Shift+wheel, touch gestures and trackpads.
+class DesktopStripWheel extends StatelessWidget {
+  final Widget child;
+  const DesktopStripWheel({super.key,required this.child});
+  @override Widget build(BuildContext context)=>Listener(
+    behavior:HitTestBehavior.translucent,
+    onPointerSignal:(event){
+      if(event is! PointerScrollEvent||event.kind!=PointerDeviceKind.mouse||
+          event.scrollDelta.dx!=0||event.scrollDelta.dy==0)return;
+      final keys=HardwareKeyboard.instance;
+      if(keys.isShiftPressed||keys.isControlPressed||keys.isAltPressed||keys.isMetaPressed)return;
+      final position=Scrollable.maybeOf(context,axis:Axis.horizontal)?.position;
+      if(position==null||!position.hasContentDimensions)return;
+      final delta=event.scrollDelta.dy;
+      if(delta>0?position.extentAfter==0:position.extentBefore==0)return;
+      GestureBinding.instance.pointerSignalResolver.register(event,(_)=>position.pointerScroll(delta));
+    },child:child);
+}
+
+class _PaletteEntry {
+  final DesktopCommand command;
+  final String title,menu,shortcut;
+  late final String lower=title.toLowerCase();
+  late final String text='$lower $menu $shortcut'.toLowerCase();
+  _PaletteEntry(this.command):title=tr(command.label),menu=tr(command.menu),
+    shortcut=DesktopShortcutBindings.token(command.shortcut)==DesktopShortcutBindings.off?
+      '':DesktopShortcutBindings.token(command.shortcut);
+}
+
+class DesktopCommandPalette extends StatefulWidget {
+  final List<DesktopCommand> commands;
+  final List<String> favourites,recent;
+  const DesktopCommandPalette({super.key,required this.commands,
+    required this.favourites,required this.recent});
+  @override State<DesktopCommandPalette> createState()=>_DesktopCommandPaletteState();
+}
+
+class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
+  final input=TextEditingController(),scroll=ScrollController();
+  late final focus=FocusNode(onKeyEvent:handle);
+  late final entries={for(final c in widget.commands)c.id:_PaletteEntry(c)};
+  late final favourites=widget.favourites.where((id)=>entries[id]?.command.enabled==true).toSet();
+  late final recent=widget.recent.where((id)=>entries[id]?.command.enabled==true).toSet();
+  late final initial=[for(final id in {...favourites,...recent,...entries.keys})entries[id]!];
+  late List<_PaletteEntry> rows=initial;
+  int selected=-1;
+  double extent=76;
+  bool closing=false;
+  @override void dispose(){focus.dispose();input.dispose();scroll.dispose();super.dispose();}
+
+  void filter(String value){
+    final query=value.trim().toLowerCase();
+    final words=query.split(RegExp(r'\s+'));
+    final ranked=[for(int i=0;i<3;i++)<_PaletteEntry>[]];
+    if(query.isNotEmpty){
+      for(final entry in initial){
+        if(!words.every(entry.text.contains))continue;
+        final exact=entry.lower==query||entry.shortcut.toLowerCase()==query;
+        ranked[exact?0:entry.lower.startsWith(query)?1:2].add(entry);
+      }
+    }
+    setState((){
+      rows=query.isEmpty?initial:ranked.expand((group)=>group).toList();
+      selected=query.isEmpty?-1:rows.indexWhere((e)=>e.command.enabled);
+    });
+    if(scroll.hasClients)scroll.jumpTo(0);
+    reveal();
+  }
+
+  void reveal(){
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||!scroll.hasClients||selected<0)return;
+      final p=scroll.position,start=selected*extent;
+      final target=start<p.pixels?start:math.max(p.pixels,start+extent-p.viewportDimension);
+      if(target!=p.pixels)scroll.jumpTo(target.clamp(0.0,p.maxScrollExtent).toDouble());
+    });
+  }
+
+  void choose(int index){
+    if(closing||index<0||!rows[index].command.enabled||ModalRoute.isCurrentOf(context)!=true)return;
+    closing=true;
+    Navigator.pop(context,rows[index].command.id);
+  }
+
+  KeyEventResult handle(FocusNode node,KeyEvent event){
+    final keys=HardwareKeyboard.instance;
+    if(event is KeyUpEvent||keys.isControlPressed||keys.isShiftPressed||keys.isAltPressed||
+        keys.isMetaPressed||!input.value.composing.isCollapsed)return KeyEventResult.ignored;
+    final key=event.logicalKey;
+    if(key==LogicalKeyboardKey.enter||key==LogicalKeyboardKey.numpadEnter){
+      if(event is KeyDownEvent)choose(selected);
+      return KeyEventResult.handled;
+    }
+    final step=key==LogicalKeyboardKey.arrowDown?1:key==LogicalKeyboardKey.arrowUp?-1:0;
+    if(step==0)return KeyEventResult.ignored;
+    var i=selected<0&&step<0?rows.length:selected;
+    for(var count=0;count<rows.length;count++){
+      i=(i+step)%rows.length;
+      if(rows[i].command.enabled){
+        setState(()=>selected=i);
+        reveal();
+        break;
+      }
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override Widget build(BuildContext context){
+    final browsing=input.text.trim().isEmpty;
+    extent=math.max(76.0,MediaQuery.textScalerOf(context).scale(16)*3.4+24);
+    return AlertDialog(title:Text(tr('Search commands')),
+      content:SizedBox(width:500,height:360,child:Column(children:[
+        TextField(controller:input,focusNode:focus,autofocus:true,onChanged:filter,
+          decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
+            hintText:tr('Search commands'),suffixIcon:input.text.isEmpty?null:IconButton(
+              tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.clear),
+              onPressed:(){input.clear();filter('');focus.requestFocus();}))),
+        Expanded(child:rows.isEmpty?Center(child:Semantics(liveRegion:true,
+          child:Text(tr('No matching options')))):ListView.builder(controller:scroll,
+          itemExtent:extent,itemCount:rows.length,itemBuilder:(ctx,index){
+            final entry=rows[index],id=entry.command.id;
+            final favourite=browsing&&favourites.contains(id);
+            final history=browsing&&!favourite&&recent.contains(id);
+            final key=favourite?'windows-favourite-palette-$id':history?
+              'windows-recent-command-$id':'windows-palette-$id';
+            return ListTile(key:ValueKey(key),enabled:entry.command.enabled,
+              selected:selected==index,selectedTileColor:Theme.of(ctx).colorScheme.primary.withOpacity(.12),
+              shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
+              title:Text(entry.title,maxLines:1,overflow:TextOverflow.ellipsis),
+              subtitle:Text(favourite?tr('Favourites'):history?tr('Recent'):entry.menu,
+                maxLines:1,overflow:TextOverflow.ellipsis),
+              trailing:entry.shortcut.isEmpty?null:ConstrainedBox(
+                constraints:BoxConstraints(maxWidth:math.min(128.0,MediaQuery.sizeOf(ctx).width*.24)),
+                child:FittedBox(fit:BoxFit.scaleDown,child:Text(entry.shortcut))),
+              onTap:entry.command.enabled?()=>choose(index):null);
+          })),
+      ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))]);
+  }
 }

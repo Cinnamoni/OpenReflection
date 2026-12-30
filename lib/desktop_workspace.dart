@@ -775,7 +775,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:92,
         child:ListView.builder(
           key:const ValueKey('windows-editor-filmstrip'),primary:false,scrollDirection:Axis.horizontal,
-          padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemCount:projects.length,
+          padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemExtent:68,itemCount:projects.length,
           findChildIndexCallback:(key){
             final index=key is ValueKey<String>?projects.indexWhere((row)=>row[0]==key.value):-1;
             return index<0?null:index;
@@ -783,7 +783,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           itemBuilder:(context,i){
             final row=projects[i] as List,id=row[0] as String;
             final selected=id==project,name=_projectTitle(row,tags);
-            return Tooltip(key:ValueKey(id),message:name,child:Padding(padding:const EdgeInsetsDirectional.only(end:6),
+            return DesktopStripWheel(key:ValueKey(id),child:Tooltip(message:name,child:Padding(padding:const EdgeInsetsDirectional.only(end:6),
               child:Semantics(selected:selected,label:name,button:true,
                 child:_DesktopFeedback(highlighted:selected,revealOnMount:projects.length>1,
                   animate:!dragging&&!motionConserve&&_decorativeMotionEnabled(context),
@@ -795,7 +795,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                     animationDuration:Duration.zero,color:Color.lerp(surface,_lilacWash,progress),
                     shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),
                       side:BorderSide(color:Color.lerp(_hairline,_accentInk,progress)!,width:1+progress)),
-                    clipBehavior:Clip.antiAlias,child:child)))));
+                    clipBehavior:Clip.antiAlias,child:child))))));
           }));
       final status=Material(color:surface,child:Stack(children:[Row(children:[
         IconButton(key:const ValueKey('windows-filmstrip-toggle'),
@@ -881,7 +881,7 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
           },
           itemBuilder:(ctx,index){
             final id=ids[index],active=id==widget.active;
-            return Semantics(key:ValueKey(id),selected:active,child:_DesktopFeedback(
+            return Semantics(key:ValueKey(id),selected:active,child:DesktopStripWheel(child:_DesktopFeedback(
               highlighted:active,revealOnMount:widget.revealSelectionOnMount,
               animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
               child:Row(children:[
@@ -907,7 +907,7 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
                   PositionedDirectional(start:8,end:8,bottom:0,child:IgnorePointer(
                     child:ColoredBox(key:ValueKey('windows-tab-indicator-$id'),
                       color:colors.primary.withOpacity(progress),child:const SizedBox(height:3)))),
-                ]))));
+                ])))));
           });
       })),
       if(overflow)PopupMenuButton<String>(key:const ValueKey('windows-tab-list'),

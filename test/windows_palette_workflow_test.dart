@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
+  testWidgets('Palette ranks, deduplicates and navigates enabled results lazily',(tester)async{
+    String? choice;
+    void unused()=>fail('Dialog must return the ID to the live registry');
+    final commands=[
+      app.DesktopCommand('other','File','Reopen',run:unused),
+      const app.DesktopCommand('disabled','File','Open folder'),
+      app.DesktopCommand('photo','File','Open photo',run:unused,
+        shortcut:const SingleActivator(LogicalKeyboardKey.keyO,control:true)),
+      app.DesktopCommand('open','File','Open',run:unused),
+      for(int i=0;i<1000;i++)app.DesktopCommand('item$i','View','Item $i',run:unused),
+    ];
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(context)=>
+      TextButton(onPressed:()async{
+        choice=await showDialog<String>(context:context,builder:(_)=>app.DesktopCommandPalette(
+          commands:commands,favourites:const ['other'],recent:const ['other','photo']));
+      },child:const Text('Palette'))))));
+    await tester.tap(find.text('Palette'));await tester.pumpAndSettle();
+    final field=find.byType(TextField);
+    expect(find.text('Reopen'),findsOneWidget);
+    expect(find.byKey(const ValueKey('windows-recent-command-photo')),findsOneWidget);
+    final count=find.byType(ListTile).evaluate().length;
+    debugPrint('Windows palette mounted $count of ${commands.length} commands');
+    expect(count,lessThan(20));
+    Future<void> search(String text)async{
+      await tester.enterText(field,text);await tester.pumpAndSettle();
+    }
+    Future<void> press(LogicalKeyboardKey key)async{
+      await tester.sendKeyEvent(key);await tester.pumpAndSettle();
+    }
+    await search('ctrl+o');
+    expect(find.text('Ctrl+O'),findsOneWidget);
+    expect(find.byType(ListTile),findsOneWidget);
+    await search('absent query');
+    expect(find.text('No matching options'),findsOneWidget);
+    await press(LogicalKeyboardKey.enter);expect(choice,isNull);
+    await tester.tap(find.byTooltip('Clear search'));await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus,isTrue);
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(find.text('Item 999').hitTestable(),findsOneWidget);
+    await search('open');
+    expect(tester.widget<ListTile>(find.byType(ListTile).first).selected,isTrue);
+    expect(tester.getTopLeft(find.text('Open')).dy,lessThan(tester.getTopLeft(find.text('Open photo')).dy));
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile,'Open photo')).selected,isTrue);
+    await press(LogicalKeyboardKey.enter);
+    expect(choice,'photo');
+  });
+
+  for(final direction in TextDirection.values){
+    testWidgets('Vertical wheel browses overflowing tabs without activating in $direction',(tester)async{
+      await tester.pumpWidget(MaterialApp(home:Scaffold(body:Directionality(textDirection:direction,
+        child:SizedBox(width:420,height:40,child:app.DesktopProjectTabs(
+          ids:List.generate(20,(i)=>'id$i'),active:'id0',title:(id)=>id,
+          closeLabel:'Close tab',select:(_)=>fail('selection'),close:(_)=>fail('close')))))));
+      await tester.pumpAndSettle();
+      final first=find.byKey(const ValueKey('windows-edit-tab-id0'));
+      final position=tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      final point=tester.getCenter(first);
+      Future<void> wheel(double y)async{
+        await tester.sendEventToBinding(PointerScrollEvent(position:point,kind:PointerDeviceKind.mouse,
+          scrollDelta:Offset(0,y)));
+        await tester.pumpAndSettle();
+      }
+      await wheel(100);expect(position.pixels,100);
+      await wheel(-200);expect(position.pixels,0);
+    });
+  }
+}
