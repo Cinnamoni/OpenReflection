@@ -3,6 +3,12 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Make the app comfortable to use on your computer.": "Gjør appen behagelig å bruke på datamaskinen.",
+    "Open Tools › Settings (Ctrl+Comma). Appearance › Theme offers Light, Dark and OLED. Windows appearance controls window style and density; High contrast increases text and control separation.": "Åpne Verktøy › Innstillinger (Ctrl+komma). Utseende › Tema tilbyr Lyst, Mørkt og OLED. Windows-utseende styrer vindusstil og tetthet; Høy kontrast gjør tekst og kontroller lettere å skille.",
+    "A smaller interactive preview does not reduce the final image resolution. Windows system motion settings still apply.": "En mindre interaktiv forhåndsvisning reduserer ikke det endelige bildets oppløsning. Windows-innstillingene for bevegelse gjelder fortsatt.",
+    "Windows appearance": "Windows-utseende",
+    "Image cache budget": "Bildebufferens størrelse",
+    "Limit cached decoded images; visible previews and rendering quality are unchanged.": "Begrens mellomlagrede dekodede bilder; synlige forhåndsvisninger og gjengivelseskvaliteten er uendret.",
     "Send from Windows with a phone tap": "Send fra Windows med et tapp på telefonen",
     "Use Android for NFC; Windows sends the photo to Skipper.": "Bruk Android til NFC; Windows sender bildet til Skipper.",
     "Pair Windows": "Koble til Windows",

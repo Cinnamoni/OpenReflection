@@ -992,6 +992,7 @@ class _HelpUiExample extends StatelessWidget {
         ]);
       case ('settings',1):
         return settings(ctx,'Appearance','Display',[tile('Theme',Icons.palette_outlined,detail:appearance.value),
+          if(_desktop)tile('Windows appearance',Icons.desktop_windows_outlined,detail:'${tr(_desktopVisual.style)} · ${tr(_desktopVisual.density)}'),
           toggle('High contrast',Icons.contrast,detail:'Increase contrast for text and controls.')]);
       case ('settings',2):
         return settings(ctx,'Editor & rendering','Rendering budget',
@@ -999,6 +1000,18 @@ class _HelpUiExample extends StatelessWidget {
       case ('settings',3):
         return settings(ctx,'Editor & rendering','Animations',
           _animationModeRows('Adaptive',(_){}),description:_animationModeDescription);
+      case ('settings',4):
+        return settings(ctx,'Editor & rendering','Desktop CPU utilisation',[
+          ListTile(leading:const _StudioIcon(Icons.memory),title:Text(tr('Effective render thread limit')),
+            subtitle:Text(tr(_desktopCpuLabels[4]!))),
+          for(final count in _desktopCpuChoices)RadioListTile<int>(
+            title:Text(tr(_desktopCpuLabels[count]!)),value:count,groupValue:0,onChanged:(_){}),
+        ]);
+      case ('settings',5):
+        return settings(ctx,'Editor & rendering','Image cache budget',[
+          for(final mib in desktopCacheBudgets)RadioListTile<int>(
+            title:Text('$mib MiB'),value:mib,groupValue:32,onChanged:(_){}),
+        ]);
       case ('frameprefs',0):
         return settings(ctx,'Frame & transfer','Frame',[tile('Frame hardware',Icons.devices_outlined,
           detail:'Skipper')]);
