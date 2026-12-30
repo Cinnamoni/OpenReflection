@@ -905,7 +905,37 @@ final class DesktopHost extends Context {
         System.out.println("Windows workspace archive: linked media backup/restore rejected, settings-only restore preserved");
     }
 
+    private static void damagedHistorySelfTest(Path base)throws Exception{
+        Path root=Files.createTempDirectory(base,"damaged-history-");
+        try{
+            var store=new LibraryStore(root.toFile(),new SharedPreferences(root.resolve("preferences.json").toFile()));
+            byte[] first=Studio.chart(), second=first.clone();
+            second[0]=(byte)(Photo.codes[1]*17);
+            if(Arrays.equals(first,second))throw new AssertionError("Distinct history fixtures");
+            String original=store.record(false,first,new JSONObject());
+            File older=store.image(false,original),sidecar=LibraryStore.meta(older);
+            byte[] damaged="{broken metadata".getBytes(StandardCharsets.UTF_8);
+            Files.write(sidecar.toPath(),damaged);
+            String same=store.record(false,first,new JSONObject());
+            String different=store.record(false,second,new JSONObject());
+            if(store.list(false).length!=3||
+                !Arrays.equals(first,Studio.read(older))||
+                !Arrays.equals(first,Studio.read(store.image(false,same)))||
+                !Arrays.equals(second,Studio.read(store.image(false,different)))||
+                !Arrays.equals(damaged,Files.readAllBytes(sidecar.toPath())))
+                throw new AssertionError("Damaged history prevented independent delivery records");
+            if(!LibraryStore.read(LibraryStore.meta(store.image(false,same))).has("hash")||
+                !LibraryStore.read(LibraryStore.meta(store.image(false,different))).has("hash"))
+                throw new AssertionError("New history metadata was not saved");
+            System.out.println("Windows history: damaged metadata does not prevent subsequent records; exact pixels and damaged sidecar preserved");
+        }finally{
+            try(var files=Files.walk(root)){
+                for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
+            }
+        }
+    }
     private void selfTest()throws Exception{
+        damagedHistorySelfTest(home.toPath());
         android.util.WorkspaceJournal.selfTest(home.toPath());
         WindowsTap.selfTest();
         DesktopStorage.selfTest(home.toPath());
