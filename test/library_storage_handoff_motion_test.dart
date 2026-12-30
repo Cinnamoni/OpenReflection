@@ -95,7 +95,8 @@ void main(){
       for(final (key,value) in [('Projects','2.0 MB'),('Favourites','1.0 MB'),('Sent','0.5 MB'),('Cache','0.0 MB')]){
         final row=find.byKey(ValueKey('windows-storage-row-$key'));
         await tester.ensureVisible(row);await tester.pumpAndSettle();
-        final label=find.descendant(of:row,matching:find.text(key));
+        // The existing Windows language layer calls Sent 'Exported'.
+        final label=find.descendant(of:row,matching:find.text(key=='Sent'?'Exported':key));
         final size=find.descendant(of:row,matching:find.text(value));
         expect(label,findsOneWidget);expect(size,findsOneWidget);
         if(power){
