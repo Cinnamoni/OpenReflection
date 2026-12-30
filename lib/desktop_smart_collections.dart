@@ -76,9 +76,9 @@ class _DesktopSmartCollectionEditorState extends State<_DesktopSmartCollectionEd
     if(widget.otherNames.contains(value.toLowerCase()))return tr('A smart collection with this name already exists');
     return null;
   }
-  @override Widget build(BuildContext context)=>AlertDialog(
-    title:Text(tr(widget.creating?'New smart collection':'Edit smart collection')),
-    content:SizedBox(width:420,child:SingleChildScrollView(child:Column(
+  @override Widget build(BuildContext context){
+    final title=Text(tr(widget.creating?'New smart collection':'Edit smart collection'));
+    final fields=Column(
       mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(tr('Smart collections update automatically; they never move or copy your photos.')),
         const SizedBox(height:12),
@@ -105,14 +105,30 @@ class _DesktopSmartCollectionEditorState extends State<_DesktopSmartCollectionEd
           rulePicker(key),
           const SizedBox(height:8),
         ],
-      ]))),
-    actions:[
+      ]);
+    final actions=<Widget>[
       TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel'))),
       FilledButton(key:const ValueKey('windows-smart-save'),onPressed:nameError!=null?null:()=>Navigator.pop(context,
         DesktopSmartCollection(id:widget.initial.id,name:name.text.trim(),scope:scope,order:order,rules:rules)),
         child:Text(tr('Save collection'))),
-    ],
-  );
+    ];
+    final media=MediaQuery.of(context);
+    if(media.size.height<420+math.max(0.0,media.textScaler.scale(24)-24)*3){
+      // At short heights and magnified text, fixed title/actions can use
+      // the entire dialog. Scroll the whole form so Save stays reachable.
+      return Dialog(insetPadding:const EdgeInsets.all(8),child:ConstrainedBox(
+        constraints:const BoxConstraints(maxWidth:468),child:SingleChildScrollView(
+          padding:const EdgeInsets.all(16),child:Column(
+            mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
+            children:[
+              DefaultTextStyle(style:Theme.of(context).textTheme.titleLarge!,child:title),
+              const SizedBox(height:12),fields,const SizedBox(height:12),
+              Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:4,children:actions),
+            ]))));
+    }
+    return AlertDialog(title:title,
+      content:SizedBox(width:420,child:SingleChildScrollView(child:fields)),actions:actions);
+  }
   Widget rulePicker(String key){
     final available=<String>{...(widget.options[scope]?[key]??const <String>{}),if(rules[key]!=null)rules[key]!};
     return DropdownButtonFormField<String>(key:ValueKey('windows-smart-rule:$key'),

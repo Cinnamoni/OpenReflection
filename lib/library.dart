@@ -1839,6 +1839,13 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(_desktop&&smartCollectionsFailed)TextButton(onPressed:busy?null:()=>run(()async{}),child:Text(tr('Smart collections unavailable')+' · '+tr('Retry'))),
           if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
         ]);
+        // Keep the filter and collection controls reachable in short Windows
+        // windows without letting the header consume the entire photo grid.
+        // Normal-height headers retain their natural height and do not scroll.
+        final compactHeader=_desktop&&!wide&&box.maxHeight<420+math.max(0.0,MediaQuery.textScalerOf(ctx).scale(24)-24)*3;
+        final boundedHeader=compactHeader?ConstrainedBox(
+          constraints:BoxConstraints(maxHeight:box.maxHeight*.65),
+          child:SingleChildScrollView(primary:false,child:header)):header;
         final content=list.isEmpty?Center(child:Text(busy?'':tr(
           search.text.isNotEmpty||filters.isNotEmpty?'No matching projects':
           tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted'))):
@@ -1914,7 +1921,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(desktopRail)return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           SizedBox(width:math.min(216.0,box.maxWidth*.29),child:desktopNavigation()),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            header,Expanded(child:presentation),
+            boundedHeader,Expanded(child:presentation),
           ])),
         ]);
         return Flex(direction:wide?Axis.horizontal:Axis.vertical,
@@ -1923,7 +1930,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             child:DecoratedBox(decoration:BoxDecoration(
               border:BorderDirectional(end:BorderSide(color:_hairline))),
               child:SingleChildScrollView(child:header)))
-          else header,
+          else boundedHeader,
           Expanded(child:presentation),
         ]);
       })))));
