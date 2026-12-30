@@ -99,6 +99,9 @@ def install_file_dialog(windows):
             '  // Give Flutter, including plugins')
     with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
         cmake.write('\n# OpenReflection native Windows services\n'
+                    'if(MSVC)\n'
+                    '  target_compile_options(${BINARY_NAME} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/MP2>")\n'
+                    'endif()\n'
                     'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp" "openreflection_preview_window.cpp")\n'
                     'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32 propsys shcore runtimeobject)\n'
                     'add_executable(openreflection_placement_test "openreflection_placement_test.cpp")\n'
@@ -227,7 +230,7 @@ def prepare_flutter(version):
     return release
 
 
-def package_windows(backend, release, staged_runtime):
+def package_windows(backend, release, staged_runtime, *, installer_version=None):
     with phase('Assemble portable Windows bundle'):
         # Check existing outputs before copying into them or running the JVM.
         list(packaging.files_under(release))
@@ -245,6 +248,19 @@ def package_windows(backend, release, staged_runtime):
         for name in ('LICENSE','NOTICE.md','THIRD_PARTY.txt'):
             shutil.copy2(ROOT/name,release/name)
         shutil.copy2(ROOT/'docs/windows.md',release/'Windows.md')
+    if installer_version is None:
+        return portable_outputs(release, runtime, bundle)
+
+    import build_windows_installer as installer
+    # The assembled bundle is read-only. Inno can compress it while the
+    # portable smoke and ZIP run. Join before testing or promoting setup.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        portable = pool.submit(portable_outputs, release, runtime, bundle)
+        with phase('Build and verify installer alongside portable checks'):
+            installer.build(installer_version, verify=True, portable=portable)
+
+
+def portable_outputs(release, runtime, bundle):
     # Prove that the shipped runtime, not just the development JDK, works.
     with phase('Bundled JVM backend smoke'):
         smoke_backend(runtime/'bin/java.exe', bundle)
@@ -253,7 +269,7 @@ def package_windows(backend, release, staged_runtime):
     print('Portable archive: OpenReflection-Windows-x64.zip')
 
 
-def build_windows(version, java_home, *, parallel=False):
+def build_windows(version, java_home, *, parallel=False, verify_installer=False):
     packaging.validate_version(version)
     build = ROOT / 'build'
     build.mkdir(exist_ok=True)
@@ -273,7 +289,12 @@ def build_windows(version, java_home, *, parallel=False):
             else:
                 backend = prepare_backend(java_home, runtime)
                 release = prepare_flutter(version)
-        package_windows(backend, release, runtime)
+        if verify_installer:
+            if not version.endswith('.0'):
+                raise SystemExit('Installer requires a numbered Windows version ending in .0')
+            package_windows(backend, release, runtime, installer_version=version[:-2])
+        else:
+            package_windows(backend, release, runtime)
 
 
 def main():
@@ -281,12 +302,15 @@ def main():
     parser.add_argument('--version', default='2.0.0')
     parser.add_argument('--parallel', action='store_true',
                         help='Overlap independent JVM and Flutter preparation stages.')
+    parser.add_argument('--verify-installer', action='store_true',
+                        help='Build and verify the optional installer on a disposable CI runner.')
     args=parser.parse_args()
     if sys.platform!='win32' or platform.machine().upper() not in ('AMD64','X86_64'):
         raise SystemExit('Run on Windows x64 with Visual Studio C++ desktop tools.')
     with phase('Complete Windows build'):
         packaging.validate_version(args.version)
-        build_windows(args.version, packaging.jdk_home(), parallel=args.parallel)
+        build_windows(args.version, packaging.jdk_home(), parallel=args.parallel,
+                      verify_installer=args.verify_installer)
 
 
 if __name__=='__main__':

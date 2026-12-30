@@ -121,6 +121,20 @@ class WindowsBuildTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     installer.build('3.00',verify=True)
                 verify.assert_called_once()
+                from concurrent.futures import Future
+                from zipfile import BadZipFile
+                failed = Future()
+                failed.set_exception(RuntimeError('portable failed'))
+                with self.assertRaisesRegex(RuntimeError, 'portable failed'):
+                    installer.build('3.00', verify=True, portable=failed)
+                verify.assert_called_once()
+                ready = Future()
+                ready.set_result(None)
+                (root/packaging.ARCHIVE).write_bytes(b'invalid')
+                with self.assertRaises(BadZipFile):
+                    installer.build('3.00', verify=True, portable=ready)
+                verify.assert_called_once()
+                packaging.write_archive(bundle, root/packaging.ARCHIVE)
                 self.assertEqual(output.read_bytes(),b'previous')
                 installer.build('3.00')
                 self.assertEqual(output.read_bytes(),b'x'*2048)

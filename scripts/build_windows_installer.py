@@ -102,11 +102,12 @@ def association_entries(progid, description, extensions):
     )
 
 
-def build(version, *, verify=False):
+def build(version, *, verify=False, portable=None):
     packaging.validate_version(version, installer=True)
     command = compiler()
     expected = packaging.inventory(BUNDLE)
-    packaging.verify_archive(ROOT/packaging.ARCHIVE, expected)
+    if portable is None:
+        packaging.verify_archive(ROOT/packaging.ARCHIVE, expected)
     with tempfile.TemporaryDirectory(prefix='openreflection-installer-', dir=OUTPUT.parent) as raw:
         temporary = Path(raw)
         subprocess.run(packaging.icon_command(ROOT, temporary/'OpenReflection.ico'),
@@ -118,6 +119,10 @@ def build(version, *, verify=False):
         result = temporary / OUTPUT.name
         if not result.is_file() or result.stat().st_size < 1024:
             raise SystemExit('Installer compiler did not produce an executable')
+        if portable is not None:
+            # Never accept a previous ZIP when the current smoke or archive failed.
+            portable.result()
+            packaging.verify_archive(ROOT/packaging.ARCHIVE, expected)
         if packaging.inventory(BUNDLE) != expected:
             raise SystemExit('Windows bundle changed during installer compilation')
         if verify:
