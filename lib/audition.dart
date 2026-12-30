@@ -155,7 +155,13 @@ class _AuditionState extends State<_Audition>{
       final title=Padding(padding:const EdgeInsets.symmetric(vertical:8),child:SizedBox(height:titleHeight,
         width:double.infinity,child:Center(child:Text(name(displayedId),
           maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:titleStyle))));
-      final filmstrip=ListView.separated(
+      void move(int step){
+        if(ids.isEmpty||openingCatalogue)return;
+        final index=(ids.indexOf(selected)+step).clamp(0,ids.length-1).toInt();
+        select(ids[index]);
+        if(strip.hasClients)strip.jumpTo((index*(tileWidth+8)).clamp(0.0,strip.position.maxScrollExtent).toDouble());
+      }
+      final filmstrip=_toolKeys(ListView.separated(
         controller:strip,scrollDirection:Axis.horizontal,itemCount:ids.length,
         separatorBuilder:(_,__)=>const SizedBox(width:8),itemBuilder:(_,index){
           final id=ids[index];
@@ -163,7 +169,7 @@ class _AuditionState extends State<_Audition>{
             child:Material(animationDuration:duration,color:id==selected?_lilacWash:_interactive,
               shape:RoundedRectangleBorder(borderRadius:_cardRadius,side:BorderSide(
                 color:id==selected?_accentInk:_hairline,width:id==selected?2:1)),clipBehavior:Clip.antiAlias,
-              child:InkWell(onTap:()=>select(id),child:Column(children:[
+              child:InkWell(onHover:_desktop?(hover){if(hover&&!openingCatalogue)select(id);}:null,onTap:()=>select(id),child:Column(children:[
                 Expanded(child:FutureBuilder<Uint8List?>(future:thumbs.putIfAbsent(id,()=>preview(id,120)),
                   builder:(_,result)=>result.data!=null?Image.memory(result.data!,fit:BoxFit.contain):
                     _StudioIcon(result.connectionState==ConnectionState.done?Icons.broken_image_outlined:Icons.image_outlined))),
@@ -171,6 +177,14 @@ class _AuditionState extends State<_Audition>{
                   width:tileWidth-8,child:Center(child:Text(name(id),maxLines:2,
                     overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:tileStyle)))),
               ])))));
+        }),{
+          const SingleActivator(LogicalKeyboardKey.arrowLeft):()=>move(-1),
+          const SingleActivator(LogicalKeyboardKey.arrowRight):()=>move(1),
+          const SingleActivator(LogicalKeyboardKey.enter):()async{
+            final frame=await displayedPreview;
+            if(mounted&&frame!=null&&!openingCatalogue&&selected==displayedId&&
+                identical(mainPreview,displayedPreview)&&ModalRoute.isCurrentOf(context)==true)Navigator.pop(context,displayedId);
+          },
         });
       final actions=Row(children:[
         Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))),

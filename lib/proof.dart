@@ -681,6 +681,19 @@ class _MixerAxis extends StatelessWidget{
       final compact=labelWidth+numberWidth+120>box.maxWidth;
       final label=Text(name);
       final number=Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end);
+      if(_desktop)return Row(children:[
+        Expanded(child:Listener(onPointerSignal:(event){
+          if(event is PointerScrollEvent)GestureBinding.instance.pointerSignalResolver.register(event,(_){
+            final step=HardwareKeyboard.instance.isShiftPressed?10:1;
+            onChanged((value-step*event.scrollDelta.dy.sign).clamp(-limit,limit).toDouble());
+          });
+        },child:Slider(value:value,min:-limit,max:limit,label:name,semanticFormatterCallback:(v)=>'$name ${v.round()}',onChanged:onChanged))),
+        SizedBox(width:112,child:TextFormField(key:ValueKey((axis,value)),initialValue:value.round().toString(),
+          decoration:InputDecoration(labelText:name,isDense:true),onFieldSubmitted:(s){
+            final v=int.tryParse(s);
+            if(v!=null)onChanged(v.clamp(-limit,limit).toDouble());
+          })),
+      ]);
       final control=Slider(value:value,min:-limit,max:limit,label:value.round().toString(),onChanged:onChanged);
       return compact?Column(children:[
         Row(children:[Expanded(child:label),number]),control,
