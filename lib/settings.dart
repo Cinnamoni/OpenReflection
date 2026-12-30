@@ -742,13 +742,24 @@ class _WorkspaceState extends State<Workspace>{
               key:const ValueKey('windows-notifications-setting'),detail:DesktopNotifications.enabled?'On':'Off'),
             if(!_desktop)...[
               toggle('androidDynamic','Use wallpaper colours',Icons.color_lens_outlined),
-              toggle('androidLeft','Left-handed controls',Icons.back_hand_outlined),
               toggle('androidQuiet','Disable editing haptics',Icons.vibration),
               toggle('androidPicker','Prefer Android Photo Picker',Icons.photo_library_outlined,
                 detail:'Turn off to use Files. Older devices always use Files.'),
             ],
             toggle('highContrast','High contrast',Icons.contrast,
               detail:'Increase contrast for text and controls.'),
+          ]),
+          if(!_desktop)section('Control placement',[
+            for(final choice in const {'default':'Default','left':'Left-handed controls','right':'Right-handed controls'}.entries)
+              RadioListTile<String>(key:ValueKey('android-hand-${choice.key}'),
+                title:Text(tr(choice.value)),value:choice.key,
+                groupValue:settings['androidLeft']==true?'left':settings['androidRight']==true?'right':'default',
+                onChanged:loading?null:(next)=>task(()async{
+                  if(next==null)return;
+                  final saved=await bridge.invokeMethod('setting',{'key':'androidHand','value':next});
+                  if(saved==false)throw StateError(tr('Could not save preferences'));
+                  await load();
+                })),
           ]),
         ];
       case _SettingsCategory.frame:

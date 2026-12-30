@@ -147,6 +147,16 @@ extension _Navigation on _StudioState {
           Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
           for(final key in items)Builder(builder:(_){
+            if(!_desktop&&key=='Settings'){
+              return ExpansionTile(key:const ValueKey('editor-settings-links'),
+                leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
+                children:[
+                  for(final page in [_SettingsCategory.editor,_SettingsCategory.tables,
+                      _SettingsCategory.camera,_SettingsCategory.appearance,_SettingsCategory.frame])
+                    ListTile(leading:_StudioIcon(page.icon),title:Text(tr(page.title)),
+                      onTap:()=>Navigator.pop(ctx,'settings/${page.name}')),
+                ]);
+            }
             final help=reason(key);
             if(key=='Edge damping'||key=='Sharpening'){
               return SwitchListTile(title:Text(tr(key)),value:finishSwitch(key),
@@ -201,10 +211,14 @@ extension _Navigation on _StudioState {
       if(key=='Auto'){if(ready)await smartAuto();}else{selectSection(key);}
       return;
     }
-    if(const ['Edit mode','Settings','History','Simulation','Auto preferences','Lab','Shadow inspection','Report','Selective'].contains(selection)){
+    if(selection.startsWith('settings/')||const ['Edit mode','History','Simulation','Auto preferences','Lab','Shadow inspection','Report','Selective'].contains(selection)){
       await menuRoute?.completed;
       if(!mounted||!editing||!foreground||project!=sourceProject||autoLocked||returningHome||
           openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
+    }
+    if(selection.startsWith('settings/')){
+      await studio(destination:selection.substring(9));
+      return;
     }
     switch(selection){
       case 'Edge damping':case 'Sharpening':
@@ -221,7 +235,6 @@ extension _Navigation on _StudioState {
         await switchEditorMode();
         return;
       case 'Lab':await laboratory();return;
-      case 'Settings':await studio(destination:'appearance');return;
       case 'History':await timeline();return;
       case 'Simulation':await simulation();return;
       case 'Auto preferences':await configureAuto();return;
@@ -247,7 +260,7 @@ extension _Navigation on _StudioState {
   Widget optionsBar(){
     final group=section;
     final stale=tab=='Adjust'&&(reason(adjust)!=null||!commands(group).contains(adjust));
-    return Row(textDirection:!_desktop&&_androidLeft?TextDirection.rtl:null,children:[
+    return Row(textDirection:_desktop?null:_androidControlDirection,children:[
       Expanded(child:stale?TextButton(onPressed:()=>editorMenu(group),
         child:Text(tr(reason(adjust)??'Choose a setting'))):tools()),
       IconButton(tooltip:'${railName(group)} options',onPressed:()=>editorMenu(group),

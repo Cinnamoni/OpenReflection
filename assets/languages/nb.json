@@ -2384,6 +2384,8 @@
     "Paste from clipboard": "Lim inn fra utklippstavlen",
     "Process multiple photos": "Behandle flere bilder",
     "Drop photos here": "Slipp bilder her",
-    "Click to browse or drag photos from File Explorer.": "Klikk for å velge bilder, eller dra dem hit fra Filutforsker."
+    "Click to browse or drag photos from File Explorer.": "Klikk for å velge bilder, eller dra dem hit fra Filutforsker.",
+    "Control placement": "Plassering av kontroller",
+    "Right-handed controls": "Kontroller for høyrehendte"
   }
 }

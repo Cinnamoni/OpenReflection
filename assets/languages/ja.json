@@ -2384,6 +2384,8 @@
     "Paste from clipboard": "クリップボードから貼り付け",
     "Process multiple photos": "複数の写真を一括処理",
     "Drop photos here": "ここに写真をドロップ",
-    "Click to browse or drag photos from File Explorer.": "クリックして写真を選択するか、エクスプローラーから写真をドラッグしてください。"
+    "Click to browse or drag photos from File Explorer.": "クリックして写真を選択するか、エクスプローラーから写真をドラッグしてください。",
+    "Control placement": "操作ボタンの配置",
+    "Right-handed controls": "右利き用の操作配置"
   }
 }

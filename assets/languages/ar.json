@@ -2384,6 +2384,8 @@
     "Paste from clipboard": "لصق من الحافظة",
     "Process multiple photos": "معالجة عدة صور",
     "Drop photos here": "أفلت الصور هنا",
-    "Click to browse or drag photos from File Explorer.": "انقر لاختيار الصور أو اسحبها من مستكشف الملفات."
+    "Click to browse or drag photos from File Explorer.": "انقر لاختيار الصور أو اسحبها من مستكشف الملفات.",
+    "Control placement": "موضع عناصر التحكم",
+    "Right-handed controls": "عناصر تحكم لليد اليمنى"
   }
 }

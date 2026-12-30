@@ -1402,7 +1402,7 @@ public class FlutterHome extends TransferHost {
             case "workspaceSave":case "workspaceRestore":case "libraryExport":case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
             case "settings":submit(result,()->{
                 Map<String,Object> opts=(Map<String,Object>)action(call);
-                for(String option:Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker"))opts.put(option,prefs().getBoolean(option,false));
+                for(String option:Arrays.asList("androidLeft","androidRight","androidQuiet","androidDynamic","androidPicker"))opts.put(option,prefs().getBoolean(option,false));
                 if(android.os.Build.VERSION.SDK_INT>=31){
                     opts.put("androidAccentLight",getColor(android.R.color.system_accent1_700));
                     opts.put("androidAccentDark",getColor(android.R.color.system_accent1_200));
@@ -1411,7 +1411,15 @@ public class FlutterHome extends TransferHost {
             });break;
             case "setting":
                 String uiKey=call.argument("key");
-                if(Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker").contains(uiKey)){
+                if("androidHand".equals(uiKey)){
+                    String hand=call.argument("value");
+                    if(!Arrays.asList("default","left","right").contains(hand)){
+                        result.error("setting","Unknown control placement",null);
+                        break;
+                    }
+                    submit(result,()->prefs().edit().putBoolean("androidLeft","left".equals(hand))
+                        .putBoolean("androidRight","right".equals(hand)).commit());
+                }else if(Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker").contains(uiKey)){
                     submit(result,()->prefs().edit().putBoolean(uiKey,call.argument("value")).commit());
                 }else submit(result,()->action(call));
                 break;

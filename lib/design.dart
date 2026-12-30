@@ -14,7 +14,8 @@ final _proEditorActive=ValueNotifier<bool>(false);
 _StudioState? _accentOwner;
 const _appearances=['Dark','Light','OLED'];
 final appearance=ValueNotifier<String>('Dark');
-bool _androidQuiet=false,_androidLeft=false;
+bool _androidQuiet=false;
+TextDirection? _androidControlDirection;
 Color? _androidDarkInk,_androidLightInk;
 void _studioHaptic({bool impact=false}){
   if(!_desktop&&_androidQuiet)return;
@@ -23,7 +24,8 @@ void _studioHaptic({bool impact=false}){
 void _readAppearance(Map? prefs){
   if(!_desktop){
     _androidQuiet=prefs?['androidQuiet']==true;
-    _androidLeft=prefs?['androidLeft']==true;
+    _androidControlDirection=prefs?['androidLeft']==true?TextDirection.rtl:
+        prefs?['androidRight']==true?TextDirection.ltr:null;
     Color? ink(String key){
       final raw=prefs?[key];
       return prefs?['androidDynamic']==true&&raw is int?Color(raw):null;
