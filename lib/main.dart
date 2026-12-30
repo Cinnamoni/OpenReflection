@@ -2639,10 +2639,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final denseHeader=_desktop&&MediaQuery.sizeOf(context).width>=760&&
         MediaQuery.textScalerOf(context).scale(16)<=20.8;
     final single=denseHeader&&editVisible&&!desktopFocusMode&&desktopTabs.length==1;
+    final headerCommands=denseHeader&&editVisible&&!immersive?desktopCommands():null;
+    final showDestinations=headerCommands!=null&&MediaQuery.sizeOf(context).width>=960;
     Widget editorTitle(){
       final content=finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):
           _desktop?desktopAutoButton():autoButton();
-      return denseHeader?desktopEditorTitle(content):content;
+      return headerCommands==null?content:desktopEditorTitle(content,headerCommands);
     }
     return Scaffold(
       backgroundColor:editVisible&&analysing&&!_light&&!highContrast
@@ -2656,10 +2658,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           onPressed:()=>setState(()=>desktopFocusMode=false))],
       ):AppBar(
         toolbarHeight:denseHeader?32:null,
-        leadingWidth:editVisible?96:null,
+        leadingWidth:editVisible?96.0+(showDestinations?desktopNavigationWidth:0.0):null,
         leading:editVisible?Row(children:[
           IconButton(key:const ValueKey('windows-editor-home'),tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
             onPressed:autoLocked||returningHome||openingTransfer||picking||finishingEditor?null:home),
+          if(showDestinations)desktopEditorNavigation(headerCommands!),
           IconButton(tooltip:desktopCommandTooltip('Undo','undo'),icon:const _StudioIcon(Icons.undo_outlined),
             onPressed:autoLocked||history.isEmpty||returningHome||openingTransfer||finishingEditor?null:()=>step(false)),
         ]):
