@@ -10,7 +10,11 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  testWidgets('Quick and Pro share keyboard, mouse and inspector navigation',(tester)async{
+  for(final mode in ['default','customF6','narrow'])testWidgets(
+      switch(mode){'customF6'=>'Custom F6 leaves reverse pane navigation available',
+        'narrow'=>'F6 is safe when the menu bar is absent',
+        _=>'Quick and Pro share keyboard, mouse and inspector navigation'},(tester)async{
+    final customF6=mode=='customF6';
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     tester.view.physicalSize=const Size(1440,900);tester.view.devicePixelRatio=1;
@@ -25,6 +29,7 @@ void main(){
           if(call.arguments['key']=='proEdit')pro=call.arguments['value'] as bool;
           return true;
         case 'claimLaunchAnimation':return false;
+        case 'desktopShortcuts':return customF6?'{"historyPanel":"F6"}':null;
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
           'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
           'languageCode':'en','projectTags':'{}'};
@@ -40,6 +45,16 @@ void main(){
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     app.main();await tester.pumpAndSettle();
+    if(mode=='narrow'){
+      tester.view.physicalSize=const Size(680,900);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('windows-command-menu')),findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f6);await tester.pumpAndSettle();
+      expect(tester.takeException(),isNull);
+      expect(find.byKey(const ValueKey('home-choose-photo')),findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+      return;
+    }
     await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pump();
     await tester.pump(const Duration(milliseconds:350));
     await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:100)));
@@ -58,6 +73,22 @@ void main(){
     expect(by('quick-selectors'),findsOneWidget);
     expect(by('pro-tool-options'),findsNothing);
     for(final key in ['Profile','Color','Dither'])expect(by('editor-choice-$key'),findsOneWidget);
+    if(customF6){
+      expect(find.byTooltip('Adjustment history (F6)'),findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f6);await tester.pumpAndSettle();
+      expect(find.byKey(const PageStorageKey('windows-history-list')),findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f6);await tester.pumpAndSettle();
+      expect(find.byKey(const PageStorageKey('windows-history-list')),findsNothing);
+      await chord(LogicalKeyboardKey.shiftLeft,LogicalKeyboardKey.f6);
+      expect(FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<FocusScope>()!.focusNode!.debugLabel,
+        'Editor properties');
+      await chord(LogicalKeyboardKey.shiftLeft,LogicalKeyboardKey.f6);
+      expect(FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<FocusScope>()!.focusNode!.debugLabel,
+        'Editor canvas');
+      expect(find.byKey(const PageStorageKey('windows-history-list')),findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+      return;
+    }
     await tester.sendKeyEvent(LogicalKeyboardKey.f6);
     await tester.pumpAndSettle();
     expect(FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<FocusScope>()!.focusNode!.debugLabel,
