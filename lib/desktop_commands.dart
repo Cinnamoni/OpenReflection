@@ -516,7 +516,7 @@ extension _DesktopCommands on _StudioState{
       tapTargetSize:MaterialTapTargetSize.shrinkWrap,
       textStyle:Theme.of(context).textTheme.labelMedium?.copyWith(fontSize:13),
       shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4)));
-    return Container(key:const ValueKey('windows-favourite-strip'),height:40,
+    return Container(key:const ValueKey('windows-favourite-strip'),height:26,
       decoration:BoxDecoration(color:colors.surface,
         border:Border(bottom:BorderSide(color:colors.outlineVariant))),
       child:Row(children:[
@@ -901,7 +901,7 @@ extension _DesktopCommands on _StudioState{
       if(box.maxWidth<(compactMenu?760:1080)||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
       final colors=Theme.of(ctx).colorScheme;
       final compact=_desktopVisual.density=='Compact';
-      final height=compact?30.0:34.0;
+      final height=compact?24.0:26.0;
       final type=Theme.of(ctx).textTheme.bodyMedium!.copyWith(fontSize:13);
       final button=TextButton.styleFrom(minimumSize:Size(0,height),
         tapTargetSize:MaterialTapTargetSize.shrinkWrap,textStyle:type,
@@ -915,7 +915,7 @@ extension _DesktopCommands on _StudioState{
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         DecoratedBox(decoration:BoxDecoration(color:colors.surface,
           border:Border(bottom:BorderSide(color:colors.outlineVariant))),
-          child:Padding(padding:const EdgeInsets.fromLTRB(4,2,6,3),child:Row(children:[
+          child:SizedBox(key:const ValueKey('windows-menu-row'),height:height,child:Row(children:[
             Expanded(child:MenuBar(controller:menus.bar,
               key:const ValueKey('windows-command-menu'),style:const MenuStyle(
                 padding:WidgetStatePropertyAll(EdgeInsets.zero),
@@ -939,21 +939,14 @@ extension _DesktopCommands on _StudioState{
               ])),
             const SizedBox(width:6),
             if(box.maxWidth>=960)desktopDestinations(showHome,commands),
-            SizedBox(width:box.maxWidth>=1080?236:156,child:TextButton(
-              key:const ValueKey('windows-command-search'),
-              style:button.copyWith(foregroundColor:WidgetStatePropertyAll(colors.onSurfaceVariant),
-                backgroundColor:WidgetStatePropertyAll(colors.surfaceContainerLow),
-                side:WidgetStatePropertyAll(BorderSide(color:colors.outlineVariant))),
-              onPressed:search.run,
-              child:Row(children:[
-                const _StudioIcon(Icons.search,size:16),const SizedBox(width:8),
-                Expanded(child:Text(tr('Search commands'),maxLines:1,overflow:TextOverflow.ellipsis)),
-                if(box.maxWidth>=1080&&desktopShortcutsRestored&&search.shortcut!=null)
-                  Text(DesktopShortcutBindings.token(search.shortcut),style:Theme.of(ctx).textTheme.labelSmall),
-              ]))),
+            if(box.maxWidth>=1080&&desktopToolbarRestored&&desktopToolbar.visible&&
+                favourites.isNotEmpty&&box.maxHeight>=680)
+              SizedBox(width:box.maxWidth*.36,child:desktopFavouriteStrip(
+                favourites,commands.firstWhere((command)=>command.id=='customToolbar'))),
+            IconButton(key:const ValueKey('windows-command-search'),
+              tooltip:desktopCommandTooltip('Search commands','palette'),
+              padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.search,size:17),onPressed:search.run),
           ]))),
-        if(box.maxWidth>=1080&&desktopToolbarRestored&&desktopToolbar.visible&&favourites.isNotEmpty&&box.maxHeight>=680)desktopFavouriteStrip(
-          favourites,commands.firstWhere((command)=>command.id=='customToolbar')),
         Expanded(child:child),
       ]);
     });

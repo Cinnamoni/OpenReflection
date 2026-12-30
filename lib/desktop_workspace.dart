@@ -473,15 +473,39 @@ extension _DesktopStudioWorkspace on _StudioState{
           color:icon==Icons.error_outline?Theme.of(ctx).colorScheme.error:null)));
     });
 
+  Widget desktopSingleDocument(BuildContext ctx){
+    final usable=desktopCommandsAvailable&&editing&&ready&&!dragging&&!snap.isAnimating;
+    final title=desktopTabTitle(project);
+    return Row(mainAxisSize:MainAxisSize.min,children:[
+      desktopSaveIndicator(compact:true),
+      Semantics(key:ValueKey('windows-edit-tab-$project'),selected:true,
+        child:GestureDetector(onTertiaryTapUp:usable?(_)=>desktopCloseTab(project):null,
+          child:SizedBox(width:MediaQuery.sizeOf(ctx).width>=1080?140:80,
+            child:Tooltip(message:title,excludeFromSemantics:true,
+              child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,
+                style:Theme.of(ctx).textTheme.bodySmall))))),
+      IconButton(key:ValueKey('windows-close-tab-$project'),
+        tooltip:desktopCommandTooltip('Close tab','closeTab',enabled:usable),
+        icon:const _StudioIcon(Icons.close,size:17),
+        onPressed:usable?()=>desktopCloseTab(project):null),
+    ]);
+  }
+
+  Widget desktopNewTabButton(){
+    final usable=desktopCommandsAvailable&&editing&&ready&&!dragging&&!snap.isAnimating;
+    return IconButton(key:const ValueKey('windows-new-tab'),tooltip:desktopCommandTooltip('Open photo in new tab','newTab',enabled:usable),
+        padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.add),onPressed:usable?()=>pick():null);
+  }
+
   Widget desktopTabStrip(){
     final usable=desktopCommandsAvailable&&editing&&ready&&!dragging&&!snap.isAnimating;
-    return SizedBox(height:40,child:Row(children:[
+    return SizedBox(key:const ValueKey('windows-document-row'),
+      height:MediaQuery.textScalerOf(context).scale(16)<=20.8?28:40,child:Row(children:[
       Expanded(child:DesktopProjectTabs(ids:desktopTabs.keys.toList(),active:project,
         activeIndicator:desktopSaveIndicator(compact:true),title:desktopTabTitle,select:usable?desktopSwitchTab:null,close:usable?desktopCloseTab:null,
         closeLabel:desktopCommandTooltip('Close tab','closeTab',enabled:usable),continuousEdit:dragging,
         revealSelectionOnMount:desktopTabs.length>1)),
-      IconButton(key:const ValueKey('windows-new-tab'),tooltip:desktopCommandTooltip('Open photo in new tab','newTab',enabled:usable),
-        icon:const _StudioIcon(Icons.add),onPressed:usable?()=>pick():null),
+      desktopNewTabButton(),
     ]));
   }
 
@@ -694,7 +718,9 @@ extension _DesktopStudioWorkspace on _StudioState{
   }
 
   Widget adaptiveEditorCanvas()=>!_desktop?editorCanvas():Column(children:[
-    if(!desktopFocusMode&&desktopTabs.isNotEmpty)desktopTabStrip(),
+    if(!desktopFocusMode&&desktopTabs.isNotEmpty&&
+        (desktopTabs.length>1||MediaQuery.sizeOf(context).width<760||
+          MediaQuery.textScalerOf(context).scale(16)>20.8))desktopTabStrip(),
     Expanded(child:LayoutBuilder(builder:(ctx,box){
       final intermediate=box.maxWidth>=900&&box.maxWidth<1080&&box.maxHeight>=440&&
         MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
@@ -1016,6 +1042,7 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
                   // The selected tab is not a redundant action, but its
                   // title must remain readable even while a project loads.
                   style:TextButton.styleFrom(
+                    padding:const EdgeInsets.symmetric(horizontal:8),
                     foregroundColor:colors.onSurfaceVariant,
                     disabledForegroundColor:active?colors.onSurface:null,
                     shape:const RoundedRectangleBorder(),
@@ -1024,7 +1051,7 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
                   child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis)))),
                 IconButton(key:ValueKey('windows-close-tab-$id'),
                   tooltip:active?widget.closeLabel:tr('Close tab'),
-                  icon:const _StudioIcon(Icons.close,size:18),
+                  padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.close,size:18),
                   onPressed:widget.close==null?null:()=>widget.close?.call(id)),
               ]),
               builder:(ctx,progress,child)=>Material(
