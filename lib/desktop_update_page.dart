@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
+class _WindowsUpdatePane extends SoftwareUpdates {
+  final _SettingsHit? target;
+  final GlobalKey anchor;
+  const _WindowsUpdatePane(this.target,this.anchor);
+}
+
 /// Separate Windows presentation: independent of Android APK updates.
 class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
   final automatic=WindowsAutomaticUpdates.instance;
@@ -53,50 +59,57 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
     final release=result?.release;
     final waiting=automatic.busy||automatic.saving||checking||opening;
     final version=WindowsReleaseVersion.parse(service.installed);
+    final pane=widget is _WindowsUpdatePane?widget as _WindowsUpdatePane:null;
+    Widget group(String title,List<Widget> rows)=>_SettingsGroup(title,rows,
+      target:pane?.target?.group==title?pane?.target:null,anchor:pane?.anchor);
+    final groups=[
+      group('Status',[
+        ListTile(leading:const _StudioIcon(Icons.info_outline),
+          title:Text(tr('Installed version')),subtitle:Text(version?.toString()??tr('Version unavailable'))),
+        ListTile(key:const ValueKey('windows-updates-check'),
+          leading:const _StudioIcon(Icons.refresh),
+          title:Text(tr('Check for updates')),
+          subtitle:Semantics(liveRegion:true,child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(status),
+              if(checking||automatic.busy||automatic.progress!=null)
+                Padding(padding:const EdgeInsets.only(top:8),
+                  child:LinearProgressIndicator(value:automatic.progress)),
+            ])),
+          enabled:!waiting&&automatic.pending==null,
+          onTap:waiting||automatic.pending!=null?null:check),
+      ]),
+      group('Updates',[
+        if(automatic.supported)SwitchListTile(key:const ValueKey('windows-automatic-updates'),
+          secondary:const _StudioIcon(Icons.sync),
+          title:Text(tr('Automatic updates')),
+          subtitle:Text(tr('Check daily and download stable updates. Installation starts when you close OpenReflection. Turn this off to cancel a pending installation.')),
+          value:automatic.enabled,onChanged:automatic.saving||checking?null:automatic.setEnabled),
+        if(automatic.pending!=null)ListTile(leading:const _StudioIcon(Icons.install_desktop),
+          title:Text(tr('Close all OpenReflection windows. Wait for Setup to finish before reopening.'))),
+        if(automatic.failed)ListTile(leading:const _StudioIcon(Icons.error_outline),
+          title:Text(tr('Automatic update unavailable. Retry or open the official release.'))),
+        ListTile(key:const ValueKey('windows-updates-open'),
+          leading:const _StudioIcon(Icons.open_in_new),
+          title:Text(tr('Open official stable release')),
+          subtitle:automatic.enabled?null:Text(tr(
+            'Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.')),
+          enabled:!checking&&!opening,onTap:checking||opening?null:open),
+        if(openFailed)ListTile(leading:const _StudioIcon(Icons.error_outline),
+          title:Semantics(liveRegion:true,child:Text(tr('Could not open the browser. Try again.')))),
+      ]),
+      if(release!=null)_SettingsGroup('Latest stable Windows release',[
+        ListTile(leading:const _StudioIcon(Icons.system_update_outlined),
+          title:Text('OpenReflection ${release.version}')),
+        for(final asset in release.assets)ListTile(
+          leading:_StudioIcon(asset.endsWith('.zip')?Icons.archive_outlined:Icons.install_desktop),
+          title:Text(tr(asset.endsWith('.zip')?'Portable ZIP':'Windows x64 installer')),
+          subtitle:SelectableText(asset)),
+      ]),
+    ];
+    if(pane!=null)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:groups);
     return Scaffold(
       appBar:AppBar(title:Text(tr('Software updates'))),
-      body:SafeArea(child:ListView(padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:[
-        if(automatic.supported)_SettingsGroup('Automatic updates',[
-          SwitchListTile(key:const ValueKey('windows-automatic-updates'),
-            title:Text(tr('Automatic updates')),
-            subtitle:Text(tr('Check daily and download stable updates. Installation starts when you close OpenReflection. Turn this off to cancel a pending installation.')),
-            value:automatic.enabled,onChanged:automatic.saving||checking?null:automatic.setEnabled),
-          if(automatic.pending!=null)Padding(padding:const EdgeInsets.all(_inset),
-            child:Text(tr('Close all OpenReflection windows. Wait for Setup to finish before reopening.'))),
-          if(automatic.failed)Padding(padding:const EdgeInsets.all(_inset),
-            child:Text(tr('Automatic update unavailable. Retry or open the official release.'))),
-        ]),
-        _SettingsGroup('Status',[
-          ListTile(leading:const _StudioIcon(Icons.info_outline),
-            title:Text(tr('Installed version')),subtitle:Text(version?.toString()??tr('Version unavailable'))),
-          Padding(padding:const EdgeInsets.all(_inset),child:Column(
-            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              Semantics(liveRegion:true,child:Text(status,style:Theme.of(context).textTheme.titleMedium)),
-              if(checking)const Padding(padding:EdgeInsets.only(top:12),child:LinearProgressIndicator()),
-            ])),
-        ]),
-        if(release!=null)_SettingsGroup('Latest stable Windows release',[
-          ListTile(leading:const _StudioIcon(Icons.system_update_outlined),
-            title:Text('OpenReflection ${release.version}')),
-          for(final asset in release.assets)ListTile(
-            leading:_StudioIcon(asset.endsWith('.zip')?Icons.archive_outlined:Icons.install_desktop),
-            title:Text(tr(asset.endsWith('.zip')?'Portable ZIP':'Windows x64 installer')),
-            subtitle:SelectableText(asset)),
-        ]),
-        _SettingsGroup('Updates',[
-          if(!automatic.enabled)Padding(padding:const EdgeInsets.all(_inset),child:Text(tr(
-            'Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.'))),
-          if(openFailed)Padding(padding:const EdgeInsets.all(_inset),child:Semantics(liveRegion:true,
-            child:Text(tr('Could not open the browser. Try again.')))),
-          Padding(padding:const EdgeInsets.all(_inset),child:Column(
-            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              FilledButton.icon(key:const ValueKey('windows-updates-check'),onPressed:waiting||automatic.pending!=null?null:check,
-                icon:const _StudioIcon(Icons.refresh),label:Text(tr('Check for updates'))),
-              const SizedBox(height:8),
-              OutlinedButton.icon(key:const ValueKey('windows-updates-open'),onPressed:checking||opening?null:open,
-                icon:const _StudioIcon(Icons.open_in_new),label:Text(tr('Open official stable release'))),
-            ])),
-        ]),
-      ])));
+      body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:groups)));
   }
 }

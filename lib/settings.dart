@@ -83,7 +83,7 @@ class _WorkspaceState extends State<Workspace>{
   void openHit(_SettingsHit hit,{bool focusMatch=false}){
     searchFocus.unfocus();
     if(_desktop&&query.isNotEmpty&&preferencesFocus.context!=null)clearFilter();
-    if(hit.page==_SettingsCategory.updates){
+    if(!_desktop&&hit.page==_SettingsCategory.updates){
       openPage(context,const SoftwareUpdates());return;
     }
     _settingsRecent.removeWhere((r)=>r.page==hit.page&&r.label==hit.label);
@@ -505,6 +505,12 @@ class _WorkspaceState extends State<Workspace>{
   List<_SettingsHit> get searchable=>[
     for(final page in _SettingsCategory.values)if(!_desktop||page!=_SettingsCategory.reading)...[
       _SettingsHit(page,'',categoryTitle(page),''),
+      if(_desktop&&page==_SettingsCategory.updates)...[
+        _SettingsHit(page,'Status',tr('Check for updates'),''),
+        _SettingsHit(page,'Updates',tr('Open official stable release'),''),
+        if(WindowsAutomaticUpdates.instance.supported)
+          _SettingsHit(page,'Updates',tr('Automatic updates'),''),
+      ],
       for(final group in detail(page).whereType<_SettingsGroup>())
         for(final item in group.items)
           if(_settingsLabel(item).isNotEmpty)
@@ -1062,6 +1068,7 @@ class _WorkspaceState extends State<Workspace>{
             ]),
         ];
       case _SettingsCategory.updates:
+        if(_desktop)return [_WindowsUpdatePane(target,targetKey)];
         return [section('Software updates',[row(Icons.system_update_outlined,'Check for updates',()=>openPage(context,const SoftwareUpdates()))])];
     }
   }

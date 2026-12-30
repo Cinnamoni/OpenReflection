@@ -134,7 +134,11 @@ void main(){
     expect(find.text('Could not open the browser. Try again.'),findsOneWidget);
     final old=Completer<WindowsUpdateResponse>();pending=old;
     await tester.ensureVisible(check);await tester.pump();await tester.tap(check);await tester.pump();
-    await tester.pageBack();await tester.pumpAndSettle();
+    final appearance=find.byKey(const ValueKey('settings-category-appearance'));
+    expect(tester.widget<ListTile>(tile).selected,isTrue);
+    await tester.ensureVisible(appearance);await tester.pump();
+    await tester.tap(appearance);await tester.pumpAndSettle();
+    expect(check,findsNothing);
     pending=Completer();await enter();old.complete(response([release('4.88')]));await tester.pumpAndSettle();
     expect(find.text('No update check yet'),findsOneWidget);
     expect(find.text('OpenReflection 4.88'),findsNothing);
