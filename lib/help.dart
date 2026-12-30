@@ -164,6 +164,16 @@ const _windowsStorageHelp=_HelpGuide('windows-storage',_HelpText('Desktop storag
     _HelpStep(_HelpText('Pending restart'),_HelpText('Cancel pending change if the destination is wrong. If interrupted writes need review, storage changes pause; existing files and recovery data are retained.')),
   ],_HelpText('Keep your previous workspace until the new one opens with the projects you expect.'),warning:true);
 
+// Backups are archives, distinct from the active workspace location.
+const _windowsBackupHelp=_HelpGuide('windows-backup',_HelpText('Back up and restore workspace'),
+  _HelpText('Keep a separate copy of your projects and preferences.'),Icons.archive_outlined,[
+    _HelpPanel(_HelpText('Back up workspace'),Icons.archive_outlined,'windows-backup-create'),
+    _HelpPanel(_HelpText('Restore workspace'),Icons.restore,'windows-backup-restore'),
+  ],[
+    _HelpStep(_HelpText('Back up workspace'),_HelpText('Open Tools › Settings › Photo library › Back up workspace. Continue and save the ZIP in a safe location. The archive is not encrypted.')),
+    _HelpStep(_HelpText('Restore workspace'),_HelpText('Choose Restore workspace and select the groups you need. For media only, leave LUT and Settings unchecked. Continue and select your own backup ZIP. Existing files or conflicting settings stop the restore. Restart after a successful restore.')),
+  ],_HelpText('A backup cannot recover edits made after it was saved. Keep your original files.'),warning:true);
+
 // Exclude Android-only instructions from the Windows help catalogue.
 List<_HelpGroup> get _platformHelpGroups {
   // Keep the optional Windows handoff separate from the existing guided
@@ -188,7 +198,7 @@ List<_HelpGroup> get _platformHelpGroups {
         ],_HelpText('The original photo stays unchanged.')),
     ]),
     phoneGroup,
-    const _HelpGroup(_HelpText('Storage'),[_windowsStorageHelp]),
+    const _HelpGroup(_HelpText('Storage'),[_windowsStorageHelp,_windowsBackupHelp]),
     for(final group in _helpGroups)
       if(group.guides.any((g)=>!excluded.contains(g.id)))
         _HelpGroup(group.title,group.guides.where((g)=>!excluded.contains(g.id)).map(_windowsGuide).toList()),
@@ -304,7 +314,7 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'windows-save':[0,1,2,3], 'windows-storage':[0,1,2], 'phone-tap':[0,1,2], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
+  'windows-save':[0,1,2,3], 'windows-storage':[0,1,2], 'windows-backup':[0,1], 'phone-tap':[0,1,2], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
   'auto':[0,1,4,5,6,8,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3,4],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
@@ -496,6 +506,7 @@ class _GuideScene extends StatelessWidget {
         _StudioIcon(b,size:42,color:_accentInk)]));
     final layers = switch(id) {
       'windows-save' => [picture('art',16,3,100,133),mark(Icons.laptop_windows,3,108,43),mark(Icons.save_alt_rounded,81,116,44)],
+      'windows-backup' => [picture('gallery',0,12,132,94),mark(Icons.archive_outlined,3,110,45),mark(Icons.restore,81,110,45)],
       'windows-storage' => [picture('art',16,3,100,133),mark(Icons.storage_outlined,3,108,43),mark(Icons.folder_copy_outlined,81,116,44)],
       'phone-tap' => [picture('tap',0,8,132,104),mark(Icons.laptop_windows,4,112,40),mark(Icons.wifi,46,112,40),mark(Icons.bluetooth,88,112,40)],
       'first' => [picture('art',14,8,104,139),mark(Icons.add_a_photo_outlined,80,114,48)],
