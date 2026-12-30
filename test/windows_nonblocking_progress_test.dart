@@ -20,7 +20,7 @@ void main(){
       addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       final semantics=tester.ensureSemantics();
-      addTearDown(semantics.dispose);
+      try{
       final png=onePixelPng(),first=Completer<Map>(),second=Completer<Map>();
       final score=Completer<List<num>>();
       final requests=<Map>[];
@@ -118,6 +118,7 @@ void main(){
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       debugDefaultTargetPlatformOverride=null;
+      }finally{semantics.dispose();}
     });
   }
 }

@@ -14,6 +14,7 @@ import org.json.*;
 /** Persistent, private stdio worker. No ports, Android runtime or radio transport. */
 final class DesktopHost extends Context {
     private final File home, cache;
+    private final DesktopStorage storage;
     private final SharedPreferences preferences;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ConcurrentMap<String,java.util.concurrent.atomic.AtomicBoolean> batchRequests=new ConcurrentHashMap<>();
@@ -37,8 +38,9 @@ final class DesktopHost extends Context {
         void draw(Bitmap b,int w,int h){throw new UnsupportedOperationException();}
         long id(){return -1;}
     }
-    private DesktopHost(File home)throws IOException{
-        this.home=home;this.cache=new File(home,"cache");
+    private DesktopHost(File home)throws IOException{this(home,new File(home,"cache"),null);}
+    private DesktopHost(File home,File cache,DesktopStorage storage)throws IOException{
+        this.home=home;this.cache=cache;this.storage=storage;
         Files.createDirectories(cache.toPath());
         preferences=new SharedPreferences(new File(home,"preferences.json"));
         // The untouched desktop paper default is supplied by the shared
@@ -245,6 +247,16 @@ final class DesktopHost extends Context {
 
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
+            case "desktopStorageInfo":
+                return storage==null?null:storage.info();
+            case "desktopScheduleStorage":{
+                if(storage==null)throw new IllegalStateException("Storage settings unavailable");
+                storage.schedule(m.argument("mode"),m.argument("parent"));return true;
+            }
+            case "desktopCancelStorage":{
+                if(storage==null)throw new IllegalStateException("Storage settings unavailable");
+                storage.cancel();return true;
+            }
             case "desktopLutSlice":{
                 int id=val(m,"id"),axis=val(m,"axis"),level=val(m,"level");
                 int slot=SpectraLooks.slot(id);
@@ -716,6 +728,7 @@ final class DesktopHost extends Context {
         }finally{Files.deleteIfExists(temp);}
     }
     private void selfTest()throws Exception{
+        DesktopStorage.selfTest(home.toPath());
         if(!Integer.valueOf(32).equals(action(new MethodCall("desktopCacheMiB",null))))
             throw new AssertionError("Default desktop cache budget");
         for(int mib:new int[]{16,32,64,128}){
@@ -1294,11 +1307,18 @@ final class DesktopHost extends Context {
             try{host.selfTest();}finally{host.worker.shutdownNow();}
             System.exit(0);
         }
-        if(args.length!=1)throw new IllegalArgumentException("Expected data directory");
-        var host=new DesktopHost(new File(args[0]));
-        try(var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){
-            String line;while((line=reader.readLine())!=null)host.accept(new JSONObject(line));
-        }finally{host.worker.shutdownNow();System.exit(0);}
+        DesktopStorage locations=null;
+        if(args.length==3&&"--desktop-storage".equals(args[0]))
+            locations=DesktopStorage.open(Path.of(args[1]),Path.of(args[2]));
+        else if(args.length!=1)throw new IllegalArgumentException("Expected data directory");
+        try(DesktopStorage opened=locations){
+            var host=opened==null?new DesktopHost(new File(args[0])):
+                new DesktopHost(opened.home.toFile(),opened.cache.toFile(),opened);
+            try(var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){
+                String line;while((line=reader.readLine())!=null)host.accept(new JSONObject(line));
+            }finally{host.worker.shutdownNow();}
+            // Hold both workspace locks until the process actually exits.
+            System.exit(0);
+        }
     }
 }
-
