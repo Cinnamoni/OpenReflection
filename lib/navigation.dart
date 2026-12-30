@@ -95,7 +95,7 @@ extension _Navigation on _StudioState {
 
   void selectSection(String name){
     if(autoLocked||(!_desktop&&sliderPointer&&dragging))return;
-    if(section!=name&&_decorativeMotionEnabled(context))HapticFeedback.selectionClick();
+    if(section!=name&&_decorativeMotionEnabled(context))_studioHaptic();
     setState((){
       rememberAdjustment();
       if(name=='Frame')resetInspection();
@@ -137,7 +137,7 @@ extension _Navigation on _StudioState {
       return;
     }
     final general=group=='Tools';
-    final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
+    final items=general?['Edit mode','Send','History',if(!_desktop)'Settings','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
     final sourceProject=project;
     ModalRoute<dynamic>? menuRoute;
     Widget menu(BuildContext ctx){
@@ -201,7 +201,7 @@ extension _Navigation on _StudioState {
       if(key=='Auto'){if(ready)await smartAuto();}else{selectSection(key);}
       return;
     }
-    if(const ['Edit mode','History','Simulation','Auto preferences','Lab','Shadow inspection','Report','Selective'].contains(selection)){
+    if(const ['Edit mode','Settings','History','Simulation','Auto preferences','Lab','Shadow inspection','Report','Selective'].contains(selection)){
       await menuRoute?.completed;
       if(!mounted||!editing||!foreground||project!=sourceProject||autoLocked||returningHome||
           openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
@@ -221,6 +221,7 @@ extension _Navigation on _StudioState {
         await switchEditorMode();
         return;
       case 'Lab':await laboratory();return;
+      case 'Settings':await studio(destination:'appearance');return;
       case 'History':await timeline();return;
       case 'Simulation':await simulation();return;
       case 'Auto preferences':await configureAuto();return;
@@ -246,7 +247,7 @@ extension _Navigation on _StudioState {
   Widget optionsBar(){
     final group=section;
     final stale=tab=='Adjust'&&(reason(adjust)!=null||!commands(group).contains(adjust));
-    return Row(children:[
+    return Row(textDirection:!_desktop&&_androidLeft?TextDirection.rtl:null,children:[
       Expanded(child:stale?TextButton(onPressed:()=>editorMenu(group),
         child:Text(tr(reason(adjust)??'Choose a setting'))):tools()),
       IconButton(tooltip:'${railName(group)} options',onPressed:()=>editorMenu(group),

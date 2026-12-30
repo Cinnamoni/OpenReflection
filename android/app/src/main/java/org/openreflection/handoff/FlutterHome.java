@@ -795,7 +795,7 @@ public class FlutterHome extends TransferHost {
         }
         case "setAppearance":{
             String theme=(String)m.arguments;
-            if(!Arrays.asList("Dark","Light","OLED").contains(theme))throw new IllegalArgumentException();
+            if(!Arrays.asList("Dark","Light","OLED","System").contains(theme))throw new IllegalArgumentException();
             prefs().edit().putString("appearance",theme).apply();
             return true;
         }
@@ -876,6 +876,11 @@ public class FlutterHome extends TransferHost {
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
             opts.put("animationMode",prefs().getString("animationMode","Adaptive"));
+            for(String option:Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker"))opts.put(option,prefs().getBoolean(option,false));
+            if(android.os.Build.VERSION.SDK_INT>=31){
+                opts.put("androidAccentLight",getColor(android.R.color.system_accent1_700));
+                opts.put("androidAccentDark",getColor(android.R.color.system_accent1_200));
+            }
             opts.put("startupAnimation",prefs().getBoolean("startupAnimation",true));
             opts.put("motionConstrained",motionConstrained);
             opts.put("reviewAuto",prefs().getBoolean("reviewAuto",false));
@@ -922,6 +927,7 @@ public class FlutterHome extends TransferHost {
         case "setting":
             String key=m.argument("key");
             if("autoLibrarySync".equals(key))return automaticSync(Boolean.TRUE.equals(m.argument("value")));
+            if(Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker").contains(key))return prefs().edit().putBoolean(key,m.argument("value")).commit();
             if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen","startupAnimation").contains(key))throw new IllegalArgumentException();
             if("norwegian".equals(key))return prefs().edit().putBoolean(key,m.argument("value"))
                 .putString("languageCode",Boolean.TRUE.equals(m.argument("value"))?"nb":"en").commit();
@@ -1036,7 +1042,20 @@ public class FlutterHome extends TransferHost {
             batchRecipe=m;code=731;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);break;
         case "photos":code=726;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,(boolean)m.arguments);break;
         }
+        if(code==726&&launchPhotoPicker((boolean)m.arguments,code))return;
         try{startActivityForResult(i,code);}catch(Exception err){picker=null;result.error("picker",err.toString(),null);}
+    }
+    private boolean launchPhotoPicker(boolean multiple,int code){
+        if(android.os.Build.VERSION.SDK_INT<33||!prefs().getBoolean("androidPicker",false))return false;
+        try{
+            Intent intent=new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+            if(multiple){
+                if(android.provider.MediaStore.getPickImagesMaxLimit()<12)return false;
+                intent.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,12);
+            }
+            startActivityForResult(intent,code);
+            return true;
+        }catch(android.content.ActivityNotFoundException|SecurityException unavailable){return false;}
     }
     private void sharePhoto(MethodCall call,MethodChannel.Result result){
         if(sending()||picker!=null){result.error("busy","Another action is running",null);return;}
@@ -1196,6 +1215,7 @@ public class FlutterHome extends TransferHost {
                 if(picker!=null){result.error("busy","Picker already open",null);return;}
                 picker=result;
                 try {
+                    if(launchPhotoPicker(false,DocumentPickerReply.PHOTO))break;
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),DocumentPickerReply.PHOTO);
                 } catch(Exception e){picker=null;result.error("picker",e.toString(),null);}

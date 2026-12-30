@@ -370,7 +370,7 @@ class _ReviewState extends State<Review>
         label = 'Preparing…';
         log = '';
       });
-      if ((!widget.autoStart || attempt > 1) && _motionEnabled(context)) HapticFeedback.selectionClick();
+      if ((!widget.autoStart || attempt > 1) && _motionEnabled(context)) _studioHaptic();
       syncMotion();
     } else if (action == 'stop') {
       setState(() => stopping = true);
@@ -413,7 +413,7 @@ class _ReviewState extends State<Review>
       }
       if (done && !wasDone) {
         widget.onLibraryChanged?.call();
-        if(mounted && _motionEnabled(context)) HapticFeedback.mediumImpact();
+        if(mounted && _motionEnabled(context)) _studioHaptic(impact:true);
       }
       if (locked) {
         // The native transport publishes the tap phase before it reads a tag.

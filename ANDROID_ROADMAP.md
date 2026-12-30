@@ -79,11 +79,11 @@ Four Phase 1 items are partial. The remaining items are planned improvements to 
 | AUI-06 | 4 | Tablet/foldable adaptive layouts | Critical | Partial · split window #799 | AUI-05 layout preparation |
 | AUI-13 | 4 | Restore editor presentation state | High | Partial · local resume and display isolation #801 | AUI-05 layout preparation, AUI-06 |
 | AUI-20 | 4 | Edge-to-edge and system insets | Medium | Partial · local resume and display isolation #801 | AUI-05 layout preparation, AUI-06 |
-| AUI-15 | 5 | Library browsing and thumbnail density | High | Planned | AUI-06 |
-| AUI-16 | 5 | Contextual and adaptive Settings | Medium | Planned | AUI-06, AUI-04 |
-| AUI-17 | 5 | System theme and optional dynamic colours | Medium | Planned | AUI-16 |
-| AUI-18 | 5 | Handedness and haptic preferences | Medium | Planned | AUI-16 |
-| AUI-19 | 5 | Android Photo Picker integration | Medium | Planned | AUI-15, AUI-13 |
+| AUI-15 | 5 | Library browsing and thumbnail density | High | Android controls and integration (#804) | AUI-06 |
+| AUI-16 | 5 | Contextual and adaptive Settings | Medium | Android controls and integration (#804) | AUI-06, AUI-04 |
+| AUI-17 | 5 | System theme and optional dynamic colours | Medium | Android controls and integration (#804) | AUI-16 |
+| AUI-18 | 5 | Handedness and haptic preferences | Medium | Android controls and integration (#804) | AUI-16 |
+| AUI-19 | 5 | Android Photo Picker integration | Medium | Android controls and integration (#804) | AUI-15, AUI-13 |
 | AUI-14 | 6 | Refresh-aware rendering and final polish | High | Planned | Prior phase gates |
 
 | Phase | Primary items | Planned | Implemented/verified |
@@ -286,6 +286,8 @@ AUI-05/06/13/20 are closely coupled. Develop them in compatible small PRs; AUI-0
 **Acceptance:** No hidden controls, keyboard-overlap, unreadable system-bar icons, doubled inset or lost exit across gesture/three-button navigation, cutout, rotation and large text. Back cancels/returns according to current safeguards. Actual device/system navigation validation required.
 
 **Regression:** `test/editor_fullscreen_controls_test.dart`, `test/editor_save_keyboard_lock_test.dart`, `test/editor_option_precision_layout_test.dart`, `test/transfer_layout_test.dart`, `test/settings_category_motion_test.dart`; add mock viewPadding/viewInsets and PopScope cases, device checks for gesture/three-button nav.
+
+**Maintainer decision.** Retain portrait orientation and defer outstanding Phase 4 device checks. Phases 5 and 6 may proceed.
 
 **Phase 4 gate:** Supported orientation manifest change verified with actual Android activity rotation, process recreation, share/picker and transfer flow; expanded and compact proof parity; no clipping or unsafe auto-send. Keep any unsupported specialist orientation documented.
 

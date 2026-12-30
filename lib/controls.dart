@@ -204,7 +204,7 @@ extension _Precision on _StudioState {
       final was=values[key]!.round();
       if(drag&&_decorativeMotionEnabled(context)&&
           (next==range.last||(was-range.last)*(next-range.last)<0||
-            (next-range.first)~/20!=(was-range.first)~/20))HapticFeedback.selectionClick();
+            (next-range.first)~/20!=(was-range.first)~/20))_studioHaptic();
       if(!drag){change({key:next});return;}
       if(!dragging)beginDrag(['Brightness','Contrast','Saturation'].contains(key));
       updatePreview(()=>values[key]=next);

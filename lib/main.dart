@@ -987,6 +987,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     finally{checkingUpdates=false;}
   }
   @override void didChangePlatformBrightness(){
+    if(!_desktop&&appearance.value=='System')_desktopVisualRevision.value++;
     if(_desktop)unawaited(_refreshWindowsSystemAppearance());
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state){
@@ -1285,7 +1286,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(autoLocked&&!fromAuto)return;
     final next=resolveEditorChange(values,delta,()=>defaults.length);
     if(next==null)return;
-    if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
+    if(!MediaQuery.disableAnimationsOf(context))_studioHaptic();
     final displayOnly=delta.isNotEmpty&&delta.keys.every(_displayOnlySettings.contains)&&(ready||displayRefreshActive)&&!picking&&!returningHome;
     remember();
     values=next;
@@ -1405,7 +1406,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     bool currentVisit()=>mounted&&foreground&&ready&&editing&&!returningHome&&!picking&&
       ticket==generation&&id==project;
     bool current()=>currentVisit()&&ModalRoute.isCurrentOf(context)==true;
-    HapticFeedback.selectionClick();
+    _studioHaptic();
     setState(()=>openingTransfer=true);
     try{
       // Tools → Send bypasses Done, but must still protect the edited
@@ -1445,7 +1446,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final ticket=generation,id=project;
     bool current()=>mounted&&foreground&&ready&&!editing&&!returningHome&&!picking&&
       ticket==generation&&id==project&&ModalRoute.isCurrentOf(context)==true;
-    HapticFeedback.selectionClick();
+    _studioHaptic();
     setState(()=>openingTransfer=true);
     try{
       // Settings can still update the current edit on the Ready screen
