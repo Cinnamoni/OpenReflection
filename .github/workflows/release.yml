@@ -326,7 +326,9 @@ jobs:
           flutter-version: '3.24.5'
           architecture: x64
           cache: true
-          pub-cache: true
+          # Keep the SDK cached. Let dependency fetching overlap JVM
+          # preparation instead of unpacking pub packages before it starts.
+          pub-cache: false
       - id: windows_version
         run: python scripts/version.py --remote-tags
       - name: Verify Windows build orchestration
