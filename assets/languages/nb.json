@@ -2393,6 +2393,16 @@
     "Drop photos here": "Slipp bilder her",
     "Click to browse or drag photos from File Explorer.": "Klikk for å velge bilder, eller dra dem hit fra Filutforsker.",
     "Control placement": "Plassering av kontroller",
-    "Right-handed controls": "Kontroller for høyrehendte"
+    "Right-handed controls": "Kontroller for høyrehendte",
+    "When Ready to install on exit appears, finish your edits and close all OpenReflection windows. Wait for Setup to finish before reopening. Turn off Automatic updates to cancel the pending installation.": "Når Klar til installering ved avslutning vises, fullfør redigeringen og lukk alle OpenReflection-vinduer. Vent til installasjonsprogrammet er ferdig før du åpner appen igjen. Slå av Automatiske oppdateringer for å avbryte den ventende installasjonen.",
+    "Replace GitHub token": "Bytt GitHub-token",
+    "This removes the saved token for all OpenReflection copies under this Windows account.": "Dette fjerner det lagrede tokenet for alle OpenReflection-kopier under denne Windows-kontoen.",
+    "Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.": "Lagret i Windows Legitimasjonsbehandling. Nedlastinger i nettleseren krever fortsatt innlogging på GitHub.",
+    "Optional for private releases. Shared by OpenReflection copies under this Windows account.": "Valgfritt for private utgivelser. Deles av OpenReflection-kopier under denne Windows-kontoen.",
+    "No accessible release. Check token expiry, repository access and GitHub rate limits.": "Ingen tilgjengelig utgivelse. Kontroller tokenets utløp, tilgang til repositoriet og GitHubs bruksgrenser.",
+    "Could not access Windows Credential Manager. Try again.": "Kunne ikke åpne Windows Legitimasjonsbehandling. Prøv igjen.",
+    "Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.": "Opprett et finjustert GitHub-token bare for Cinnamoni/OpenReflection. Gi lesetilgang til Contents (innhold). Windows Legitimasjonsbehandling lagrer tokenet på denne PC-en.",
+    "Enter a fine-grained GitHub token.": "Skriv inn et finjustert GitHub-token.",
+    "For private releases, sign in to GitHub in your browser. If an older installed copy cannot update, install the official Setup once. For in-app checks, use Set up private release access with a fine-grained token for this repository and read-only Contents permission. Windows Credential Manager stores it. Removing access affects all copies under this Windows account.": "For private utgivelser logger du inn på GitHub i nettleseren. Hvis en eldre installert versjon ikke kan oppdateres, installer den offisielle Setup-filen én gang. For oppdateringssjekk i appen bruker du Konfigurer tilgang til private utgivelser med et finjustert token for dette repositoriet og kun lesetilgang til Contents (innhold). Windows Legitimasjonsbehandling lagrer det. Fjerning av tilgang gjelder alle kopier under denne Windows-kontoen."
   }
 }

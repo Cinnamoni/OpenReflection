@@ -2393,6 +2393,16 @@
     "Drop photos here": "Thả ảnh vào đây",
     "Click to browse or drag photos from File Explorer.": "Nhấp để chọn ảnh hoặc kéo ảnh từ File Explorer vào đây.",
     "Control placement": "Vị trí điều khiển",
-    "Right-handed controls": "Điều khiển cho người thuận tay phải"
+    "Right-handed controls": "Điều khiển cho người thuận tay phải",
+    "When Ready to install on exit appears, finish your edits and close all OpenReflection windows. Wait for Setup to finish before reopening. Turn off Automatic updates to cancel the pending installation.": "Khi hiện Sẵn sàng cài đặt khi thoát, hãy hoàn tất chỉnh sửa và đóng tất cả cửa sổ OpenReflection. Chờ trình cài đặt hoàn tất rồi mới mở lại. Tắt Cập nhật tự động để hủy cài đặt đang chờ.",
+    "Replace GitHub token": "Thay mã thông báo GitHub",
+    "This removes the saved token for all OpenReflection copies under this Windows account.": "Thao tác này xóa mã đã lưu của mọi bản OpenReflection trong tài khoản Windows này.",
+    "Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.": "Đã lưu trong Windows Credential Manager. Tải xuống bằng trình duyệt vẫn yêu cầu đăng nhập GitHub.",
+    "Optional for private releases. Shared by OpenReflection copies under this Windows account.": "Tùy chọn cho bản phát hành riêng tư. Dùng chung giữa các bản OpenReflection trong tài khoản Windows này.",
+    "No accessible release. Check token expiry, repository access and GitHub rate limits.": "Không có bản phát hành có thể truy cập. Kiểm tra hạn mã thông báo, quyền truy cập kho mã và giới hạn sử dụng GitHub.",
+    "Could not access Windows Credential Manager. Try again.": "Không thể truy cập Windows Credential Manager. Vui lòng thử lại.",
+    "Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.": "Tạo mã thông báo GitHub có quyền chi tiết chỉ cho Cinnamoni/OpenReflection. Cấp quyền chỉ đọc Contents (nội dung). Windows Credential Manager lưu mã trên PC này.",
+    "Enter a fine-grained GitHub token.": "Nhập mã thông báo GitHub có quyền chi tiết.",
+    "For private releases, sign in to GitHub in your browser. If an older installed copy cannot update, install the official Setup once. For in-app checks, use Set up private release access with a fine-grained token for this repository and read-only Contents permission. Windows Credential Manager stores it. Removing access affects all copies under this Windows account.": "Với bản phát hành riêng tư, hãy đăng nhập GitHub trong trình duyệt. Nếu bản đã cài đặt cũ không thể cập nhật, chạy trình cài đặt Setup chính thức một lần. Để kiểm tra trong ứng dụng, thiết lập quyền truy cập bản phát hành riêng tư bằng mã có quyền chi tiết cho kho mã này và quyền Contents chỉ đọc. Windows Credential Manager lưu mã đó. Xóa quyền truy cập ảnh hưởng mọi bản trong tài khoản Windows này."
   }
 }

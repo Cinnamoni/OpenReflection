@@ -2393,6 +2393,16 @@
     "Drop photos here": "Suelta fotos aquí",
     "Click to browse or drag photos from File Explorer.": "Haz clic para buscar fotos o arrástralas desde el Explorador de archivos.",
     "Control placement": "Posición de los controles",
-    "Right-handed controls": "Controles para diestros"
+    "Right-handed controls": "Controles para diestros",
+    "When Ready to install on exit appears, finish your edits and close all OpenReflection windows. Wait for Setup to finish before reopening. Turn off Automatic updates to cancel the pending installation.": "Cuando aparezca Listo para instalar al salir, termina tus ediciones y cierra todas las ventanas de OpenReflection. Espera a que termine el instalador antes de volver a abrir la aplicación. Desactiva las actualizaciones automáticas para cancelar la instalación pendiente.",
+    "Replace GitHub token": "Reemplazar token de GitHub",
+    "This removes the saved token for all OpenReflection copies under this Windows account.": "Esto elimina el token guardado de todas las copias de OpenReflection de esta cuenta de Windows.",
+    "Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.": "Guardado en el Administrador de credenciales de Windows. Las descargas en el navegador siguen requiriendo iniciar sesión en GitHub.",
+    "Optional for private releases. Shared by OpenReflection copies under this Windows account.": "Opcional para versiones privadas. Se comparte entre las copias de OpenReflection de esta cuenta de Windows.",
+    "No accessible release. Check token expiry, repository access and GitHub rate limits.": "No hay versiones accesibles. Comprueba la caducidad del token, el acceso al repositorio y los límites de uso de GitHub.",
+    "Could not access Windows Credential Manager. Try again.": "No se pudo acceder al Administrador de credenciales de Windows. Inténtalo de nuevo.",
+    "Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.": "Crea un token de GitHub de granularidad fina solo para Cinnamoni/OpenReflection. Concede permiso de solo lectura para Contents (contenido). El Administrador de credenciales de Windows guarda el token en este PC.",
+    "Enter a fine-grained GitHub token.": "Introduce un token de GitHub de granularidad fina.",
+    "For private releases, sign in to GitHub in your browser. If an older installed copy cannot update, install the official Setup once. For in-app checks, use Set up private release access with a fine-grained token for this repository and read-only Contents permission. Windows Credential Manager stores it. Removing access affects all copies under this Windows account.": "Para versiones privadas, inicia sesión en GitHub en el navegador. Si una versión instalada antigua no se actualiza, ejecuta el instalador oficial Setup una vez. Para buscar actualizaciones en la aplicación, configura el acceso a versiones privadas con un token de granularidad fina para este repositorio y permiso de solo lectura para Contents. El Administrador de credenciales de Windows lo guarda. Eliminar el acceso afecta a todas las copias de esta cuenta de Windows."
   }
 }

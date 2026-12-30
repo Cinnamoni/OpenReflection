@@ -410,6 +410,39 @@ class _HelpUiExample extends StatelessWidget {
 
   Widget settings(BuildContext ctx,String page,String group,List<Widget> rows,{String? description})=>
     screen(ctx,page,[_SettingsGroup(group,rows,description:description)]);
+  // Windows keeps software updates in Settings. Crop the selected navigation
+  // category and actual status/action rows rather than suggesting a new page.
+  Widget windowsUpdateSettings(BuildContext ctx,List<Widget> groups)=>LayoutBuilder(
+    builder:(context,box){
+      if(box.maxWidth<450)return screen(ctx,'Software updates',groups);
+      return screen(ctx,'Settings',[
+        Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          SizedBox(width:152,child:Material(color:Theme.of(ctx).colorScheme.surfaceContainerLow,
+            child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
+              for(final (label,glyph) in [('Appearance',Icons.palette_outlined),
+                ('Editor & rendering',Icons.tune),('Software updates',Icons.system_update_outlined),('Help',Icons.help_outline)])
+                ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:6),
+                  horizontalTitleGap:6,minLeadingWidth:18,
+                  leading:_StudioIcon(glyph,size:17),
+                  title:Text(tr(label),maxLines:2,overflow:TextOverflow.ellipsis),
+                  selected:label=='Software updates',selectedTileColor:_lilacWash,onTap:_noop),
+            ])))),
+          const SizedBox(width:10),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:groups)),
+        ]),
+      ],actions:[icon(Icons.close,tooltip:'Close')]);
+    });
+  Widget windowsUpdateStatus(String status,{bool waiting=false})=>Builder(builder:(ctx)=>_SettingsGroup('Status',[
+    ListTile(leading:const _StudioIcon(Icons.info_outline),title:Text(tr('Installed version'))),
+    ListTile(leading:const _StudioIcon(Icons.refresh),title:Text(tr('Check for updates')),
+      subtitle:Text(tr(status),style:Theme.of(ctx).textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600)),
+      enabled:!waiting,onTap:waiting?null:_noop),
+  ]));
+  Widget windowsUpdateOpen()=>ListTile(leading:const _StudioIcon(Icons.open_in_new),
+    title:Text(tr('Open official stable release')),onTap:_noop);
+  Widget windowsUpdateToggle()=>SwitchListTile(secondary:const _StudioIcon(Icons.sync),
+    title:Text(tr('Automatic updates')),value:true,onChanged:(_){});
+
   // Catalogue rows use its actual searchable list presentation.
   Widget paletteRows(BuildContext ctx,List<String> names,String active)=>screen(ctx,
     active=='Color table'?'Color calibration':active,[
@@ -513,34 +546,28 @@ class _HelpUiExample extends StatelessWidget {
           Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:4,children:[action('Cancel'),button('Continue')]),
         ],back:false));
       case ('windows-updates',0):
-        return screen(ctx,'Software updates',[
-          _SettingsGroup('Automatic updates',[
-            SwitchListTile(title:Text(tr('Automatic updates')),value:true,onChanged:(_){}),
-          ]),
-          _SettingsGroup('Status',[
-            ListTile(leading:const _StudioIcon(Icons.info_outline),title:Text(tr('Installed version'))),
-            Padding(padding:const EdgeInsets.all(12),child:Text(tr('No update check yet'))),
-          ]),
-          button('Check for updates',glyph:Icons.refresh),
+        return windowsUpdateSettings(ctx,[
+          windowsUpdateStatus('No update check yet'),
+          _SettingsGroup('Updates',[windowsUpdateToggle(),windowsUpdateOpen()]),
         ]);
       case ('windows-updates',1):
-        return screen(ctx,'Software updates',[
-          _SettingsGroup('Automatic updates',[
-            SwitchListTile(title:Text(tr('Automatic updates')),value:true,onChanged:(_){}),
+        return windowsUpdateSettings(ctx,[
+          windowsUpdateStatus('Ready to install on exit',waiting:true),
+          _SettingsGroup('Updates',[
+            windowsUpdateToggle(),
+            ListTile(leading:const _StudioIcon(Icons.install_desktop),
+              title:Text(tr('Close all OpenReflection windows. Wait for Setup to finish before reopening.'))),
+            windowsUpdateOpen(),
           ]),
-          _SettingsGroup('Status',[
-            ListTile(leading:_StudioIcon(Icons.check_circle_outline,color:_accentInk),
-              title:Text(tr('Ready to install on exit'))),
-          ]),
-          button('Open official stable release',glyph:Icons.open_in_new,primary:false),
         ]);
       case ('windows-updates',2):
-        return screen(ctx,'Software updates',[
+        return windowsUpdateSettings(ctx,[
+          windowsUpdateStatus('Update available'),
+          _SettingsGroup('Updates',[windowsUpdateOpen()]),
           _SettingsGroup('Latest stable Windows release',[
             ListTile(leading:const _StudioIcon(Icons.install_desktop),title:Text(tr('Windows x64 installer'))),
             ListTile(leading:const _StudioIcon(Icons.archive_outlined),title:Text(tr('Portable ZIP'))),
           ]),
-          button('Open official stable release',glyph:Icons.open_in_new,primary:false),
         ]);
       case ('windows-updates',3):
         return screen(ctx,'Desktop storage locations',[
@@ -551,6 +578,16 @@ class _HelpUiExample extends StatelessWidget {
           Row(children:[const _StudioIcon(Icons.folder_outlined),const SizedBox(width:8),
             Expanded(child:Text(tr('Portable mode active')))]),
           button('Close',primary:false),
+        ]);
+      case ('windows-updates',4):
+        return windowsUpdateSettings(ctx,[
+          _SettingsGroup('Read-only GitHub access',[
+            ListTile(leading:const _StudioIcon(Icons.lock_outline),
+              title:Text(tr('Replace GitHub token')),
+              subtitle:Text(tr('Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.'))),
+            ListTile(leading:const _StudioIcon(Icons.link_off),
+              title:Text(tr('Remove GitHub access'))),
+          ]),
         ]);
       // The QR icon is illustrative, never a pairing secret.
       case ('phone-tap',0):
@@ -1210,7 +1247,8 @@ class _HelpUiExample extends StatelessWidget {
     final scale=math.min(1.15,MediaQuery.textScalerOf(context).scale(16)/16);
     // Give the Windows Auto grid and comparison the extra presentation space
     // they have in the real workspace, while retaining the same Help material.
-    final width=_desktop&&guide=='auto'?(index==1?560.0:index==3?460.0:360.0):360.0;
+    final width=_desktop&&guide=='auto'?(index==1?560.0:index==3?460.0:360.0):
+      _desktop&&guide=='windows-updates'&&index!=3?560.0:360.0;
     return ExcludeSemantics(child:ExcludeFocus(excluding:true,child:IgnorePointer(child:
       ConstrainedBox(constraints:BoxConstraints(maxWidth:width),
         child:MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(scale)),

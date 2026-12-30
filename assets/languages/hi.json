@@ -2393,6 +2393,16 @@
     "Drop photos here": "फ़ोटो यहाँ छोड़ें",
     "Click to browse or drag photos from File Explorer.": "फ़ोटो चुनने के लिए क्लिक करें या फ़ाइल एक्सप्लोरर से फ़ोटो यहाँ खींचें।",
     "Control placement": "नियंत्रणों का स्थान",
-    "Right-handed controls": "दाएँ हाथ के लिए नियंत्रण"
+    "Right-handed controls": "दाएँ हाथ के लिए नियंत्रण",
+    "When Ready to install on exit appears, finish your edits and close all OpenReflection windows. Wait for Setup to finish before reopening. Turn off Automatic updates to cancel the pending installation.": "बाहर निकलने पर इंस्टॉल के लिए तैयार दिखने पर अपने संपादन पूरे करें और OpenReflection की सभी विंडो बंद करें। दोबारा खोलने से पहले सेटअप पूरा होने की प्रतीक्षा करें। लंबित इंस्टॉल रद्द करने के लिए स्वचालित अपडेट बंद करें।",
+    "Replace GitHub token": "GitHub टोकन बदलें",
+    "This removes the saved token for all OpenReflection copies under this Windows account.": "इससे इस Windows खाते की सभी OpenReflection प्रतियों का सहेजा गया टोकन हट जाएगा।",
+    "Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.": "Windows Credential Manager में सहेजा गया है। ब्राउज़र से डाउनलोड करने के लिए अब भी GitHub में साइन इन करना होगा।",
+    "Optional for private releases. Shared by OpenReflection copies under this Windows account.": "निजी रिलीज़ के लिए वैकल्पिक। इस Windows खाते की OpenReflection प्रतियों में साझा किया जाता है।",
+    "No accessible release. Check token expiry, repository access and GitHub rate limits.": "कोई सुलभ रिलीज़ नहीं है। टोकन की समाप्ति, रिपॉज़िटरी की पहुँच और GitHub की उपयोग सीमाएँ जाँचें।",
+    "Could not access Windows Credential Manager. Try again.": "Windows Credential Manager तक पहुँच नहीं मिली। फिर से प्रयास करें।",
+    "Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.": "केवल Cinnamoni/OpenReflection के लिए बारीक अनुमतियों वाला GitHub टोकन बनाएँ। Contents (सामग्री) की केवल पढ़ने की अनुमति दें। Windows Credential Manager इस PC पर टोकन सहेजता है।",
+    "Enter a fine-grained GitHub token.": "बारीक अनुमतियों वाला GitHub टोकन दर्ज करें।",
+    "For private releases, sign in to GitHub in your browser. If an older installed copy cannot update, install the official Setup once. For in-app checks, use Set up private release access with a fine-grained token for this repository and read-only Contents permission. Windows Credential Manager stores it. Removing access affects all copies under this Windows account.": "निजी रिलीज़ के लिए ब्राउज़र में GitHub में साइन इन करें। अगर पुरानी स्थापित प्रति अपडेट नहीं हो सकती, तो आधिकारिक Setup एक बार चलाएँ। ऐप में अपडेट जाँचने के लिए निजी रिलीज़ की पहुँच सेट करें और इस रिपॉज़िटरी के लिए Contents की केवल पढ़ने की अनुमति वाला बारीक अनुमतियों का टोकन इस्तेमाल करें। Windows Credential Manager उसे सहेजता है। पहुँच हटाने से इस Windows खाते की सभी प्रतियाँ प्रभावित होती हैं।"
   }
 }
