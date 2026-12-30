@@ -96,11 +96,18 @@ class _AuditionState extends State<_Audition>{
       // A tapped filmstrip card already has a recipe-specific preview.
       // Reuse it while the large proof loads; never imply that a previous
       // option is the selected one, or request another thumbnail.
+      final artwork=preview==null?null:Image.memory(preview,
+        key:const ValueKey('audition-pending-art'),fit:BoxFit.contain,
+        filterQuality:FilterQuality.medium,excludeFromSemantics:true,
+        errorBuilder:(_,__,___)=>const SizedBox.shrink());
       return Stack(fit:StackFit.expand,children:[
-        if(preview!=null)Image.memory(preview,
-          key:const ValueKey('audition-pending-art'),fit:BoxFit.contain,
-          filterQuality:FilterQuality.medium,excludeFromSemantics:true,
-          errorBuilder:(_,__,___)=>const SizedBox.shrink()),
+        if(artwork!=null)
+          // Native dither swaps retain the inspection transform while the
+          // selected thumbnail loads its large proof. Keep the status pill
+          // outside the viewport and leave the zoom controls locked until ready.
+          if(compareDither)IgnorePointer(child:InteractiveViewer(
+            transformationController:view,maxScale:8,panEnabled:false,scaleEnabled:false,
+            child:artwork))else artwork,
         Align(alignment:preview==null?Alignment.center:Alignment.bottomCenter,
           child:Padding(padding:const EdgeInsets.all(8),child:Semantics(liveRegion:true,
             child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
