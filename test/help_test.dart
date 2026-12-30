@@ -76,6 +76,7 @@ void main(){
               'settings/3':['Rendering budget','Power saving','Balanced','Performance'],
               'settings/4':['Animations','Startup animation','Off','Minimal','Adaptive','Full'],
               'frameprefs/2':['Confirm before sending'],
+              'frameprefs/4':['NFC tap vibration','Off','Gentle vibration','Medium vibration','Strong vibration'],
               'updates/1':['Check for updates'],
             }['$id/$panel']??const [];
             for(final label in requiredLabels){
