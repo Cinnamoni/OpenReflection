@@ -1,6 +1,6 @@
 part of 'main.dart';
 
-double railHeight(BuildContext context)=>math.max(highContrast?88.0:80.0,
+double railHeight(BuildContext context)=>!_desktop&&!highContrast&&MediaQuery.textScalerOf(context).scale(14)<=14.5?64.0:math.max(highContrast?88.0:80.0,
     48+MediaQuery.textScalerOf(context).scale(14)*2.3);
 
 String settingTip(String key)=>switch(key){
@@ -123,10 +123,11 @@ extension _EditorDrawer on _StudioState {
     builder:(ctx,motion)=>LayoutBuilder(builder:(ctx,box){
     final available=box.maxHeight;
     final status=autoPanelHeight(ctx);
-    const header=70.0;
+    final header=_desktop?70.0:48.0;
+    final shortcuts=!_desktop&&section=='Adjust'&&tab=='Adjust';
     final protectPreview=analysing||autoVisualFinishing;
     final hasStatus=analysing||autoResults!=null;
-    final body=(hasStatus?status:0.0)+controlHeight(ctx)+railHeight(ctx)+4;
+    final body=(hasStatus?status:0.0)+controlHeight(ctx)+railHeight(ctx)+4+(shortcuts?48.0:0.0);
     // During Auto give the frame and the drawer disjoint space, even at
     // the expanded snap or halfway through a drag. Controls still scroll.
     final previewReserve=(available*.38).clamp(108.0,240.0).toDouble();
@@ -179,7 +180,7 @@ extension _EditorDrawer on _StudioState {
           boxShadow:highContrast||_oled?null:const [
             BoxShadow(color:Color(0x20000000),blurRadius:18,offset:Offset(0,4))],
           borderRadius:_panelRadius,
-          border:Border.all(color:highContrast?_primaryText:proEdit?_accentInk.withAlpha(120):_hairline)),
+          border:Border.all(strokeAlign:_desktop?BorderSide.strokeAlignInside:BorderSide.strokeAlignOutside,color:highContrast?_primaryText:proEdit?_accentInk.withAlpha(120):_hairline)),
         child:focused?Padding(padding:const EdgeInsets.all(5),child:Center(
           child:analysing?autoStatus(motion):autoBanner(autoResults!,motion))):Column(children:[
           Semantics(container:true,explicitChildNodes:true,label:tr('Editing drawer'),
@@ -200,7 +201,12 @@ extension _EditorDrawer on _StudioState {
                 final direction=speed.abs()>420?speed.sign:delta.abs()>28?delta.sign:0;
                 snapDrawer(drawerLevel+direction.toInt());
               },
-              child:SizedBox(height:header-2,child:Column(children:[
+              child:SizedBox(height:_desktop?header-2:header,child:!_desktop?Stack(
+                fit:StackFit.expand,children:[
+                  drawerHeader(),
+                  Align(alignment:Alignment.topCenter,child:IgnorePointer(child:Container(
+                    width:30,height:3,decoration:BoxDecoration(color:_secondaryText,borderRadius:BorderRadius.circular(3))))),
+                ]):Column(children:[
                 GestureDetector(behavior:HitTestBehavior.opaque,
                   onTap:()=>snapDrawer(drawerLevel==2?1:drawerLevel+1),
                   child:SizedBox(height:20,width:double.infinity,child:Center(child:Container(
@@ -214,6 +220,7 @@ extension _EditorDrawer on _StudioState {
               if(analysing)autoStatus(motion)
               else if(autoResults!=null)autoBanner(autoResults!,motion)
               else if(drawerLevel==2)summary(),
+              if(shortcuts)adjustmentShortcuts(),
               tray(),
               if(drawerLevel==2||moving&&extent>compact)expandedTools(),
             ])):null,

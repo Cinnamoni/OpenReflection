@@ -223,6 +223,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool openingSelective=false,openingReport=false;
   int historyVisit=0;
   String sliderSection='Adjust';
+  String memoryProject='';
+  final adjustmentMemory=<(bool,String),String>{};
   // Session-only UI preferences; never part of an edit or renderer request.
   final optionPanelOffsets=<String,double>{};
   final cataloguePositions=<String,_CataloguePosition>{};
@@ -2609,16 +2611,20 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(_desktop&&desktopFullscreen)IconButton(key:const ValueKey('windows-exit-fullscreen'),
             tooltip:desktopCommandTooltip('Exit full-screen editing','fullscreen'),icon:const _StudioIcon(Icons.fullscreen_exit),
             onPressed:desktopFullscreenChanging?null:desktopToggleFullscreen),
+          if(!_desktop&&future.isEmpty)const SizedBox(width:48),
           if(future.isNotEmpty)IconButton(tooltip:desktopCommandTooltip('Redo','redo'),
-            onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const _StudioIcon(Icons.redo_outlined)),
+            onPressed:future.isEmpty||autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const _StudioIcon(Icons.redo_outlined)),
           IconButton(tooltip:desktopCommandTooltip('Tools','tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:_StudioIcon(Icons.tune_rounded,color:proEdit?_accentInk:null)),
           if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
             IconButton(tooltip:desktopCommandTooltip('Done','finish'),icon:const _StudioIcon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)
           else desktopCommandHint('Done','finish',TextButton(style:TextButton.styleFrom(
+            padding:!_desktop?const EdgeInsets.symmetric(horizontal:4):null,
             backgroundColor:ready&&!analysing&&!openingTransfer?_lilacWash:null,
             foregroundColor:_accentInk,shape:const StadiumBorder()),
-            onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:Text(tr('Done'))),
+            onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:_desktop?Text(tr('Done')):ConstrainedBox(
+              constraints:BoxConstraints(maxWidth:math.max(48.0,MediaQuery.sizeOf(context).width-300)),
+              child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr('Done'))))),
             enabled:ready&&!analysing&&!openingTransfer),
         ]:!hasProject?[
           if(_desktop)DesktopExportDragHandle(enabled:desktopCommandsAvailable&&!busy),

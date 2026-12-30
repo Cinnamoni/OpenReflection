@@ -42,12 +42,13 @@ void main(){
       final art=find.byType(Texture).first;
       final stableArt=tester.getRect(art),stablePanel=tester.getRect(panel);
       final rendering=renders,drafting=drafts;
-      expect(stablePanel.height,greaterThan(70));
+      expect(stablePanel.height,lessThanOrEqualTo(216));
+      expect(stablePanel.height,greaterThan(48));
       expect(fit.hitTestable(),findsOneWidget);
       await tester.tap(find.byTooltip('Hide controls'));await tester.pump();
       if(reduced){
         expect(fit,findsNothing);
-        expect(tester.getSize(panel).height,closeTo(70,.1));
+        expect(tester.getSize(panel).height,closeTo(48,.1));
         await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
       }else{
         expect(tester.getSize(panel).height,closeTo(stablePanel.height,1));
@@ -72,7 +73,7 @@ void main(){
         expect(tester.widget<Opacity>(body).opacity,1);
         await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
         expect(fit,findsNothing);
-        expect(tester.getSize(panel).height,closeTo(70,.1));
+        expect(tester.getSize(panel).height,closeTo(48,.1));
         await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
       }
       expect(tester.getRect(art),stableArt);
@@ -94,10 +95,17 @@ void main(){
       }
       await tester.pumpAndSettle();
       expect(expanded,findsNothing);
-      expect(tester.getSize(panel).height,closeTo(70,.1));
+      expect(tester.getSize(panel).height,closeTo(48,.1));
       await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
       expect(tester.getRect(panel),stablePanel);
       expect(tester.getRect(art),stableArt);
+      await tester.tap(find.widgetWithText(TextButton,'Adjust'));await tester.pumpAndSettle();
+      final shortcut=find.byKey(const ValueKey('adjust-shortcut-Contrast'));
+      await tester.tap(shortcut);await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(shortcut).isSelected,isTrue);
+      await tester.tap(find.widgetWithText(TextButton,'Frame'));await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton,'Adjust'));await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(shortcut).isSelected,isTrue);
       expect(renders,rendering);expect(drafts,drafting);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
