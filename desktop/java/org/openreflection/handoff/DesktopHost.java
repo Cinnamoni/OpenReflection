@@ -1423,7 +1423,14 @@ final class DesktopHost extends Context {
         return v;
     }
     private static synchronized void reply(long id,Object result,Throwable error){
+        reply(id,result,error,false);
+    }
+    private static synchronized void reply(long id,Object result,Throwable error,boolean binary){
         if(error==null){
+            if(binary){
+                try{if(DesktopPreviewReply.tryWriteBinary(System.out,id,result,DesktopHost::encode))return;}
+                catch(IOException failed){throw new UncheckedIOException(failed);}
+            }
             try{if(DesktopPreviewReply.tryWrite(System.out,id,result,DesktopHost::encode))return;}
             catch(IOException failed){throw new UncheckedIOException(failed);}
         }
@@ -1458,10 +1465,33 @@ final class DesktopHost extends Context {
             if(!Arrays.equals(id==4?new byte[0]:png,Base64.getDecoder().decode(bytes.getString("__or_bytes"))))throw new AssertionError("Preview wire bytes");
         }
         if(!ids.equals(Set.of(1L,2L,3L,4L)))throw new AssertionError("Preview reply IDs");
+        captured.reset();
+        try(var local=new PrintStream(captured,true,StandardCharsets.UTF_8)){
+            System.setOut(local);
+            reply(5,Map.of("bytes",png,"width",1200,"label","雪"),null,true);
+            reply(6,Map.of("bytes",new byte[]{1,2,3}),null,true);
+        }finally{System.setOut(original);}
+        byte[] mixed=captured.toByteArray();int newline=0;
+        while(newline<mixed.length&&mixed[newline]!=10)newline++;
+        JSONObject binary=new JSONObject(new String(mixed,0,newline,StandardCharsets.UTF_8));
+        if(binary.getLong("id")!=5||binary.getInt("binaryPreview")!=png.length||
+            binary.getJSONObject("result").getInt("width")!=1200||
+            binary.getJSONObject("result").has("bytes")||
+            !Arrays.equals(png,Arrays.copyOfRange(mixed,newline+1,newline+1+png.length)))
+            throw new AssertionError("Binary preview wire parity");
+        JSONObject fallback=new JSONObject(new String(mixed,newline+1+png.length,
+            mixed.length-newline-1-png.length,StandardCharsets.UTF_8));
+        if(fallback.getLong("id")!=6||!Arrays.equals(new byte[]{1,2,3},Base64.getDecoder().decode(
+            fallback.getJSONObject("result").getJSONObject("bytes").getString("__or_bytes"))))
+            throw new AssertionError("Small preview legacy fallback");
     }
     private void accept(JSONObject request){
         long id=request.getLong("id");
         String name=request.getString("method");
+        // Opt-in per known preview request. Older clients receive the exact
+        // existing stream and older hosts can ignore the new request field.
+        boolean binary=Boolean.TRUE.equals(request.opt("binaryPreview"))&&
+            Set.of("render","draft","refreshProof","optionPreview","shadowProof","inkProof").contains(name);
         List<String> paths=new ArrayList<>();
         JSONArray selected=request.optJSONArray("paths");
         if(selected!=null)for(int i=0;i<selected.length();i++)paths.add(selected.getString(i));
@@ -1500,7 +1530,7 @@ final class DesktopHost extends Context {
                 if(preview)FrameTools.superseded.set(()->ticket!=revision||option&&stale.getAsBoolean());
                 if(batchCancelled!=null)FrameTools.superseded.set(batchCancelled::get);
                 Object result=name.equals("catalog")?catalog():action(m);
-                reply(id,preview&&(ticket!=revision||option&&stale.getAsBoolean())?null:result,null);
+                reply(id,preview&&(ticket!=revision||option&&stale.getAsBoolean())?null:result,null,binary);
             }catch(CancellationException cancelled){reply(id,null,null);}
             catch(Exception|OutOfMemoryError e){reply(id,null,e);}
             finally{FrameTools.superseded.remove();if(batchRequestId!=null)batchRequests.remove(batchRequestId,batchCancelled);}
@@ -1513,8 +1543,53 @@ final class DesktopHost extends Context {
         else worker.execute(task);
     }
     private void shutdownWorker(){savedThumbnails.close();worker.shutdownNow();}
+    // Standalone developer benchmark: actual reply encoder, no real workspace
+    // or image access. Only synthetic six-ink PNGs, cached before timing.
+    private static void previewTransportBenchmark()throws Exception{
+        List<Map<String,Object>> fixtures=new ArrayList<>();
+        for(int size:new int[]{300,1200,1200}){
+            int height=size*4/3;
+            var image=new java.awt.image.BufferedImage(size,height,java.awt.image.BufferedImage.TYPE_INT_RGB);
+            var random=new Random(151+fixtures.size());
+            for(int y=0;y<height;y++)for(int x=0;x<size;x++){
+                int ink=(x/20+y/50)%6;
+                if(random.nextInt(3)==0||fixtures.size()==2&&random.nextBoolean())ink=random.nextInt(6);
+                image.setRGB(x,y,Photo.palette[ink]);
+            }
+            var buffer=new ByteArrayOutputStream();
+            if(!javax.imageio.ImageIO.write(image,"PNG",buffer))throw new IOException("PNG encoder unavailable");
+            fixtures.add(Map.of("bytes",buffer.toByteArray(),"width",size,"height",height,"label","雪"));
+        }
+        var management=java.lang.management.ManagementFactory.getThreadMXBean();
+        java.lang.reflect.Method allocated=null;
+        try{
+            Class<?> bean=Class.forName("com.sun.management.ThreadMXBean");
+            if(bean.isInstance(management)&&Boolean.TRUE.equals(bean.getMethod("isThreadAllocatedMemorySupported").invoke(management))){
+                bean.getMethod("setThreadAllocatedMemoryEnabled",boolean.class).invoke(management,true);
+                allocated=bean.getMethod("getThreadAllocatedBytes",long.class);
+            }
+        }catch(ReflectiveOperationException|RuntimeException unavailable){/* Optional measurement. */}
+        long thread=Thread.currentThread().getId();
+        try(var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){
+            String line;while((line=reader.readLine())!=null){
+                JSONObject request=new JSONObject(line);
+                if(request.optBoolean("quit"))break;
+                long id=request.getLong("id");
+                Map<String,Object> payload=fixtures.get(request.getInt("fixture"));
+                boolean binary=request.getBoolean("binary");
+                long before=allocated==null?-1:(Long)allocated.invoke(management,thread);
+                reply(id,payload,null,binary);
+                long after=allocated==null?-1:(Long)allocated.invoke(management,thread);
+                // Metadata on separate drained diagnostic pipe, never protocol.
+                System.err.println("previewAllocation "+id+" "+(before<0?-1:after-before));
+            }
+        }
+    }
     public static void main(String[] args)throws Exception{
         System.setOut(new PrintStream(System.out,true,StandardCharsets.UTF_8));
+        if(args.length==1&&"--preview-transport-benchmark".equals(args[0])){
+            previewTransportBenchmark();return;
+        }
         if(args.length==2&&"--self-test".equals(args[0])){
             var host=new DesktopHost(new File(args[1]));
             try{host.selfTest();}finally{host.shutdownWorker();}

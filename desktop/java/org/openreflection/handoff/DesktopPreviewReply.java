@@ -60,6 +60,23 @@ final class DesktopPreviewReply {
         return true;
     }
 
+    static final int MAX_BINARY_BYTES=16*1024*1024;
+    static final int MAX_BINARY_HEADER=64*1024;
+    /** Experimental raw payload: one complete JSON line then exactly length
+     * bytes. Prepare all metadata before writing, and fall back before any
+     * partial emission. No temporary file, shared lifetime or reopened path. */
+    static boolean tryWriteBinary(OutputStream out,long id,Object value,Function<Object,Object> encode)throws IOException{
+        if(!(value instanceof Map<?,?> map)||!(map.get("bytes") instanceof byte[] png)||
+            png.length<MIN_BYTES||png.length>MAX_BINARY_BYTES)return false;
+        var fields=new LinkedHashMap<Object,Object>(map);
+        fields.remove("bytes");
+        byte[] header=(new JSONObject().put("id",id).put("binaryPreview",png.length)
+            .put("result",encode.apply(fields)).toString()+"\n").getBytes(StandardCharsets.UTF_8);
+        if(header.length>MAX_BINARY_HEADER)return false;
+        out.write(header);out.write(png);out.flush();
+        return true;
+    }
+
     static void selfTest(Function<Object,Object> encode)throws IOException{
         byte[] small={1,2,3};
         var random=new Random(151);

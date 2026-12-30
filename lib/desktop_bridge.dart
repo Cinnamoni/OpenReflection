@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'desktop_preview_frames.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
@@ -362,6 +363,7 @@ class DesktopWorker {
   Process? _process;
   Future<Process>? _starting;
   final _waiting=<int,Completer<Object?>>{};
+  final _binaryWaiting=<int>{};
   int _serial=0;
   bool _closed=false;
 
@@ -385,21 +387,28 @@ class DesktopWorker {
     _process=process;
     try{
       process.stdin.encoding=utf8;
-      process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(
-      (line){
+      final frames=DesktopPreviewFrames();
+      process.stdout.listen(
+      (chunk){
+        if(!identical(_process,process))return;
         try {
-          final data=jsonDecode(line) as Map;
+          for(final data in frames.add(chunk)){
           final pending=_waiting[data['id']];
-          if(pending==null)return;
+          if(pending==null)continue;
+          if(data.containsKey('binaryPreview')&&!_binaryWaiting.contains(data['id']))
+            throw const FormatException('Unrequested binary preview');
           if(data.containsKey('error')){
             pending.completeError(PlatformException(code:'desktop',message:data['error'].toString()));
           }else{
             pending.complete(_decode(data['result']));
           }
-          _waiting.remove(data['id']);
+          _waiting.remove(data['id']);_binaryWaiting.remove(data['id']);
+          }
         }catch(e){_fail(process,e);}
-      },onError:(Object error)=>_fail(process,error),onDone:()=>_fail(process,
-        StateError('Desktop renderer closed its output. Restart OpenReflection.')));
+      },onError:(Object error)=>_fail(process,error),onDone:(){
+        try{frames.finish();}catch(e){_fail(process,e);return;}
+        _fail(process,StateError('Desktop renderer closed its output. Restart OpenReflection.'));
+      });
       // An output or input pipe can close before the process exit future
       // resolves. Fail pending work immediately rather than leave a spinner.
       unawaited(process.stdin.done.then<void>((_)=>_fail(process,
@@ -441,7 +450,7 @@ class DesktopWorker {
     // Settle requests even if the already-broken process cannot be killed.
     try{process.kill();}catch(_){}
     for(final request in _waiting.values){request.completeError(error);}
-    _waiting.clear();
+    _waiting.clear();_binaryWaiting.clear();
     // A new renderer would have lost the current source and approved image.
     // Never silently restart midway through an edit.
   }
@@ -463,13 +472,17 @@ class DesktopWorker {
     if(_closed||!identical(_process,process))
       throw StateError('Desktop renderer stopped. Restart OpenReflection.');
     final id=++_serial;
-    final line=jsonEncode({'id':id,'method':method,'args':_encode(args),if(paths!=null)'paths':paths});
+    final binary=const {'render','draft','refreshProof','optionPreview','shadowProof','inkProof'}.contains(method);
+    final line=jsonEncode({'id':id,'method':method,'args':_encode(args),
+      if(binary)'binaryPreview':true,
+      if(paths!=null)'paths':paths});
     final result=Completer<Object?>();
     _waiting[id]=result;
+    if(binary)_binaryWaiting.add(id);
     try{
       process.stdin.writeln(line);
     }catch(e){
-      _waiting.remove(id);
+      _waiting.remove(id);_binaryWaiting.remove(id);
       _fail(process,e);
       rethrow;
     }
@@ -484,6 +497,7 @@ class DesktopWorker {
     return value;
   }
   static Object? _decode(Object? value){
+    if(value is Uint8List)return value;
     if(value is Map){
       if(value.containsKey('__or_bytes'))return base64Decode(value['__or_bytes'] as String);
       if(value.containsKey('__or_ints'))return Int32List.fromList((value['__or_ints'] as List).cast<int>());
