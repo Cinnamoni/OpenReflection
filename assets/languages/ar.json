@@ -3,6 +3,9 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Follow Windows transfer progress": "تابع تقدم النقل في Windows",
+    "A short vibration indicates frame detection, not delivery. Move the phone away and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "يشير الاهتزاز القصير إلى اكتشاف الإطار، لا إلى وصول الصورة. أبعد الهاتف وتابع Sending photo في Windows. البايتات المكتوبة والسرعة تدلان على نشاط النقل لا على تحديث الشاشة. إذا توقف الإرسال، أوقف نقل Bluetooth سريع في خيارات النقل واختر Try again.",
+    "Wait for Photo accepted, then check the physical panel. Choose Done to finish or Send again to repeat the same photo with a new phone tap. To send a different photo, open it in the editor first.": "انتظر Photo accepted ثم تحقّق من الشاشة الفعلية. اختر Done للإنهاء أو إعادة الإرسال لتكرار إرسال الصورة نفسها بلمسة هاتف جديدة. لإرسال صورة أخرى، افتحها أولاً في المحرر.",
     "Pairing configured": "تم إعداد الاقتران",
     "Pairing needed": "يلزم الاقتران",
     "Offline": "غير متصل",
@@ -65,7 +68,6 @@
     "Check Windows and the frame": "تحقّق من Windows والإطار",
     "Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.": "استخدم إصدارين متوافقين وشبكة Wi-Fi خاصة موثوقة وNFC على الهاتف وBluetooth على الكمبيوتر. أكمل التحرير في Windows ثم اختر ملف › Send to Skipper via phone NFC › Pair and wait for tap.",
     "On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.": "على شاشة Android الرئيسية المس رمز NFC ‏(Windows NFC remote) ثم Scan QR code. اسمح باستخدام الكاميرا وتحقّق من عنوان الكمبيوتر واختر Start NFC والمس زاوية NFC في Skipper. للإقران اليدوي اختر Enter manually.",
-    "A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.": "الاهتزاز القصير يعني اكتشاف الإطار، لا تسليم الصورة. أبعد الهاتف وتابع التقدم المؤكد على Windows. انتظر Photo accepted وتحديث الشاشة الفعلية. لصورة أخرى اختر Wait for tap.",
     "Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.": "حافظ على خصوصية رمز QR ومفتاح الإقران؛ إذا انكشفا، استخدم Forget pairing على الجهازين. لا تزال اختبارات الأجهزة الفعلية مطلوبة.",
     "Image metadata": "البيانات الوصفية للصورة",
     "Collection": "المجموعة",

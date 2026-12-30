@@ -3,6 +3,9 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Follow Windows transfer progress": "Windows で転送状況を確認",
+    "A short vibration indicates frame detection, not delivery. Move the phone away and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "短い振動はフレームの検出を示し、写真の送信完了を示すものではありません。スマートフォンを離して Windows の Sending photo を確認します。書き込み済みバイト数と速度は転送状況を示し、画面の更新を示しません。送信が止まった場合は、転送オプションで高速 Bluetooth 送信をオフにして Try again を選びます。",
+    "Wait for Photo accepted, then check the physical panel. Choose Done to finish or Send again to repeat the same photo with a new phone tap. To send a different photo, open it in the editor first.": "Photo accepted と表示されたら、実際の画面を確認してください。終了するには Done、同じ写真を再度タップして送るには再送信を選びます。別の写真を送る場合は、先にエディターで開いてください。",
     "Pairing configured": "ペアリング設定済み",
     "Pairing needed": "ペアリングが必要",
     "Offline": "オフライン",
@@ -65,7 +68,6 @@
     "Check Windows and the frame": "Windows とフレームを確認",
     "Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.": "対応するビルド、信頼できるプライベート Wi-Fi、スマートフォンの NFC、PC の Bluetooth を使用します。 Windows で編集を終え、ファイル › Send to Skipper via phone NFC › Pair and wait for tap を選びます。",
     "On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.": "Android のホームで NFC アイコン（Windows NFC remote）をタップし、Scan QR code を選びます。 カメラを許可し、PC アドレスを確認して Start NFC を選び、Skipper の NFC コーナーにタップします。 手動ペアリングには Enter manually を選びます。",
-    "A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.": "短い振動はフレームの検出を示し、送信完了ではありません。 スマートフォンを離し、Windows で確認済みの進捗を見ます。 Photo accepted と実際の画面更新を待ちます。 次の写真は Wait for tap を選びます。",
     "Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.": "QR コードとペアリングキーは非公開にし、漏えいした場合は両端末で Forget pairing を使用してください。 実機での検証が必要です。",
     "Image metadata": "画像のメタデータ",
     "Collection": "コレクション",

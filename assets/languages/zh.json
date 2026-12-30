@@ -3,6 +3,9 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Follow Windows transfer progress": "查看 Windows 上的传输进度",
+    "A short vibration indicates frame detection, not delivery. Move the phone away and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "短暂振动表示已检测到相框，并不表示图片已送达。移开手机，在 Windows 上查看 Sending photo。已写入字节数和速度表示传输活动，而非屏幕刷新。如果发送停滞，请在传输选项中关闭快速蓝牙传输，再选择 Try again。",
+    "Wait for Photo accepted, then check the physical panel. Choose Done to finish or Send again to repeat the same photo with a new phone tap. To send a different photo, open it in the editor first.": "等待 Photo accepted，然后检查实体屏幕。选择 Done 结束，或选择重新发送，再次轻触以发送同一张照片。若要发送其他照片，请先在编辑器中打开它。",
     "Pairing configured": "已配置配对",
     "Pairing needed": "需要配对",
     "Offline": "离线",
@@ -65,7 +68,6 @@
     "Check Windows and the frame": "检查 Windows 和相框",
     "Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.": "使用相匹配的版本、可信的私人 Wi-Fi、手机 NFC 和电脑蓝牙。 在 Windows 中完成编辑，然后选择文件 › Send to Skipper via phone NFC › Pair and wait for tap。",
     "On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.": "在 Android 主页点击 NFC 图标（Windows NFC remote），然后选择 Scan QR code。 允许相机访问，检查电脑地址，选择 Start NFC 并触碰 Skipper 的 NFC 角。 手动配对请选择 Enter manually。",
-    "A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.": "短暂振动表示检测到相框，而不是已经送达。 移开手机并在 Windows 上查看已确认的进度。 等待 Photo accepted 和实体屏幕刷新。 发送下一张照片请选择 Wait for tap。",
     "Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.": "请保密 QR 码和配对密钥；如泄露，请在两台设备上使用 Forget pairing。 仍需进行实体硬件测试。",
     "Image metadata": "图像元数据",
     "Collection": "集合",

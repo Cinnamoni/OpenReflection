@@ -3,6 +3,9 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Follow Windows transfer progress": "Theo dõi tiến độ truyền trên Windows",
+    "A short vibration indicates frame detection, not delivery. Move the phone away and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "Rung ngắn cho biết đã phát hiện khung, không có nghĩa ảnh đã được gửi. Đưa điện thoại ra xa và theo dõi Sending photo trên Windows. Số byte đã ghi và tốc độ cho biết hoạt động truyền, không phải màn hình đã làm mới. Nếu quá trình gửi bị đình trệ, tắt Truyền Bluetooth nhanh trong Tùy chọn truyền và chọn Try again.",
+    "Wait for Photo accepted, then check the physical panel. Choose Done to finish or Send again to repeat the same photo with a new phone tap. To send a different photo, open it in the editor first.": "Chờ Photo accepted, sau đó kiểm tra màn hình thực tế. Chọn Done để kết thúc hoặc Gửi lại để gửi lại cùng ảnh bằng một lần chạm điện thoại mới. Muốn gửi ảnh khác, hãy mở ảnh đó trong trình chỉnh sửa trước.",
     "Pairing configured": "Đã thiết lập ghép nối",
     "Pairing needed": "Cần ghép nối",
     "Offline": "Ngoại tuyến",
@@ -65,7 +68,6 @@
     "Check Windows and the frame": "Kiểm tra Windows và khung ảnh",
     "Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.": "Dùng các bản tương thích, Wi-Fi riêng tư đáng tin cậy, NFC trên điện thoại và Bluetooth trên PC. Hoàn thành chỉnh sửa trên Windows, rồi chọn Tệp › Send to Skipper via phone NFC › Pair and wait for tap.",
     "On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.": "Trên màn hình Home Android, chạm biểu tượng NFC (Windows NFC remote), rồi Scan QR code. Cho phép máy ảnh, kiểm tra địa chỉ PC, chọn Start NFC và chạm góc NFC của Skipper. Để ghép nối thủ công, chọn Enter manually.",
-    "A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.": "Một rung ngắn báo đã phát hiện khung, không phải đã gửi xong. Đưa điện thoại ra xa và theo dõi tiến độ được xác nhận trên Windows. Chờ Photo accepted và màn hình thật làm mới. Để gửi ảnh khác, chọn Wait for tap.",
     "Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.": "Giữ kín mã QR và khóa ghép nối; nếu bị lộ, dùng Forget pairing trên cả hai thiết bị. Vẫn cần kiểm tra phần cứng thực tế.",
     "Image metadata": "Siêu dữ liệu ảnh",
     "Collection": "Bộ sưu tập",
