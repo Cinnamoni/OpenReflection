@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'package:openreflection_flutter/desktop_bridge.dart';
@@ -39,8 +40,28 @@ void main(){
       app.selectAppLanguage(code);
       await actions.invoke('export',null);
       expect(requests.last['description'],app.tr('PNG file'));
+      expect(requests.last['title'],app.tr('Save to file'));
+      expect(requests.last['allFiles'],app.tr('All files'));
       expect(requests.last['extensions'],['png']);
       expect(requests.last['name'],endsWith('.png'));
     }
+  });
+
+  test('Detached preview supplies translated captions without changing the proof',()async{
+    app.selectAppLanguage('ja');
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final channel=WindowsPreviewWindow.channel;
+    final bytes=Uint8List.fromList([1,2,3]);
+    late Map args;
+    messenger.setMockMethodCallHandler(channel,(call)async{
+      args=call.arguments as Map;
+      return {'opened':true,'onOtherDisplay':false,'displayCount':1};
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(channel,null));
+    await WindowsPreviewWindow.open(rendered:bytes,original:bytes,translate:app.tr);
+    expect(args['rendered'],bytes);
+    expect(args['title'],contains(app.tr('Detached comparison (snapshot)')));
+    expect(args['viewLabel'],'表示');
+    expect(args['moveLabel'],endsWith('(M)'));
   });
 }

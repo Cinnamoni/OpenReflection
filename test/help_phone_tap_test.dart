@@ -50,7 +50,7 @@ void main(){
       expect(example,findsOneWidget);
       final labels=[['Pair and wait for tap','Scan with Android'],['Scan QR code','Start NFC','Tap sent to Windows'],['Sending photo','54%',app.tr('Send to frame'),app.trFormat('{bytes} bytes written · {rate} KiB/s · ~{seconds} s left',{'bytes':2048,'rate':'1.0','seconds':2})],['Photo accepted','Done',app.tr('Send again')]][i];
       for(final label in labels){
-        final control=find.descendant(of:example,matching:find.text(label));
+        final control=find.descendant(of:example,matching:find.text(app.tr(label)));
         expect(control,findsOneWidget);
         await tester.ensureVisible(control);await tester.pumpAndSettle();
         final scroll=find.byKey(PageStorageKey('help-slide-scroll-phone-tap-${i+1}'));

@@ -32,6 +32,7 @@ struct ProofState {
   std::vector<uint8_t> original, rendered;
   View view;
   std::string live_token;
+  std::wstring source_label, proof_label;
   bool dragging = false, placing = false;
   int activePane = 0;
   POINT last{};
@@ -139,7 +140,7 @@ void PaintProof(HWND window, HDC dc, const RECT& client) {
     const bool source = proof->pair() && i==0;
     const auto& pixels = source ? proof->original : proof->rendered;
     RECT label = {pane.left, pane.top-layout.label, pane.right, pane.top};
-    DrawTextW(dc, source ? L"Original crop" : L"Rendered proof", -1,
+    DrawTextW(dc, source ? proof->source_label.c_str() : proof->proof_label.c_str(), -1,
               &label, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     const auto r = Rectangle(proof->view, pane.right-pane.left, pane.bottom-pane.top);
     const int saved = SaveDC(dc);
@@ -328,23 +329,37 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
   } catch (...) { /* Never allow exceptions across a Win32 callback. */ }
   return DefWindowProcW(window,message,wparam,lparam);
 }
-void InstallMenu(HWND window) {
+std::wstring Caption(const EncodableMap& args, const char* key, const wchar_t* fallback) {
+  const auto it = args.find(EncodableValue(std::string(key)));
+  const auto* value = it == args.end() ? nullptr : std::get_if<std::string>(&it->second);
+  if (!value || value->empty() || value->size() > 1024) return fallback;
+  const int size = static_cast<int>(value->size());
+  std::wstring caption(size, L'\0');
+  const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+      value->data(), size, caption.data(), size);
+  if (!length) return fallback;
+  caption.resize(length);
+  return caption;
+}
+void InstallMenu(HWND window, const EncodableMap& args) {
   HMENU menu=CreateMenu(), view=CreatePopupMenu();
   if (!menu || !view) {
     if (menu) DestroyMenu(menu);
     if (view) DestroyMenu(view);
     return;
   }
-  AppendMenuW(view,MF_STRING,kFit,L"Fit (F)");
+  AppendMenuW(view,MF_STRING,kFit,Caption(args,"fitLabel",L"Fit (F)").c_str());
   AppendMenuW(view,MF_STRING,kNative,L"100% (1)");
   AppendMenuW(view,MF_SEPARATOR,0,nullptr);
-  AppendMenuW(view,MF_STRING,kNextDisplay,L"Move to next display (M)");
+  AppendMenuW(view,MF_STRING,kNextDisplay,Caption(args,"moveLabel",L"Move to next display (M)").c_str());
   AppendMenuW(view,MF_SEPARATOR,0,nullptr);
-  AppendMenuW(view,MF_STRING,kClose,L"Close (Esc)");
-  if (!AppendMenuW(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(view),L"View")) {
+  AppendMenuW(view,MF_STRING,kClose,Caption(args,"closeLabel",L"Close (Esc)").c_str());
+  if (!AppendMenuW(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(view),Caption(args,"viewLabel",L"View").c_str())) {
     DestroyMenu(view); DestroyMenu(menu); return;
   }
+  const HMENU previous = GetMenu(window);
   if (!SetMenu(window,menu)) DestroyMenu(menu);
+  else if (previous) DestroyMenu(previous);
 }
 EncodableValue Open(HWND owner,const EncodableMap& args) {
   auto get=[&](const char* key)->const EncodableValue* {
@@ -357,6 +372,8 @@ EncodableValue Open(HWND owner,const EncodableMap& args) {
   if (!bytes) throw std::runtime_error("Missing rendered proof");
   auto next=std::make_unique<ProofState>();
   next->owner=owner;
+  next->source_label=Caption(args,"sourceLabel",L"Original crop");
+  next->proof_label=Caption(args,"proofLabel",L"Rendered proof");
   next->rendered=Decode(*bytes);
   if (original) {
     const auto* source=std::get_if<std::vector<uint8_t>>(original);
@@ -369,6 +386,9 @@ EncodableValue Open(HWND owner,const EncodableMap& args) {
       throw std::runtime_error("Invalid live preview session");
     next->live_token=*token;
   }
+  const auto title=Caption(args,"title",next->pair()?L"OpenReflection \u2014 Detached comparison (snapshot)":
+    next->live_token.empty()?L"OpenReflection \u2014 Detached preview (snapshot)":
+                               L"OpenReflection \u2014 Live preview (last approved proof)");
   const auto* another=get("anotherDisplay");
   const bool other=another && std::get_if<bool>(another) && std::get<bool>(*another);
   const auto monitors=Monitors();
@@ -386,19 +406,17 @@ EncodableValue Open(HWND owner,const EncodableMap& args) {
     if (!RegisterClassExW(&wc) && GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)
       throw std::runtime_error("Could not register preview window");
     proof=std::move(next);
-    const HWND created=CreateWindowExW(WS_EX_APPWINDOW,kClass,L"OpenReflection \u2014 Detached snapshot",
+    const HWND created=CreateWindowExW(WS_EX_APPWINDOW,kClass,title.c_str(),
       WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,950,750,
       owner,nullptr,wc.hInstance,nullptr);
     if (!created) { proof.reset(); preview=nullptr; throw std::runtime_error("Could not create preview window"); }
     preview=created;
-    InstallMenu(preview);
   } else {
     if (GetCapture()==preview) ReleaseCapture();
     proof=std::move(next);
   }
-  SetWindowTextW(preview,proof->pair()?L"OpenReflection \u2014 Detached comparison (snapshot)":
-    proof->live_token.empty()?L"OpenReflection \u2014 Detached preview (snapshot)":
-                               L"OpenReflection \u2014 Live preview (last approved proof)");
+  InstallMenu(preview,args);
+  SetWindowTextW(preview,title.c_str());
   if(IsIconic(preview)||(other&&IsZoomed(preview)))ShowWindow(preview,SW_RESTORE);
   if(fresh||other)Place(preview,target);
   ShowWindow(preview,SW_SHOW);

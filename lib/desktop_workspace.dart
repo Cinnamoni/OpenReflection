@@ -643,7 +643,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       if(!same()||!foreground)return;
       if(bytes==null){notice(context,tr('Preview unavailable'));return;}
       final session='$id/${DateTime.now().microsecondsSinceEpoch}';
-      final result=await WindowsPreviewWindow.open(rendered:bytes,anotherDisplay:anotherDisplay,liveToken:session);
+      final result=await WindowsPreviewWindow.open(translate:currentLanguage.code=='en'?null:tr,rendered:bytes,anotherDisplay:anotherDisplay,liveToken:session);
       if(!same()){
         await WindowsPreviewWindow.closeLive(session);
         return;

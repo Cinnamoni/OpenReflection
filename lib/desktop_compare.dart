@@ -147,7 +147,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     if(detaching)return;
     setState(()=>detaching=true);
     try{
-      final result=await WindowsPreviewWindow.open(
+      final result=await WindowsPreviewWindow.open(translate:currentLanguage.code=='en'?null:tr,
         original:widget.original,rendered:widget.rendered,anotherDisplay:anotherDisplay);
       if(mounted&&anotherDisplay&&!result.onOtherDisplay){
         notice(context,tr(result.displayCount<2?'No other display is connected':'Could not move the preview to another display'));

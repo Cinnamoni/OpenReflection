@@ -499,16 +499,15 @@ class _HelpUiExample extends StatelessWidget {
             Expanded(child:Text(tr('Portable mode active')))]),
           button('Close',primary:false),
         ]);
-      // These guided states use the actual English labels shown by the
-      // phone remote. The QR icon is illustrative, never a pairing secret.
+      // The QR icon is illustrative, never a pairing secret.
       case ('phone-tap',0):
         return screen(ctx,'Send to Skipper',[
           Center(child:_StudioIcon(Icons.devices,size:44,color:_accentInk)),
           const SizedBox(height:8),
-          const Text('Pair your phone',textAlign:TextAlign.center),
+          Text(tr('Pair your phone'),textAlign:TextAlign.center),
           button('Pair and wait for tap'),
           const Divider(),
-          const Text('Scan with Android',textAlign:TextAlign.center),
+          Text(tr('Scan with Android'),textAlign:TextAlign.center),
           const Center(child:_StudioIcon(Icons.qr_code_2,size:80)),
           const Text('192.168.1.10',textAlign:TextAlign.center),
           action('Enter manually'),
@@ -516,21 +515,21 @@ class _HelpUiExample extends StatelessWidget {
       case ('phone-tap',1):
         return screen(ctx,'Windows NFC remote',[
           const Center(child:_StudioIcon(Icons.qr_code_scanner,size:44)),
-          const Text('Pair with Windows',textAlign:TextAlign.center),
+          Text(tr('Pair with Windows'),textAlign:TextAlign.center),
           button('Scan QR code'),
           action('Enter manually'),
           const Divider(),
-          const Text('Check your PC',textAlign:TextAlign.center),
+          Text(tr('Check your PC'),textAlign:TextAlign.center),
           const Text('192.168.1.10',textAlign:TextAlign.center),
           button('Start NFC'),
           const SizedBox(height:8),
           photo(ctx,'tap',height:90,width:140),
-          const Text('Tap sent to Windows',textAlign:TextAlign.center),
+          Text(tr('Tap sent to Windows'),textAlign:TextAlign.center),
         ]);
       case ('phone-tap',2):
         return screen(ctx,'Send to Skipper',[
           Center(child:_StudioIcon(Icons.bluetooth,size:34,color:_accentInk)),
-          const Text('Sending photo',textAlign:TextAlign.center),
+          Text(tr('Sending photo'),textAlign:TextAlign.center),
           Text(trFormat('{pairing} · {address} · {speed} Bluetooth',{
             'pairing':tr('Pairing configured'),'address':'192.168.1.10','speed':tr('Fast')}),
             textAlign:TextAlign.center),
@@ -544,19 +543,19 @@ class _HelpUiExample extends StatelessWidget {
             {'bytes':2048,'rate':'1.0','seconds':2}),textAlign:TextAlign.center),
           const SizedBox(height:8),const LinearProgressIndicator(value:.54),
           const SizedBox(height:8),
-          TextButton(onPressed:_noop,child:const Text('Stop and close')),
+          TextButton(onPressed:_noop,child:Text(tr('Stop and close'))),
         ]);
       case ('phone-tap',3):
         return screen(ctx,'Send to Skipper',[
           const Center(child:_StudioIcon(Icons.check_circle_outline,size:32)),
-          const Text('Photo accepted',textAlign:TextAlign.center),
+          Text(tr('Photo accepted'),textAlign:TextAlign.center),
           Row(mainAxisAlignment:MainAxisAlignment.center,children:[
             const _StudioIcon(Icons.computer,size:38),
             const Padding(padding:EdgeInsets.symmetric(horizontal:8),child:_StudioIcon(Icons.bluetooth,size:22)),
             artwork(ctx,height:70),
           ]),
           const SizedBox(height:8),
-          FilledButton(onPressed:_noop,child:const Text('Done')),
+          FilledButton(onPressed:_noop,child:Text(tr('Done'))),
           TextButton(onPressed:_noop,child:Text(tr('Send again'))),
         ]);
       case ('first',0):
