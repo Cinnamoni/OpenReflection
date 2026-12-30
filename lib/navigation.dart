@@ -74,13 +74,18 @@ extension _Navigation on _StudioState {
     adjustmentMemory[(proEdit,sliderSection)]=adjust;
   }
 
-  Widget adjustmentShortcuts()=>SizedBox(height:48,child:Row(
+  bool get inlineAdjustments=>const ['Brightness','Contrast','Saturation'].contains(adjust)&&!_desktop&&section=='Adjust'&&tab=='Adjust'&&
+      MediaQuery.textScalerOf(context).scale(16)<=16.5&&!highContrast&&
+      MediaQuery.sizeOf(context).width>=320;
+
+  Widget adjustmentShortcuts({bool omitActive=false})=>SizedBox(height:48,child:Row(
+    mainAxisSize:omitActive?MainAxisSize.min:MainAxisSize.max,
     mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
       for(final entry in const {
         'Brightness':Icons.brightness_6_outlined,
         'Contrast':Icons.contrast,
         'Saturation':Icons.water_drop_outlined,
-      }.entries)IconButton(
+      }.entries)if(!omitActive||entry.key!=adjust)IconButton(
         key:ValueKey('adjust-shortcut-${entry.key}'),
         tooltip:sectionName(entry.key),isSelected:adjust==entry.key,
         icon:_StudioIcon(entry.value,color:adjust==entry.key?_accentInk:_secondaryText),
@@ -114,6 +119,11 @@ extension _Navigation on _StudioState {
         proEdit=next;
         if(!next&&(tab=='Texture'||tab=='Filter'||tab=='Adjust')){
           tab='Adjust';sliderSection='Adjust';adjust='Brightness';
+        }
+        if(!_desktop&&tab=='Adjust'&&sliderSection=='Adjust'){
+          final saved=adjustmentMemory[(next,'Adjust')];
+          adjust=saved!=null&&commands('Adjust').contains(saved)&&
+              sliders.containsKey(saved)&&reason(saved)==null?saved:'Brightness';
         }
       });
     }catch(e){error(e);}
