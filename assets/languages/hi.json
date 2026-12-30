@@ -2370,6 +2370,11 @@
     "Reimport allowed": "फिर से आयात की अनुमति",
     "Allow reimport?": "फिर से आयात की अनुमति दें?",
     "The next sync may restore this record from the paired device.": "अगला सिंक पेयर किए गए डिवाइस से इस रिकॉर्ड को बहाल कर सकता है।",
-    "Allow reimport": "फिर से आयात की अनुमति दें"
+    "Allow reimport": "फिर से आयात की अनुमति दें",
+    "Open folder": "फ़ोल्डर खोलें",
+    "Paste from clipboard": "क्लिपबोर्ड से पेस्ट करें",
+    "Process multiple photos": "एक साथ कई फ़ोटो प्रोसेस करें",
+    "Drop photos here": "फ़ोटो यहाँ छोड़ें",
+    "Click to browse or drag photos from File Explorer.": "फ़ोटो चुनने के लिए क्लिक करें या फ़ाइल एक्सप्लोरर से फ़ोटो यहाँ खींचें।"
   }
 }
