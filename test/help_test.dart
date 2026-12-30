@@ -71,9 +71,10 @@ void main(){
               'collage/2':['Layout','Photo','Spacing','Paper','Open in editor'],
               'wizard/2':['Photograph chart','Choose chart photo'],
               'lut/3':['Import .bin LUT'],
+              'table_styles/4':['Derivative base','Automatic','Skipper Legacy','Skipper Quality','Skipper Balanced'],
               'settings/1':['Light','Dark','OLED'],
               'settings/3':['Rendering budget','Power saving','Balanced','Performance'],
-              'settings/4':['Animations','Off','Minimal','Adaptive','Full'],
+              'settings/4':['Animations','Startup animation','Off','Minimal','Adaptive','Full'],
               'frameprefs/2':['Confirm before sending'],
               'updates/1':['Check for updates'],
             }['$id/$panel']??const [];

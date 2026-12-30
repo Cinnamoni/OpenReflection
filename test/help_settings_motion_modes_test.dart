@@ -11,6 +11,7 @@ void main(){
   final fixture=HelpFixture();
   const guideTitle='Appearance and performance';
   const article='Settings › Editor & rendering › Rendering budget controls preview detail and background work. Power saving uses lighter previews; Balanced adapts to latency; Performance favours larger previews. Animations are separate: Off, Minimal, Adaptive or Full.';
+  const startup='In Settings › Editor & rendering › Animations, turn off Startup animation to skip the intro on your next launch. Other animations and rendering quality are unchanged. System reduced motion still applies.';
   const description='Independent of preview rendering quality.';
   const budget=['Power saving','Balanced','Performance'];
   const motion=['Off','Minimal','Adaptive','Full'];
@@ -22,7 +23,7 @@ void main(){
       app.selectAppLanguage(code);app.appearance.value=i.isEven?'Light':'Dark';
       fixture.mockSettings(appearance:app.appearance.value);
       final direction=app.currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr;
-      for(final label in ['Animations',description,...motion,...motionDetails,...budget,...budgetDetails,article]){
+      for(final label in ['Animations','Startup animation',startup,description,...motion,...motionDetails,...budget,...budgetDetails,article]){
         expect(app.currentLanguage.strings.containsKey(label),isTrue,reason:'Missing existing localized UI label: $label');
       }
       await tester.pumpWidget(MaterialApp(theme:app.studioTheme(i.isEven?Brightness.light:Brightness.dark),
@@ -48,6 +49,12 @@ void main(){
         expect(find.descendant(of:example,matching:find.text(app.tr(index==2?'Rendering budget':'Animations'))),findsOneWidget);
         expect(find.descendant(of:example,matching:find.text(app.tr(description))),index==3?findsOneWidget:findsNothing);
         if(index==3){
+          final startupSwitch=find.descendant(of:example,matching:find.byType(SwitchListTile));
+          expect(startupSwitch,findsOneWidget);
+          final tile=tester.widget<SwitchListTile>(startupSwitch);
+          expect((tile.title as Text).data,app.tr('Startup animation'));
+          expect(tile.value,isTrue);
+          expect(startupSwitch.hitTestable(),findsNothing);
           final translated=app.tr(article);
           final endings=RegExp(r'[.!?](?=\s|$)|[。！？؟।]').allMatches(translated).toList();
           expect(endings.length,3);
@@ -76,6 +83,7 @@ void main(){
       }
       if(captures.isNotEmpty)expect(captures[0],isNot(equals(captures[1])),reason:'Separate distinct settings panels');
       await fixture.readDetails(tester,app.tr(article));
+      await fixture.readDetails(tester,app.tr(startup),title:app.tr('Startup animation'));
       expect(fixture.calls.length,calls,reason:'Illustrations and steps are offline and read-only');
       await tester.pumpWidget(const SizedBox.shrink());
     });

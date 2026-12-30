@@ -1084,6 +1084,17 @@ class _HelpUiExample extends StatelessWidget {
         return paletteRows(ctx,['Natural Vivid','Illustration Vivid','Soft Pastel'],'Color table');
       case ('table_styles',2):
         return paletteRows(ctx,['Night Lift','Neon Contrast','Adaptive Blend'],'Color table');
+      case ('table_styles',3):
+        return bottomSheet(ctx,'Derivative base',[
+          Padding(padding:const EdgeInsets.all(8),
+            child:Text(tr('Creative colour tables inherit the selected base LUT.'))),
+          for(final choice in ['Automatic','Skipper','Ideal','Skipper Refined'])
+            RadioListTile<String>(value:choice,groupValue:'Skipper Refined',
+              contentPadding:EdgeInsets.zero,
+              title:Text(choice=='Automatic'?tr(choice):catalogDisplayName('Color',choice)),
+              subtitle:choice=='Automatic'?Text(trFormat('Based on {table}',{'table':catalogDisplayName('Color','Skipper')})):null,
+              onChanged:(_){}),
+        ]);
       case ('calibration',0):
         return paletteRows(ctx,['Skipper Legacy','My Calibration','Uncalibrated'],'Color table');
       case ('calibration',1):
@@ -1146,8 +1157,10 @@ class _HelpUiExample extends StatelessWidget {
         return settings(ctx,'Editor & rendering','Rendering budget',
           _renderBudgetRows('Balanced',(_){}));
       case ('settings',3):
-        return settings(ctx,'Editor & rendering','Animations',
-          _animationModeRows('Adaptive',(_){}),description:_animationModeDescription);
+        return settings(ctx,'Editor & rendering','Animations',[
+          SwitchListTile(title:Text(tr('Startup animation')),value:true,onChanged:(_){}),
+          ..._animationModeRows('Adaptive',(_){}),
+        ],description:_animationModeDescription);
       case ('settings',4):
         return settings(ctx,'Editor & rendering','Desktop CPU utilisation',[
           ListTile(leading:const _StudioIcon(Icons.memory),title:Text(tr('Effective render thread limit')),
