@@ -67,7 +67,11 @@ final class LibraryStore {
         File favorite=image(true,key+".e13");
         if(favorite.exists()&&Arrays.equals(Studio.read(favorite),raw))return favorite;
         for(File f:list(false)){
-            if(meta(f).exists()&&!key.equals(read(meta(f)).optString("hash")))continue;
+            // Metadata is only a deduplication hint. A damaged sidecar
+            // must not prevent recording this or any later delivery. Fall
+            // back to the checked packed pixels without rewriting the sidecar.
+            try{if(meta(f).exists()&&!key.equals(read(meta(f)).optString("hash")))continue;}
+            catch(IOException|JSONException damaged){/* Compare the actual artwork below. */}
             try{if(Arrays.equals(Studio.read(f),raw))return f;}
             catch(IOException damaged){/* keep unreadable history independent */}
         }
