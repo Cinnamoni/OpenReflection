@@ -751,32 +751,65 @@ class _WorkspaceState extends State<Workspace>{
     if(info==null){notice(context,tr('Storage settings unavailable'));return;}
     final data=info;
     final portable=data['portable']==true,pending=data['pending'] is String;
-    final choice=await _motionActionDialog<String>(context,(ctx)=>AlertDialog(
-      title:Text(tr('Desktop storage locations')),scrollable:true,
-      content:SizedBox(width:520,child:Column(crossAxisAlignment:CrossAxisAlignment.start,
-        mainAxisSize:MainAxisSize.min,children:[
-          Text(tr('Workspace location')),SelectableText(data['workspace']?.toString()??''),
-          const SizedBox(height:10),
-          Text(tr('Cache location')),SelectableText(data['cache']?.toString()??''),
-          Text(tr(portable?'Portable mode active':'Standard mode')),
-          if(data['status'] is String&&data['status']!='')Text(tr(data['status'])),
-          if(data['recoveryStatus'] is String&&data['recoveryStatus']!='')Text(tr(data['recoveryStatus'])),
-          if(pending)...[
-            Text(tr('Pending restart')),SelectableText(data['destination']?.toString()??''),
-            TextButton(onPressed:()=>Navigator.pop(ctx,'cancel'),child:Text(tr('Cancel pending change'))),
-          ],
-          const Divider(),
-          ListTile(title:Text(tr('Copy workspace to another folder')),
-            subtitle:Text(tr('On next startup, create a new copy and keep the previous workspace. The cache returns to its default location.')),
-            onTap:()=>Navigator.pop(ctx,'workspace')),
-          ListTile(title:Text(tr('Choose cache folder')),
-            subtitle:Text(tr('Create a new cache on restart. Existing cache files are retained.')),
-            enabled:!portable,onTap:portable?null:()=>Navigator.pop(ctx,'cache')),
-          ListTile(title:Text(tr('Enable portable mode')),
-            subtitle:Text(tr('Copy workspace beside this application on restart. Requires a writable application folder.')),
-            enabled:!portable,onTap:portable?null:()=>Navigator.pop(ctx,'portable')),
-        ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]),conserveMotion:conserveMotion);
+    final choice=await _motionActionDialog<String>(context,(ctx){
+      final theme=Theme.of(ctx),colors=theme.colorScheme;
+      final columns=MediaQuery.sizeOf(ctx).width>=760&&MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+      final labelStyle=theme.textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600);
+      Widget location(String id,String label,Object? value){
+        final heading=Text(tr(label),key:ValueKey('windows-storage-label-$id'),style:labelStyle);
+        final path=SelectableText(value?.toString()??'',key:ValueKey('windows-storage-path-$id'),
+          textDirection:TextDirection.ltr,style:theme.textTheme.bodyMedium?.copyWith(
+            color:highContrast?colors.onSurface:colors.onSurfaceVariant));
+        return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:columns?Row(
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            SizedBox(width:142,child:heading),const SizedBox(width:12),Expanded(child:path),
+          ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            heading,const SizedBox(height:4),path,
+          ]));
+      }
+      Widget action(String id,IconData icon,String label,String description,{bool enabled=true})=>ListTile(
+        key:ValueKey('windows-storage-action-$id'),contentPadding:EdgeInsets.zero,
+        dense:columns,leading:columns?_StudioIcon(icon):null,
+        title:Text(tr(label),style:labelStyle),subtitle:Text(tr(description)),
+        enabled:enabled,onTap:enabled?()=>Navigator.pop(ctx,id):null);
+      return AlertDialog(
+        title:Text(tr('Desktop storage locations')),scrollable:true,
+        titlePadding:const EdgeInsetsDirectional.fromSTEB(20,16,20,0),
+        contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,8),
+        actionsPadding:const EdgeInsetsDirectional.fromSTEB(16,0,16,12),
+        content:SizedBox(width:520,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,
+          mainAxisSize:MainAxisSize.min,children:[
+            Text(tr(portable?'Portable mode active':'Standard mode'),style:theme.textTheme.labelLarge?.copyWith(
+              color:highContrast?colors.onSurface:colors.onSurfaceVariant)),
+            const SizedBox(height:4),
+            location('workspace','Workspace location',data['workspace']),
+            location('cache','Cache location',data['cache']),
+            if(data['status'] is String&&data['status']!='')Padding(
+              padding:const EdgeInsets.only(top:4),child:Text(tr(data['status']),style:theme.textTheme.bodySmall)),
+            if(data['recoveryStatus'] is String&&data['recoveryStatus']!='')Container(
+              margin:const EdgeInsets.only(top:8),padding:const EdgeInsets.all(10),
+              decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),
+                borderRadius:BorderRadius.circular(6)),
+              child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                const _StudioIcon(Icons.warning_amber_outlined,size:20),const SizedBox(width:8),
+                Expanded(child:Text(tr(data['recoveryStatus']),style:theme.textTheme.bodyMedium)),
+              ])),
+            if(pending)...[
+              const SizedBox(height:8),
+              location('pending','Pending restart',data['destination']),
+              Align(alignment:AlignmentDirectional.centerEnd,child:TextButton(
+                onPressed:()=>Navigator.pop(ctx,'cancel'),child:Text(tr('Cancel pending change')))),
+            ],
+            const Divider(height:12),
+            action('workspace',Icons.folder_copy_outlined,'Copy workspace to another folder',
+              'On next startup, create a new copy and keep the previous workspace. The cache returns to its default location.'),
+            action('cache',Icons.folder_open_outlined,'Choose cache folder',
+              'Create a new cache on restart. Existing cache files are retained.',enabled:!portable),
+            action('portable',Icons.usb_outlined,'Enable portable mode',
+              'Copy workspace beside this application on restart. Requires a writable application folder.',enabled:!portable),
+          ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
+    },conserveMotion:conserveMotion);
     // Do not open a native folder picker or successor dialogue until the
     // storage dialogue has actually departed.
     if(!mounted||choice==null||ModalRoute.isCurrentOf(context)!=true)return;
