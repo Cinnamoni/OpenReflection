@@ -68,17 +68,30 @@ extension _EditorDrawer on _StudioState {
     // sizes a two-line paper caption would exceed the fixed 48px header,
     // so prefer the icon/labelled switch instead of clipping either action.
     final large=scaler.scale(15)>22;
-    final compact=pinWidth+(allowFold?205:157)+(large?paperWidth:24)>box.maxWidth;
+    final sidebar=_desktop&&!allowFold;
+    final compact=sidebar?pinWidth+paperWidth+176>box.maxWidth:
+        pinWidth+(allowFold?205:157)+(large?paperWidth:24)>box.maxWidth;
     final paperSwitch=Tooltip(message:paperLabel,excludeFromSemantics:true,
       child:Semantics(label:paperLabel,child:Switch(
         key:const ValueKey('drawer-paper-preview'),value:values['paper']==1,
         onChanged:(on)=>change({'paper':on?1:0}))));
-    return Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+    return Padding(padding:EdgeInsets.symmetric(vertical:sidebar?4:0),child:Row(
+      mainAxisAlignment:sidebar?MainAxisAlignment.spaceBetween:MainAxisAlignment.center,children:[
       if(compact)IconButton(key:const ValueKey('drawer-pin'),tooltip:pinLabel,
         onPressed:ready?pin:null,icon:_StudioIcon(Icons.compare_outlined,color:referenceSettings!=null?_accentInk:null))
       else TextButton.icon(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),
         onPressed:ready?pin:null,icon:const _StudioIcon(Icons.compare_outlined),label:Text(pinLabel)),
-      if(compact&&large)
+      if(sidebar)
+        Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:Row(
+          mainAxisAlignment:MainAxisAlignment.center,children:[
+            if(!compact||!large)...[
+              Flexible(child:Text(paperLabel,maxLines:1,overflow:TextOverflow.ellipsis,
+                style:Theme.of(ctx).textTheme.bodyMedium)),
+              const SizedBox(width:6),
+            ],
+            paperSwitch,
+          ])))
+      else if(compact&&large)
         Expanded(child:Center(child:Row(mainAxisSize:MainAxisSize.min,children:[
           if(box.maxWidth>=276)const ExcludeSemantics(child:_StudioIcon(Icons.palette_outlined,size:22)),
           paperSwitch,
@@ -100,7 +113,7 @@ extension _EditorDrawer on _StudioState {
       if(allowFold)IconButton(tooltip:tr(folded?'Show controls':'Hide controls'),
         onPressed:()=>snapDrawer(folded?1:0),
         icon:_StudioIcon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),
-    ]);
+    ]));
   });
 
   Widget expandedTools()=>Padding(padding:const EdgeInsets.all(_inset),child:Column(
