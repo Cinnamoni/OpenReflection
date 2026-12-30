@@ -748,7 +748,7 @@ class _WorkspaceState extends State<Workspace>{
             ListTile(leading:const _StudioIcon(Icons.computer),title:const Text('Windows NFC remote'),
               subtitle:const Text('Pair with your PC and tap Skipper to send a photo.'),
               trailing:const _StudioIcon(Icons.chevron_right),
-              onTap:()=>showPhoneTap(context)),
+              onTap:()=>showPhoneTap(context,conserveMotion:conserveMotion)),
             toggle('fast','Fast Bluetooth transfer',Icons.bluetooth,
               detail:'Use the faster transfer mode when available.'),
             ],

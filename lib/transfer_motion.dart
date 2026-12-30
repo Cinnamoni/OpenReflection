@@ -840,7 +840,7 @@ class _ReviewState extends State<Review>
                 if (!locked && !otherDevice && !_desktop) shareAction(),
                 if (_desktop && !locked && !widget.extra) IconButton(
                   tooltip:'Send to Skipper via phone NFC',
-                  onPressed:fileActionPending?null:()=>showPhoneTap(context),
+                  onPressed:fileActionPending?null:()=>showPhoneTap(context,conserveMotion:reduced),
                   icon:const _StudioIcon(Icons.send_outlined)),
                 if (!locked)
                   _PhotoActionMenu(enabled:!fileActionPending,conserveMotion:reduced,
