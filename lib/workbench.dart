@@ -85,6 +85,18 @@ extension _Workbench on _StudioState {
   Future<bool> saveProject({bool flush=false})async{
     projectSaveTimer?.cancel();
     if(project.isEmpty||original==null||original!.length<4)return true;
+    // A late acknowledgement cannot clear a newer edit or a different tab.
+    final revision=_desktop?++desktopSaveRevision:0;
+    final owner=project;
+    void notice(String label){
+      if(!_desktop)return;
+      scheduleMicrotask((){
+        if(mounted&&revision==desktopSaveRevision&&owner==project){
+          desktopSaveNotice.value=(owner,label);
+        }
+      });
+    }
+    notice(flush?'Saving…':'Unsaved changes');
     if(!flush){
       projectSaveTimer=Timer(const Duration(milliseconds:320),(){
         if(!mounted)return;
@@ -129,6 +141,7 @@ extension _Workbench on _StudioState {
       }catch(e){error(e);}
     });
     await projectSaveTail;
+    notice(saved?'Saved':'Save failed');
     return saved;
   }
   Future<List> _readWorkingSource()async{

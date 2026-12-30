@@ -336,6 +336,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool get homeNavigating=>homeNavigationRequest||(editing&&homeOpenedProject==project);
   int homeDecodeTicket=0;
   Timer? projectSaveTimer;
+  int desktopSaveRevision=0;
+  final desktopSaveNotice=ValueNotifier<(String,String)>(('',''));
   final encodedEdits=Expando<({Map<String,num> copy,String json})>();
   String encodeEdit(Map<String,num> edit){
     final old=encodedEdits[edit];
@@ -989,6 +991,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     WidgetsBinding.instance.removeObserver(this);
     SchedulerBinding.instance.removeTimingsCallback(trackPreviewFrames);
     _motionLevel.removeListener(motionChanged);
+    desktopSaveNotice.dispose();
     previewMotion.dispose();sliderMotion.dispose();settledEditRevision.dispose();
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();
     _inspectionWheelClock?.dispose();super.dispose();

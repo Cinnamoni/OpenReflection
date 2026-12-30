@@ -108,6 +108,7 @@ void main(){
     await tap(find.byKey(const ValueKey('windows-section-Adjust')));
     await tap(find.byTooltip('Brightness +1'));
     expect(last['Brightness'],1);
+    expect(find.byTooltip('Saved'),findsNWidgets(2));
     // A native close is acknowledged by the next update; no implicit reopen.
     windowOpen=false;
     await tap(find.byTooltip('Brightness +1'));

@@ -460,11 +460,24 @@ extension _DesktopStudioWorkspace on _StudioState{
     if(mounted&&project!=id&&(project.isNotEmpty||ids.length==1))setState(()=>desktopTabs.remove(id));
   }
 
+  Widget desktopSaveIndicator({bool compact=false})=>ValueListenableBuilder<(String,String)>(
+    valueListenable:desktopSaveNotice,builder:(ctx,notice,_){
+      if(notice.$1!=project||notice.$2.isEmpty)return const SizedBox.shrink();
+      final label=tr(dragging||busy?'Unsaved changes':notice.$2);
+      final icon=dragging||busy?Icons.edit_outlined:switch(notice.$2){
+        'Saved'=>Icons.check,'Saving…'=>Icons.schedule,'Save failed'=>Icons.error_outline,
+        _=>Icons.edit_outlined,
+      };
+      return Tooltip(message:label,child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),
+        child:_StudioIcon(icon,size:compact?14:17,
+          color:icon==Icons.error_outline?Theme.of(ctx).colorScheme.error:null)));
+    });
+
   Widget desktopTabStrip(){
     final usable=desktopCommandsAvailable&&editing&&ready&&!dragging&&!snap.isAnimating;
     return SizedBox(height:40,child:Row(children:[
       Expanded(child:DesktopProjectTabs(ids:desktopTabs.keys.toList(),active:project,
-        title:desktopTabTitle,select:usable?desktopSwitchTab:null,close:usable?desktopCloseTab:null,
+        activeIndicator:desktopSaveIndicator(compact:true),title:desktopTabTitle,select:usable?desktopSwitchTab:null,close:usable?desktopCloseTab:null,
         closeLabel:desktopCommandTooltip('Close tab','closeTab',enabled:usable),continuousEdit:dragging,
         revealSelectionOnMount:desktopTabs.length>1)),
       IconButton(key:const ValueKey('windows-new-tab'),tooltip:desktopCommandTooltip('Open photo in new tab','newTab',enabled:usable),
@@ -882,6 +895,7 @@ extension _DesktopStudioWorkspace on _StudioState{
               child:Text(tr(height==68?'Small':height==92?'Medium':'Large')))]),
         if(!framing&&!protect)desktopZoomMenu(canOpen&&!dragging),
         const SizedBox(width:6),
+        desktopSaveIndicator(),
         Expanded(child:Tooltip(message:statusText,excludeFromSemantics:true,
           child:Text(statusText,maxLines:1,overflow:TextOverflow.ellipsis,
             style:Theme.of(ctx).textTheme.bodySmall?.copyWith(fontSize:12)))),
@@ -915,8 +929,9 @@ class DesktopProjectTabs extends StatefulWidget {
   final String Function(String) title;
   final ValueChanged<String>? select,close;
   final String closeLabel;
+  final Widget? activeIndicator;
   final bool continuousEdit,revealSelectionOnMount;
-  const DesktopProjectTabs({super.key,required this.ids,required this.active,
+  const DesktopProjectTabs({super.key,this.activeIndicator,required this.ids,required this.active,
     required this.title,required this.select,required this.close,required this.closeLabel,
     this.continuousEdit=false,this.revealSelectionOnMount=false});
   @override State<DesktopProjectTabs> createState()=>_DesktopProjectTabsState();
@@ -969,6 +984,7 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
               highlighted:active,revealOnMount:widget.revealSelectionOnMount,
               animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
               child:Row(children:[
+                if(active&&widget.activeIndicator!=null)widget.activeIndicator!,
                 Expanded(child:Tooltip(message:title,excludeFromSemantics:true,
                   child:TextButton(key:ValueKey('windows-edit-tab-$id'),
                   // The selected tab is not a redundant action, but its
