@@ -94,8 +94,25 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
   String outcome(Object? value)=>switch(value){
     'started'=>'Sync started','success'=>'Sync complete','failed'=>'Sync failed',
     'imported'=>'Imported','updated'=>'Updated','recovered'=>'Recovered','conflict'=>'Conflict copy','sent'=>'Sent to paired device',
-    'skipped'=>'Skipped',_=>'History',
+    'skipped'=>'Skipped','suppressed'=>'Kept deleted locally','reimport allowed'=>'Reimport allowed',_=>'History',
   };
+
+  Future<void> allowReimport(String key)async{
+    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Allow reimport?')),
+      content:Text(tr('The next sync may restore this record from the paired device.')),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Allow reimport'))),
+      ]));
+    if(accepted!=true||!mounted)return;
+    setState(()=>pending=true);
+    try{
+      if(await bridge.invokeMethod<bool>('librarySyncAllowReimport',key)!=true)throw StateError('Reimport unavailable');
+      await readHistory();
+    }catch(_){phase='error';}
+    finally{if(mounted)setState(()=>pending=false);}
+  }
 
   @override Widget build(BuildContext context){
     final successes=history.where((r)=>r['outcome']=='success'&&r['date'] is int);
@@ -136,11 +153,14 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
                 title:Text(tr(outcome(r['outcome']))),
                 subtitle:Text([
                   if(r['date'] is int)_dateLabel(r['date'] as int),
-                  if(r['outcome']=='conflict')'${r['lineage']} → ${r['local']}'
+                  if(r['outcome']=='conflict')'${r['lineage']} → ${r['local']}',
+                  if(r['outcome']=='suppressed'||r['outcome']=='reimport allowed')'${r['lineage']}'
                 ].join('\n')),
                 trailing:r['outcome']=='conflict'&&r['local'] is String&&!running?
                   IconButton(tooltip:tr('Review copy'),icon:const _StudioIcon(Icons.open_in_new),
-                    onPressed:()=>Navigator.pop(context,r['local'] as String)):null),
+                    onPressed:()=>Navigator.pop(context,r['local'] as String)):
+                  r['outcome']=='suppressed'&&r['lineage'] is String&&!running?
+                    TextButton(onPressed:pending?null:()=>allowReimport(r['lineage'] as String),child:Text(tr('Allow reimport'))):null),
           ],
         ],
       ])),

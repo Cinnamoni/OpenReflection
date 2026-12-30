@@ -2353,6 +2353,11 @@
     "Last successful sync": "Siste vellykkede synkronisering",
     "{count} conflicts": "{count} konflikter",
     "Review copy": "Se gjennom kopi",
-    "Sync now": "Synkroniser nå"
+    "Sync now": "Synkroniser nå",
+    "Kept deleted locally": "Beholdt slettet lokalt",
+    "Reimport allowed": "Ny import tillatt",
+    "Allow reimport?": "Tillate ny import?",
+    "The next sync may restore this record from the paired device.": "Neste synkronisering kan gjenopprette denne posten fra den parede enheten.",
+    "Allow reimport": "Tillat ny import"
   }
 }

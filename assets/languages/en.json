@@ -2353,6 +2353,11 @@
     "Last successful sync": "Last successful sync",
     "{count} conflicts": "{count} conflicts",
     "Review copy": "Review copy",
-    "Sync now": "Sync now"
+    "Sync now": "Sync now",
+    "Kept deleted locally": "Kept deleted locally",
+    "Reimport allowed": "Reimport allowed",
+    "Allow reimport?": "Allow reimport?",
+    "The next sync may restore this record from the paired device.": "The next sync may restore this record from the paired device.",
+    "Allow reimport": "Allow reimport"
   }
 }

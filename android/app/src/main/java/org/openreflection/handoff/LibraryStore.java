@@ -96,7 +96,7 @@ final class LibraryStore {
             JSONObject old=read(meta(dest));
             if(!old.has("project")&&info.has("project"))write(meta(dest),info);
         }
-        if(star)mark(info.optString("project"),true);
+        if(star){LibrarySyncStore.unsuppress(root,"favorite",dest.getName());mark(info.optString("project"),true);}
         else if(limit()>0){
             int kept=1;
             for(File f:list(false))if(!f.equals(dest)&&kept++>=limit())trash("sent",f.getName());

@@ -2353,6 +2353,11 @@
     "Last successful sync": "पिछला सफल सिंक",
     "{count} conflicts": "{count} टकराव",
     "Review copy": "कॉपी देखें",
-    "Sync now": "अभी सिंक करें"
+    "Sync now": "अभी सिंक करें",
+    "Kept deleted locally": "स्थानीय रूप से हटाया गया रखा",
+    "Reimport allowed": "फिर से आयात की अनुमति",
+    "Allow reimport?": "फिर से आयात की अनुमति दें?",
+    "The next sync may restore this record from the paired device.": "अगला सिंक पेयर किए गए डिवाइस से इस रिकॉर्ड को बहाल कर सकता है।",
+    "Allow reimport": "फिर से आयात की अनुमति दें"
   }
 }

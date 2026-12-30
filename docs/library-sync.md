@@ -45,8 +45,9 @@ not transferred. Library synchronization must not mutate the renderer.
   deletions purged before installing this version cannot be inferred.
   An unpin removes a favourite locally; positive favourite snapshots are
   synchronized independently of local heart flags. Explicit restore is
-  available during the existing recovery window. A permanently purged
-  lineage currently needs a dedicated reimport flow (not implemented).
+  available during the existing recovery window. A lineage reported as kept
+  deleted in sync History can explicitly be allowed to reimport from its peer
+  on the next sync, including after permanent purge.
 - Import does not immediately run automatic retention cleanup. Existing
   locally triggered project and Sent retention still apply afterwards, with
   the same local suppression semantics. A very large sync can use disk space
@@ -68,7 +69,8 @@ not transferred. Library synchronization must not mutate the renderer.
   conflict identities. It deliberately excludes names, recipes, image bytes,
   network addresses and keys. There is no destructive automatic conflict
   resolution. Review a copy, then use the existing Library actions to keep,
-  compare or locally remove it.
+  compare or locally remove it. A skipped local suppression can be reviewed
+  and explicitly cleared using Allow reimport.
 
 ## Verification
 

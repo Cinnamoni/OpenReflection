@@ -2353,6 +2353,11 @@
     "Last successful sync": "前回の同期成功",
     "{count} conflicts": "{count} 件の競合",
     "Review copy": "コピーを確認",
-    "Sync now": "今すぐ同期"
+    "Sync now": "今すぐ同期",
+    "Kept deleted locally": "ローカル削除を維持",
+    "Reimport allowed": "再インポートを許可済み",
+    "Allow reimport?": "再インポートを許可しますか？",
+    "The next sync may restore this record from the paired device.": "次回の同期でペアリング済みデバイスからこの項目が復元される場合があります。",
+    "Allow reimport": "再インポートを許可"
   }
 }

@@ -1080,6 +1080,9 @@ public class FlutterHome extends TransferHost {
     private void call(MethodCall call,MethodChannel.Result result) {
         switch(call.method) {
             case "librarySyncStatus": result.success(librarySync().status());break;
+            case "librarySyncAllowReimport": submit(result,()->{
+                new LibrarySyncStore(getFilesDir(),prefs()).allowReimport((String)call.arguments);return true;
+            });break;
             case "librarySyncHistory": submit(result,()->new LibrarySyncStore(getFilesDir(),prefs()).history());break;
             case "librarySyncStop": librarySync().stop();result.success(true);break;
             case "librarySyncStart":{

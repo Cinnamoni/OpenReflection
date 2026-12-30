@@ -288,6 +288,8 @@ final class DesktopHost extends Context {
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
             case "librarySyncStatus":return librarySync().status();
+            case "librarySyncAllowReimport":
+                new LibrarySyncStore(home,prefs()).allowReimport((String)m.arguments);return true;
             case "librarySyncHistory":return new LibrarySyncStore(home,prefs()).history();
             case "librarySyncStop":librarySync().stop();return true;
             case "librarySyncStart":{

@@ -2353,6 +2353,11 @@
     "Last successful sync": "آخر مزامنة ناجحة",
     "{count} conflicts": "{count} تعارضات",
     "Review copy": "مراجعة النسخة",
-    "Sync now": "زامن الآن"
+    "Sync now": "زامن الآن",
+    "Kept deleted locally": "بقي محذوفًا محليًا",
+    "Reimport allowed": "سُمح بإعادة الاستيراد",
+    "Allow reimport?": "هل تسمح بإعادة الاستيراد؟",
+    "The next sync may restore this record from the paired device.": "قد تستعيد المزامنة التالية هذا السجل من الجهاز المقترن.",
+    "Allow reimport": "السماح بإعادة الاستيراد"
   }
 }

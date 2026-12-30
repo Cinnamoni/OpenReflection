@@ -2353,6 +2353,11 @@
     "Last successful sync": "上次成功同步",
     "{count} conflicts": "{count} 项冲突",
     "Review copy": "查看副本",
-    "Sync now": "立即同步"
+    "Sync now": "立即同步",
+    "Kept deleted locally": "保留本地删除状态",
+    "Reimport allowed": "已允许重新导入",
+    "Allow reimport?": "允许重新导入？",
+    "The next sync may restore this record from the paired device.": "下次同步可能会从配对设备恢复此记录。",
+    "Allow reimport": "允许重新导入"
   }
 }

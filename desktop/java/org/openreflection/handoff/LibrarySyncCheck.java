@@ -82,6 +82,9 @@ final class LibrarySyncCheck {
             String removed=al.trash("sent",sent);al.restore(removed,true);
             sync(pc,phone,key);
             check(!al.image(false,sent).exists()&&bl.image(false,sent).exists(),"Windows removal not local");
+            as.allowReimport("sent/"+sent);
+            sync(pc,phone,key);
+            check(al.image(false,sent).isFile(),"Explicit reimport after permanent purge failed");
             // Recover a process interrupted after an active recipe was replaced.
             String before=new Projects(a).read(PROJECT);
             as.prepare("project/"+PROJECT,"project/"+PROJECT);

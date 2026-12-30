@@ -174,8 +174,9 @@ final class LibrarySyncSession {
             if(count==LibrarySyncStore.MAX_RECORDS)throw new IOException("Too many records");
             String key=LibrarySyncStore.validateOffer(offer),version=offer.getString("version");
             if(!local(ticket,()->store.wanted(offer,known))){
-                local(ticket,()->{store.log("skipped",key,version,"");return null;});
-                boolean same=!local(ticket,()->store.suppressedOffer(offer))&&known.getOrDefault(key,Collections.emptyMap()).containsKey(version);
+                boolean suppressed=local(ticket,()->store.suppressedOffer(offer));
+                local(ticket,()->{store.log(suppressed?"suppressed":"skipped",key,version,"");return null;});
+                boolean same=!suppressed&&known.getOrDefault(key,Collections.emptyMap()).containsKey(version);
                 if(same)local(ticket,()->{store.remember(known.get(key).get(version),version);return null;});
                 link.send(same?SAME:SKIP);skipped++;continue;
             }

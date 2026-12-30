@@ -2353,6 +2353,11 @@
     "Last successful sync": "Dernière synchronisation réussie",
     "{count} conflicts": "{count} conflits",
     "Review copy": "Examiner la copie",
-    "Sync now": "Synchroniser maintenant"
+    "Sync now": "Synchroniser maintenant",
+    "Kept deleted locally": "Suppression locale conservée",
+    "Reimport allowed": "Réimportation autorisée",
+    "Allow reimport?": "Autoriser la réimportation ?",
+    "The next sync may restore this record from the paired device.": "La prochaine synchronisation pourra restaurer cet élément depuis l’appareil associé.",
+    "Allow reimport": "Autoriser la réimportation"
   }
 }

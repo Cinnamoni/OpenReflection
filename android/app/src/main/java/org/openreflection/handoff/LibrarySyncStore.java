@@ -36,12 +36,24 @@ final class LibrarySyncStore {
         return f.isFile()?validate(LibraryStore.read(f).getString("lineage")):key;
     }
     static void suppress(File root,String kind,String id)throws Exception{
-        String key=lineage(root,identity(kind,id));
+        String local;
+        try{local=identity(kind,id);}catch(IllegalArgumentException notPortable){return;}
+        String key=lineage(root,local);
         File marker=slot(root,"suppressed",key);
         if(!marker.exists())LibraryStore.write(marker,new JSONObject().put("date",System.currentTimeMillis()));
     }
     static void unsuppress(File root,String kind,String id)throws Exception{
-        Files.deleteIfExists(slot(root,"suppressed",lineage(root,identity(kind,id))).toPath());
+        String local;
+        try{local=identity(kind,id);}catch(IllegalArgumentException notPortable){return;}
+        Files.deleteIfExists(slot(root,"suppressed",lineage(root,local)).toPath());
+    }
+    void allowReimport(String key)throws Exception{
+        validate(key);
+        // Importing old recoverable trash only happens once, so an explicit
+        // reimport is not immediately undone by the migration on next sync.
+        migrateTrash();
+        Files.deleteIfExists(slot(root,"suppressed",key).toPath());
+        log("reimport allowed",key,"","");
     }
     private boolean suppressed(String key){return slot(root,"suppressed",key).isFile();}
     private File[] parts(String key){
@@ -55,16 +67,21 @@ final class LibrarySyncStore {
     }
     private boolean exists(String key){File[] files=parts(key);return files[files.length-1].isFile();}
     private boolean occupied(String key){for(File f:parts(key))if(f.exists())return true;return false;}
-    List<String> keys()throws Exception{
-        recover();
-        List<String> out=new ArrayList<>();
-        // Migrate still-recoverable local deletions, including old installs.
+    private void migrateTrash()throws Exception{
+        File done=new File(state,"trash-migrated");
+        if(done.isFile())return;
         JSONArray deleted=library.deleted(false);
         for(int i=0;i<deleted.length();i++){
             JSONObject r=deleted.getJSONObject(i);
             String k=identity(r.getString("kind"),r.getString("id"));
             if(!exists(k))suppress(root,kind(k),id(k));
         }
+        LibraryStore.write(done,new JSONObject().put("version",1));
+    }
+    List<String> keys()throws Exception{
+        recover();
+        migrateTrash();
+        List<String> out=new ArrayList<>();
         for(Object row:new Projects(root).list(false))out.add(identity("project",(String)((List<?>)row).get(0)));
         for(boolean star:new boolean[]{true,false})for(File f:library.list(star))
             out.add(identity(star?"favorite":"sent",f.getName()));
@@ -221,6 +238,7 @@ final class LibrarySyncStore {
         File seen=slot(root,"seen",local);
         if(seen.isFile()){
             String previous=LibraryStore.read(seen).getString("version");
+            if(previous.equals(version))return;
             if(!previous.equals(version)){
                 File ancestors=slot(root,"ancestors",lineage(root,local));
                 JSONObject history=LibraryStore.read(ancestors);
