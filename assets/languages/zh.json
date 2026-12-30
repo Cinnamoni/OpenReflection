@@ -2193,6 +2193,7 @@
     "Displayed sRGB pixels, including borders.": "显示的 sRGB 像素，包括边框。",
     "Pigment coverage unavailable": "无法获取颜料覆盖率",
     "Retry image analysis": "重试图像分析",
+    "Adjusted": "已调整",
     "Rendered": "渲染图",
     "Luminance": "亮度",
     "Linear Y · log counts": "线性 Y · 对数计数",

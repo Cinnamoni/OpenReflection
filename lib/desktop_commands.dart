@@ -293,6 +293,8 @@ extension _DesktopCommands on _StudioState{
   List<DesktopCommand> desktopDefaultCommands(){
     final available=desktopCommandsAvailable,hasPhoto=values.isNotEmpty;
     final edit=available&&editing,settled=available&&ready,homeReady=available&&!hasPhoto&&!busy&&!catalog.isEmpty;
+    final previewEdit=edit&&settled&&!busy&&!dragging&&!comparingReference;
+    final stageAvailable=previewEdit&&hasTexture&&!framing&&reference==null;
     return [
       DesktopCommand('open','File','Choose photo',shortcut:const SingleActivator(LogicalKeyboardKey.keyO,control:true),
         run:available&&!busy&&!catalog.isEmpty?()=>pick():null),
@@ -400,6 +402,19 @@ extension _DesktopCommands on _StudioState{
         run:edit&&!dragging?()=>stationLayout('Save layout'):null),
       DesktopCommand('workspaceCustom','Workspace','Custom',
         run:edit&&!dragging&&stationCustom!=null?()=>stationLayout('Custom'):null),
+      DesktopCommand('splitCompare','View','Split comparison',
+        run:previewEdit?pin:null),
+      DesktopCommand('loupe','View','Loupe',
+        run:previewEdit?toggleInspectionMode:null),
+      DesktopCommand('simulationPreview','View','E Ink simulation',
+        run:previewEdit?stationToggleSimulation:null),
+      DesktopCommand('simulationSettings','View','Frame simulation',
+        run:previewEdit?simulation:null),
+      for(final stage in const ['Original','Adjusted','Rendered'])
+        DesktopCommand('preview-$stage','Preview',stage,
+          run:stageAvailable?()=>stationSwitchView(stage):null),
+      DesktopCommand('sectionOptions','Tools','Options',
+        run:previewEdit&&proEdit?()=>editorMenu(section):null),
     ];
   }
 
@@ -948,12 +963,19 @@ extension _DesktopCommands on _StudioState{
         Text(tr(active),style:Theme.of(context).textTheme.labelMedium),const _StudioIcon(Icons.arrow_drop_down,size:16)])));
   }
 
+  // Shared selection state for the menu bar and right-click menu. Null
+  // means an ordinary action rather than a checked/toggleable item.
+  bool? desktopCommandChecked(String id)=>switch(id){
+    'grid'=>showGrid,'fullscreen'=>desktopFullscreen,'focus'=>desktopFocusMode,
+    'historyPanel'=>desktopHistoryVisible,'dockHistory'=>stationHistory,
+    'workspaceComfort'=>stationComfort,'splitCompare'=>referenceSettings!=null,
+    'loupe'=>inspectMode,'simulationPreview'=>stationLabel=='Simulation',
+    _=>id.startsWith('section-')?id=='section-$section':
+      id.startsWith('preview-')?id=='preview-$stationLabel':null,
+  };
+
   Widget desktopMenuEntry(DesktopCommand command,ButtonStyle style){
-    final checked=switch(command.id){
-      'grid'=>showGrid,'fullscreen'=>desktopFullscreen,'focus'=>desktopFocusMode,
-      'historyPanel'=>desktopHistoryVisible,'dockHistory'=>stationHistory,
-      'workspaceComfort'=>stationComfort,_=>command.id.startsWith('section-')&&command.id=='section-$section',
-    };
+    final checked=desktopCommandChecked(command.id);
     final icon=switch(command.id){
       'open'=>Icons.folder_open,'save'=>Icons.save_alt,'phoneTap'=>Icons.nfc,'library'=>Icons.photo_library_outlined,
       'undo'=>Icons.undo,'redo'=>Icons.redo,'copy'=>Icons.copy,'paste'=>Icons.paste,
@@ -967,7 +989,7 @@ extension _DesktopCommands on _StudioState{
       _=>busy?'Wait for the preview':values.isEmpty?'Open a photo first':'Unavailable in this view',
     };
     return MenuItemButton(style:style,shortcut:command.shortcut,
-      leadingIcon:SizedBox.square(dimension:18,child:checked?const _StudioIcon(Icons.check,size:16):
+      leadingIcon:SizedBox.square(dimension:18,child:checked==true?const _StudioIcon(Icons.check,size:16):
         icon==null?null:_StudioIcon(icon,size:16)),
       onPressed:command.enabled?()=>desktopExecuteCommand(command):null,
       child:command.enabled?Text(tr(command.label)):Tooltip(message:tr(reason),child:Text(tr(command.label))));
@@ -1014,10 +1036,16 @@ extension _DesktopCommands on _StudioState{
                         for(final command in menu=='Recent'?recent:commands.where((c)=>c.menu==menu))...[
                           if(menu!='Recent'&&const ['folder','save','undo','focus','auto','palette'].contains(command.id))
                             const Divider(height:5),
-                          if((!showHome&&editing)||command.id!='dockHistory')desktopMenuEntry(command,button),
+                          if((!showHome&&editing)||!const {'dockHistory','splitCompare','loupe','simulationPreview','simulationSettings','sectionOptions'}.contains(command.id))
+                            if(command.id!='sectionOptions'||proEdit)desktopMenuEntry(command,button),
                         ],
                         if(menu=='View'&&!showHome&&editing)...[
                           const Divider(height:5),
+                          SubmenuButton(key:const ValueKey('windows-preview-stage-menu'),
+                            style:button,menuChildren:[
+                              for(final command in commands.where((c)=>c.menu=='Preview'))
+                                desktopMenuEntry(command,button),
+                            ],child:Text(tr('Preview'))),
                           SubmenuButton(key:const ValueKey('windows-workspace-presets'),
                             style:button,menuChildren:[
                               for(final command in commands.where((c)=>c.menu=='Workspace'))
@@ -1047,16 +1075,24 @@ extension _DesktopCommands on _StudioState{
 
   Future<void> desktopPreviewMenu(Offset position,{bool workspace=false})async{
     if(!desktopCommandsAvailable)return;
-    final ids=!workspace?['fullscreen','preview','originalCompare','detachPreview','detachOtherDisplay','resetZoom','grid','palette']:
-      editing?['undo','redo','copyAdjustments','pasteAdjustments','grid','preview','tools','finish','palette']:
+    const previewIds=['fullscreen','preview','originalCompare','detachPreview','detachOtherDisplay',
+      'resetZoom','grid','splitCompare','loupe','simulationPreview','simulationSettings',
+      'preview-Original','preview-Adjusted','preview-Rendered','section-Frame','sectionOptions','palette'];
+    final ids=!workspace?previewIds:
+      editing?['undo','redo','copyAdjustments','pasteAdjustments','tools','finish',...previewIds]:
       values.isEmpty?['open','folder','paste','collage','batchWorkspace','library','settings','help']:
       ['save','defaultExport','reveal','copy','preview','detachPreview','library','home'];
-    final commands=desktopCommands().where((c)=>ids.contains(c.id)&&(!workspace||c.enabled)).toList();
+    final commands=desktopCommands().where((c)=>ids.contains(c.id)&&
+      (c.id!='sectionOptions'||proEdit)&&(!workspace||c.enabled)).toList();
     if(commands.isEmpty)return;
     final selection=await showMenu<String>(context:context,
       position:RelativeRect.fromSize(position&Size.zero,MediaQuery.sizeOf(context)),
-      items:[for(final command in commands)PopupMenuItem<String>(value:command.id,
-        enabled:command.enabled,child:Text(tr(command.label)))]);
+      items:[for(final command in commands)
+        if(desktopCommandChecked(command.id) case final bool checked)
+          CheckedPopupMenuItem<String>(value:command.id,checked:checked,
+            enabled:command.enabled,child:Text(tr(command.label)))
+        else PopupMenuItem<String>(value:command.id,
+          enabled:command.enabled,child:Text(tr(command.label)))]);
     if(selection==null||!mounted||!desktopCommandsAvailable)return;
     for(final command in desktopCommands()){
       if(command.id==selection){desktopExecuteCommand(command);return;}

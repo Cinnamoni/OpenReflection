@@ -28,7 +28,7 @@ void main(){
   });
 
   test('Compact editor captions and zoom controls exist in every language pack',(){
-    const keys=['Quick','Pro','Compare dithers','Detach preview','Zoom in','Zoom out'];
+    const keys=['Quick','Pro','Compare dithers','Detach preview','Zoom in','Zoom out','Loupe','Split comparison','E Ink simulation','Original','Adjusted','Rendered'];
     for(final pack in app.availableLanguages){
       app.selectAppLanguage(pack.code);
       for(final key in keys){

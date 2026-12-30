@@ -2193,6 +2193,7 @@
     "Displayed sRGB pixels, including borders.": "枠を含む表示中の sRGB ピクセルです。",
     "Pigment coverage unavailable": "顔料の使用率を取得できません",
     "Retry image analysis": "画像分析を再試行",
+    "Adjusted": "調整後",
     "Rendered": "レンダリング結果",
     "Luminance": "輝度",
     "Linear Y · log counts": "線形 Y · 対数度数",
