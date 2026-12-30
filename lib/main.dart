@@ -2008,7 +2008,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }catch(e){if(foreground())error(e);}finally{openingLooks=false;}
   }
 
-  Future<void> browse({bool audition=false})async{
+  Future<void> browse({bool audition=false,String? initialGroup})async{
     if(!foreground||autoLocked)return;
     final ticket=generation,projectId=project;
     final key=tab;
@@ -2027,7 +2027,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // Mono and colour dithering lists have different IDs and lengths. Quick
     // and Pro Edit also expose different options, so never share their offsets.
     final kind=key=='Dither'&&catalog['Profile'][baseline['Profile']]=='Manga'?'Mono':key;
-    final position=cataloguePositions.putIfAbsent('$kind/$proEdit',_CataloguePosition.new);
+    final position=initialGroup!=null?(_CataloguePosition()..group=initialGroup):cataloguePositions.putIfAbsent('$kind/$proEdit',_CataloguePosition.new);
     final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,position:position,
       shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,conserveMotion:motionConserve,
       onInspectedSelection:()=>inspected=true,
@@ -2400,6 +2400,21 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     ]);
     if(tab=='Dither'&&reason('Strength')==null)return precision('Strength',finish:true);
     if(tab=='Adjust')return precision(adjust);
+    if(!_desktop&&!proEdit&&tab=='Profile'){
+      return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+        SizedBox(height:48,child:TextButton(
+          onPressed:()=>browse(initialGroup:'All'),onLongPress:()=>helpFor(tab),
+          child:Row(children:[
+            Expanded(child:Text(currentName(tab),maxLines:1,overflow:TextOverflow.ellipsis)),
+            const _StudioIcon(Icons.expand_more),
+          ]))),
+        Row(key:const ValueKey('quick-profile-actions'),mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+          IconButton(tooltip:tr('Favourites'),onPressed:()=>browse(initialGroup:'Favourites'),icon:const _StudioIcon(Icons.favorite_outline)),
+          IconButton(tooltip:tr('Recent'),onPressed:()=>browse(initialGroup:'Recent'),icon:const _StudioIcon(Icons.history)),
+          IconButton(tooltip:tr('Saved looks'),onPressed:looks,icon:const _StudioIcon(Icons.bookmarks_outlined)),
+        ]),
+      ]);
+    }
     return ListTile(shape:RoundedRectangleBorder(borderRadius:_cardRadius),
       tileColor:_interactive,onTap:browse,onLongPress:()=>helpFor(tab),leading:_StudioIcon(categories[tab],color:_accentInk),
       title:Text(currentName(tab),maxLines:2,overflow:TextOverflow.ellipsis),
@@ -2614,7 +2629,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(!_desktop&&future.isEmpty)const SizedBox(width:48),
           if(future.isNotEmpty)IconButton(tooltip:desktopCommandTooltip('Redo','redo'),
             onPressed:future.isEmpty||autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const _StudioIcon(Icons.redo_outlined)),
-          IconButton(tooltip:desktopCommandTooltip('Tools','tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:_StudioIcon(Icons.tune_rounded,color:proEdit?_accentInk:null)),
+          IconButton(tooltip:desktopCommandTooltip('Tools','tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:_desktop?_StudioIcon(Icons.tune_rounded,color:proEdit?_accentInk:null):Semantics(label:tr(proEdit?'Pro Edit':'Quick Edit'),child:ExcludeSemantics(child:SizedBox.square(dimension:32,child:FittedBox(child:Text(proEdit?'Pro':'Quick',style:TextStyle(fontWeight:FontWeight.bold,color:_accentInk))))))),
           if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
             IconButton(tooltip:desktopCommandTooltip('Done','finish'),icon:const _StudioIcon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)
