@@ -218,7 +218,7 @@ extension _Precision on _StudioState {
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
           if(modified(key))const Padding(padding:EdgeInsetsDirectional.only(end:4),child:_ChangeDot(active:false)),
-          Expanded(child:Tooltip(message:label,child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis))),
+          Expanded(child:Tooltip(message:label,child:Text(label,softWrap:true))),
           if(range[1]-range.first>1)_DesktopInlineValue(key:ValueKey('windows-inline-value-$key'),
             value:value,minimum:range.first,maximum:range[1],label:label,onCommit:set)
           else Text(shown),
@@ -521,7 +521,7 @@ class _DesktopInlineValueState extends State<_DesktopInlineValue>{
         setState(()=>invalid=true);
       }else{
         final delta=event.logicalKey==LogicalKeyboardKey.arrowUp?1:-1;
-        final next=(value+delta).clamp(widget.minimum,widget.maximum).toInt();
+        final next=(value+delta*(HardwareKeyboard.instance.isShiftPressed?10:1)).clamp(widget.minimum,widget.maximum).toInt();
         widget.onCommit(next);
         controller.text='$next';
       }

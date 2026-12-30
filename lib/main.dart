@@ -54,6 +54,7 @@ part 'auto_suggestions.dart';
 part 'desktop_batch.dart';
 part 'drawer.dart';
 part 'desktop_workspace.dart';
+part 'desktop_station.dart';
 part 'desktop_compare.dart';
 part 'desktop_visual.dart';
 part 'desktop_dialog.dart';
@@ -394,6 +395,22 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool showOriginal=false;
   DesktopWorkspaceLayout desktopLayout=const DesktopWorkspaceLayout();
   int desktopLayoutRevision=0;
+  DesktopWorkspaceLayout? stationCustom;
+  bool stationHistory=false,stationChanges=false,stationNames=false,stationSort=false;
+  double stationHistoryHeight=210;
+  final stationSelection=<String>{};
+  String? stationAnchor;
+  final stationProofKey=GlobalKey();
+  String stationView='Rendered';
+  Uint8List? stationRaster;
+  int stationRequest=0,stationRevision=-1;
+  String? stationCatalog;
+  bool stationReviewing=false,stationFavourites=false,stationComfort=false;
+  final stationExports=<String>{};
+  final stationBookmarks=<String,String>{};
+  int stationHover=0;
+  Uint8List? stationHoverBytes;
+  int stationHoverRevision=-1;
   final desktopRecentCommands=DesktopCommandHistory();
   bool desktopRecentCommandsRestored=false;
   Map<String,String> desktopShortcutOverrides={};
@@ -980,6 +997,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       presentAutoWhenReady();
     }else{
       cancelIdeas();stopInspectionWheel();
+      if(_desktop&&showOriginal)endHold();
       // 'inactive' can be a transient initial focus change on Android. A
       // genuinely hidden/paused task skips the intro permanently on return.
       if(launching&&(state==AppLifecycleState.hidden||state==AppLifecycleState.paused||
@@ -1352,7 +1370,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       savedSuggestions=null;project=DateTime.now().microsecondsSinceEpoch.toString();
       homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-      inspectMode=false;resetInspection();original=input;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
+      inspectMode=false;resetInspection();original=input;stationView='Rendered';stationRaster=null;stationCatalog=null;stationHoverBytes=null;stationHover++;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
       texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
       return;
     }
@@ -1488,6 +1506,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return;
       }
       if(await bridge.invokeMethod(action,false)==true&&mounted){
+        if(_desktop&&(action=='export'||action=='exportDefault'))stationExports.add(id);
         // Only an explicitly successful single PNG export can request a
         // native toast; the native window decides if we are foreground.
         final result=_desktop&&(action=='export'||action=='exportDefault')
@@ -2040,8 +2059,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final current=options(key);
       final id=choice<current.length&&current[choice]==name?choice:current.indexOf(name);
       if(id<0||name.isEmpty){retryChoice();return;}
-      if(key=='Profile')change(candidate(id,{...values}));
+      if(key=='Profile'){
+        if(!await stationProfile(candidate(id,{...values})))return;
+      }
       else change({key:id,if(key=='Dither')'PC-98':0});
+    }else if(key=='Profile'){
+      if(!await stationProfile(candidate(choice)))return;
     }else{change(candidate(choice));}
     try{
       await shelf.used(key,name);
@@ -2175,7 +2198,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       tween:Tween(begin:settledArtwork?1:.975,end:1),curve:_Motion.settle,
       builder:(_,scale,child)=>Transform.scale(key:const ValueKey('editor-artwork-scale'),scale:scale,child:child),
       child:Center(child:HeroMode(enabled:editing&&!motionConserve&&_decorativeMotionEnabled(context),
-        child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(aspectRatio:.75,child:Stack(
+        child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(key:_desktop&&editing?stationProofKey:null,aspectRatio:.75,child:Stack(
         fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
       decoration:BoxDecoration(borderRadius:radius,boxShadow:const [
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
@@ -2267,7 +2290,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }:null,
         child:ClipRRect(borderRadius:radius,clipBehavior:rounded?Clip.antiAlias:Clip.none,
           child:Stack(fit:StackFit.expand,children:[
-          viewport(gpu?fastView(box):AnimatedSwitcher(duration:dragging||motionConserve?Duration.zero:_motion(context,historyMotion==0?100:120),
+          viewport(_desktop&&inspect&&stationHoverBytes!=null&&stationHoverRevision==generation&&
+            (desktopHistoryVisible||stationHistory)
+            ?Image.memory(stationHoverBytes!,fit:BoxFit.fill)
+            :_desktop&&inspect&&stationInspecting
+            ?Image.memory(stationRaster!,fit:BoxFit.fill,filterQuality:FilterQuality.none)
+            :gpu?fastView(box):AnimatedSwitcher(duration:dragging||motionConserve?Duration.zero:_motion(context,historyMotion==0?100:120),
             transitionBuilder:(child,a)=>FadeTransition(opacity:a,child:SlideTransition(
               position:Tween(begin:Offset(historyMotion*.035,0),end:Offset.zero).animate(a),child:child)),
             layoutBuilder:(active,old)=>Stack(fit:StackFit.expand,children:[...old,if(active!=null)active]),
@@ -2563,7 +2591,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               enabled:!((!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings)),
             icon:const _StudioIcon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
-        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?desktopAutoButton():autoButton()):hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?LayoutBuilder(builder:(ctx,box){
+          if(box.maxWidth<310||desktopFocusMode)return desktopAutoButton();
+          return Row(children:[ConstrainedBox(constraints:BoxConstraints(maxWidth:box.maxWidth*.42),
+            child:desktopAutoButton()),Expanded(child:stationBar(!autoLocked&&!dragging&&!picking&&!openingTransfer))]);
+        }):autoButton()):hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
             child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
               child:const Align(alignment:AlignmentDirectional.centerStart,

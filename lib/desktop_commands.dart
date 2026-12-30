@@ -319,10 +319,14 @@ extension _DesktopCommands on _StudioState{
         run:edit?desktopToggleHistory:null),
       DesktopCommand('library','File','Library',shortcut:const SingleActivator(LogicalKeyboardKey.keyL,control:true),
         run:available&&!busy?()=>libraryManager():null),
-      DesktopCommand('save','File','Export PNG',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
-        run:settled&&!editing&&hasPhoto?()=>saveReadyPhoto('export'):null),
+      DesktopCommand('saveProject','File',editing?'Save project':'Save to file',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
+        run:edit&&settled?stationSave:settled&&hasPhoto?()=>saveReadyPhoto('export'):null),
+      DesktopCommand('save','File','Export PNG',shortcut:const SingleActivator(LogicalKeyboardKey.keyE,control:true,shift:true),
+        run:settled&&hasPhoto?()=>editing?stationOutput(false):saveReadyPhoto('export'):null),
       DesktopCommand('phoneTap','File','Send to Skipper via phone NFC',
-        run:settled&&!editing&&hasPhoto?()async{
+        shortcut:editing?null:const SingleActivator(LogicalKeyboardKey.enter,control:true),
+        run:settled&&hasPhoto?()async{
+          if(editing){await stationOutput(true);return;}
           setState(()=>openingTransfer=true);
           try{await showPhoneTap(context,conserveMotion:motionConserve);}finally{if(mounted)setState(()=>openingTransfer=false);}
         }:null),
@@ -339,7 +343,7 @@ extension _DesktopCommands on _StudioState{
         run:edit&&history.isNotEmpty?()=>step(false):null),
       DesktopCommand('redo','Edit','Redo',shortcut:const SingleActivator(LogicalKeyboardKey.keyY,control:true),
         run:edit&&future.isNotEmpty?()=>step(true):null),
-      DesktopCommand('finish','Edit','Done',shortcut:const SingleActivator(LogicalKeyboardKey.enter,control:true),
+      DesktopCommand('finish','Edit','Done',shortcut:editing?const SingleActivator(LogicalKeyboardKey.enter,control:true):null,
         run:edit&&settled?finishEditing:null),
       DesktopCommand('focus','View','Focus view',
         run:edit&&MediaQuery.sizeOf(context).width>=1092?()=>setState(()=>desktopFocusMode=!desktopFocusMode):null),
@@ -798,6 +802,9 @@ extension _DesktopCommands on _StudioState{
     return Focus(autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
       // A text field owns its editing keys, and no shortcut can bypass a
       // modal route, the Auto lock or a pending save/transfer.
+      if(event is KeyUpEvent&&event.logicalKey==LogicalKeyboardKey.backslash&&showOriginal){
+        endHold();return KeyEventResult.handled;
+      }
       if(event is! KeyDownEvent||!desktopCommandsAvailable)
         return KeyEventResult.ignored;
       final keyboard=HardwareKeyboard.instance;
@@ -811,6 +818,19 @@ extension _DesktopCommands on _StudioState{
         return KeyEventResult.handled;
       }
       if(desktopTextInputFocused())return KeyEventResult.ignored;
+      if(editing&&ready&&!dragging&&!keyboard.isControlPressed&&!keyboard.isMetaPressed&&
+          !keyboard.isShiftPressed&&!keyboard.isAltPressed&&(menus.fileKey.currentContext==null||!menus.bar.isOpen)){
+        if(key==LogicalKeyboardKey.backslash&&hasTexture){
+          updatePreview(()=>showOriginal=true);return KeyEventResult.handled;
+        }
+        if(desktopLayout.filmstripVisible&&desktopCanvasFocus.hasFocus&&
+            (key==LogicalKeyboardKey.pageUp||key==LogicalKeyboardKey.pageDown)){
+          final ids=stationRows().map((row)=>row[0] as String).toList();
+          final pos=ids.indexOf(project),next=pos+(key==LogicalKeyboardKey.pageUp?-1:1);
+          if(pos>=0&&next>=0&&next<ids.length)stationSelect(ids,ids[next]);
+          return KeyEventResult.handled;
+        }
+      }
       // A closed Flutter menu cannot take focus until its controller opens it.
       // Leave Escape and arrow navigation to the menu's own focus scope.
       if(key==LogicalKeyboardKey.f10&&!keyboard.isControlPressed&&!keyboard.isShiftPressed&&

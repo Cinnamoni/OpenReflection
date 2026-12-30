@@ -1,0 +1,392 @@
+// SPDX-License-Identifier: GPL-3.0-only
+part of 'main.dart';
+
+const desktopStationLayouts=<String,DesktopWorkspaceLayout>{
+  'Standard':DesktopWorkspaceLayout(navigationWidth:220,inspectorWidth:340),
+  'Framing':DesktopWorkspaceLayout(navigationVisible:false,filmstripVisible:false),
+  'Colour':DesktopWorkspaceLayout(inspectorWidth:420,filmstripVisible:false),
+  'Dithering':DesktopWorkspaceLayout(navigationVisible:false,inspectorWidth:440),
+  'Compare':DesktopWorkspaceLayout(navigationVisible:false,inspectorVisible:false,filmstripVisible:false),
+  'Batch':DesktopWorkspaceLayout(filmstripHeight:116),
+  'Minimal':DesktopWorkspaceLayout(navigationVisible:false,inspectorVisible:false),
+};
+
+double desktopPixelZoom(double width,double ratio,int percent)=>
+    1200*percent/(100*width*ratio);
+
+Rect desktopNavigatorRect(double zoom,Offset pan)=>Rect.fromCenter(
+  center:const Offset(.5,.5)-pan/zoom,width:1/zoom,height:1/zoom);
+
+Set<String> desktopStripSelection(List<String> ids,Set<String> selected,
+    String? anchor,String target,{required bool range,required bool additive}){
+  final result=additive?selected.intersection(ids.toSet()):<String>{};
+  final a=ids.indexOf(anchor??''),b=ids.indexOf(target);
+  if(b<0)return result;
+  if(range&&a>=0){
+    result.addAll(ids.getRange(math.min(a,b),math.max(a,b)+1));
+  }else if(!result.add(target)){result.remove(target);}
+  return result;
+}
+
+extension _Station on _StudioState {
+  void stationLayout(String name){
+    if(name=='Comfortable controls'){
+      setState(()=>stationComfort=!stationComfort);return;
+    }
+    if(name=='Save layout'){
+      setState(()=>stationCustom=desktopLayout);
+      saveDesktopLayout();
+      return;
+    }
+    final next=name=='Custom'?stationCustom:desktopStationLayouts[name];
+    if(next==null)return;
+    final tool=const {'Framing':'Frame','Colour':'Color','Dithering':'Dither'}[name];
+    if(tool!=null)desktopSelectSection(tool);
+    changeDesktopLayout(next);
+    saveDesktopLayout();
+  }
+
+  String stationValue(String key,num? value){
+    if(value==null)return '—';
+    if(const ['Profile','Color','Filter','Texture','Dither'].contains(key)){
+      final names=options(key);
+      if(value>=0&&value<names.length)return names[value.toInt()].toString();
+    }
+    return value.toString();
+  }
+
+  Future<bool> stationProfile(Map<String,num> next)async{
+    if(!_desktop){change(next);return true;}
+    final ticket=generation,id=project,base=defaults;
+    final changes=[for(final k in values.keys)
+      if(k!='Profile'&&next.containsKey(k)&&values[k]!=next[k]&&
+        values[k]!=base[k]&&!_framing.contains(k))k];
+    if(changes.isNotEmpty){
+      const compatible={'Brightness','Contrast','Saturation','Clarity','Exposure'};
+      final keep=changes.where(compatible.contains).toList();
+      final result=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(tr('Replace adjustments?')),
+        content:SizedBox(width:430,child:ListView(shrinkWrap:true,children:[
+          for(final k in changes)ListTile(title:Text(sectionName(k)),
+            subtitle:Text('${stationValue(k,values[k])} → ${stationValue(k,next[k])}')),
+          if(keep.isNotEmpty)Text(keep.map((k)=>sectionName(k)).join(', ')),
+        ])),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          if(keep.isNotEmpty)TextButton(onPressed:()=>Navigator.pop(ctx,1),child:Text(tr('Keep tone adjustments'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,2),child:Text(tr('Apply entire profile'))),
+        ]));
+      if(result==null||!mounted||!desktopCommandsAvailable||!editing||ticket!=generation||id!=project)return false;
+      if(result==1)next={...next,for(final k in keep)k:values[k]!};
+    }
+    change(next);
+    return true;
+  }
+
+  Future<void> stationSave()async{
+    if(!editing||!desktopCommandsAvailable||dragging)return;
+    final id=project,ticket=generation;
+    final saved=await saveProject(flush:true);
+    if(mounted&&id==project&&ticket==generation)notice(context,tr(saved?'Project saved':'Could not save project. Please try again.'));
+  }
+
+  Future<void> stationOutput(bool send)async{
+    if(stationReviewing)return;
+    stationReviewing=true;
+    try{await reviewStationOutput(send);}finally{stationReviewing=false;}
+  }
+
+  Future<void> reviewStationOutput(bool send)async{
+    if(!ready||!editing||!desktopCommandsAvailable||dragging||snap.isAnimating)return;
+    final ticket=generation,id=project;
+    bool current()=>mounted&&editing&&project==id&&ticket==generation&&ready&&
+      desktopCommandsAvailable&&!dragging&&ModalRoute.isCurrentOf(context)==true;
+    Uint8List? bytes;
+    try{bytes=await bridge.invokeMethod<Uint8List>('desktopOutputProof');}
+    catch(_){if(current())notice(context,tr('Preview unavailable'));return;}
+    if(!current())return;
+    if(bytes==null||!_comparisonPngIntact(bytes)||ByteData.sublistView(bytes).getUint32(16)!=1200||
+        ByteData.sublistView(bytes).getUint32(20)!=1600){
+      notice(context,tr('Preview unavailable'));return;
+    }
+    final source=original;
+    final odd=((values['rotation']??0).toInt()~/90).isOdd;
+    final w=source==null?0:source[odd?2:1] as int;
+    final h=source==null?0:source[odd?1:2] as int;
+    final border=2*(values['Border']??0);
+    final sx=(1200-border)/math.max(1,w),sy=(1600-border)/math.max(1,h);
+    final scale=(values['fill']==1?math.max(sx,sy):math.min(sx,sy))*(values['zoom']??1);
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Review output')),scrollable:true,
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Image.memory(bytes!,width:150,height:200,filterQuality:FilterQuality.none),
+        Text('1200 × 1600 · PNG · ${tr("Portrait")}'),
+        Text('${currentName("Profile")} · ${currentName("Dither")}'),
+        Text(tr(send?'Send to Skipper via phone NFC':'Export PNG')),
+        Text(tr('Six-colour raster · Render complete')),
+        if(w>0)Text('${tr("Source")} · $w × $h'),
+        if(w>0&&scale>1.001)Text(tr('Source will be enlarged')),
+        if(scale>sx+.001||scale>sy+.001)
+          Text('${tr("Check cropped edges")} · ≈ ${(100*(1-math.min(1,sx/scale)*math.min(1,sy/scale))).round()}%'),
+        if(values['paper']==1)Text(tr('E Ink simulation is preview only')),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(send?'Send to Skipper':'Export PNG')))]));
+    if(ok!=true||!current())return;
+    await finishEditing();
+    if(!mounted||editing||!ready||ticket!=generation||id!=project||!desktopCommandsAvailable||
+        ModalRoute.isCurrentOf(context)!=true)return;
+    desktopCommands().firstWhere((c)=>c.id==(send?'phoneTap':'save')).run?.call();
+  }
+
+  Future<void> stationSwitchView(String name)async{
+    final request=++stationRequest;
+    if(name=='Simulation'){
+      setState((){stationView='Rendered';stationRaster=null;});
+      if(values['paper']!=1)change({'paper':1});
+      return;
+    }
+    if(name=='Rendered'&&values['paper']!=1){
+      setState((){stationView=name;stationRaster=null;});
+      return;
+    }
+    final id=project,ticket=generation;
+    final operation=name=='Original'?'desktopOriginalCrop':name=='Adjusted'?'desktopAdjustedCrop':'desktopOutputProof';
+    Uint8List? data;
+    try{data=await bridge.invokeMethod<Uint8List>(operation);}catch(_){/* handled below */}
+    if(!mounted||!editing||id!=project||ticket!=generation||request!=stationRequest||
+      !ready||dragging||!desktopCommandsAvailable||framing)return;
+    if(data==null||!_comparisonPngIntact(data)){notice(context,tr('Preview unavailable'));return;}
+    setState((){stationView=name;stationRaster=data;stationRevision=ticket;});
+  }
+
+  bool get stationInspecting=>stationRaster!=null&&stationRevision==generation&&
+      !dragging&&!framing&&reference==null&&ready;
+  String get stationLabel=>stationInspecting?stationView:values['paper']==1?'Simulation':'Rendered';
+
+  Widget stationMap()=>ValueListenableBuilder<int>(valueListenable:previewMotion,builder:(ctx,_,__){
+    final bytes=stationInspecting?stationRaster:proof;
+    if(inspectionZoom<=1||bytes==null||framing)return const SizedBox.shrink();
+    final rect=desktopNavigatorRect(inspectionZoom,inspectionPan);
+    void move(Offset p){
+      if(!desktopCommandsAvailable||dragging)return;
+      stopInspectionWheel();
+      updatePreview(()=>inspectionPan=inspectionClamp(-inspectionPoint(p,const Size(90,120))*inspectionZoom,inspectionZoom));
+    }
+    return Center(child:SizedBox(width:90,height:120,child:GestureDetector(
+      onTapDown:(d)=>move(d.localPosition),onPanUpdate:(d)=>move(d.localPosition),
+      child:Stack(fit:StackFit.expand,children:[
+        Image.memory(bytes,fit:BoxFit.fill,gaplessPlayback:true,cacheWidth:180),
+        Positioned(left:90*rect.left,top:120*rect.top,width:90*rect.width,height:120*rect.height,
+          child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:Colors.white,width:2),
+            boxShadow:const [BoxShadow(color:Colors.black45,blurRadius:2,blurStyle:BlurStyle.outer)]))),
+      ]))));
+  });
+
+  Widget stationBar(bool enabled){
+    final actions=desktopCommands();
+    final wide=MediaQuery.sizeOf(context).width>=1600;
+    return Material(color:Theme.of(context).colorScheme.surfaceContainerLow,
+      child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
+        PopupMenuButton<String>(key:const ValueKey('windows-workspace-presets'),tooltip:tr('Workspace'),icon:const Icon(Icons.dashboard_customize_outlined),
+          enabled:enabled,onSelected:stationLayout,itemBuilder:(_)=>[
+            CheckedPopupMenuItem(value:'Comfortable controls',checked:stationComfort,child:Text(tr('Comfortable controls'))),
+            for(final name in [...desktopStationLayouts.keys,'Save layout',if(stationCustom!=null)'Custom'])
+              PopupMenuItem(value:name,child:Text(tr(name)))]),
+        for(final entry in const [
+          ('open','Open',Icons.folder_open),
+          ('originalCompare','Compare',Icons.compare),('saveProject','Save project',Icons.save_outlined),
+          ('save','Export PNG',Icons.file_download_outlined),('phoneTap','Send to Skipper',Icons.send_outlined),
+          ('settings','Settings',Icons.settings_outlined)])
+          Builder(builder:(_){
+            final command=actions.where((c)=>c.id==entry.$1).firstOrNull;
+            final run=enabled?command?.run:null;
+            return Tooltip(message:desktopCommandTooltip(entry.$2,entry.$1,enabled:run!=null),
+              child:wide?TextButton.icon(onPressed:run,icon:Icon(entry.$3,size:18),label:Text(tr(entry.$2))):
+                IconButton(onPressed:run,icon:Icon(entry.$3,size:20)));
+          }),
+        TextButton.icon(onPressed:enabled?(){
+          stationPreviewStage(null);
+          setState((){stationHistory=!stationHistory;desktopHistoryVisible=false;stationCatalog=null;});
+          if(stationHistory&&!desktopLayout.inspectorVisible){
+            changeDesktopLayout(desktopLayout.copyWith(inspectorVisible:true));saveDesktopLayout();
+          }
+        }:null,
+          icon:Icon(stationHistory?Icons.push_pin:Icons.push_pin_outlined,size:18),label:Text(tr('Dock history'))),
+      ])));
+  }
+
+  Widget stationDiff(bool enabled){
+    final base=defaults;
+    final keys=values.keys.where((k)=>base.containsKey(k)&&values[k]!=base[k]).toList();
+    return ExpansionTile(key:PageStorageKey('windows-modified-$stationChanges'),initiallyExpanded:stationChanges,title:Text('${tr("Modified settings")} (${keys.length})'),
+      tilePadding:const EdgeInsets.symmetric(horizontal:8),
+      children:[for(final key in keys)ListTile(dense:true,title:Text(sectionName(key)),
+        subtitle:Text('${stationValue(key,base[key])} → ${stationValue(key,values[key])}'),
+        trailing:sliders.containsKey(key)&&reason(key)==null&&!_framing.contains(key)
+          ?IconButton(tooltip:tr('Reset'),icon:const Icon(Icons.restore),
+            onPressed:enabled?()=>change({key:base[key]!}):null):null)]);
+  }
+
+  Widget stationBrowser(String category,bool locked){
+    final names=List.of(options(category)),base={...values},ticket=generation,id=project;
+    Map<String,num> candidate(int index)=>category=='Profile'
+      ?_selectedProfileEdit(index,catalog,{...base})
+      :{...base,category:index,if(category=='Dither')'PC-98':0};
+    return Column(children:[
+      Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
+        onPressed:()=>setState(()=>stationCatalog=null),icon:const Icon(Icons.close),label:Text(tr('Show adjustments')))),
+      Expanded(child:AbsorbPointer(absorbing:locked||!ready,child:ExcludeFocus(excluding:locked||!ready,
+        child:_OptionBrowser(category,names,base[category]!.toInt(),candidate,
+          key:ValueKey((category,ticket,id,proEdit)),shelf:shelf,pro:proEdit,shared:optionCache,
+          recommendation:recommendedOption(category),conserveMotion:motionConserve,
+          derivativeBase:catalog['derivativeBase'] as String?,
+          dockSelect:(index)async{
+            if(!mounted||!editing||!desktopCommandsAvailable||ticket!=generation||id!=project||
+                !ready||dragging||index<0||index>=names.length)return;
+            if(category=='Profile'){
+              if(!await stationProfile(candidate(index)))return;
+            }else{change(candidate(index));}
+            try{await shelf.used(category,names[index] as String);}catch(_){/* Optional recent list. */}
+          })))),
+    ]);
+  }
+
+  Widget stationDock(Widget inspector,bool locked)=>LayoutBuilder(builder:(ctx,box){
+    if(!desktopHistoryVisible&&stationCatalog!=null)return stationBrowser(stationCatalog!,locked);
+    if(!stationHistory||desktopHistoryVisible||box.maxHeight<380)return inspector;
+    final height=stationHistoryHeight.clamp(120.0,box.maxHeight-200).toDouble();
+    return Column(children:[Expanded(child:inspector),
+      MouseRegion(cursor:SystemMouseCursors.resizeUpDown,child:GestureDetector(
+        behavior:HitTestBehavior.opaque,onVerticalDragUpdate:(d)=>setState((){
+          stationHistoryHeight=(height-d.delta.dy).clamp(120.0,box.maxHeight-200).toDouble();
+        }),child:const Divider(height:14,thickness:2))),
+      SizedBox(height:height,child:SingleChildScrollView(primary:false,child:desktopHistoryPanel(locked))),
+    ]);
+  });
+
+  List stationRows(){
+    final rows=projects.where((row)=>!stationFavourites||tags[row[0]]?['star']==true).toList();
+    if(stationSort)rows.sort((a,b)=>_projectTitle(a,tags).compareTo(_projectTitle(b,tags)));
+    return rows;
+  }
+
+  String stationStageId(Map<String,num> edit)=>'$project/${jsonEncode(edit)}';
+
+  Future<void> stationNameStage(Map<String,num> edit)async{
+    final key=stationStageId(edit),id=project;
+    final name=await _nameDialog(context,tr('Name this history step (this session)'),initial:stationBookmarks[key]??'');
+    if(!mounted||name==null||project!=id)return;
+    setState((){
+      if(name.trim().isEmpty){stationBookmarks.remove(key);}
+      else{stationBookmarks[key]=name.trim();}
+    });
+  }
+
+  Future<void> stationPreviewStage(Map<String,num>? edit)async{
+    final request=++stationHover,ticket=generation;
+    if(stationHoverBytes!=null)updatePreview(()=>stationHoverBytes=null);
+    if(edit==null||framing)return;
+    await Future<void>.delayed(const Duration(milliseconds:320));
+    bool valid()=>mounted&&request==stationHover&&ticket==generation&&desktopCommandsAvailable&&
+        (desktopHistoryVisible||stationHistory)&&editing&&ready&&!dragging;
+    if(!valid())return;
+    try{
+      final data=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':300});
+      if(valid()&&data!=null&&_comparisonPngIntact(data)){
+        updatePreview((){stationHoverBytes=data;stationHoverRevision=ticket;});
+      }
+    }catch(_){/* An unavailable history preview must leave the approved view intact. */}
+  }
+
+  void stationSelect(List<String> ids,String id){
+    final keyboard=HardwareKeyboard.instance;
+    if(!keyboard.isShiftPressed&&!keyboard.isControlPressed){
+      setState((){stationAnchor=id;stationSelection.clear();});
+      if(id!=project)resumeProject(id);
+      return;
+    }
+    final selected=desktopStripSelection(ids,stationSelection,stationAnchor??project,id,
+      range:keyboard.isShiftPressed,additive:keyboard.isControlPressed);
+    setState((){
+      stationSelection..clear()..addAll(selected);
+      if(!keyboard.isShiftPressed)stationAnchor=id;
+    });
+  }
+
+  Future<void> stationStripMenu(String id,Offset location)async{
+    final overlay=Overlay.of(context).context.findRenderObject() as RenderBox;
+    final selected=stationSelection.contains(id)?stationSelection.where((key)=>projects.any((p)=>p[0]==key)).toList():[id];
+    final action=await showMenu<String>(context:context,position:RelativeRect.fromRect(
+      Rect.fromLTWH(location.dx,location.dy,1,1),Offset.zero&overlay.size),
+      items:[
+        PopupMenuItem(value:'batch',child:Text('${tr("Prepare favourites")} (${selected.length})')),
+        PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
+        PopupMenuItem(value:'star',child:Text(tr(tags[id]?['star']==true?'Unfavourite':'Favourite'))),
+        CheckedPopupMenuItem(value:'names',checked:stationNames,child:Text(tr('Show names'))),
+        CheckedPopupMenuItem(value:'favourites',checked:stationFavourites,child:Text(tr('Favourites only'))),
+        CheckedPopupMenuItem(value:'sort',checked:stationSort,child:Text(tr('Sort by name'))),
+        if(stationSelection.isNotEmpty)PopupMenuItem(value:'clear',child:Text(tr('Clear selection'))),
+      ]);
+    if(action==null||!mounted||!editing||!desktopCommandsAvailable||!ready||dragging)return;
+    if(action=='batch'){await stationBatch(selected);return;}
+    if(action=='star'||action=='copy'){
+      if(action=='copy'&&id==project&&!await saveProject(flush:true))return;
+      if(mounted&&desktopCommandsAvailable)await projectAction(id,action);
+      return;
+    }
+    setState((){
+      if(action=='names')stationNames=!stationNames;
+      if(action=='favourites'){stationFavourites=!stationFavourites;stationSelection.clear();}
+      if(action=='sort')stationSort=!stationSort;
+      if(action=='clear')stationSelection.clear();
+    });
+  }
+
+  // Render separate favourites. Never write recipes into the target projects.
+  Future<void> stationBatch(List<String> ids)async{
+    final ticket=generation,source=project;
+    if(ids.isEmpty)return;
+    final recipe=desktopAdjustmentRecipe(values);
+    final groups={'Profile and dithering','Tone and colour','Filters'};
+    final selected={...groups};
+    String group(String k){
+      if(const ['Filter','Texture','Texture mix'].contains(k))return 'Filters';
+      if(k=='Profile'||commands('Dither').contains(k))return 'Profile and dithering';
+      return 'Tone and colour';
+    }
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>AlertDialog(
+      scrollable:true,title:Text('${tr("Prepare favourites")} (${ids.length})'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('Keep each project’s framing and save new images to Favourites.')),
+        for(final g in groups)CheckboxListTile(title:Text(tr(g)),value:selected.contains(g),
+          onChanged:(v)=>update((){if(v==true){selected.add(g);}else{selected.remove(g);}})),
+      ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Apply')))])));
+    if(ok!=true||!mounted||ticket!=generation||source!=project||!desktopCommandsAvailable||dragging)return;
+    setState(()=>picking=true);
+    var saved=0;
+    try{
+      if(!await saveProject(flush:true)){if(mounted)notice(context,tr('Could not save project. Please try again.'));return;}
+      for(final id in ids){
+        if(!mounted||!foreground||project!=source||ticket!=generation)break;
+        try{
+          final raw=await bridge.invokeMethod<String>('libraryEdit',id);
+          if(!mounted||raw==null)continue;
+          final edit=restoreEdit(jsonDecode(raw) as Map,defaults,catalog);
+          final merged={...edit,for(final e in recipe.entries)
+            if(selected.contains(group(e.key))&&edit.containsKey(e.key))e.key:e.value};
+          final safe=restoreEdit(merged,defaults,catalog);
+          final result=await bridge.invokeMethod<bool>('libraryPin',{
+            'id':id,'kind':'project','edit':safe,
+            'details':jsonEncode({'project':id,'edit':safe,if(tags[id]?['album']!=null)'album':tags[id]['album']}),
+          });
+          if(result==true)saved++;
+        }catch(_){/* Report partial success and leave selection available for retry. */}
+      }
+      if(mounted)notice(context,'${tr("Favourites")} · $saved / ${ids.length}');
+    }finally{
+      if(mounted)setState((){picking=false;savedShelfVersion++;if(saved==ids.length)stationSelection.clear();});
+    }
+  }
+}
