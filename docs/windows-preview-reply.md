@@ -1,6 +1,6 @@
 # Windows preview reply serialization
 
-The desktop Java renderer still sends the existing newline-delimited UTF-8 JSON protocol, with `__or_bytes` carrying Base64. The Dart worker still owns and decodes its PNG bytes exactly as before. No native shared mapping, renderer, recipe, colour table, or GPU path is changed.
+This document records the historical streamed legacy-fallback benchmark (PR #672). Current Windows large eligible previews negotiate bounded raw PNG frames; see the [production transport follow-up](windows-preview-transport.md). The newline-delimited JSON/Base64 route described below remains the fallback. PNG ownership, native renderer, recipe, colour table and GPU presentation are unchanged; no mapped shared-memory dependency was introduced.
 
 For a direct byte reply or the `bytes` member of a render result of at least 64 KiB, `DesktopPreviewReply` serializes the small metadata envelope first and streams the original bytes as Base64 through a bounded 64 KiB output buffer. This avoids constructing a full Base64 string and another full JSON/UTF-8 payload in Java. Small or unsupported shapes and marker collisions fall back to the original encoder. The common synchronized reply writer preserves line framing, IDs, and error behavior. No new mutable shared buffers or extra image copies are introduced; other metadata retains existing encoding.
 

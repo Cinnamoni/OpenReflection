@@ -1,6 +1,8 @@
 # Windows development roadmap (166 improvements)
 
-Audit baseline: main commit `ae1f54b` (Auto quick compare accessibility, PR #529).
+**Current audit:** [Full Windows source audit](docs/windows-roadmap-audit.md) at main commit `037aa5d`: all 166 items are implemented or existing in source (Phase 8: 36/36); no partial or planned source entries remain. Physical Windows acceptance is still outstanding.
+
+Historical audit baseline: main commit `ae1f54b` (Auto quick compare accessibility, PR #529).
 This is a source-level audit, not a claim of physical Windows verification.
 The Android app remains authoritative for editor state, catalogue/profile IDs,
 rendering, projects, Library, Auto, and workspace formats. Desktop widgets
@@ -148,7 +150,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 87 | 5 | Drag images between collections | Phase 5 — implemented, verification pending | Wide Windows grid, list and detailed records drag to ordinary albums using Set album persistence. Smart rules and Trash remain protected. Physical Windows verification pending. |
 | 88 | 5 | Image metadata inspector | Phase 5 — implemented, verification pending | Windows single-record Image metadata dialog shows available Library dates, size, album, rendering settings and classification read-only. #627 localizes the inspector labels and uses the Windows collection name without translating user text. Physical Windows verification pending. |
 | 89 | 5 | Full-screen gallery slideshow | Phase 5 — implemented, verification pending | Wide Windows Library opens a read-only slideshow of the visible collection, requests native fullscreen with in-app fallback, offers keyboard/accessible controls, play/pause and 3/5/10-second decoded-proof dwell. Reduced-motion starts paused; latest-only serial proof loading and bounded decoded memory. Physical Windows fullscreen, timing and focus verification pending. |
-| 90 | 5 | Desktop Cover Flow gallery | Existing source | lib/library.dart: shared gallery browser/cover flow and mouse scroll. |
+| 90 | 5 | Desktop Cover Flow gallery | Implemented — physical Windows verification pending | User-approved flat Focus Carousel supersedes the older perspective Cover Flow (WR-133); stable keyed lazy cards, continuous mouse, touch and arrow navigation, and distinct Museum mode. Physical Windows verification pending. |
 | 91 | 5 | Recently deleted folder | Existing source | lib/library.dart: Trash and recovery actions. |
 | 92 | 5 | Virtualised thumbnail grid for large libraries | Existing source | lib/library.dart: GridView.builder, thumbnail cache and viewport anchors. |
 | 93 | 3 | Drag images directly from File Explorer | Phase 3 merged | Native Explorer file-drop message routes a single image through the shared guarded import; physical verification pending. |
