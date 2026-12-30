@@ -17,10 +17,12 @@ void main(){
     'Open Tools › Settings › Software updates. Installer copies with automatic updates enabled check for stable releases on startup and daily. Check for updates also starts a manual check.',
     'When the download is ready, finish your edits and close OpenReflection normally. Setup installs the update after installed copies close. Turn off Automatic updates to cancel the pending installation.',
     'Portable ZIP copies update manually. Open the official stable release, verify SHA256SUMS, close OpenReflection and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer.',
+    'ZIP copies normally share a workspace. Check Settings › Photo library › Desktop storage locations. If Portable mode active is shown, keep the old app folder until the new copy shows your projects and Favourites.',
   ];
   const labels=[['Software updates','Automatic updates','Installed version','No update check yet','Check for updates'],
     ['Software updates','Automatic updates','Ready to install on exit','Open official stable release'],
-    ['Software updates','Latest stable Windows release','Windows x64 installer','Portable ZIP','Open official stable release']];
+    ['Software updates','Latest stable Windows release','Windows x64 installer','Portable ZIP','Open official stable release'],
+    ['Desktop storage locations','Workspace location','Cache location','Portable mode active','Close']];
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed)
   testWidgets('Windows software update Help is localized and read-only ($code)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
@@ -41,9 +43,9 @@ void main(){
     await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-windows-updates')));
     expect(find.text(app.tr(summary)),findsOneWidget);expect(find.text(app.tr(warning)),findsOneWidget);
     final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-windows-updates')));
-    expect(pager.childrenDelegate.estimatedChildCount,4);
+    expect(pager.childrenDelegate.estimatedChildCount,5);
     final captures=<List<int>>[];
-    for(int stage=0;stage<3;stage++){
+    for(int stage=0;stage<4;stage++){
       pager.controller!.jumpToPage(stage+1);await tester.pumpAndSettle();
       final example=find.byKey(ValueKey('help-example-windows-updates-$stage'));
       expect(example,findsOneWidget);
@@ -71,7 +73,7 @@ void main(){
       }
       expect(tester.takeException(),isNull);
     }
-    if(captures.isNotEmpty){expect(captures[0],isNot(equals(captures[1])));expect(captures[1],isNot(equals(captures[2])));}
+    if(captures.isNotEmpty){expect(captures[0],isNot(equals(captures[1])));expect(captures[1],isNot(equals(captures[2])));expect(captures[2],isNot(equals(captures[3])));}
     for(final body in bodies)await f.readDetails(tester,app.tr(body));
     expect(f.calls.length,calls,reason:'Help must not check, install, or open a release');
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;

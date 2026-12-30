@@ -3,6 +3,8 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Portable mode active": "الوضع المحمول نشط",
+    "ZIP copies normally share a workspace. Check Settings › Photo library › Desktop storage locations. If Portable mode active is shown, keep the old app folder until the new copy shows your projects and Favourites.": "عادةً ما تشترك نسخ ZIP في مساحة عمل واحدة. تحقّق من الإعدادات › مكتبة الصور › مواقع التخزين على الكمبيوتر. إذا ظهر الوضع المحمول نشط، فاحتفظ بمجلد التطبيق القديم حتى تظهر مشاريعك ومفضلتك في النسخة الجديدة.",
     "Software updates on Windows": "تحديثات البرنامج على Windows",
     "Keep the installed or portable edition up to date.": "حافظ على تحديث الإصدار المثبت أو المحمول.",
     "Automatic updates": "التحديثات التلقائية",

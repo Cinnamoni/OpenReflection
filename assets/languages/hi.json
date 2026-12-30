@@ -3,6 +3,8 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Portable mode active": "पोर्टेबल मोड सक्रिय",
+    "ZIP copies normally share a workspace. Check Settings › Photo library › Desktop storage locations. If Portable mode active is shown, keep the old app folder until the new copy shows your projects and Favourites.": "ZIP प्रतियाँ सामान्यतः एक ही वर्कस्पेस साझा करती हैं। सेटिंग › फ़ोटो लाइब्रेरी › डेस्कटॉप स्टोरेज स्थान देखें। यदि पोर्टेबल मोड सक्रिय दिखे, तो पुराने ऐप फ़ोल्डर को तब तक रखें जब तक नई प्रति में आपके प्रोजेक्ट और पसंदीदा दिखाई न दें।",
     "Software updates on Windows": "Windows पर सॉफ़्टवेयर अपडेट",
     "Keep the installed or portable edition up to date.": "इंस्टॉल किए गए या पोर्टेबल संस्करण को अद्यतित रखें।",
     "Automatic updates": "स्वचालित अपडेट",

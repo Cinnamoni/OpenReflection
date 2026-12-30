@@ -3,6 +3,8 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Portable mode active": "ポータブルモードが有効",
+    "ZIP copies normally share a workspace. Check Settings › Photo library › Desktop storage locations. If Portable mode active is shown, keep the old app folder until the new copy shows your projects and Favourites.": "ZIP 版は通常、ワークスペースを共有します。設定 › 写真ライブラリ › デスクトップの保存場所を確認してください。「ポータブルモードが有効」と表示される場合は、新しいコピーにプロジェクトとお気に入りが表示されるまで、古いアプリフォルダーを残してください。",
     "Software updates on Windows": "Windowsのソフトウェアアップデート",
     "Keep the installed or portable edition up to date.": "インストール版またはポータブル版を最新に保ちます。",
     "Automatic updates": "自動更新",
