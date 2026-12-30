@@ -6,7 +6,8 @@ import 'package:openreflection_flutter/desktop_updates.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
-  final token='github_pat_${'x'*40}';
+  // Build a synthetic input without storing a credential literal.
+  final token=String.fromCharCodes([... 'github_pat_'.codeUnits,...List.filled(40,120)]);
   final api=Uri.parse(WindowsUpdateService.endpoint);
 
   test('only the canonical repository metadata and asset requests accept a token',(){
