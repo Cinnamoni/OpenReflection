@@ -20,7 +20,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   final address=TextEditingController(),code=TextEditingController();
   List<String> addresses=[];
   String selected='',secret='',message='';
-  bool paired=false,running=false,busy=false,polling=false;
+  bool fast=true,paired=false,running=false,busy=false,polling=false;
   Timer? poll;
   @override
   void initState(){
@@ -80,7 +80,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     message='Code scanned. Choose Wait for tap on the PC, then Start NFC here.';
   }
   Future<void> start() async {
-    await bridge.invokeMethod<bool>('tapStart',_desktop?selected:{
+    await bridge.invokeMethod<bool>(_desktop&&fast?'tapStartFast':'tapStart',_desktop?selected:{
       'ip':address.text.trim(),'code':code.text.trim()});
     if(!mounted)return;
     paired=true;
@@ -103,6 +103,10 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         const SizedBox(height:12),
         if(!running&&_desktop)...[
           const Text('Windows sends the current photo over Bluetooth after one phone tap.'),
+          SwitchListTile(contentPadding:EdgeInsets.zero,
+            title:const Text('Fast Bluetooth transfer'),
+            subtitle:const Text('Turn off if the transfer stalls or fails.'),
+            value:fast,onChanged:busy?null:(value)=>setState(()=>fast=value)),
           if(addresses.isEmpty)const Text('Connect to a private IPv4 network and reopen.')
           else DropdownButton<String>(value:selected,isExpanded:true,
             items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text('PC address · $ip'))],

@@ -41,7 +41,7 @@ void main(){
         case 'render':return {'texture':1200,'thumb':png};
         case 'tapPaired':return true;
         case 'tapAddresses':return '192.168.1.10';
-        case 'tapStart':starts++;return true;
+        case 'tapStartFast':starts++;return true;
         case 'tapStatus':
           reads++;
           if(reads==1)return 'Waiting for phone tap';
@@ -89,5 +89,7 @@ void main(){
     expect(find.text('Late status after close'),findsNothing);
     expect(reads,3);
     expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
 }
