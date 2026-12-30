@@ -230,6 +230,32 @@ void main(){
     expect(changed[1].shortcut,isNull);expect(changed[2].shortcut,defaults[2].shortcut);
     expect(changed[3].enabled,false);expect(app.DesktopShortcutBindings.token(changed[3].shortcut),'Alt+G');
   });
+  test('workstation defaults do not discard valid saved custom shortcuts',(){
+    const controlS=SingleActivator(LogicalKeyboardKey.keyS,control:true);
+    const export=SingleActivator(LogicalKeyboardKey.keyE,control:true,shift:true);
+    const enter=SingleActivator(LogicalKeyboardKey.enter,control:true);
+    const defaults=[
+      app.DesktopCommand('open','File','Choose photo',shortcut:SingleActivator(LogicalKeyboardKey.keyO,control:true)),
+      app.DesktopCommand('undo','Edit','Undo',shortcut:SingleActivator(LogicalKeyboardKey.keyZ,control:true)),
+      app.DesktopCommand('saveProject','File','Save project',shortcut:controlS),
+      app.DesktopCommand('save','File','Export PNG',shortcut:export),
+      app.DesktopCommand('phoneTap','File','Send',shortcut:enter),
+      app.DesktopCommand('finish','Edit','Done'),
+    ];
+    // All of these explicit bindings were valid before the new defaults.
+    final original={'open':'Alt+O','undo':'Ctrl+Shift+E','save':'Ctrl+S','finish':'Ctrl+Enter'};
+    final restored=app.DesktopShortcutBindings.restore(original,defaults);
+    expect(restored,{...original,'saveProject':'Off','phoneTap':'Off'});
+    expect(app.DesktopShortcutBindings.unique(defaults,restored),isTrue);
+    final priorExportChord={'open':'Alt+O','undo':'Ctrl+Shift+E'};
+    final recovered=app.DesktopShortcutBindings.restore(priorExportChord,defaults);
+    expect(recovered,{...priorExportChord,'save':'Off'});
+    expect(app.DesktopShortcutBindings.unique(defaults,recovered),isTrue);
+    // Explicit duplicate assignments remain invalid; an ordinary clean
+    // preference file does not suppress the new default shortcuts.
+    expect(app.DesktopShortcutBindings.restore({'undo':'Ctrl+Shift+E','open':'Ctrl+Shift+E'},defaults),isEmpty);
+    expect(app.DesktopShortcutBindings.restore({},defaults),isEmpty);
+  });
   testWidgets('custom shortcut changes, persists across restart, and resets through real command UI',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
@@ -590,7 +616,7 @@ void main(){
           case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
           case 'projects':case 'list':return [];
           case 'desktopShortcuts':reads++;return jsonEncode({'open':'Off','settings':'Alt+S',
-            'undo':'Ctrl+Shift+Z','fullscreen':'Alt+F11','newTab':'Off','finish':'Ctrl+Shift+Enter',
+            'undo':'Ctrl+Shift+E','fullscreen':'Alt+F11','newTab':'Off','finish':'Ctrl+Shift+Enter',
             'auto':'Ctrl+Shift+U','closeTab':'Ctrl+Shift+W','historyPanel':'Alt+H'});
           case 'pick':case 'saveProject':return true;
           case 'source':return [77,800,1000,1];
@@ -611,7 +637,7 @@ void main(){
       expect(renders,greaterThan(0));
       // Undo cannot run without an edit and must not display an active chord.
       expect(find.byTooltip('Undo').hitTestable(),findsOneWidget);
-      expect(find.byTooltip('Undo (Ctrl+Shift+Z)'),findsNothing);
+      expect(find.byTooltip('Undo (Ctrl+Shift+E)'),findsNothing);
       if(desktop){
         expect(find.byTooltip('Full-screen editing (Alt+F11)'),findsOneWidget);
         expect(find.byTooltip('Full-screen editing (F11)'),findsNothing);
@@ -643,7 +669,7 @@ void main(){
       }
       expect(lastRecipe,recipe);expect(renders,count);
       await tester.tap(find.text('Fill'));await tester.pumpAndSettle();
-      expect(find.byTooltip(desktop?'Undo (Ctrl+Shift+Z)':'Undo').hitTestable(),findsOneWidget);
+      expect(find.byTooltip(desktop?'Undo (Ctrl+Shift+E)':'Undo').hitTestable(),findsOneWidget);
       if(desktop)expect(find.byTooltip('Undo'),findsNothing);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
