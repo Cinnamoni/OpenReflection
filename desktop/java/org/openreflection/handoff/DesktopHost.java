@@ -680,6 +680,7 @@ final class DesktopHost extends Context {
             }
             case "workspaceSave":{
                 File file=selectedFile(m);
+                DesktopStorage.validateArchivePaths(home.toPath(),null,true);
                 var temp=Files.createTempFile(file.toPath().getParent(),"workspace-",".zip");
                 try{
                     try(var stream=Files.newOutputStream(temp)){new WorkspaceArchive(home,home,cache,prefs()).save(stream);}
@@ -689,6 +690,7 @@ final class DesktopHost extends Context {
             }
             case "workspaceRestore":{
                 File file=selectedFile(m);
+                DesktopStorage.validateArchivePaths(home.toPath(),m.arguments(),false);
                 try(var in=Files.newInputStream(file.toPath())){new WorkspaceArchive(home,home,cache,prefs()).restore(in,m.arguments());}
                 privatePlus=PlusPack.load(home);resetTables();return true;
             }
@@ -851,10 +853,63 @@ final class DesktopHost extends Context {
         }
     }
 
+    private static void archiveLinkSelfTest(Path base)throws Exception{
+        Path fixture=Files.createTempDirectory(base,"workspace-archive-link-"),
+            outside=Files.createDirectory(fixture.resolve("outside")),root=fixture.resolve("workspace");
+        var host=new DesktopHost(root.toFile());
+        Path link=root.resolve("projects"),archive=fixture.resolve("fixture.zip"),export=fixture.resolve("export.zip");
+        // All paths are disposable, including the deliberately linked target.
+        // A directory junction supplies the Windows fixture if symlinks need
+        // developer-mode privileges on the hosted runner.
+        try{
+            Files.createSymbolicLink(link,outside.toAbsolutePath());
+        }catch(IOException|UnsupportedOperationException unavailable){
+            if(!System.getProperty("os.name","").startsWith("Windows"))throw unavailable;
+            Process junction=new ProcessBuilder("cmd.exe","/c","mklink","/J",link.toString(),outside.toString())
+                .redirectErrorStream(true).start();
+            junction.getInputStream().readAllBytes();
+            if(junction.waitFor()!=0)throw new IOException("Could not create archive test junction",unavailable);
+        }
+        try{
+            Path existing=outside.resolve("1234567890123.png"),incoming=outside.resolve("1234567890124.png");
+            byte[] sentinel={12,34,56};
+            Files.write(existing,sentinel);Files.write(export,sentinel);
+            try(var zip=new java.util.zip.ZipOutputStream(Files.newOutputStream(archive))){
+                for(String name:List.of("settings/data.json","projects/1234567890124.png",
+                                        "projects/1234567890124.json","OpenReflection-v1")){
+                    zip.putNextEntry(new java.util.zip.ZipEntry(name));
+                    if(name.equals("settings/data.json"))zip.write("{}".getBytes(StandardCharsets.UTF_8));
+                    else if(name.endsWith(".json"))zip.write("{\"edit\":{}}".getBytes(StandardCharsets.UTF_8));
+                    else if(name.endsWith(".png"))zip.write(bitmapPng(Bitmap.createBitmap(2,2,Bitmap.Config.ARGB_8888)));
+                    zip.closeEntry();
+                }
+            }
+            if(!Files.isSameFile(link, outside))throw new AssertionError("Archive test link not connected");
+            try{
+                host.action(new MethodCall("workspaceRestore",List.of("projects"),List.of(archive.toString())));
+                throw new AssertionError("Archive restore followed a linked project folder");
+            }catch(IOException expected){}
+            if(Files.exists(incoming)||!Arrays.equals(sentinel,Files.readAllBytes(existing)))
+                throw new AssertionError("Rejected archive restore modified outside workspace");
+            try{
+                host.action(new MethodCall("workspaceSave",null,List.of(export.toString())));
+                throw new AssertionError("Archive backup followed a linked project folder");
+            }catch(IOException expected){}
+            if(!Arrays.equals(sentinel,Files.readAllBytes(export)))
+                throw new AssertionError("Rejected archive backup replaced prior file");
+            // A media link unrelated to the explicitly selected restore group
+            // must not prevent restoring settings alone.
+            if(!Boolean.TRUE.equals(host.action(new MethodCall("workspaceRestore",List.of("settings"),List.of(archive.toString())))))
+                throw new AssertionError("Independent settings-only restore blocked");
+        }finally{Files.delete(link);host.shutdownWorker();}
+        System.out.println("Windows workspace archive: linked media backup/restore rejected, settings-only restore preserved");
+    }
+
     private void selfTest()throws Exception{
         android.util.WorkspaceJournal.selfTest(home.toPath());
         WindowsTap.selfTest();
         DesktopStorage.selfTest(home.toPath());
+        archiveLinkSelfTest(home.toPath());
         testDesktopCpuPreferences();
         DesktopPreviewReply.selfTest(DesktopHost::encode);
         verifyPreviewReplyWire();
