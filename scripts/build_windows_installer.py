@@ -95,7 +95,7 @@ def update_guard(version):
 [Code]
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Previous, Exe: String;
+  Previous, Exe, Disabled: String;
   I, Dot, Major, Minor: Integer;
 begin
   Result := '';
@@ -106,6 +106,12 @@ begin
     Sleep(100);
   end;
   if CheckForMutexes('Local\OpenReflection.Installed') then exit;
+  {{ A different installed session might have disabled updates while Setup waited. }}
+  Disabled := ExpandConstant('{{localappdata}}\OpenReflection\Updates\disabled');
+  if FileExists(Disabled) or DirExists(Disabled) then begin
+    Result := 'Automatic updates are disabled.';
+    exit;
+  end;
   if not RegQueryStringValue(HKCU, 'Software\OpenReflection\Installation', 'Executable', Exe) then exit;
   if CompareText(Exe, ExpandConstant('{{app}}\OpenReflection.exe')) <> 0 then exit;
   if not FileExists(Exe) then exit;
@@ -295,7 +301,34 @@ def verify_install(candidate, expected):
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\OpenReflection\Installation',
                                 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as key:
                 winreg.SetValueEx(key, 'Version', 0, winreg.REG_SZ, '0.00')
-            run_setup('/ORUPDATE=1', '/NOCLOSEAPPLICATIONS')
+            # Only create a marker in an entirely new updates directory.
+            # Never change a user's existing automatic-update preference.
+            updates = workspace / 'Updates'
+            if not updates.exists():
+                updates.mkdir()
+                marker = updates / 'disabled'
+                created_marker = False
+                try:
+                    with marker.open('xb') as flag:
+                        created_marker = True
+                        flag.write(b'off')
+                    blocked = subprocess.run([
+                        str(candidate), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+                        '/SP-', '/ORUPDATE=1', '/NOCLOSEAPPLICATIONS', f'/DIR={installed}',
+                        f'/LOG={scratch / "opt-out.log"}'], timeout=180)
+                    if blocked.returncode == 0:
+                        raise RuntimeError('Automatic installer ignored persisted opt-out')
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\OpenReflection\Installation',
+                                        0, winreg.KEY_QUERY_VALUE | winreg.KEY_WOW64_64KEY) as key:
+                        if winreg.QueryValueEx(key, 'Version')[0] != '0.00':
+                            raise RuntimeError('Blocked automatic install modified the registered version')
+                    print('Automatic installer respected persisted opt-out', flush=True)
+                finally:
+                    if created_marker:
+                        marker.unlink(missing_ok=True)
+                    updates.rmdir()
+            if not (updates / 'disabled').exists():
+                run_setup('/ORUPDATE=1', '/NOCLOSEAPPLICATIONS')
             run_setup()  # Same AppId supports a normal in-place reinstall.
             runtime = installed / 'backend/runtime/bin/java.exe'
             cp = os.pathsep.join(str(installed / 'backend' / f)

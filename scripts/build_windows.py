@@ -38,7 +38,7 @@ def install_file_dialog(windows):
         if text.count(old)!=1:
             raise ValueError(f'Unexpected Flutter runner template: {path.name}: {old}')
         path.write_text(text.replace(old,new),encoding='utf-8')
-    for name in ('openreflection_ble.cpp','openreflection_update.h','openreflection_file_dialog.h','openreflection_file_dialog.cpp',
+    for name in ('openreflection_ble.cpp','openreflection_update.h','openreflection_update_test.cpp','openreflection_file_dialog.h','openreflection_file_dialog.cpp',
                  'openreflection_preview_window.h','openreflection_preview_window.cpp',
                  'openreflection_placement.h','openreflection_placement_test.cpp',
                  'openreflection_preview_geometry.h','openreflection_preview_geometry_test.cpp',
@@ -135,7 +135,13 @@ def install_file_dialog(windows):
                     'target_link_libraries(openreflection_notifications_test PRIVATE ole32 shell32 uuid propsys runtimeobject)\n'
                     'set_target_properties(openreflection_notifications_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
                     'add_custom_command(TARGET openreflection_notifications_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_notifications_test> VERBATIM)\n'
-                    'add_dependencies(${BINARY_NAME} openreflection_notifications_test)\n')
+                    'add_dependencies(${BINARY_NAME} openreflection_notifications_test)\n'
+                    'add_executable(openreflection_update_test "openreflection_update_test.cpp")\n'
+                    'target_compile_features(openreflection_update_test PRIVATE cxx_std_17)\n'
+                    'target_link_libraries(openreflection_update_test PRIVATE shell32 ole32 advapi32 uuid)\n'
+                    'set_target_properties(openreflection_update_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
+                    'add_custom_command(TARGET openreflection_update_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_update_test> VERBATIM)\n'
+                    'add_dependencies(${BINARY_NAME} openreflection_update_test)\n')
 
 @contextmanager
 def phase(label):

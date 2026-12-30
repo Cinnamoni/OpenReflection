@@ -44,7 +44,12 @@ void main(){
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel,(call)async{
       if(call.method=='windowsUpdateInstall')return installed?['4.00',dir.path]:null;
-      if(call.method=='scheduleWindowsUpdate'){scheduled.add(call.arguments as String);return true;}
+      if(call.method=='scheduleWindowsUpdate'){
+        final value=call.arguments as String;
+        if(value.isEmpty)expect(await File('${dir.path}/disabled').exists(),isTrue,
+          reason:'The shared opt-out must be durable before cancel is acknowledged');
+        scheduled.add(value);return true;
+      }
       return null;
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(channel,null));
