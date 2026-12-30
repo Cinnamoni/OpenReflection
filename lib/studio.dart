@@ -909,6 +909,7 @@ class _PanelReport extends StatelessWidget{
 // Keep the original proof visible while a draft owns input and its own undo boundary.
 double? _desktopToolWidth(Widget page){
   if(!_desktop)return null;
+  if(page is _Lab||page is ColourComparison)return 1020;
   if(page is _Mixer||page is ShadowInspector)return 490;
   if(page is _Selective||page is _Audition)return 680;
   return null;
@@ -935,7 +936,9 @@ class _ToolDockState extends State<_ToolDock>{
           onHorizontalDragUpdate:(d)=>setState(()=>width=(w-d.delta.dx).clamp(420.0,math.max(420.0,maxWidth)).toDouble()),
           child:const VerticalDivider(width:8))),
         Expanded(child:MediaQuery(data:MediaQuery.of(context).copyWith(size:Size(w-8,box.maxHeight)),
-          child:_toolKeys(widget.child,{
+          child:CallbackShortcuts(child:Focus(
+            autofocus:widget.child is _Mixer||widget.child is ColourComparison,
+            skipTraversal:true,child:widget.child),bindings:{
             const SingleActivator(LogicalKeyboardKey.escape):()=>Navigator.maybePop(context),
           }))),
       ]))));

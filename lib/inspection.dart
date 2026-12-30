@@ -35,7 +35,13 @@ class _ColourComparisonState extends State<ColourComparison>{
     return future;
   }
   void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
-  Widget selector(bool first)=>Expanded(child:DropdownButtonFormField<int>(
+  Widget selector(bool first)=>Expanded(child:_desktop?LayoutBuilder(builder:(_,box)=>DropdownMenu<int>(
+    key:ValueKey(first?'colour-a':'colour-b'),width:box.maxWidth,initialSelection:first?a:b,
+    label:Text(first?'A':'B'),enableFilter:true,requestFocusOnTap:true,menuHeight:300,
+    dropdownMenuEntries:[for(final id in available)DropdownMenuEntry<int>(
+      value:id,label:catalogDisplayName('Color',widget.names[id]))],
+    onSelected:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});})):
+    DropdownButtonFormField<int>(
     key:ValueKey(first?'colour-a':'colour-b'),isExpanded:true,value:first?a:b,
     decoration:InputDecoration(labelText:first?'A':'B',border:const OutlineInputBorder(),isDense:true),
     items:[for(final id in available)DropdownMenuItem(value:id,
