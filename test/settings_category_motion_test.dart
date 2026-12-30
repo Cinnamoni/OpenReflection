@@ -6,6 +6,37 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
+  testWidgets('Expanded touch settings retain the active category when narrowed',(tester)async{
+    tester.view.devicePixelRatio=1;
+    tester.view.physicalSize=const Size(960,800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls=<String>[];
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      calls.add(call.method);
+      if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Dark'};
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+      home:const app.Workspace(null,null)));
+    await tester.pumpAndSettle();
+    final panes=find.byKey(const ValueKey('android-settings-panes'));
+    final search=find.byKey(const ValueKey('settings-search'));
+    expect(panes,findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('settings-category-appearance')));
+    await tester.pumpAndSettle();
+    expect(search,findsOneWidget);
+    expect(tester.getRect(search).right,lessThan(tester.getRect(find.text('Theme')).left));
+    tester.view.physicalSize=const Size(360,740);
+    await tester.pumpAndSettle();
+    expect(panes,findsNothing);
+    expect(search,findsNothing);
+    expect(find.text('Theme'),findsOneWidget);
+    expect(calls.where(['setting','render','draft','saveProject'].contains),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
   for(final (reduced,rtl,power) in [(false,false,false),(true,false,false),(false,true,false),(false,false,true)]){
     testWidgets('Settings category arrival follows navigation direction (reduced=$reduced,rtl=$rtl,power=$power)',(tester)async{
       tester.view.physicalSize=const Size(360,740);tester.view.devicePixelRatio=1;

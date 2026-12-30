@@ -1199,6 +1199,39 @@ class _WorkspaceState extends State<Workspace>{
     if(!loading&&category!=null)setState((){category=null;target=null;query='';searchController.clear();helpSearchController.clear();});
   }
 
+  Widget touchIndex()=>ListView(primary:false,key:const PageStorageKey('settings-index'),
+                padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:[
+                  searchBox(),if(query.isNotEmpty||searchFocus.hasFocus)...searchResults(),
+                  if(query.isEmpty&&!searchFocus.hasFocus)...index(),
+                ]);
+  Widget touchDetail(_SettingsCategory page)=>target!=null?SingleChildScrollView(primary:false,
+                  key:ValueKey('settings-target-${target!.label}'),
+                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),
+                  child:Column(children:detail(page))):
+                ListView(primary:false,key:PageStorageKey('settings-${page.name}'),
+                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:detail(page));
+
+  Widget expandedTouchSettings(bool waiting){
+    final current=category??_SettingsCategory.appearance;
+    return Scaffold(
+      appBar:AppBar(title:Text(tr('Settings')),
+        leading:category==null?null:BackButton(onPressed:waiting?null:backToIndex)),
+      body:SafeArea(child:Column(children:[
+        if(loading)const LinearProgressIndicator(),
+        Expanded(child:AbsorbPointer(absorbing:waiting,child:Row(
+          key:const ValueKey('android-settings-panes'),children:[
+            SizedBox(width:340,child:touchIndex()),
+            const VerticalDivider(width:1),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Padding(padding:const EdgeInsets.all(_inset),child:Semantics(header:true,
+                child:Text(tr(categoryTitle(current)),maxLines:2,overflow:TextOverflow.ellipsis,
+                  style:Theme.of(context).textTheme.titleLarge))),
+              Expanded(child:touchDetail(current)),
+            ])),
+          ]))),
+      ])));
+  }
+
   @override Widget build(BuildContext context){
     final page=category;
     final waiting=loading||initialLoading||profileMenuPending;
@@ -1206,6 +1239,11 @@ class _WorkspaceState extends State<Workspace>{
       canPop:!loading&&!profileMenuPending&&(page==null||widget.storageOnly),
       onPopInvokedWithResult:(didPop,result){if(!didPop&&!loading)backToIndex();},
       child:_desktopActions(LayoutBuilder(builder:(ctx,box){
+        if(!_desktop&&!widget.storageOnly&&!initialLoading&&settings.isNotEmpty&&
+            box.maxWidth-MediaQuery.paddingOf(ctx).horizontal>=840&&box.maxHeight>=480&&
+            MediaQuery.textScalerOf(ctx).scale(16)<=22&&MediaQuery.of(ctx).displayFeatures.isEmpty){
+          return expandedTouchSettings(waiting);
+        }
         if(_desktop&&!widget.storageOnly&&!initialLoading&&settings.isNotEmpty&&
             box.maxWidth>=680&&box.maxHeight>=360&&MediaQuery.textScalerOf(ctx).scale(16)<=20.8){
           return Theme(data:Theme.of(ctx).copyWith(visualDensity:VisualDensity.compact,
@@ -1225,16 +1263,7 @@ class _WorkspaceState extends State<Workspace>{
                 Text(tr('Could not load settings')),
                 TextButton(onPressed:()=>task(load),child:Text(tr('Retry'))),
               ])):
-              page==null?ListView(key:const PageStorageKey('settings-index'),
-                padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:[
-                  searchBox(),if(query.isNotEmpty||searchFocus.hasFocus)...searchResults(),
-                  if(query.isEmpty&&!searchFocus.hasFocus)...index(),
-                ]):target!=null?SingleChildScrollView(
-                  key:ValueKey('settings-target-${target!.label}'),
-                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),
-                  child:Column(children:detail(page))):
-                ListView(key:PageStorageKey('settings-${page.name}'),
-                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:detail(page)),
+              page==null?touchIndex():touchDetail(page),
           ))),
         ])),
       );}),{
