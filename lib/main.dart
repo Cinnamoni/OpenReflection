@@ -897,7 +897,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       !returningHome&&!finishingEditor&&!picking&&!openingSettings&&
       (ModalRoute.isCurrentOf(context)??true);
   Future<void> checkAutomaticUpdates()async{
-    if(_desktop||!mounted||checkingUpdates)return;
+    if(!mounted||checkingUpdates)return;
+    if(_desktop){
+      await WindowsAutomaticUpdates.instance.start();
+      return;
+    }
     checkingUpdates=true;
     try{
       final update=await updateBridge.invokeMethod<Map>('check',false);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openreflection_file_dialog.h"
 #include "openreflection_recent_files.h"
+#include "openreflection_update.h"
 #include "openreflection_export_drag.h"
 #include "openreflection_notifications.h"
 
@@ -492,6 +493,24 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           const auto* args = call.arguments();
           result->Success(EncodableValue(SetBatchTaskbarProgress(owner,
               args ? std::get_if<EncodableMap>(args) : nullptr)));
+          return;
+        }
+        if (call.method_name() == "windowsUpdateInstall") {
+          const auto version = or_update::InstalledVersion();
+          const auto folder = or_update::Directory();
+          if (version.empty() || folder.empty()) { result->Success(); return; }
+          result->Success(EncodableValue(EncodableList{
+              EncodableValue(Utf8(version)), EncodableValue(Utf8(folder))}));
+          return;
+        }
+        if (call.method_name() == "scheduleWindowsUpdate") {
+          const auto* digest = std::get_if<std::string>(call.arguments());
+          if (!digest || (!digest->empty() && (digest->size() != 64 ||
+              digest->find_first_not_of("0123456789abcdef") != std::string::npos))) {
+            result->Success(EncodableValue(false)); return;
+          }
+          or_update::Pending() = Wide(*digest);
+          result->Success(EncodableValue(true));
           return;
         }
         if (call.method_name() == "openStableWindowsRelease") {

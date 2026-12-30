@@ -28,14 +28,23 @@ preferences, leave Settings unchecked in the restore group picker.
 PNG, JPEG, BMP and GIF (first frame) import are supported. Open and save
 dialogs are native Windows dialogs owned by the application window. Android-only
 camera capture, book reader, Classic Studio and APK updater are not included.
-Windows has its own Settings → Software updates page. It displays the running
-build version and checks recent GitHub release metadata only on request. Only
-non-draft/non-prerelease numeric releases with official Windows assets qualify.
-If metadata is inaccessible (e.g. a private repository), use the official
-release page in your signed-in browser. A failed check never means up to date.
-No token, automatic download or installation is supported. Close the app
-before extracting a new portable ZIP, or use the installer for an installed
-copy. Verify release SHA256SUMS before use.
+Windows Settings → Software updates shows the current version. New installer
+copies automatically check official stable GitHub releases on startup and
+daily while open. Turn off Automatic updates to cancel a pending installation
+and use manual checks. Portable ZIP copies and earlier installations without
+the update registration remain manual. Install this release once using Setup
+to enable unattended upgrades.
+
+Downloads require the versioned x64 installer and a SHA-256 digest from
+GitHub's release API. OpenReflection checks the size and digest, then checks
+the digest again with the file locked on normal exit. Setup waits for other
+installed copies to close and skips a stale version or changed destination.
+No forced close, restart or administrator prompt is requested. Open the app
+normally after installation. If setup fails, check again in Settings.
+The download uses public HTTPS without a token. Private or inaccessible
+releases require the browser fallback. The digest checks integrity against
+GitHub metadata, not an independent publisher signature. For portable copies,
+verify SHA256SUMS and extract the complete ZIP into a fresh folder.
 Camera-derived LUTs can be imported as files. The desktop help/settings omit
 hardware-only workflows; frame choice remains useful for paper simulation.
 
