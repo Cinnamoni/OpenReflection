@@ -192,6 +192,45 @@ extension _Workbench on _StudioState {
     }
     return (suggestions:readSuggestions(state['auto'],this),input:input,edit:edit,past:past,redo:redo,bookmarks:snapshots(state['bookmarks']).take(12).toList(),pin:pin,reference:proof,split:divider);
   }
+  Future<void> saveAndroidPresentation()async{
+    try{
+      await bridge.invokeMethod<void>('androidPresentation',jsonEncode({
+        'version':1,'id':project,'pro':proEdit,'tab':tab,'section':section,
+        'adjust':adjust,'drawer':drawerLevel,'zoom':inspectionZoom,
+        'x':inspectionPan.dx,'y':inspectionPan.dy,
+      }));
+    }catch(_){/* Optional UI memory must never block a project save. */}
+  }
+
+  Future<Map?> readAndroidPresentation(String id)async{
+    try{
+      final raw=await bridge.invokeMethod<String>('androidPresentation');
+      if(raw==null||raw.length>1024)return null;
+      final data=jsonDecode(raw);
+      if(data is Map&&data['version']==1&&data['id']==id&&data['pro']==proEdit)return data;
+    }catch(_){/* Missing or incompatible local state. */}
+    return null;
+  }
+
+  void restoreAndroidPresentation(Map data){
+    final group=data['section'],tool=data['tab'],key=data['adjust'],level=data['drawer'];
+    final zoom=data['zoom'],x=data['x'],y=data['y'];
+    if(group is! String||!_sections.contains(group)||level is! int||level<0||level>2||
+        zoom is! num||!zoom.isFinite||zoom<1||zoom>10||
+        x is! num||y is! num||!x.isFinite||!y.isFinite)return;
+    if(tool=='Adjust'){
+      if(key is! String||!sliders.containsKey(key)||!commands(group).contains(key)||reason(key)!=null)return;
+      sliderSection=group;adjust=key;
+    }else if(tool!=(group=='Looks'?'Profile':group)||group=='Adjust'){
+      return;
+    }
+    tab=tool;drawerLevel=level;
+    if(group!='Frame'){
+      inspectionZoom=zoom.toDouble();
+      inspectionPan=inspectionClamp(Offset(x.toDouble(),y.toDouble()),inspectionZoom);
+    }
+  }
+
   Future<void> resumeProject(String id,{bool fromHome=false})async{
     if(picking||homeAwaitingProof)return;
     setState((){picking=true;homeNavigationRequest=fromHome;});
@@ -222,6 +261,8 @@ extension _Workbench on _StudioState {
           continue;
         }
         if(!mounted)return;
+        final presentation=_desktop?null:await readAndroidPresentation(id);
+        if(!mounted)return;
         optionCache.clear();resetInspection();original=loaded.input;project=id;homeOpenedProject=fromHome?id:null;
         homeAwaitingProof=fromHome&&!hasTexture;homeDecodeTicket++;values=loaded.edit;
         checkpoints..clear()..addAll(loaded.bookmarks);
@@ -229,7 +270,9 @@ extension _Workbench on _StudioState {
         future..clear()..addAll(loaded.redo);
         reference=loaded.reference;referenceSettings=loaded.pin;ideas=[];miniatures.clear();
         split=loaded.split;
-        editing=true;folded=false;tab='Frame';texture=null;proof=null;render(immediate:true);
+        editing=true;folded=false;tab='Frame';texture=null;proof=null;
+        if(presentation!=null)restoreAndroidPresentation(presentation);
+        render(immediate:true);
         savedSuggestions=autoResults=loaded.suggestions;
         return;
       }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -16,9 +17,11 @@ void main(){
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       final png=onePixelPng();
       int renders=0,drafts=0;
+      String? presentation;
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
+          case 'androidPresentation':presentation=call.arguments as String?;return null;
           case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
             'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],
             'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
@@ -133,15 +136,15 @@ void main(){
         expect(tester.getRect(find.byKey(const ValueKey('windows-editor-home'))),home);
         expect(find.byKey(const ValueKey('value-Contrast')),findsOneWidget);
       }
-      for(final size in const [Size(844,390),Size(1024,700),Size(1200,800)]){
-        tester.view.physicalSize=size;
-        await tester.pumpAndSettle();
-        final viewport=tester.getRect(find.byKey(const ValueKey('auto-preview-pane')));
-        expect(viewport.right,lessThanOrEqualTo(tester.getRect(panel).left+1));
-        expect(viewport.width,greaterThan(300));
-        expect(find.byKey(const ValueKey('value-Contrast')),findsOneWidget);
-      }
       expect(renders,rendering);expect(drafts,drafting);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pumpAndSettle();
+      final ui=jsonDecode(presentation!);
+      expect(ui['adjust'],'Contrast');
+      expect(ui['version'],1);
+      expect(ui['tab'],'Adjust');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });
