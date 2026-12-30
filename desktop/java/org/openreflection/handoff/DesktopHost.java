@@ -1068,6 +1068,66 @@ final class DesktopHost extends Context {
             }
         }
     }
+    private static void malformedPhotoIndexSelfTest(Path base)throws Exception{
+        Path root=Files.createTempDirectory(base,"malformed-photo-index-");
+        try{
+            var store=new LibraryStore(root.toFile(),new SharedPreferences(root.resolve("preferences.json").toFile()));
+            byte[] raw=Studio.chart();
+            String valid=store.record(false,raw,new JSONObject().put("frame","file").put("album","Test"));
+            var damaged=new LinkedHashMap<String,byte[]>();
+            for(int variant=0;variant<7;variant++){
+                String id=store.record(false,raw,new JSONObject());
+                File sidecar=LibraryStore.meta(store.image(false,id));
+                JSONObject info=LibraryStore.read(sidecar);
+                switch(variant){
+                    case 0:info.put("date","unknown");break;
+                    case 1:info.put("date",8640000000000001L);break;
+                    case 2:info.remove("date");break;
+                    case 3:info.put("date",1.25);break;
+                    case 4:info.put("frame",8);break;
+                    case 5:info.put("hash",new JSONArray().put("not a hash"));break;
+                    case 6:info.put("album",new JSONObject().put("invalid",true));break;
+                }
+                byte[] data=info.toString().getBytes(StandardCharsets.UTF_8);
+                Files.write(sidecar.toPath(),data);damaged.put(id,data);
+            }
+            JSONArray rows=new JSONObject(store.index()).getJSONArray("photos");
+            if(rows.length()!=8)throw new AssertionError("Malformed sidecar hid active artwork");
+            for(int i=0;i<rows.length();i++){
+                JSONObject row=rows.getJSONObject(i);
+                String id=row.getString("id");
+                Object date=row.get("date");
+                if(!(date instanceof Integer||date instanceof Long)||row.getLong("date")<0||
+                    row.getLong("date")>8640000000000000L)throw new AssertionError("Invalid Library index date");
+                File image=store.image(false,id);
+                if(!Arrays.equals(raw,Studio.read(image)))throw new AssertionError("Index altered packed artwork");
+                if(damaged.containsKey(id)){
+                    if(row.has("hash")||row.has("album")||row.has("frame")||
+                        row.getLong("date")!=image.lastModified()||
+                        !Arrays.equals(damaged.get(id),Files.readAllBytes(LibraryStore.meta(image).toPath())))
+                        throw new AssertionError("Malformed sidecar leaked into index or was rewritten");
+                }else if(!id.equals(valid)||!"file".equals(row.getString("frame"))||
+                    !"Test".equals(row.getString("album"))||!row.has("hash"))
+                    throw new AssertionError("Valid photo metadata changed");
+            }
+            // An invalid project field is unknown, and must not throw after
+            // a favourite has already moved into or out of recovery.
+            String favorite=store.record(true,raw,new JSONObject());
+            File sidecar=LibraryStore.meta(store.image(true,favorite));
+            byte[] invalidProject=LibraryStore.read(sidecar).put("project",12345).toString().getBytes(StandardCharsets.UTF_8);
+            Files.write(sidecar.toPath(),invalidProject);
+            String token=store.trash("favorite",favorite);
+            store.restore(token,false);
+            if(!Arrays.equals(invalidProject,Files.readAllBytes(sidecar.toPath()))||
+                !Arrays.equals(raw,Studio.read(store.image(true,favorite))))
+                throw new AssertionError("Malformed project association was not recovered intact");
+            System.out.println("Windows Library: malformed typed metadata retained without hiding valid photos or interrupting recovery");
+        }finally{
+            try(var files=Files.walk(root)){
+                for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
+            }
+        }
+    }
     private static void damagedTrashManifestSelfTest(Path base)throws Exception{
         Path root=Files.createTempDirectory(base,"damaged-trash-");
         try{
@@ -1146,6 +1206,7 @@ final class DesktopHost extends Context {
     }
     private void selfTest()throws Exception{
         testStartupPreferences();
+        malformedPhotoIndexSelfTest(home.toPath());
         damagedTrashManifestSelfTest(home.toPath());
         damagedFavoriteRecoverySelfTest(home.toPath());
         damagedHistorySelfTest(home.toPath());
