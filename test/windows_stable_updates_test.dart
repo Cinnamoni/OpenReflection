@@ -70,12 +70,14 @@ void main(){
   testWidgets('Windows Settings checks stable only and opens the official page explicitly; no stale results',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    addTearDown(()=>app.selectAppLanguage('en'));
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.physicalSize=const Size(1280,900);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     int checks=0,androidCalls=0;
     bool opened=true;
-    final links=<String>[];
+    final links=<String>[],credentialWrites=<String>[];
     var pending=Completer<WindowsUpdateResponse>();
     WindowsUpdateService.debugOverride=WindowsUpdateService(installed:'4.00.0',request:(){
       checks++;return pending.future;
@@ -83,6 +85,10 @@ void main(){
     addTearDown(()=>WindowsUpdateService.debugOverride=null);
     messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
       if(call.method=='openStableWindowsRelease'){links.add(call.arguments as String);return opened;}
+      if(call.method=='hasWindowsReleaseAccess')return false;
+      if(call.method=='saveWindowsReleaseAccess'||call.method=='removeWindowsReleaseAccess'){
+        credentialWrites.add(call.method);return true;
+      }
       return null;
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
@@ -113,7 +119,31 @@ void main(){
     }
     await enter();
     expect(find.text('4.00'),findsOneWidget);
+    expect(tester.widget<Text>(find.text('4.00')).style?.fontWeight,FontWeight.w600);
     expect(checks,0);expect(links,isEmpty);expect(androidCalls,0);
+    // The private access dialog uses a bounded readable line length, retains
+    // an obscured input and scrolls at magnified RTL without credential writes.
+    final access=find.byKey(const ValueKey('windows-release-access'));
+    await tester.ensureVisible(access);await tester.tap(access);await tester.pumpAndSettle();
+    final dialog=find.byKey(const ValueKey('windows-release-access-dialog'));
+    final token=find.byKey(const ValueKey('windows-release-token'));
+    expect(dialog,findsOneWidget);expect(tester.widget<TextField>(token).obscureText,isTrue);
+    expect(tester.getSize(token).width,lessThanOrEqualTo(420));
+    app.selectAppLanguage('ar');
+    tester.view.physicalSize=const Size(640,720);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    expect(Directionality.of(tester.element(dialog)),TextDirection.rtl);
+    final cancel=find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Cancel')));
+    expect(cancel.hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.tap(cancel);await tester.pumpAndSettle();
+    app.selectAppLanguage('en');
+    tester.platformDispatcher.textScaleFactorTestValue=1;
+    tester.view.physicalSize=const Size(1280,900);
+    await tester.pumpAndSettle();
+    if(check.evaluate().isEmpty)await enter();
+    expect(credentialWrites,isEmpty);expect(checks,0);
     await tester.ensureVisible(check);await tester.tap(check);await tester.pump();
     expect(find.text('Checking for updates…'),findsOneWidget);expect(checks,1);
     pending.complete(response([release('4.99',preview:true),release('4.01')]));
