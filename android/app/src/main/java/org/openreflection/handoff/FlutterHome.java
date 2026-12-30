@@ -1180,6 +1180,14 @@ public class FlutterHome extends TransferHost {
                 analysisGeometry=approvedGeometry;analysisAdvanced=advanced;
                 return analysis;
             });break;
+            case "androidPresentation": {
+                android.content.SharedPreferences ui=getSharedPreferences("android_presentation",MODE_PRIVATE);
+                if(call.arguments==null){result.success(ui.getString("last",null));break;}
+                String state=(String)call.arguments;
+                if(state.length()<=1024)ui.edit().putString("last",state).apply();
+                result.success(null);
+                break;
+            }
             case "optionShelf":
                 prefs().edit().putString("optionShelf",(String)call.arguments).apply();
                 result.success(null);break;

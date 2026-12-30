@@ -1013,6 +1013,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // The bookmark transaction already owns an immediate flush. A second
       // lifecycle snapshot could persist its tentative list after rejection.
       if(!savingBookmark)saveProject(flush:true);
+      if(!_desktop&&editing&&!dragging&&!picking&&!openingTransfer&&project.isNotEmpty){
+        unawaited(saveAndroidPresentation());
+      }
     }
   }
   @override void didHaveMemoryPressure(){
@@ -2669,7 +2672,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           builder:(reveal)=>readyToSend(context,reveal:reveal)))):
         Padding(padding:EdgeInsets.fromLTRB(editVisible?6:16,denseHeader&&editVisible?0:6,editVisible?6:16,16),
           child:editVisible?ExcludeFocus(excluding:returningHome||openingTransfer||finishingEditor,
-            child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:adaptiveEditorCanvas())):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:_desktop?adaptiveEditorCanvas():DisplayFeatureSubScreen(child:adaptiveEditorCanvas()))):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
             // Always reserve the progress gutter so tapping a saved project
             // never shifts the Home artwork during source preparation.
