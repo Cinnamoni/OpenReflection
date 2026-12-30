@@ -552,7 +552,7 @@ final class DesktopHost extends Context {
                 return Arrays.asList(-1,source.getWidth(),source.getHeight(),sourceEpoch,bitmapPng(thumb));
             }
             case "releaseSource":return releaseEditorSource(((Number)m.arguments).intValue());
-            case "claimLaunchAnimation":return true;
+            case "claimLaunchAnimation":return prefs().getBoolean("startupAnimation",true);
             case "sharedImportCount":case "finishSharedImport":return null;
             case "optionShelf":prefs().edit().putString("optionShelf",(String)m.arguments).apply();return null;
             // Match the approved full-resolution crop, not the small source
@@ -1089,7 +1089,45 @@ final class DesktopHost extends Context {
             }
         }
     }
+    private void testStartupPreferences()throws Exception{
+        Path source=Files.createTempDirectory(home.toPath(),"startup-settings-");
+        var host=new DesktopHost(source.toFile());
+        try{
+            var fresh=(Map<?,?>)host.action(new MethodCall("settings",null));
+            if(!DerivedTableBank.REFINED.equals(fresh.get("derivativeBasePreference"))||
+                !DerivedTableBank.REFINED.equals(fresh.get("derivativeBase"))||
+                !Boolean.TRUE.equals(fresh.get("startupAnimation"))||
+                !Boolean.TRUE.equals(host.action(new MethodCall("claimLaunchAnimation",null))))
+                throw new AssertionError("Default derivative and startup preferences");
+            if(!Boolean.TRUE.equals(host.action(new MethodCall("setDerivativeBase",DerivedTableBank.AUTOMATIC)))||
+                !Boolean.TRUE.equals(host.action(new MethodCall("setting",Map.of("key","startupAnimation","value",false)))))
+                throw new AssertionError("Preference save");
+            var reopened=new DesktopHost(source.toFile());
+            try{
+                var saved=(Map<?,?>)reopened.action(new MethodCall("settings",null));
+                if(!DerivedTableBank.AUTOMATIC.equals(saved.get("derivativeBasePreference"))||
+                    !Skipper.NAME.equals(saved.get("derivativeBase"))||
+                    !Boolean.FALSE.equals(saved.get("startupAnimation"))||
+                    !Boolean.FALSE.equals(reopened.action(new MethodCall("claimLaunchAnimation",null)))||
+                    !fresh.get("animationMode").equals(saved.get("animationMode")))
+                    throw new AssertionError("Explicit choices retained after restart");
+                var archive=new ByteArrayOutputStream();
+                new WorkspaceArchive(reopened.home,reopened.home,reopened.cache,reopened.prefs()).save(archive);
+                var restored=new DesktopHost(Files.createTempDirectory(home.toPath(),"startup-restore-").toFile());
+                try{
+                    new WorkspaceArchive(restored.home,restored.home,restored.cache,restored.prefs())
+                        .restore(new ByteArrayInputStream(archive.toByteArray()),List.of("settings"));
+                    if(!Boolean.FALSE.equals(restored.action(new MethodCall("claimLaunchAnimation",null))))
+                        throw new AssertionError("Startup preference archive round trip");
+                }finally{restored.shutdownWorker();}
+                if(!Boolean.TRUE.equals(reopened.action(new MethodCall("setting",Map.of("key","startupAnimation","value",true))))||
+                    !Boolean.TRUE.equals(reopened.action(new MethodCall("claimLaunchAnimation",null))))
+                    throw new AssertionError("Startup animation re-enabled");
+            }finally{reopened.shutdownWorker();}
+        }finally{host.shutdownWorker();}
+    }
     private void selfTest()throws Exception{
+        testStartupPreferences();
         damagedTrashManifestSelfTest(home.toPath());
         damagedFavoriteRecoverySelfTest(home.toPath());
         damagedHistorySelfTest(home.toPath());

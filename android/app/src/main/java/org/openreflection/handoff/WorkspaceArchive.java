@@ -24,7 +24,7 @@ final class WorkspaceArchive {
             Arrays.asList("flutterPresets","frameWorkspaces","profileNotes","defaultProfile","hardware","projectTags",
                 "libraryBrowse","measured","mix51","measurementCount","derivativeBasePreference","advanced","fast","keep",
                 "appearance","languageCode","highContrast","confirmSend","calibrationOff","proEdit","reviewAuto","learnAuto",
-                "autoPreference","autoLocks","autoSpeed","renderBudget","animationMode","projectLimit","sentLimit").contains(k);
+                "autoPreference","autoLocks","autoSpeed","renderBudget","animationMode","startupAnimation","projectLimit","sentLimit").contains(k);
     }
     static void copy(InputStream in,OutputStream out,long max)throws IOException{
         byte[] buf=new byte[65536];int n;
@@ -93,7 +93,7 @@ final class WorkspaceArchive {
                             if(prefs.contains(k)&&!restored.equals(prefs.getAll().get(k)))throw new IOException("Conflicting Auto locks");
                             edit.putStringSet(k,restored);continue;
                         }
-                        boolean flag=Arrays.asList("measured","mix51","advanced","fast","keep","highContrast","confirmSend","calibrationOff","proEdit","reviewAuto","learnAuto").contains(k);
+                        boolean flag=Arrays.asList("measured","mix51","advanced","fast","keep","highContrast","confirmSend","calibrationOff","proEdit","reviewAuto","learnAuto","startupAnimation").contains(k);
                         boolean number=k.startsWith("ink")||Arrays.asList("measurementCount","projectLimit","sentLimit").contains(k);
                         if(flag?!(value instanceof Boolean):number?!(value instanceof Integer):!(value instanceof String))throw new IOException("Invalid setting type");
                         if(k.equals("animationMode")&&!Arrays.asList("Off","Minimal","Adaptive","Full").contains(value))

@@ -148,6 +148,7 @@
     "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "在自动优化首选项中启用根据我的选择学习，等待实体相框刷新。打开图库 › 已发送，点击直接发送的记录并选评价相框显示效果。本地评价可调整该相框型号的后续偏好；重置已学习的偏好会清除评价。评价不是实体颜色测量。 在成功页面点击评价相框显示效果，或使用发送历史。",
     "Rendering budget": "渲染资源预算",
     "Animations": "动画",
+    "Startup animation": "启动动画",
     "Off": "关闭",
     "Minimal": "最少",
     "Adaptive": "自适应",

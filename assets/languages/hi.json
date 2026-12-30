@@ -148,6 +148,7 @@
     "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "ऑटो की प्राथमिकताएँ में मेरे चुनावों से सीखें चालू करें और वास्तविक फ़्रेम के रिफ़्रेश होने की प्रतीक्षा करें। लाइब्रेरी › भेजी गई खोलें, सीधे भेजे गए रिकॉर्ड पर टैप करें और फ़्रेम पर चित्र का आकलन करें चुनें। स्थानीय रेटिंग उस फ़्रेम मॉडल की भविष्य की प्राथमिकताएँ बदलती हैं; सीखी गई प्राथमिकताएँ रीसेट करें उन्हें मिटाता है। रेटिंग भौतिक रंग माप नहीं है। पुष्टि स्क्रीन पर फ़्रेम पर चित्र का आकलन करें टैप करें, या इतिहास का उपयोग करें।",
     "Rendering budget": "रेंडरिंग बजट",
     "Animations": "ऐनिमेशन",
+    "Startup animation": "स्टार्टअप ऐनिमेशन",
     "Off": "बंद",
     "Minimal": "न्यूनतम",
     "Adaptive": "अनुकूली",

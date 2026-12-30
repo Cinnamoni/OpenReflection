@@ -174,7 +174,7 @@ public class FlutterHome extends TransferHost {
             prefs().getBoolean("measured",false)?paper():null,privatePlus,derivativePreference());
         return tables.bank(slot,sheet);
     }
-    private String derivativePreference(){return DerivedTableBank.normalize(prefs().getString("derivativeBasePreference",DerivedTableBank.AUTOMATIC));}
+    private String derivativePreference(){return DerivedTableBank.normalize(prefs().getString("derivativeBasePreference",DerivedTableBank.DEFAULT_PREFERENCE));}
     private boolean measuredBase(){return prefs().getBoolean("measured",false)&&DerivedTableBank.validSamples(paper());}
     private String derivativeBase(){
         return DerivedTableBank.resolved(derivativePreference(),measuredBase(),privatePlus!=null);
@@ -871,6 +871,7 @@ public class FlutterHome extends TransferHost {
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
             opts.put("animationMode",prefs().getString("animationMode","Adaptive"));
+            opts.put("startupAnimation",prefs().getBoolean("startupAnimation",true));
             opts.put("motionConstrained",motionConstrained);
             opts.put("reviewAuto",prefs().getBoolean("reviewAuto",false));
             opts.put("learnAuto",prefs().getBoolean("learnAuto",false));
@@ -915,9 +916,10 @@ public class FlutterHome extends TransferHost {
         }
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen","startupAnimation").contains(key))throw new IllegalArgumentException();
             if("norwegian".equals(key))return prefs().edit().putBoolean(key,m.argument("value"))
                 .putString("languageCode",Boolean.TRUE.equals(m.argument("value"))?"nb":"en").commit();
+            if("startupAnimation".equals(key))return prefs().edit().putBoolean(key,m.argument("value")).commit();
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(CalibrationSheet.chart(m.arguments==null?0:((Number)m.arguments).intValue()));
@@ -1108,7 +1110,7 @@ public class FlutterHome extends TransferHost {
             }
             case "claimLaunchAnimation":{
                 boolean cold=STARTUP.claim(restoredActivity);
-                result.success(cold&&!sharedLaunch);break;
+                result.success(cold&&!sharedLaunch&&prefs().getBoolean("startupAnimation",true));break;
             }
             case "sharedImportCount":result.success(sharedLaunch&&!shareConsumed?sharedCount:null);break;
             case "importSharedPhoto":{

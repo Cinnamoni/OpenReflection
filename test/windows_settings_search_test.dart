@@ -9,6 +9,29 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
+  testWidgets('Windows search exposes startup animation as its own preference',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Dark',
+        'animationMode':'Off','startupAnimation':false};
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+      home:const app.Workspace(null,null)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('settings-search')),'Startup animation');
+    await tester.pumpAndSettle();
+    final result=find.text('Startup animation');
+    expect(result,findsOneWidget);
+    await tester.tap(result);await tester.pumpAndSettle();
+    final toggle=find.byKey(const ValueKey('settings-startup-animation'));
+    expect(toggle.hitTestable(),findsOneWidget);
+    expect(tester.widget<SwitchListTile>(toggle).value,isFalse);
+    expect(tester.takeException(),isNull);
+  });
   testWidgets('Windows settings search finds choice descriptions without changing preferences',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
