@@ -1129,16 +1129,38 @@ class DesktopDiagnosticsDialog extends StatelessWidget{
         try{await Clipboard.setData(ClipboardData(text:log.report));}
         catch(e){if(context.mounted)notice(context,tr('Could not copy'));}
       }
-      final list=events.isEmpty?Center(child:Text(tr('No diagnostic events'))):
-        ListView.builder(itemCount:events.length,itemBuilder:(_,i){
-          final event=events[i],status=tr(event.succeeded?'OK':'Error');
-          return ListTile(dense:true,title:Text(event.method),
-            // Keep the elapsed time and localized status readable without
-            // squeezing the event title beside a wide trailing label.
-            subtitle:compact?Text('${event.elapsed.inMilliseconds} ms · $status'):
-              Text('${event.elapsed.inMilliseconds} ms'),
-            trailing:compact?null:Text(status));
-        });
+      final theme=Theme.of(ctx);
+      final secondary=highContrast?theme.colorScheme.onSurface:theme.colorScheme.onSurfaceVariant;
+      final durationStyle=theme.textTheme.bodyMedium?.copyWith(
+        color:secondary,fontFeatures:const [ui.FontFeature.tabularFigures()]);
+      final list=events.isEmpty?Center(child:Padding(
+        padding:const EdgeInsets.all(12),child:Text(tr('No diagnostic events'),
+          textAlign:TextAlign.center,style:theme.textTheme.bodyMedium?.copyWith(color:secondary)))):
+        ListView.separated(itemCount:events.length,
+          separatorBuilder:(_,__)=>const Divider(height:1),
+          itemBuilder:(_,i){
+            final event=events[i],status=tr(event.succeeded?'OK':'Error');
+            final duration='${event.elapsed.inMilliseconds} ms';
+            final statusStyle=theme.textTheme.bodyMedium?.copyWith(
+              fontWeight:FontWeight.w600,color:highContrast?theme.colorScheme.onSurface:
+                event.succeeded?secondary:theme.colorScheme.error);
+            return Padding(key:ValueKey('windows-diagnostic-row-$i'),
+              padding:EdgeInsetsDirectional.fromSTEB(8,compact?5:8,8,compact?5:8),
+              child:LayoutBuilder(builder:(ctx,box){
+                final columns=!compact&&box.maxWidth>=340&&media.textScaler.scale(16)<=20.8;
+                final name=Text(event.method,style:theme.textTheme.bodyMedium);
+                if(!columns)return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  name,const SizedBox(height:3),
+                  Text('$duration · $status',style:durationStyle),
+                ]);
+                return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Expanded(flex:5,child:name),const SizedBox(width:12),
+                  Expanded(flex:2,child:Text(duration,textAlign:TextAlign.end,style:durationStyle)),
+                  const SizedBox(width:12),
+                  Expanded(flex:2,child:Text(status,textAlign:TextAlign.end,style:statusStyle)),
+                ]);
+              }));
+          });
       if(compact){
         return Dialog(insetPadding:const EdgeInsets.all(8),child:ConstrainedBox(
           constraints:const BoxConstraints(maxWidth:568,maxHeight:440),
@@ -1159,6 +1181,9 @@ class DesktopDiagnosticsDialog extends StatelessWidget{
           ]))));
       }
       return AlertDialog(title:Text(tr('Desktop diagnostics')),
+        titlePadding:const EdgeInsetsDirectional.fromSTEB(20,16,20,8),
+        contentPadding:const EdgeInsetsDirectional.fromSTEB(12,4,12,4),
+        actionsPadding:const EdgeInsetsDirectional.fromSTEB(12,4,16,8),
         content:SizedBox(width:520,height:math.min(400.0,media.size.height*.45),child:list),
         actions:[
           TextButton(onPressed:events.isEmpty?null:log.clear,child:Text(tr('Clear'))),
