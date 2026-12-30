@@ -113,6 +113,10 @@ bool get highContrast=>contrastMode.value;
 void main([List<String> arguments=const []]){
   WidgetsFlutterBinding.ensureInitialized();
   final launchArguments=List<String>.unmodifiable(arguments);
+  if(defaultTargetPlatform==TargetPlatform.android){
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge)
+      .catchError((_){/* Keep host defaults if the platform rejects the mode. */}));
+  }
   final desktopNavigator=_desktop?GlobalKey<NavigatorState>():null;
   // Decoded photos are much larger than their compressed PNG thumbnails.
   // Bound the non-live Flutter cache; visible proofs retain full resolution.
@@ -134,7 +138,8 @@ void main([List<String> arguments=const []]){
   localizationsDelegates:GlobalMaterialLocalizations.delegates,
   builder:(_,child){
     final content=_MotionScope(child:Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,
-      child:child??const SizedBox.shrink()));
+      child:_desktop?child??const SizedBox.shrink():
+        DisplayFeatureSubScreen(child:child??const SizedBox.shrink())));
     if(desktopNavigator==null)return content;
     // Focused menus and controls get first refusal. Never pop the app's
     // root, bypass PopScope, or interpret held Escape as multiple closes.
@@ -2687,7 +2692,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           builder:(reveal)=>readyToSend(context,reveal:reveal)))):
         Padding(padding:EdgeInsets.fromLTRB(editVisible?6:16,denseHeader&&editVisible?0:6,editVisible?6:16,16),
           child:editVisible?ExcludeFocus(excluding:returningHome||openingTransfer||finishingEditor,
-            child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:_desktop?adaptiveEditorCanvas():DisplayFeatureSubScreen(child:adaptiveEditorCanvas()))):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:adaptiveEditorCanvas())):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
             // Always reserve the progress gutter so tapping a saved project
             // never shifts the Home artwork during source preparation.
