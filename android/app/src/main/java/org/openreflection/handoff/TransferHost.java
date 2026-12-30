@@ -9,7 +9,7 @@ abstract class TransferHost extends FlutterActivity {
     private String status = "";
     private int progress = -1;
     private boolean accepted;
-    private final FrameTransfer transport = new FrameTransfer(this, new FrameTransfer.Observer() {
+    final FrameTransfer transport = new FrameTransfer(this, new FrameTransfer.Observer() {
         public void update(String text, int percent) {
             status = text;
             progress = percent;
@@ -22,11 +22,11 @@ abstract class TransferHost extends FlutterActivity {
 
     abstract void sent();
     final boolean sending() { return transport.busy(); }
-    final void transmit(byte[] encoded) {
+    final void transmit(byte[] raster) {
         if (sending()) return;
         accepted = false;
         progress = -1;
-        transport.start(encoded, true);
+        transport.start(raster, true);
     }
     final void cancelTransfer() { transport.cancel(); }
     final void armTransferTap() { transport.armTap(); }
@@ -42,7 +42,7 @@ abstract class TransferHost extends FlutterActivity {
     }
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] grants) {
         super.onRequestPermissionsResult(request, names, grants);
-        transport.permission(request);
+        transport.permission(request, names, grants);
     }
     @Override protected void onResume() {
         super.onResume();
@@ -53,7 +53,7 @@ abstract class TransferHost extends FlutterActivity {
         super.onPause();
     }
     @Override protected void onDestroy() {
-        transport.cancel();
+        transport.dispose();
         super.onDestroy();
     }
 }

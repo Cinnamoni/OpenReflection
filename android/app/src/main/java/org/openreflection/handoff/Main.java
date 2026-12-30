@@ -591,7 +591,7 @@ public class Main extends Activity {
 
  private String appliedSummary;
 
- private boolean preferFast(){return getSharedPreferences("Main",MODE_PRIVATE).getBoolean("fast",true);}
+ private boolean preferFast(){return getSharedPreferences("Main",MODE_PRIVATE).getBoolean("fast",false);}
  private void preferFast(boolean value){getSharedPreferences("Main",MODE_PRIVATE).edit().putBoolean("fast",value).apply();}
  private void developer(){
   LinearLayout page=new LinearLayout(this);android.app.Dialog dialog=sheet("Developer",page);
@@ -735,10 +735,10 @@ public class Main extends Activity {
       if(sample==null||!live.get())return;
       LabSheet.place(raw,sample,i,x,y);stamp(raw,i,labels[i]);
      }
-     Bitmap b=display(raw);byte[] encoded=new Photo().encode(raw);
+     Bitmap b=display(raw);
      screen.post(()->{
       if(!live.get()||!d.isShowing()||ticket!=revision||isDestroyed())return;
-      d.dismiss();closeEditor(true);raster=raw;image=encoded;proof=detail=b;frozen=TEST;showSend();
+      d.dismiss();closeEditor(true);raster=raw;image=raw;proof=detail=b;frozen=TEST;showSend();
      });
     }catch(Exception|OutOfMemoryError err){screen.post(()->{if(live.get()){d.dismiss();toast("Sheet failed. Your edit is still available.");}});}
    });
@@ -1056,12 +1056,11 @@ public class Main extends Activity {
     if(raw==null||ticket!=revision)return;
     Bitmap result=display(raw);
     edit.post(()->{if(ticket!=revision)return;proof=result;before=base;detail=result;dirty=false;stage.invalidate();progress.setText("Preparing transfer…");});
-    byte[] packed=new Photo().encode(raw);
-    edit.post(()->{if(ticket!=revision)return;raster=raw;image=packed;if(ticket==quickRender&&saved!=null){quickRender=-1;closeEditor(true);return;}done.setEnabled(true);done.setAlpha(1f);if(!original&&!pixelView)progress.setText((paperOn?"E Ink":"RGB"));});
+    edit.post(()->{if(ticket!=revision)return;raster=raw;image=raw;if(ticket==quickRender&&saved!=null){quickRender=-1;closeEditor(true);return;}done.setEnabled(true);done.setAlpha(1f);if(!original&&!pixelView)progress.setText((paperOn?"E Ink":"RGB"));});
    }catch(Exception|OutOfMemoryError e){edit.post(()->{if(ticket==revision)progress.setText("Render failed. Undo or choose a smaller image.");});}
   }),110);
  }
- protected void onDestroy(){transport.cancel();if(expanded!=null)expanded.dismiss();revision++;generation++;miniWorker.shutdownNow();edit.removeCallbacksAndMessages(null);if(book!=null)work.execute(book::close);work.shutdown();files.shutdown();super.onDestroy();}
+ protected void onDestroy(){transport.dispose();if(expanded!=null)expanded.dismiss();revision++;generation++;miniWorker.shutdownNow();edit.removeCallbacksAndMessages(null);if(book!=null)work.execute(book::close);work.shutdown();files.shutdown();super.onDestroy();}
 
  private final FrameTransfer transport=new FrameTransfer(this,new FrameTransfer.Observer(){
   public void update(String text,int value){
@@ -1097,7 +1096,7 @@ public class Main extends Activity {
 
  @Override public void onRequestPermissionsResult(int request,String[] names,int[] grants){
   super.onRequestPermissionsResult(request,names,grants);
-  transport.permission(request);
+  transport.permission(request,names,grants);
  }
  @Override protected void onResume(){
   super.onResume();
@@ -1110,7 +1109,7 @@ public class Main extends Activity {
  }
  void review(byte[] raw){
     paperOn=getIntent().getBooleanExtra("paperProof",false);
-    raster=raw; image=new Photo().encode(raw); proof=detail=display(raw);
+    raster=raw; image=raw; proof=detail=display(raw);
     frozen="Flutter preview"; showSend();
  }
  static int[] resize(State v,Bitmap input,Bitmap canvas,Canvas c){
@@ -1457,10 +1456,10 @@ public class Main extends Activity {
   work.execute(()->{
    try{
     byte[] raw=file==null?CalibrationSheet.chart(0):Studio.read(file);
-    Bitmap b=display(raw);byte[] encoded=new Photo().encode(raw);
+    Bitmap b=display(raw);
     screen.post(()->{
      if(isDestroyed())return;
-     loading=false;copy.setEnabled(true);source=before=null;proof=detail=b;raster=raw;image=encoded;
+     loading=false;copy.setEnabled(true);source=before=null;proof=detail=b;raster=raw;image=raw;
      frozen=file==null?"Calibration chart":"Saved upload";showSend();
     });
    }catch(Exception|OutOfMemoryError e){screen.post(()->{loading=false;copy.setEnabled(true);showSend();toast("Could not load image");});}
@@ -1688,11 +1687,11 @@ public class Main extends Activity {
    try{
     if(reflow)at=doc.paginate(layout,target);
     int index=at;
-    byte[] raw=doc.render(index,layout,prefs().getBoolean("calibrationOff",false)?null:panel);Bitmap b=display(raw);byte[] encoded=new Photo().encode(raw);
+    byte[] raw=doc.render(index,layout,prefs().getBoolean("calibrationOff",false)?null:panel);Bitmap b=display(raw);
     screen.post(()->{
      if(isDestroyed()||doc!=book)return;
      pageIndex=index;pageReady=true;frozen=doc.type()+" · Page "+(index+1)+(layout.manga?" · Manga":"");
-     raster=raw;proof=detail=b;image=encoded;before=source=null;
+     raster=raw;proof=detail=b;image=raw;before=source=null;
      String k=doc.key;
      prefs().edit().putInt(k,index).putInt(k+"m",layout.margin).putInt(k+"s",layout.size)
       .putInt(k+"l",layout.leading).putInt(k+"f",layout.font).putBoolean(k+"b",layout.mono).putBoolean(k+"manga",layout.manga).apply();
