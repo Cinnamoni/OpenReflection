@@ -50,7 +50,7 @@ public class FlutterHome extends TransferHost {
         }
     }
 
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = LibrarySyncJob.studio;
     private final SavedThumbnailQueue savedThumbnails = new SavedThumbnailQueue(worker);
     private DerivedTableBank tables;
     private volatile Bitmap source;
@@ -871,6 +871,7 @@ public class FlutterHome extends TransferHost {
             opts.put("appearance",prefs().getString("appearance","Dark"));
             opts.put("defaultProfile",prefs().getString("defaultProfile",null));
             opts.put("sentLimit",library().limit());
+            opts.put("autoLibrarySync",automaticSyncEnabled());
             opts.put("projectLimit",prefs().getInt("projectLimit",0));
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
@@ -920,6 +921,7 @@ public class FlutterHome extends TransferHost {
         }
         case "setting":
             String key=m.argument("key");
+            if("autoLibrarySync".equals(key))return automaticSync(Boolean.TRUE.equals(m.argument("value")));
             if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen","startupAnimation").contains(key))throw new IllegalArgumentException();
             if("norwegian".equals(key))return prefs().edit().putBoolean(key,m.argument("value"))
                 .putString("languageCode",Boolean.TRUE.equals(m.argument("value"))?"nb":"en").commit();
@@ -1066,15 +1068,17 @@ public class FlutterHome extends TransferHost {
             }catch(Exception e){runOnUiThread(()->result.error("share","Could not prepare the image",null));}
         });
     }
+    private boolean automaticSyncEnabled(){return LibrarySyncJob.enabled(this);}
+    private boolean automaticSync(boolean enable){return LibrarySyncJob.configure(this,enable);}
     private PhoneTap phoneTap;
     private LibrarySyncSession librarySync;
     private LibrarySyncSession librarySync(){
-        if(librarySync==null)librarySync=new LibrarySyncSession(worker,new LibrarySyncStore(getFilesDir(),prefs()));
+        if(librarySync==null)librarySync=LibrarySyncJob.session(this);
         return librarySync;
     }
     @Override protected void onPause() {
         if (phoneTap != null) phoneTap.stop();
-        if (librarySync != null) librarySync.stop();
+        if (librarySync != null) librarySync.stopManual();
         super.onPause();
     }
     private void call(MethodCall call,MethodChannel.Result result) {
@@ -1084,6 +1088,7 @@ public class FlutterHome extends TransferHost {
                 new LibrarySyncStore(getFilesDir(),prefs()).allowReimport((String)call.arguments);return true;
             });break;
             case "librarySyncHistory": submit(result,()->new LibrarySyncStore(getFilesDir(),prefs()).history());break;
+            case "librarySyncDismiss": librarySync().stopManual();result.success(true);break;
             case "librarySyncStop": librarySync().stop();result.success(true);break;
             case "librarySyncStart":{
                 try{
@@ -1122,10 +1127,11 @@ public class FlutterHome extends TransferHost {
                     switch (call.method) {
                         case "tapPaired": result.success(phoneTap.paired()); break;
                         case "tapStatus": result.success(phoneTap.status()); break;
-                        case "tapForget": librarySync().stop();phoneTap.forget(); result.success(true); break;
+                        case "tapForget": automaticSync(false);librarySync().stop();phoneTap.forget(); result.success(true); break;
                         case "tapStop": phoneTap.stop(); result.success(true); break;
                         default:
                             if (sending()) throw new IllegalStateException();
+                            if(!"".equals(call.argument("code"))&&automaticSyncEnabled())automaticSync(false);
                             phoneTap.arm(call.argument("ip"), call.argument("code"));
                             result.success(true);
                     }
@@ -2039,13 +2045,13 @@ public class FlutterHome extends TransferHost {
         });
     }
     @Override protected void onDestroy(){
-        if(librarySync!=null)librarySync.stop();
+        if(librarySync!=null)librarySync.stopManual();
         savedThumbnails.close();
         revision++;displayEpoch++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
         optionWorker.maintain(()->releaseOptionBuffers(true));
         drafts.maintain(()->releaseDraftBuffers(true));
         optionWorker.close();drafts.close();
-        worker.execute(()->{source=null;approved=null;finalBitmap.clear();clearThumbnail();finalCache.forgetSource();if(book!=null)book.close();});worker.shutdown();
+        worker.execute(()->{source=null;approved=null;finalBitmap.clear();clearThumbnail();finalCache.forgetSource();if(book!=null)book.close();});
         for(PreviewSurface s:proofSurfaces.values())s.close();
         proofSurfaces.clear();
         for(PreviewSurface s:surfaces)if(s!=null)s.close();

@@ -8,7 +8,7 @@ import java.util.concurrent.*;
 import org.json.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** One explicitly consented, foreground session. Blocking socket operations
+/** One manual or scheduled paired session. Blocking socket operations
  * never occupy the shared studio worker. All active storage changes do. */
 final class LibrarySyncSession {
     private final ExecutorService worker;
@@ -18,12 +18,28 @@ final class LibrarySyncSession {
     private volatile long lastSuccess;
     private long generation;
     private Thread running;
+    interface Binding {void bind(Socket socket)throws IOException;}
+    private boolean automatic;
+    private Binding binding;
+    synchronized boolean automaticRunning(){return automatic&&running!=null;}
+    synchronized void stopAutomatic(){if(automaticRunning())stop();}
+    synchronized void stopManual(){if(!automatic)stop();}
+    synchronized boolean automatic(boolean server,InetAddress ip,String key,Binding network)throws Exception{
+        if(!ip.isSiteLocalAddress())throw new IOException("Private Wi-Fi required");
+        return automatic(server,ip,key,network,LibrarySyncLink.PORT);
+    }
+    synchronized boolean automatic(boolean server,InetAddress ip,String key,Binding network,int port)throws Exception{
+        if(running!=null)return false;
+        automatic=true;binding=network;
+        try{start(server,ip,key,port);return true;}
+        catch(Exception e){automatic=false;binding=null;throw e;}
+    }
     private Socket socket;
     private ServerSocket listener;
     LibrarySyncSession(ExecutorService worker,LibrarySyncStore store){this.worker=worker;this.store=store;}
     synchronized Map<String,Object> status(){
         Map<String,Object> data=new LinkedHashMap<>();
-        data.put("phase",phase);data.put("imported",imported);data.put("conflicts",conflicts);
+        data.put("automatic",automaticRunning());data.put("phase",phase);data.put("imported",imported);data.put("conflicts",conflicts);
         data.put("skipped",skipped);data.put("sent",sent);data.put("lastSuccess",lastSuccess);return data;
     }
     private synchronized boolean active(long ticket){return ticket==generation&&running!=null;}
@@ -57,7 +73,7 @@ final class LibrarySyncSession {
         imported=conflicts=skipped=sent=0;
         if(server){
             listener=new ServerSocket(port,1,address);
-            listener.setSoTimeout(90000);
+            listener.setSoTimeout(automatic?0:90000);
         }
         ServerSocket acceptor=listener;
         phase=server?"waiting":"connecting";
@@ -77,7 +93,7 @@ final class LibrarySyncSession {
     private void run(long ticket,boolean server,InetAddress address,String key,int port,ServerSocket acceptor){
         Socket peer=null;
         try{
-            local(ticket,()->{store.recover();store.cleanupStages();store.log("started","","","");return null;});
+
             if(server){
                 peer=acceptor.accept();
                 register(ticket,peer);
@@ -87,11 +103,13 @@ final class LibrarySyncSession {
                     throw new IOException("Peer outside private LAN");
             }else{
                 peer=new Socket();register(ticket,peer);
+                if(binding!=null)binding.bind(peer);
                 peer.connect(new InetSocketAddress(address,port),5000);
             }
             peer.setSoTimeout(5000);
             LibrarySyncLink link=new LibrarySyncLink(peer,key,server);
             peer.setSoTimeout(180000);
+            local(ticket,()->{store.recover();store.cleanupStages();store.log("started","","","");return null;});
             setPhase(ticket,"syncing");
             if(server){receive(ticket,link);send(ticket,link);}
             else{send(ticket,link);receive(ticket,link);}
@@ -106,7 +124,7 @@ final class LibrarySyncSession {
             catch(Exception ignored){}
         }finally{
             close(peer);close(acceptor);
-            synchronized(this){socket=null;listener=null;running=null;}
+            synchronized(this){socket=null;listener=null;running=null;automatic=false;binding=null;}
         }
     }
     private static void json(LibrarySyncLink link,JSONObject message)throws Exception{

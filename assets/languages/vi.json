@@ -3,6 +3,8 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Automatic Library sync": "Tự động đồng bộ thư viện",
+    "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "Bật trên cả hai thiết bị đã ghép nối. Android đồng bộ định kỳ qua Wi-Fi khi OpenReflection đang chạy trên Windows.",
     "Previous": "Trước",
     "Auto suggestions recommends a result or the current edit. In a wide window, sort the grid by Quality, Saturation, Detail or Smoothness. Pin candidate keeps a suggestion at the top; Inspect scores shows its scores and changed settings. Select Apply to use a result or Compare any two. Scores are estimates. Use Previous and Next or the arrow keys to browse.": "Gợi ý Auto đề xuất một kết quả hoặc bản chỉnh sửa hiện tại. Trong cửa sổ rộng, sắp xếp lưới theo Chất lượng, Độ bão hòa, Chi tiết hoặc Độ mượt. Ghim đề xuất giữ mục đó ở trên cùng; Xem điểm chi tiết cho biết điểm và các cài đặt đã thay đổi. Chọn Áp dụng để dùng kết quả hoặc So sánh hai tùy chọn bất kỳ. Điểm chỉ là ước tính. Dùng Trước và Tiếp theo hoặc các phím mũi tên để duyệt.",
     "Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.": "Chọn So sánh trên một đề xuất hoặc So sánh hai tùy chọn bất kỳ để xem hai bản thử song song. Chọn Dùng A hoặc Dùng B để áp dụng kết quả. Trong bản xem trước chính, dùng Giữ để so sánh, Kiểm tra thay đổi và Đặt lại thu phóng để xem chi tiết. Dùng Hoán đổi để đảo thứ tự hai ảnh và chọn Xem trước E Ink hoặc Điểm ảnh mực.",

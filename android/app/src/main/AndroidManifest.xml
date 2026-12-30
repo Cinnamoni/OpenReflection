@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -12,6 +14,7 @@
 <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
 <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
 <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true" android:label="OpenReflection" android:theme="@style/StudioTheme">
+<service android:name="org.openreflection.handoff.LibrarySyncJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
 <provider android:name="org.openreflection.handoff.Capture" android:authorities="org.openreflection.hybrid.capture" android:exported="false" android:grantUriPermissions="true"/>
 <provider android:name="org.openreflection.handoff.UpdateApkProvider" android:authorities="org.openreflection.hybrid.updates" android:exported="false" android:grantUriPermissions="true"/>
 <provider android:name="org.openreflection.handoff.ShareImageProvider" android:authorities="org.openreflection.hybrid.share" android:exported="false" android:grantUriPermissions="true"/>

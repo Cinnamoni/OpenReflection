@@ -1,5 +1,23 @@
 # Paired Library sync (review feature)
 
+## Automatic sync
+
+Pair first, then enable **Settings → Library → Automatic Library sync** on
+both devices. The default is off. Windows listens on the private IPv4 address
+used for a phone tap or manual sync while the app runs, including minimized.
+With multiple adapters, select the desired address in a manual sync first.
+Android requests a Wi-Fi job after enabling and approximately every 15 minutes
+thereafter, including after reboot. Android may defer jobs for battery or
+network conditions. Force-stopping the app prevents scheduled work until
+relaunched. A closed Windows app cannot receive a connection. Disabling the
+toggle cancels automatic work on that device. Forgetting or replacing the
+pairing resets consent. Closing the dialog leaves scheduled transfers running.
+Reopen Library to refresh an already visible list.
+
+For hardware acceptance, verify initial import, a second edit with the phone
+locked and Windows minimized, Wi-Fi reconnection, reboot, toggle-off and
+pairing removal. Confirm manual sync still works with both switches off.
+
 ## Use
 
 On matching Android and Windows builds, pair the phone with the Windows NFC

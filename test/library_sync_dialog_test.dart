@@ -50,7 +50,7 @@ void main(){
         final copy=find.byTooltip('Review copy');
         await tester.ensureVisible(copy);await tester.tap(copy);await tester.pumpAndSettle();
         expect(review,'project/2345678901234567');
-        expect(calls.last,'librarySyncStop');
+        expect(calls.last,'librarySyncDismiss');
       }finally{
         await tester.pumpWidget(const SizedBox.shrink());
         messenger.setMockMethodCallHandler(app.bridge,null);

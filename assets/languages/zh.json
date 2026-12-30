@@ -3,6 +3,8 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Automatic Library sync": "自动同步图库",
+    "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "在两台已配对设备上启用。Windows 上运行 OpenReflection 时，Android 会定期通过 Wi-Fi 同步。",
     "Previous": "上一步",
     "Auto suggestions recommends a result or the current edit. In a wide window, sort the grid by Quality, Saturation, Detail or Smoothness. Pin candidate keeps a suggestion at the top; Inspect scores shows its scores and changed settings. Select Apply to use a result or Compare any two. Scores are estimates. Use Previous and Next or the arrow keys to browse.": "自动建议会推荐一个结果或保留当前编辑。在宽窗口中，可以按质量、饱和度、细节或平滑度对网格排序。固定候选方案会将其保留在顶部；查看评分可查看评分和更改的设置。选择应用以使用结果，或任意两项对比。评分为估算值。 使用上一步、下一步或方向键浏览候选方案。",
     "Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.": "在候选方案上选择比较，或选择任意两项对比，以并排查看样张。选择使用 A 或使用 B 应用该结果。在主预览中，使用按住对比、查看变化和重置缩放查看细节。 使用交换调换两张图像的顺序，然后选择 E Ink 预览或颜料像素。",
