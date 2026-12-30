@@ -551,12 +551,12 @@ claims of physical Windows visual or performance verification.
 
 ### Quick and Pro editor navigation
 
-Use the left pane to switch between Quick and Pro, compare colour tables or dithering methods, or detach a preview. Select a section to return from History or reopen a hidden inspector. Alt+1 through Alt+5 select Frame, Looks (Profile in Quick), Colour, Dither and Adjust in order. Existing shortcut assignments take priority.
+Use the left pane to switch between Quick and Pro, compare colour tables or dithering methods, or detach a preview. Select a section to return from History or reopen a hidden inspector. Alt+1 through Alt+5 select Frame, Looks (Profile in Quick), Colour, Dither and Adjust in order. Existing shortcut assignments take priority. On 3.78 or later, wider editor windows also offer Library, Editor, Batch and Transfer navigation beside Home; the **+** button stays beside the final project tab.
 
 Quick keeps the current image type, colour table and finish visible in the
 inspector, with direct selection controls and compact adjustments. Pro uses
-a labelled Tools pane, a contextual options strip above the canvas and a
-Properties pane. Filter, texture, Selective, Mixer and Lab remain backed by
+a labelled Tools pane and a Properties pane. In 3.77 or later,
+**Tools → Options** opens the active section’s options. Filter, texture, Selective, Mixer and Lab remain backed by
 the same editor commands and recipe IDs. Frame exposes border and Lanczos
 resampling directly, and Dither exposes automatic/on/off edge damping.
 
@@ -568,7 +568,7 @@ slider by five and Shift+wheel changes it by one, using the numeric range.
 Both modes retain the compact layout at small window sizes or large text
 scales. Android uses the existing touch editor.
 
-Outside crop mode, Ctrl+plus and Ctrl+minus step through the preview zoom levels. The numeric keypad and the buttons beside the zoom menu work too. Ctrl+0 returns to fit. Zoom keeps the centre of the preview in place and leaves the crop unchanged. Scroll the mouse wheel over the canvas toolbar to reach any tools that don't fit.
+Outside crop mode, Ctrl+plus and Ctrl+minus step through the preview zoom levels. The numeric keypad and the buttons beside the zoom menu work too. Ctrl+0 returns to fit. Zoom keeps the centre of the preview in place and leaves the crop unchanged. In 3.77 or later, use the View and Image menus or right-click the canvas for preview and inspection commands; see [Check an image](windows-editor.md#check-an-image). In 3.76, scroll over the canvas toolbar to reach commands that do not fit.
 
 ### Library selection on Windows
 
