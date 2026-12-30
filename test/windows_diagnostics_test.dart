@@ -76,6 +76,7 @@ void main(){
     await tester.tap(find.text('Close'));await tester.pumpAndSettle();
     expect(find.byType(app.DesktopDiagnosticsDialog),findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());log.dispose();
+    debugDefaultTargetPlatformOverride=null;
   });
   for(final size in [const Size(480,320),const Size(320,240)]){
     testWidgets('Desktop diagnostics remains usable at ${size.width}x${size.height} with 200% text',(tester)async{
