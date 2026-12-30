@@ -505,7 +505,29 @@ class _LayoutEditorState extends State<LayoutEditor>{
   }
   Widget board()=>Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
     final scale=1200/box.maxWidth;
-    return GestureDetector(key:const Key('collage-board'),behavior:HitTestBehavior.opaque,
+    return _toolKeys(Listener(onPointerSignal:_desktop?(event){
+      if(busy||current==null||event is! PointerScrollEvent||touched>=0)return;
+      final i=hit(event.localPosition*scale);
+      if(i<0)return;
+      GestureBinding.instance.pointerSignalResolver.register(event,(_)=>edit((){
+        selected=i;
+        final photo=model.photos[i],rect=model.frames[i].photo;
+        photo.zoom=(photo.zoom*(event.scrollDelta.dy<0?1.1:1/1.1)).clamp(1.0,5.0);
+        photo.focus=photo.crop(rect).center;
+      }));
+    }:null,child:GestureDetector(key:const Key('collage-board'),
+      onSecondaryTapUp:_desktop?(d)async{
+        if(busy||current==null)return;
+        final i=hit(d.localPosition*scale);
+        if(i<0)return;
+        final p=model.photos[i];
+        final overlay=Overlay.of(context).context.findRenderObject()! as RenderBox;
+        final point=overlay.globalToLocal(d.globalPosition);
+        final reset=await showMenu<bool>(context:context,
+          position:RelativeRect.fromRect(point&const Size(1,1),Offset.zero&overlay.size),
+          items:[PopupMenuItem(value:true,child:Text(tr('Reset zoom')))]);
+        if(mounted&&reset==true&&model.photos.contains(p))edit(p.reset);
+      }:null,behavior:HitTestBehavior.opaque,
       onTapUp:(d){
         if(busy)return;
         if(current==null){pick('New');return;}
@@ -546,7 +568,15 @@ class _LayoutEditorState extends State<LayoutEditor>{
       },
       onScaleEnd:(_)=>endCropGesture(),
       child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:selected))),
-    );
+    )),_nudgeKeys((delta){
+      final p=current;
+      if(p==null||busy||touched>=0)return;
+      final rect=model.frames[selected].photo;
+      edit((){
+        p.focus-=Offset(delta.dx/p.size.width,delta.dy/p.size.height);
+        p.focus=p.crop(rect).center;
+      });
+    }));
   })));
   Duration get choiceMotion=>_visualMotionConserve(context,widget.conserveMotion)?Duration.zero:_motion(context,_Motion.fast);
   Widget stylePicker()=>_collageRail(context,ListView.separated(scrollDirection:Axis.horizontal,

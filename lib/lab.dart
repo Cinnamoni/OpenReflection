@@ -536,7 +536,8 @@ class DesktopLutInspector extends StatefulWidget{
 class _DesktopLutInspectorState extends State<DesktopLutInspector>{
   late final ids=catalogOptionIds('Color',widget.catalog['Color'] as List);
   late int a=ids.first,b=ids.last;
-  int axis=2,level=128,cell=40,revision=0;
+  int axis=2,level=128,cell=40,revision=0,sortColumn=0;
+  bool ascending=true;
   bool busy=true,failed=false;
   DesktopLutSlice? left,right;
   @override void initState(){super.initState();refresh();}
@@ -579,7 +580,7 @@ class _DesktopLutInspectorState extends State<DesktopLutInspector>{
     decoration:InputDecoration(labelText:label),
     items:[for(final id in ids)DropdownMenuItem(value:id,child:Text(name(id),overflow:TextOverflow.ellipsis))],
     onChanged:(v){if(v!=null&&v!=selected){setState(()=>onChange(v));refresh();}});
-  @override Widget build(BuildContext context)=>Scaffold(
+  @override Widget build(BuildContext context)=>_toolKeys(Scaffold(
     appBar:AppBar(title:Text(tr('LUT comparison and analysis'))),
     body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:[
       Text(tr('Explore a 9 × 9 input slice through the actual native colour tables. Targets are before dithering; false colours encode ink coordinates, not measured appearance.')),
@@ -605,6 +606,23 @@ class _DesktopLutInspectorState extends State<DesktopLutInspector>{
         Text('B · ${name(b)}: ${tuple(right!.targets[cell])}'),
         if(left!.meanAbsoluteDifference(right!) case final double delta)
           Text('${tr('Mean absolute RGB channel difference on this slice')}: ${delta.toStringAsFixed(2)} / 255'),
+        ExpansionTile(title:const Text('81 samples'),children:[Builder(builder:(_){
+          final ids=List.generate(81,(i)=>i);
+          int value(int i,int column)=>switch(column){
+            0=>i,1=>DesktopLutSlice.input(axis,level,i),2=>left!.targets[i],_=>right!.targets[i],
+          };
+          ids.sort((a,b)=>value(a,sortColumn).compareTo(value(b,sortColumn))*(ascending?1:-1));
+          return SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
+            sortColumnIndex:sortColumn,sortAscending:ascending,showCheckboxColumn:false,
+            columns:[for(final label in ['#','Input','A','B'])DataColumn(label:Text(label),
+              onSort:(i,up)=>setState((){sortColumn=i;ascending=up;}))],
+            rows:[for(final id in ids)DataRow(selected:cell==id,onSelectChanged:(_)=>setState(()=>cell=id),
+              cells:[DataCell(Text('${id+1}')),for(int j=1;j<4;j++)DataCell(Text(tuple(value(id,j))))])]));
+        })]),
       ],
-    ])));
+    ]))),_nudgeKeys((d)=>setState((){
+      final x=(cell%9+d.dx.toInt()).clamp(0,8).toInt();
+      final y=(cell~/9+d.dy.toInt()).clamp(0,8).toInt();
+      cell=y*9+x;
+    })));
 }

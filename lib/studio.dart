@@ -64,7 +64,13 @@ class _FramePickerState extends State<_FramePicker>{
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);
     final first=widget.onSaved!=null;
-    return PopScope(canPop:!saving,child:Scaffold(
+    void step(int direction){
+      if(saving)return;
+      final ids=_frames.keys.toList();
+      final index=ids.indexWhere((id)=>id==selected);
+      setState(()=>selected=ids[(index+direction).clamp(0,ids.length-1).toInt()]);
+    }
+    return _toolKeys(PopScope(canPop:!saving,child:Scaffold(
       appBar:AppBar(title:Text(first?'OpenReflection':tr('Frame hardware'))),
       body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),
         child:ListView(shrinkWrap:true,padding:const EdgeInsets.all(22),children:[
@@ -78,21 +84,27 @@ class _FramePickerState extends State<_FramePicker>{
               shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),
                 side:BorderSide(color:selected==frame.key?theme.colorScheme.primary:Colors.transparent,width:2)),
               clipBehavior:Clip.antiAlias,
-              child:RadioListTile<String>(
+              child:GestureDetector(onDoubleTap:_desktop&&!saving?(){
+                setState(()=>selected=frame.key);save();
+              }:null,child:RadioListTile<String>(
                 value:frame.key,groupValue:selected,controlAffinity:ListTileControlAffinity.trailing,
                 onChanged:saving?null:(value)=>setState(()=>selected=value),
                 secondary:SizedBox(width:36,child:Center(child:frame.key=='other'?_StudioIcon(Icons.share_outlined,color:_accentInk):Container(
                   width:frame.key=='skipper'?30:23,height:frame.key=='skipper'?40:30,
                   decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),
                     border:Border.all(width:3,color:theme.colorScheme.onSurface))))),
-                title:Text(tr(frame.value)),subtitle:Text(frame.key=='other'?tr(_desktop?'Generic Spectra 6':'Share through another app'):frame.key=='skipper'?'150 ppi':'200 ppi')))),
+                title:Text(tr(frame.value)),subtitle:Text(frame.key=='other'?tr(_desktop?'Generic Spectra 6':'Share through another app'):frame.key=='skipper'?'150 ppi':'200 ppi'))))),
           Text(selected=='other'?tr('Prepared PNG · 1200 × 1600'):'Spectra 6  ·  1200 × 1600',style:theme.textTheme.bodySmall),
           if(selected=='ringlet'&&!_desktop)Padding(padding:const EdgeInsets.only(top:10),
             child:Text(tr('Ringlet transfers have not been verified on a physical frame.'))),
           const SizedBox(height:24),
           FilledButton(onPressed:selected==null||saving?null:save,
             child:Text(tr(saving?'Saving…':first?'Continue':'Save'))),
-        ]))))));
+        ])))))),{
+      const SingleActivator(LogicalKeyboardKey.arrowUp):()=>step(-1),
+      const SingleActivator(LogicalKeyboardKey.arrowDown):()=>step(1),
+      const SingleActivator(LogicalKeyboardKey.enter):save,
+    });
   }
 }
 
@@ -696,14 +708,14 @@ class _CropSheetState extends State<CropSheet>{
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>busy=false);}
   }
-  @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(
+  @override Widget build(BuildContext context)=>_toolKeys(PopScope(canPop:!busy,child:Scaffold(
     appBar:AppBar(title:Text(tr('Test sheet'))),body:SafeArea(child:Padding(
       padding:const EdgeInsets.all(_inset),child:LayoutBuilder(builder:(context,viewport)=>Column(children:[
         // Long translations and accessibility text must not consume the
         // crop. Let the instruction scroll on particularly short screens.
         ConstrainedBox(constraints:BoxConstraints(maxHeight:viewport.maxHeight*.30),
           child:SingleChildScrollView(primary:false,child:Text(
-            tr('Drag to compare the same crop across six rendering settings.'),
+            _desktop?'X ${x.round()}   Y ${y.round()}   ·   Arrows ±1 px   ·   Shift ±10 px':tr('Drag to compare the same crop across six rendering settings.'),
             textAlign:TextAlign.center))),
         const SizedBox(height:8),
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
@@ -720,7 +732,12 @@ class _CropSheetState extends State<CropSheet>{
         })))),
         const SizedBox(height:8),
         _SheetBuildAction(busy:busy,onPressed:busy?null:buildSheet),
-      ]))))));
+      ])))))),{
+    ..._nudgeKeys((d){if(!busy)setState((){
+      x=(x+d.dx).clamp(0.0,608.0);y=(y+d.dy).clamp(0.0,1120.0);
+    });}),
+    const SingleActivator(LogicalKeyboardKey.enter):buildSheet,
+  });
 }
 
 // The crop is expressed in the same frame coordinates as the native request.
@@ -909,6 +926,9 @@ class _PanelReport extends StatelessWidget{
 // Keep the original proof visible while a draft owns input and its own undo boundary.
 double? _desktopToolWidth(Widget page){
   if(!_desktop)return null;
+  if(page is _FramePicker)return 520;
+  if(page is CropSheet)return 620;
+  if(page is LayoutEditor||page is DesktopLutInspector)return 960;
   if(page is _Lab||page is ColourComparison)return 1020;
   if(page is _Mixer||page is ShadowInspector)return 490;
   if(page is _Selective||page is _Audition)return 680;
@@ -944,3 +964,11 @@ class _ToolDockState extends State<_ToolDock>{
       ]))));
   });
 }
+
+Map<ShortcutActivator,VoidCallback> _nudgeKeys(ValueChanged<Offset> move)=>{
+  for(final step in {
+    LogicalKeyboardKey.arrowLeft:Offset(-1,0),LogicalKeyboardKey.arrowRight:Offset(1,0),
+    LogicalKeyboardKey.arrowUp:Offset(0,-1),LogicalKeyboardKey.arrowDown:Offset(0,1),
+  }.entries)for(final large in [false,true])
+    SingleActivator(step.key,shift:large):()=>move(step.value*(large?10.0:1.0)),
+};
