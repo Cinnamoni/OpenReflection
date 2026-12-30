@@ -2370,6 +2370,11 @@
     "Reimport allowed": "سُمح بإعادة الاستيراد",
     "Allow reimport?": "هل تسمح بإعادة الاستيراد؟",
     "The next sync may restore this record from the paired device.": "قد تستعيد المزامنة التالية هذا السجل من الجهاز المقترن.",
-    "Allow reimport": "السماح بإعادة الاستيراد"
+    "Allow reimport": "السماح بإعادة الاستيراد",
+    "Open folder": "فتح مجلد",
+    "Paste from clipboard": "لصق من الحافظة",
+    "Process multiple photos": "معالجة عدة صور",
+    "Drop photos here": "أفلت الصور هنا",
+    "Click to browse or drag photos from File Explorer.": "انقر لاختيار الصور أو اسحبها من مستكشف الملفات."
   }
 }
