@@ -124,9 +124,26 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
   ],guide.tip,warning:guide.warning);
 }
 
+// The phone handoff is available on both devices, but the Windows
+// first-save guide remains the ordinary, local export workflow.
+const _phoneTapHelp=_HelpGuide('phone-tap',_HelpText('Send from Windows with a phone tap'),
+  _HelpText('Use Android for NFC; Windows sends the photo to Skipper.'),
+  Icons.nfc_outlined,[
+    _HelpPanel(_HelpText('Pair Windows'),Icons.computer,'phone-pc-pair'),
+    _HelpPanel(_HelpText('Pair and tap with Android'),Icons.nfc_outlined,'phone-android-tap'),
+    _HelpPanel(_HelpText('Check Windows and the frame'),Icons.bluetooth,'phone-pc-transfer'),
+  ],[
+    _HelpStep(_HelpText('Pair Windows'),_HelpText('Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.')),
+    _HelpStep(_HelpText('Pair and tap with Android'),_HelpText('On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.')),
+    _HelpStep(_HelpText('Check Windows and the frame'),_HelpText('A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.')),
+  ],_HelpText('Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.'),warning:true);
+
 // Exclude Android-only instructions from the Windows help catalogue.
 List<_HelpGroup> get _platformHelpGroups {
-  if(!_desktop)return _helpGroups;
+  if(!_desktop)return [
+    _HelpGroup(_helpGroups.first.title,[..._helpGroups.first.guides,_phoneTapHelp]),
+    ..._helpGroups.skip(1),
+  ];
   const excluded={'first','transfer','reading','calibration','wizard','lut','frameprefs','updates','troubleshoot'};
   return [
     const _HelpGroup(_HelpText('Getting started'),[
@@ -143,6 +160,7 @@ List<_HelpGroup> get _platformHelpGroups {
           _HelpStep(_HelpText('Final frame preview'),_HelpText('Check the final preview, then select Save to file.')),
           _HelpStep(_HelpText('Save to file'),_HelpText('Select Save to file again and choose a folder for the PNG.')),
         ],_HelpText('The original photo stays unchanged.')),
+      _phoneTapHelp,
     ]),
     for(final group in _helpGroups)
       if(group.guides.any((g)=>!excluded.contains(g.id)))
@@ -259,7 +277,7 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'windows-save':[0,1,2,3], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
+  'windows-save':[0,1,2,3], 'phone-tap':[0,1,2], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
   'auto':[0,1,4,5,6,8,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3,4],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
@@ -451,6 +469,7 @@ class _GuideScene extends StatelessWidget {
         _StudioIcon(b,size:42,color:_accentInk)]));
     final layers = switch(id) {
       'windows-save' => [picture('art',16,3,100,133),mark(Icons.laptop_windows,3,108,43),mark(Icons.save_alt_rounded,81,116,44)],
+      'phone-tap' => [picture('tap',0,8,132,104),mark(Icons.laptop_windows,4,112,40),mark(Icons.wifi,46,112,40),mark(Icons.bluetooth,88,112,40)],
       'first' => [picture('art',14,8,104,139),mark(Icons.add_a_photo_outlined,80,114,48)],
       'home' => [picture('gallery',3,45,126,86),mark(Icons.home_outlined,44,5,44),mark(Icons.add,48,126)],
       'frame' => [at(0,30,132,88,pair('fit','fill')),mark(Icons.crop,48,122)],

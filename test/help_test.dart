@@ -12,7 +12,7 @@ void main(){
   final openSettings=fixture.openSettings;
   final visibleTap=fixture.visibleTap;
   const docs=HelpFixture.docs;
-  testWidgets('Help menu contains all 27 illustrated guides; every chapter is readable and navigable',(tester)async{
+  testWidgets('Help menu contains all 28 illustrated guides; every chapter is readable and navigable',(tester)async{
     viewport(tester,const Size(393,851));await openSettings(tester);
     await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
     expect(find.widgetWithText(AppBar,'Help'),findsOneWidget);
