@@ -651,6 +651,128 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }catch(_){if(mounted){classificationAvailable=false;classificationFailed=true;}}
   }
 
+  final libraryKeys=FocusNode(debugLabel:'Library records');
+  final librarySearch=FocusNode(debugLabel:'Library search');
+  String? cursor;
+  int gridColumns=1;
+  double gridStride=1;
+
+  List<_RowData> desktopTargets(_RowData row)=>_desktop&&selected.contains(keyOf(row))
+    ?visible().where((item)=>selected.contains(keyOf(item))).toList():[row];
+
+  void selectVisible(List<String> ids,{bool invert=false}){
+    libraryKeys.requestFocus();
+    final next=ids.where((id)=>!invert||!selected.contains(id)).toList();
+    setState((){
+      if(next.isEmpty){endSelection();return;}
+      selected.clear();
+      selected.addAll(next);
+      selectionMode=true;
+      cursor=desktopSelectionAnchor=next.first;
+    });
+  }
+
+  void revealRecord(int index){
+    final controller=scrolls[tab];
+    if(!controller.hasClients||!controller.position.hasContentDimensions)return;
+    final top=gridPadding+(index~/gridColumns)*gridStride;
+    final last=top+gridStride-gridGap-controller.position.viewportDimension;
+    final offset=top<controller.offset?top:math.max(controller.offset,math.min(top,last));
+    final target=offset.clamp(0.0,controller.position.maxScrollExtent).toDouble();
+    if(target!=controller.offset)controller.jumpTo(target);
+  }
+
+  KeyEventResult libraryKey(KeyEvent event,List<_RowData> list,List<String> ids){
+    const ignored=KeyEventResult.ignored,handled=KeyEventResult.handled;
+    if(event is KeyUpEvent||busy||pinning||openingActions||openingMuseum||openingSlideshow||
+        !currentLibrary||!studio.foreground||showingGallery)return ignored;
+    final keys=HardwareKeyboard.instance,key=event.logicalKey;
+    if(keys.isAltPressed||keys.isMetaPressed)return ignored;
+    final ctrl=keys.isControlPressed,shift=keys.isShiftPressed;
+    if(librarySearch.hasFocus){
+      if(key!=LogicalKeyboardKey.escape)return ignored;
+      libraryKeys.requestFocus();
+      return handled;
+    }
+    if(studio.desktopTextInputFocused())return ignored;
+    if(ctrl&&!shift&&key==LogicalKeyboardKey.keyF&&!selectionMode&&tab!=3){
+      librarySearch.requestFocus();
+      search.selection=TextSelection(baseOffset:0,extentOffset:search.text.length);
+      return handled;
+    }
+    if(ids.isEmpty)return ignored;
+    if(ctrl&&!shift&&(key==LogicalKeyboardKey.keyA||key==LogicalKeyboardKey.keyI)){
+      if(event is KeyDownEvent)selectVisible(ids,invert:key==LogicalKeyboardKey.keyI);
+      return handled;
+    }
+    final index=ids.indexOf(cursor??'');
+    final scroll=scrolls[tab];
+    if(!scroll.hasClients||!scroll.position.hasContentDimensions)return ignored;
+    final page=math.max(1,(scroll.position.viewportDimension/gridStride).floor())*gridColumns;
+    final direction=Directionality.of(context)==TextDirection.rtl?-1:1;
+    final delta=switch(key){
+      LogicalKeyboardKey.arrowLeft=>-direction,LogicalKeyboardKey.arrowRight=>direction,
+      LogicalKeyboardKey.arrowUp=>-gridColumns,LogicalKeyboardKey.arrowDown=>gridColumns,
+      LogicalKeyboardKey.pageUp=>-page,LogicalKeyboardKey.pageDown=>page,
+      LogicalKeyboardKey.home=>-ids.length,LogicalKeyboardKey.end=>ids.length,
+      _=>null,
+    };
+    if(delta!=null){
+      final first=(scroll.offset/gridStride).floor()*gridColumns;
+      final next=(index<0&&delta.abs()<ids.length?first:math.max(0,index)+delta).clamp(0,ids.length-1).toInt();
+      libraryKeys.requestFocus();
+      setState((){
+        cursor=ids[next];
+        if(shift){
+          desktopSelectionAnchor??=ids[index<0?next:index];
+          if(!ctrl)selected.clear();
+          selected.addAll(desktopSelectionRange(ids,desktopSelectionAnchor,ids[next]));
+        }else if(!ctrl){
+          desktopSelectionAnchor=ids[next];
+          selected..clear()..add(ids[next]);
+        }
+        selectionMode=selected.isNotEmpty;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        if(mounted&&currentLibrary&&cursor==ids[next])revealRecord(next);
+      });
+      return handled;
+    }
+    if(event is! KeyDownEvent||shift)return ignored;
+    if(key==LogicalKeyboardKey.space&&index>=0&&libraryKeys.hasPrimaryFocus){
+      toggle(list[index]);libraryKeys.requestFocus();
+      return handled;
+    }
+    if(ctrl)return ignored;
+    final picks=list.where((r)=>selected.contains(keyOf(r))).toList();
+    if(key==LogicalKeyboardKey.delete&&tab!=1&&picks.isNotEmpty){
+      run(()=>remove(picks));
+      return handled;
+    }
+    if((key==LogicalKeyboardKey.enter||key==LogicalKeyboardKey.numpadEnter)&&picks.isNotEmpty){
+      actions(picks);
+      return handled;
+    }
+    return ignored;
+  }
+
+  Widget bulkTools(List<_RowData> picks,List<String> ids)=>SizedBox(height:56,
+    child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DesktopStripWheel(
+      child:Row(key:const ValueKey('windows-library-bulk'),children:[
+        IconButton(tooltip:'${tr("Invert selection")} (Ctrl+I)',icon:const _StudioIcon(Icons.flip_to_back),
+          onPressed:busy||pinning?null:()=>selectVisible(ids,invert:true)),
+        if(picks.isNotEmpty)for(final item in <(String,IconData)>[
+          ('Set album',Icons.folder_outlined),
+          if(picks.length>=2&&picks.length<=4)('Compare',Icons.compare_outlined),
+          if(picks.length==1)('Export PNG',Icons.download_outlined) else ('Export ZIP',Icons.archive_outlined),
+          if(desktopClassification&&picks.every((row)=>DesktopLibraryClassification.validKey(_identity(row))))...[
+            ('Star rating',Icons.star_outline),('Colour label',Icons.label_outline),
+          ],
+        ])TextButton.icon(key:ValueKey('windows-bulk-${item.$1}'),
+          icon:_StudioIcon(item.$2,size:18),label:Text(tr(item.$1)),
+          onPressed:busy||pinning?null:()=>_applyActionChoice(item.$1,picks)),
+      ]))));
+
   String? desktopSelectionAnchor;
   final search=TextEditingController();
   _SavedThumbnailCache get thumbnails=>studio.libraryPhotoPreviews;
@@ -737,7 +859,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   // Reveal the collection for that selection only; never edit its browse
   // preferences just to make the requested artwork actionable.
   bool temporarySelectionScope=false;
-  void endSelection(){selected.clear();selectionMode=false;temporarySelectionScope=false;desktopSelectionAnchor=null;}
+  void endSelection(){cursor=null;selected.clear();selectionMode=false;temporarySelectionScope=false;desktopSelectionAnchor=null;}
   final anchors=List.generate(4,(_)=>_LibraryGridAnchor());
   // Retain the same presentation/scroll element when the desktop rail
   // appears or disappears during window resizing or gallery fullscreen.
@@ -879,12 +1001,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }
   }
   Widget albumTarget(String name,Widget child){
-    bool accepts(_RowData row)=>currentLibrary&&desktopCanNavigate&&tab!=3&&
-      rows.contains(row)&&belongs(row)&&row['album']!=name&&desktopAlbums().contains(name);
+    bool accepts(_RowData row)=>currentLibrary&&studio.foreground&&!busy&&!pinning&&tab!=3&&
+      rows.contains(row)&&belongs(row)&&(desktopCanNavigate||selected.contains(keyOf(row)))&&
+      desktopAlbums().contains(name)&&desktopTargets(row).any((r)=>r['album']!=name);
     return DragTarget<_RowData>(
       onWillAcceptWithDetails:(drop)=>accepts(drop.data),
       onAcceptWithDetails:(drop){
-        if(accepts(drop.data))run(()=>assignAlbum([drop.data],name));
+        if(!accepts(drop.data))return;
+        final targets=desktopTargets(drop.data).where((r)=>r['album']!=name).toList();
+        run(()=>assignAlbum(targets,name));
       },
       builder:(_,hover,__)=>ColoredBox(
         color:hover.isEmpty?Colors.transparent:_accentInk.withOpacity(.25),child:child));
@@ -896,7 +1021,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
     feedback:Material(elevation:4,borderRadius:BorderRadius.circular(8),
       child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:220),
         child:Padding(padding:const EdgeInsets.all(10),
-          child:Text(row['name'],maxLines:1,overflow:TextOverflow.ellipsis)))),
+          child:Text(selected.length>1&&selected.contains(keyOf(row))?
+            trFormat('{count} selected',{'count':selected.length}):row['name'],maxLines:1,overflow:TextOverflow.ellipsis)))),
     child:child);
 
   Widget desktopNavigation(){
@@ -963,7 +1089,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   @override void dispose(){
     if(_desktop&&loaded&&tab<3&&activeSmartId==null)studio.desktopLibraryTab=tab;
-    rememberBrowse(persist:loaded&&favouriteGallery);search.dispose();
+    rememberBrowse(persist:loaded&&favouriteGallery);search.dispose();librarySearch.dispose();libraryKeys.dispose();
     for(final c in scrolls)c.dispose();
     super.dispose();
   }
@@ -1099,7 +1225,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   String keyOf(Map r)=>tab==3?r['token']:_identity(r);
   void toggle(Map r)=>setState((){
-    selectionMode=true;FocusManager.instance.primaryFocus?.unfocus();
+    selectionMode=true;
+    if(_desktop){
+      cursor=desktopSelectionAnchor=keyOf(r);libraryKeys.requestFocus();
+    }else{FocusManager.instance.primaryFocus?.unfocus();}
     if(!selected.remove(keyOf(r)))selected.add(keyOf(r));
     if(selected.isEmpty)endSelection();
   });
@@ -1109,6 +1238,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final control=keys.contains(LogicalKeyboardKey.controlLeft)||keys.contains(LogicalKeyboardKey.controlRight);
     final shift=keys.contains(LogicalKeyboardKey.shiftLeft)||keys.contains(LogicalKeyboardKey.shiftRight);
     final id=keyOf(r);
+    libraryKeys.requestFocus();
+    cursor=id;
     if(!control&&!shift){desktopSelectionAnchor=id;return false;}
     setState((){
       selectionMode=true;
@@ -1134,7 +1265,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(selected.isEmpty)endSelection();
       else{
         selectionMode=true;
-        if(currentHits.isNotEmpty)desktopSelectionAnchor=currentHits.last;
+        if(currentHits.isNotEmpty)cursor=desktopSelectionAnchor=currentHits.last;
       }
     });
   }
@@ -1745,9 +1876,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
               icon:_projectActionIcon(Icons.more_horiz),onPressed:()=>actions([r])))),
           if(!museumFrame&&tab!=3&&!selectionMode&&(!gallerySide||galleryMotion!=null))Positioned(right:0,top:0,child:favouriteButton())
         ]))),{
-          if(!pinning&&!busy&&!museumFrame)'Project options':()=>actions([r]),
+          if(!pinning&&!busy&&!museumFrame)'Project options':()=>actions(desktopTargets(r)),
           if(!pinning&&!busy&&!museumFrame)(checked?'Deselect':'Select'):()=>toggle(r),
-        },secondary:()=>actions([r]));
+        },secondary:()=>actions(desktopTargets(r)));
   }
   @override Widget build(BuildContext context){
     final list=visible(),picks=list.where((r)=>selected.contains(keyOf(r))).toList();
@@ -1755,7 +1886,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final ids=list.map(keyOf).toList();
     if(visibleIds[tab]!=null)anchors[tab].remap(scrolls[tab],visibleIds[tab]!,ids);
     visibleIds[tab]=ids;
-    return PopScope(canPop:!full&&!busy&&!pinning&&!picking,onPopInvokedWithResult:(popped,_){
+    final page=PopScope(canPop:!full&&!busy&&!pinning&&!picking,onPopInvokedWithResult:(popped,_){
       if(!popped&&!busy&&!pinning){if(full){setState(()=>immersive=false);}else{setState(endSelection);}}
     },child:Scaffold(appBar:full?null:AppBar(
       leading:picking?IconButton(icon:const _StudioIcon(Icons.close),tooltip:tr('Clear selection'),onPressed:()=>setState(endSelection)):null,
@@ -1828,12 +1959,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
         final desktopRail=desktopGridSized&&!full;
         final wide=showingGallery&&!desktopRail&&box.maxWidth>=560&&box.maxWidth>box.maxHeight*1.4;
         final view=desktopGridSized&&tab!=3?desktopView:DesktopLibraryView.grid;
-        final searchField=TextField(controller:search,enabled:!picking,
+        final searchField=TextField(controller:search,focusNode:_desktop?librarySearch:null,enabled:!picking,
               decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),hintText:tr('Search photos and albums'),
                 suffixIcon:(activeSmartId!=null||temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr(activeSmartId!=null?'Clear search':'Clear filters'),icon:const _StudioIcon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid));
         final searchActions=<Widget>[
             if(desktopGridSized&&!showingGallery)...[
+              if(!picking&&box.maxWidth>=1050)IconButton(
+                tooltip:'${tr("Select all")} (Ctrl+A)',icon:const _StudioIcon(Icons.select_all),
+                onPressed:busy||pinning||ids.isEmpty?null:()=>selectVisible(ids)),
               desktopViewMenu(),
               if(view==DesktopLibraryView.grid)desktopThumbnailSizeMenu(),
             ],
@@ -1845,31 +1979,36 @@ class _LibraryManagerState extends State<_LibraryManager>{
               icon:_StudioIcon(favouriteGallery?Icons.grid_view_outlined:Icons.view_carousel_outlined),
               onPressed:pinning?null:toggleGallery)
         ];
+        final combinedHeader=desktopRail&&box.maxWidth>=1050&&!showingGallery;
+        final summary=Padding(padding:const EdgeInsets.symmetric(horizontal:16),
+            child:SizedBox(width:double.infinity,child:_libraryBrowseSummary(context,
+              tab==0?_projectCount(list.length):'${list.length} ${tr(list.length==1?'photo':'photos')}',
+              browseOrder,showSort:tab!=3)));
         final header=Column(mainAxisSize:MainAxisSize.min,children:[
           // A permanent progress gutter cannot shift the first row of
           // artwork when metadata or a native action is requested.
           SizedBox(height:4,child:busy&&(ModalRoute.isCurrentOf(context)??true)?
             const LinearProgressIndicator():null),
-          if(desktopRail)desktopBreadcrumb(),
+          if(combinedHeader)Row(children:[
+            Expanded(child:desktopBreadcrumb()),
+            if(loaded||!busy)Expanded(child:summary),
+          ])else if(desktopRail)desktopBreadcrumb(),
           if(_desktop&&!desktopRail&&smartCollectionsAvailable)Align(alignment:AlignmentDirectional.centerEnd,child:smartCollectionMenu()),
           if(activeSmart!=null)smartCollectionBar(activeSmart!),
           if(tab!=3)...[
             if(!desktopRail)Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
               selected:tab,enabled:!picking,animate:!studio.motionConserve,onSelected:switchTab,allProjects:true)),
-            Padding(padding:const EdgeInsets.all(12),child:wide?
+            Padding(padding:EdgeInsets.symmetric(horizontal:12,vertical:combinedHeader?6:12),child:wide?
               Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 searchField,Row(mainAxisAlignment:MainAxisAlignment.end,children:searchActions),
-              ]):Row(children:[Expanded(child:searchField),...searchActions]))
+              ]):Row(children:[Expanded(child:desktopRail&&picking&&box.maxWidth>=1050?bulkTools(picks,ids):searchField),...searchActions]))
           ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
             leading:desktopRail?null:IconButton(icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
           if(tab==2&&studio.hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
           // The collection count and sort remain useful context while
           // the app bar identifies the selection. Retain their footprint
           // through any refresh of an already loaded collection.
-          if(loaded||!busy)Padding(padding:const EdgeInsets.symmetric(horizontal:16),
-            child:SizedBox(width:double.infinity,child:_libraryBrowseSummary(context,
-              tab==0?_projectCount(list.length):'${list.length} ${tr(list.length==1?'photo':'photos')}',
-              browseOrder,showSort:tab!=3))),
+          if(!combinedHeader&&(loaded||!busy))summary,
           if(_desktop&&tab!=3&&classificationFailed)
             TextButton(onPressed:busy?null:()=>run(()async{}),child:Text(tr('Ratings and colour labels unavailable')+' · '+tr('Retry'))),
           if(_desktop&&smartCollectionsFailed)TextButton(onPressed:busy?null:()=>run(()async{}),child:Text(tr('Smart collections unavailable')+' · '+tr('Retry'))),
@@ -1913,6 +2052,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             final tileWidth=(width-gap*(columns-1))/columns;
             final decodeWidth=((rowsView?48.0:tileWidth)*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
             final height=rowsView?view.rowHeight(scale):math.max(100.0,tileWidth*4/3);
+            gridColumns=columns;gridStride=height+gap;
             anchors[tab].layout(scrolls[tab],columns,height+gap);
             Widget grid(Widget Function(int,Widget) wrap,bool moving){
               final body=GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(gridPadding),
@@ -1921,8 +2061,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
                 itemCount:list.length,itemBuilder:(_,i){
                   final child=tile(list[i],decodeWidth,rowView:view);
                   // Keep card elements mounted through reflow and selection changes.
+                  final card=_desktop?DecoratedBox(position:DecorationPosition.foreground,
+                    decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),
+                      border:cursor==ids[i]&&libraryKeys.hasPrimaryFocus?Border.all(color:_accentInk,width:2):null),
+                    child:child):child;
                   return wrap(i,_desktop&&tab!=3?
-                    albumDrag(list[i],child,desktopRail&&!moving&&desktopCanNavigate):child);
+                    albumDrag(list[i],card,desktopRail&&!moving&&!busy&&!pinning&&(desktopCanNavigate||selected.contains(ids[i]))):card);
                 });
               if(!_desktop)return body;
               return _DesktopLibraryMarquee(key:ValueKey('marquee-$tab'),child:body,ids:ids,scroll:scrolls[tab],
@@ -1970,6 +2114,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
           Expanded(child:presentation),
         ]);
       })))));
+    if(!_desktop)return page;
+    return Focus(focusNode:libraryKeys,autofocus:true,skipTraversal:true,
+      onKeyEvent:(_,event)=>libraryKey(event,list,ids),child:page);
   }
 }
 
