@@ -358,4 +358,44 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });
+
+  testWidgets('An unreadable batch queue cannot be overwritten as an empty queue',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final calls=<String>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      calls.add(call.method);
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
+          'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+          'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'desktopBatchQueue':throw PlatformException(code:'desktop',message:'Batch queue is too large. Existing file retained.');
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last,'Batch processing');await tester.pumpAndSettle();
+    await tester.tap(find.text('Batch processing').last);await tester.pumpAndSettle();
+    expect(find.textContaining('Existing file retained.'),findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('windows-batch-add'))).onPressed,isNull);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Start batch')).onPressed,isNull);
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton,'Clear finished')).onPressed,isNull);
+    expect(calls.where((c)=>['saveDesktopBatchQueue','chooseBatchPhotos','renderBatchItem'].contains(c)),isEmpty);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar,'Batch processing'),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+  });
+
 }
