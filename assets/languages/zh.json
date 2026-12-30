@@ -1963,6 +1963,11 @@
     "1 render thread": "1 个渲染线程",
     "2 render threads": "2 个渲染线程",
     "3 render threads": "3 个渲染线程",
-    "4 render threads": "4 个渲染线程"
+    "4 render threads": "4 个渲染线程",
+    "Split view": "分割视图",
+    "Navigator": "导航器",
+    "Navigator thumbnail. Select a region to pan both previews.": "导航器缩略图。选择一个区域可同步平移两个预览。",
+    "Navigation width": "导航栏宽度",
+    "Inspector width": "检查器宽度"
   }
 }
