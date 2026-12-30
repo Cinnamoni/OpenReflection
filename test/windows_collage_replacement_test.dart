@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -79,8 +80,22 @@ void main(){
     expect(find.text('1 / 3'),findsOneWidget);
     final slider=find.byType(Slider);
     await tester.tapAt(tester.getCenter(slider));await tester.pumpAndSettle();
+    final zoomBeforeWheel=tester.widget<Slider>(slider).value;
+    expect(zoomBeforeWheel,greaterThan(1));
+    Future<void> wheel(Offset delta)async{
+      await tester.sendEventToBinding(PointerScrollEvent(position:position(0),
+        kind:PointerDeviceKind.mouse,scrollDelta:delta));
+      await tester.pumpAndSettle();
+    }
+    // A horizontal wheel or a mostly horizontal trackpad signal is not
+    // a crop command. Before the guard, dy==0 selected zoom out.
+    await wheel(const Offset(80,0));
+    expect(tester.widget<Slider>(slider).value,zoomBeforeWheel);
+    await wheel(const Offset(-80,8));
+    expect(tester.widget<Slider>(slider).value,zoomBeforeWheel);
+    await wheel(const Offset(0,-80));
     final zoom=tester.widget<Slider>(slider).value;
-    expect(zoom,greaterThan(1));
+    expect(zoom,greaterThan(zoomBeforeWheel),reason:'Vertical wheel still zooms the hit photo');
     await tester.tapAt(position(1));await tester.pumpAndSettle();
     expect(find.text('2 / 3'),findsOneWidget);
     final replace=find.byTooltip('Replace photo');

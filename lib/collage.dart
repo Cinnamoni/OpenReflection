@@ -507,6 +507,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final scale=1200/box.maxWidth;
     return _toolKeys(Listener(onPointerSignal:_desktop?(event){
       if(busy||current==null||event is! PointerScrollEvent||touched>=0)return;
+      // Horizontal mouse wheels/trackpad swipes browse rather than zoom.
+      // In particular dy==0 must not fall through to the zoom-out branch.
+      if(event.scrollDelta.dy==0||event.scrollDelta.dx.abs()>event.scrollDelta.dy.abs())return;
       final i=hit(event.localPosition*scale);
       if(i<0)return;
       GestureBinding.instance.pointerSignalResolver.register(event,(_)=>edit((){
