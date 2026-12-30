@@ -188,6 +188,25 @@ void main(){
     });
   }
 
+  for(final measured in [false,true]){
+    testWidgets('Missing derivative preference selects Skipper Balanced, measured=$measured',(tester)async{
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        if(call.method=='settings')return {'hardware':'skipper','appearance':'Dark','presets':'{}',
+          'measured':measured};
+        return null;
+      });
+      await tester.pumpWidget(const MaterialApp(home:app.Workspace(null,null,initialCategory:'tables')));
+      await tester.pumpAndSettle();
+      final setting=find.byKey(const ValueKey('derivative-base-setting'));
+      expect((tester.widget<ListTile>(setting).title as Text).data,'Skipper Balanced');
+      await tester.tap(setting);await tester.pumpAndSettle();
+      final radios=find.byType(RadioListTile<String>);
+      expect(tester.widget<RadioListTile<String>>(radios.first).groupValue,'Skipper Refined');
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('Unavailable stored base shows the effective fallback and excludes missing LUTs',(tester)async{
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       if(call.method=='settings')return {'hardware':'skipper','appearance':'Dark','presets':'{}',

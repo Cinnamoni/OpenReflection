@@ -148,6 +148,7 @@
     "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "Bật Học từ lựa chọn của tôi trong Tùy chọn Auto và chờ khung thật làm mới. Mở Thư viện › Đã gửi, chạm lần gửi trực tiếp và chọn Đánh giá ảnh trên khung. Đánh giá cục bộ điều chỉnh tùy chọn trong tương lai cho mẫu khung đó; Đặt lại tùy chọn đã học xóa chúng. Đánh giá không phải phép đo màu vật lý. Chạm Đánh giá ảnh trên khung ở màn hình thành công, hoặc dùng lịch sử.",
     "Rendering budget": "Ngân sách kết xuất",
     "Animations": "Hoạt ảnh",
+    "Startup animation": "Hoạt ảnh khởi động",
     "Off": "Tắt",
     "Minimal": "Tối giản",
     "Adaptive": "Thích ứng",

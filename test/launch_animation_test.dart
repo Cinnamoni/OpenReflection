@@ -289,6 +289,26 @@ void main() {
     expect(find.byKey(const ValueKey('home-dashboard')), findsOneWidget);
   });
 
+  testWidgets('Disabled startup preference avoids flight, and re-enabled preference allows next cold launch',
+      (tester) async {
+    var enabled=false;
+    claim=()=>enabled;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(root());
+    await tester.pump();
+    expect(flight,findsNothing);
+    expect(find.text('Choose photo').hitTestable(),findsOneWidget);
+    await tester.pump(const Duration(milliseconds:500));
+    expect(flight,findsNothing);
+    await tester.pumpWidget(const SizedBox());await tester.pump();
+    enabled=true;
+    await tester.pumpWidget(root());await tester.pump();
+    expect(claims,2);
+    expect(flight,findsOneWidget);
+    await tester.tap(flight);await tester.pumpAndSettle();
+    expect(flight,findsNothing);
+  });
+
   testWidgets('Reduced motion consumes the claim without displaying the intro',
       (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

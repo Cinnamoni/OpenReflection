@@ -12,6 +12,8 @@ final class DerivedTableBank {
     static final int MY_FRAME=39;
     static final int PATCH_REVISION=1;
     static final String AUTOMATIC="Automatic", IDEAL="Ideal", REFINED="Skipper Refined", IMPORTED="Imported";
+    // New installations use Skipper Balanced (the stable Skipper Refined key).
+    static final String DEFAULT_PREFERENCE=REFINED;
     final Panel base;
     final String baseName;
     private final int[] samples;

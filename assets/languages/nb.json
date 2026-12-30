@@ -148,6 +148,7 @@
     "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "Aktiver Lær av valgene mine i Auto-innstillinger, og vent til den fysiske rammen har oppdatert seg. Åpne Bibliotek › Sendte, trykk på en direkte sending og velg Vurder bildet på rammen. Lokale vurderinger justerer fremtidige preferanser for den rammemodellen; Nullstill lærte preferanser fjerner dem. Vurderingen er ikke en fysisk fargemåling. Trykk Vurder bildet på rammen på bekreftelsesskjermen, eller bruk historikken.",
     "Rendering budget": "Ressursbruk",
     "Animations": "Animasjoner",
+    "Startup animation": "Oppstartsanimasjon",
     "Off": "Av",
     "Minimal": "Minimal",
     "Adaptive": "Adaptiv",

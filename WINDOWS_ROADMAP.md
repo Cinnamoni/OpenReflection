@@ -1,4 +1,4 @@
-# Windows development roadmap (190 improvements)
+# Windows development roadmap (191 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -251,6 +251,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 188 | 9 | Desktop Settings (#743) | Physical checks pending | Persistent category list, compact preferences, independent mouse scrolling, Ctrl+F search, F6 navigation and keyboard selection. See windows_settings_search_test and windows_preferences_motion_test. |
 | 189 | 9 | Windows x64 rendering (#746) | Source implemented, physical measurements pending | Automatic uses up to six threads for large independent stages. Parallel Skipper shadow passes and straight ARGB bulk copies retain pixel parity. See DesktopRender, DesktopHost self-test and windows_cpu_budget_test. |
 | 190 | 9 | Desktop Quick and Pro workflows (#749) | Physical checks pending | Quick exposes photo selections. Pro exposes contextual tools and properties. Direct frame/dither controls, F6 pane focus, normal wheel scrolling and modified-wheel adjustments. See windows_editor_navigation_test. |
+| 191 | 9 | Default derivative base and independent startup animation (#753) | Implemented — physical checks pending | New preferences resolve to Skipper Balanced (stable ID 42), explicit choices preserved. Shared startup toggle with persisted native gating, archive round trip and focused tests. |
 
 ## Phase 9 verification
 

@@ -148,6 +148,7 @@
     "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "فعّل التعلم من اختياراتي في تفضيلات الوضع التلقائي وانتظر تحديث الإطار الفعلي. افتح المكتبة › المرسلة واضغط سجلاً لإرسال مباشر، ثم اختر قيّم الصورة على الإطار. تعدّل التقييمات المحلية التفضيلات المستقبلية لطراز الإطار، ويمحوها إعادة ضبط التفضيلات المكتسبة. التقييم ليس قياسًا فعليًا للألوان. اضغط قيّم الصورة على الإطار في شاشة التأكيد، أو استخدم السجل.",
     "Rendering budget": "ميزانية التصيير",
     "Animations": "الحركات",
+    "Startup animation": "حركة بدء التشغيل",
     "Off": "إيقاف",
     "Minimal": "الحد الأدنى",
     "Adaptive": "تكيفية",

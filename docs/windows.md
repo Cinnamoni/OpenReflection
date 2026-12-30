@@ -4,6 +4,15 @@ OpenReflection for Windows 10/11 x64 defaults to local file export.
 The Send to Skipper command requires a matching Android build and a
 Bluetooth LE adapter on the PC.
 
+## Editor and startup preferences
+
+- **Settings → Colour tables → Derivative base** defaults to **Skipper Balanced**
+  when no preference was saved. Explicit choices (including Automatic) are retained.
+- **Settings → Editor & rendering → Animations → Startup animation** is enabled
+  by default. Turn it off to skip the intro on the next launch without changing
+  the general animation mode or preview rendering quality. System reduced-motion
+  preferences still take precedence.
+
 ## Test a phone tap with Skipper
 
 1. Use a replaceable picture and a trusted private Wi-Fi network. Keep the

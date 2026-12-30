@@ -179,6 +179,13 @@ final class DerivativeTableCheck {
  public static void main(String[] args){
   intent();
   selectedBases();
+  assert DerivedTableBank.DEFAULT_PREFERENCE.equals("Skipper Refined");
+  for(int[] samples:new int[][]{null,camera()}){
+   DerivedTableBank defaults=new DerivedTableBank(samples,null,DerivedTableBank.DEFAULT_PREFERENCE);
+   assert defaults.base==Skipper.refined();
+   assert defaults.bank(SpectraLooks.slot(42),false).panels[SpectraLooks.slot(42)]==Skipper.refined();
+   assert defaults.bank(SpectraLooks.slot(40),false).panels[SpectraLooks.slot(40)]==Skipper.table();
+  }
   DerivedTableBank standard=new DerivedTableBank(null,null);
   DerivedTableBank measured=new DerivedTableBank(camera(),null);
   DerivedTableBank unavailable=new DerivedTableBank(new int[6],null);

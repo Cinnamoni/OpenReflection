@@ -303,8 +303,10 @@ class _WorkspaceState extends State<Workspace>{
       await load();
     });
   }
-  String get derivativePreference=>settings['derivativeBasePreference'] as String? ?? 'Automatic';
-  String get derivativeBase=>settings['derivativeBase'] as String? ?? (measured?'My Frame':'Skipper');
+  String get derivativePreference=>settings['derivativeBasePreference'] as String? ?? 'Skipper Refined';
+  String get derivativeBase=>settings['derivativeBase'] as String? ??
+      (derivativePreference!='Automatic'&&derivativeChoices.contains(derivativePreference)
+        ?derivativePreference:(measured?'My Frame':'Skipper'));
   String derivativeLabel(String name)=>name=='Automatic'?tr(name):catalogDisplayName('Color',name);
   List<String> get derivativeChoices=>settings['derivativeBaseOptions'] is List?
     (settings['derivativeBaseOptions'] as List).whereType<String>().toList():
@@ -833,12 +835,23 @@ class _WorkspaceState extends State<Workspace>{
                 if(mounted)setState(()=>_applyDesktopCacheBudget(value));
               })),
           ],description:'Limit cached decoded images; visible previews and rendering quality are unchanged.'),
-          section('Animations',_animationModeRows(animationMode,loading?null:(value)=>task(()async{
-            if(value==null)return;
-            if(await bridge.invokeMethod<bool>('setAnimationMode',value)!=true)
-              throw StateError(tr('Could not save preferences'));
-            await load();
-          })),description:_animationModeDescription),
+          section('Animations',[
+            SwitchListTile(
+              key:const ValueKey('settings-startup-animation'),
+              title:Text(tr('Startup animation')),
+              value:settings['startupAnimation']!=false,
+              onChanged:loading?null:(value)=>task(()async{
+                if(await bridge.invokeMethod<bool>('setting',{'key':'startupAnimation','value':value})!=true)
+                  throw StateError(tr('Could not save preferences'));
+                await load();
+              })),
+            ..._animationModeRows(animationMode,loading?null:(value)=>task(()async{
+              if(value==null)return;
+              if(await bridge.invokeMethod<bool>('setAnimationMode',value)!=true)
+                throw StateError(tr('Could not save preferences'));
+              await load();
+            })),
+          ],description:_animationModeDescription),
         ];
       case _SettingsCategory.tables:
         return [
@@ -1292,7 +1305,7 @@ class _SettingsHit{
       'rendering budget':'performance preview speed efficiency',
       if(_desktop)'desktop cpu utilisation':'cpu utilization processor threads performance worker',
       if(_desktop)'image cache budget':'memory ram cache decoded thumbnails',
-      'animations':'motion effects smoothness reduce motion',
+      'animations':'motion effects smoothness reduce motion startup launch splash',
       'profile':'presets profiles looks',
       'my calibration':'my frame',
       'start uncalibrated':'start with calibration off',
