@@ -2393,6 +2393,16 @@
     "Drop photos here": "Drop photos here",
     "Click to browse or drag photos from File Explorer.": "Click to browse or drag photos from File Explorer.",
     "Control placement": "Control placement",
-    "Right-handed controls": "Right-handed controls"
+    "Right-handed controls": "Right-handed controls",
+    "When Ready to install on exit appears, finish your edits and close all OpenReflection windows. Wait for Setup to finish before reopening. Turn off Automatic updates to cancel the pending installation.": "When Ready to install on exit appears, finish your edits and close all OpenReflection windows. Wait for Setup to finish before reopening. Turn off Automatic updates to cancel the pending installation.",
+    "Replace GitHub token": "Replace GitHub token",
+    "This removes the saved token for all OpenReflection copies under this Windows account.": "This removes the saved token for all OpenReflection copies under this Windows account.",
+    "Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.": "Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.",
+    "Optional for private releases. Shared by OpenReflection copies under this Windows account.": "Optional for private releases. Shared by OpenReflection copies under this Windows account.",
+    "No accessible release. Check token expiry, repository access and GitHub rate limits.": "No accessible release. Check token expiry, repository access and GitHub rate limits.",
+    "Could not access Windows Credential Manager. Try again.": "Could not access Windows Credential Manager. Try again.",
+    "Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.": "Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.",
+    "Enter a fine-grained GitHub token.": "Enter a fine-grained GitHub token.",
+    "For private releases, sign in to GitHub in your browser. If an older installed copy cannot update, install the official Setup once. For in-app checks, use Set up private release access with a fine-grained token for this repository and read-only Contents permission. Windows Credential Manager stores it. Removing access affects all copies under this Windows account.": "For private releases, sign in to GitHub in your browser. If an older installed copy cannot update, install the official Setup once. For in-app checks, use Set up private release access with a fine-grained token for this repository and read-only Contents permission. Windows Credential Manager stores it. Removing access affects all copies under this Windows account."
   }
 }

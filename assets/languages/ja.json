@@ -2393,6 +2393,16 @@
     "Drop photos here": "ここに写真をドロップ",
     "Click to browse or drag photos from File Explorer.": "クリックして写真を選択するか、エクスプローラーから写真をドラッグしてください。",
     "Control placement": "操作ボタンの配置",
-    "Right-handed controls": "右利き用の操作配置"
+    "Right-handed controls": "右利き用の操作配置",
+    "When Ready to install on exit appears, finish your edits and close all OpenReflection windows. Wait for Setup to finish before reopening. Turn off Automatic updates to cancel the pending installation.": "終了時にインストールする準備が完了と表示されたら、編集を終えて OpenReflection のすべてのウィンドウを閉じてください。セットアップが完了してから再度開きます。保留中のインストールを取り消すには自動更新をオフにします。",
+    "Replace GitHub token": "GitHub トークンを置き換える",
+    "This removes the saved token for all OpenReflection copies under this Windows account.": "この Windows アカウントのすべての OpenReflection のコピーから保存済みトークンを削除します。",
+    "Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.": "Windows 資格情報マネージャーに保存されています。ブラウザーでダウンロードするには引き続き GitHub へのサインインが必要です。",
+    "Optional for private releases. Shared by OpenReflection copies under this Windows account.": "非公開リリースでのみ任意に使用できます。この Windows アカウントの OpenReflection のコピーで共有されます。",
+    "No accessible release. Check token expiry, repository access and GitHub rate limits.": "アクセス可能なリリースがありません。トークンの有効期限、リポジトリへのアクセス権、GitHub の利用制限を確認してください。",
+    "Could not access Windows Credential Manager. Try again.": "Windows 資格情報マネージャーにアクセスできませんでした。もう一度お試しください。",
+    "Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.": "Cinnamoni/OpenReflection 専用のきめ細かいアクセス許可を持つ GitHub トークンを作成してください。Contents（コンテンツ）には読み取り専用権限を付与します。Windows 資格情報マネージャーがこの PC にトークンを保存します。",
+    "Enter a fine-grained GitHub token.": "きめ細かいアクセス許可を持つ GitHub トークンを入力してください。",
+    "For private releases, sign in to GitHub in your browser. If an older installed copy cannot update, install the official Setup once. For in-app checks, use Set up private release access with a fine-grained token for this repository and read-only Contents permission. Windows Credential Manager stores it. Removing access affects all copies under this Windows account.": "非公開リリースの場合はブラウザーから GitHub にサインインしてください。古いインストール済みバージョンを更新できない場合は、公式 Setup を一度実行します。アプリ内で確認するには、非公開リリースへのアクセス設定を開き、このリポジトリ専用で Contents の読み取り専用権限を持つトークンを使用します。Windows 資格情報マネージャーに保存されます。アクセスの削除はこの Windows アカウントのすべてのコピーに適用されます。"
   }
 }

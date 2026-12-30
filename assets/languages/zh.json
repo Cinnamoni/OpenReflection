@@ -2393,6 +2393,16 @@
     "Drop photos here": "将照片拖放到此处",
     "Click to browse or drag photos from File Explorer.": "点击选择照片，或从文件资源管理器中拖入照片。",
     "Control placement": "控件位置",
-    "Right-handed controls": "右手操作布局"
+    "Right-handed controls": "右手操作布局",
+    "When Ready to install on exit appears, finish your edits and close all OpenReflection windows. Wait for Setup to finish before reopening. Turn off Automatic updates to cancel the pending installation.": "出现已准备好在退出时安装后，先完成编辑并关闭所有 OpenReflection 窗口。等待安装程序完成后再重新打开。关闭自动更新即可取消待安装的更新。",
+    "Replace GitHub token": "更换 GitHub 令牌",
+    "This removes the saved token for all OpenReflection copies under this Windows account.": "此操作将删除此 Windows 帐户下所有 OpenReflection 副本保存的令牌。",
+    "Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.": "已保存在 Windows 凭据管理器中。浏览器下载仍需登录 GitHub。",
+    "Optional for private releases. Shared by OpenReflection copies under this Windows account.": "私有发布的可选设置，由此 Windows 帐户下的 OpenReflection 副本共享。",
+    "No accessible release. Check token expiry, repository access and GitHub rate limits.": "没有可访问的发布版本。请检查令牌是否过期、仓库访问权限以及 GitHub 的使用限制。",
+    "Could not access Windows Credential Manager. Try again.": "无法访问 Windows 凭据管理器。请重试。",
+    "Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.": "仅为 Cinnamoni/OpenReflection 创建细粒度 GitHub 令牌。授予 Contents（内容）只读权限。Windows 凭据管理器将令牌保存在此电脑上。",
+    "Enter a fine-grained GitHub token.": "请输入细粒度 GitHub 令牌。",
+    "For private releases, sign in to GitHub in your browser. If an older installed copy cannot update, install the official Setup once. For in-app checks, use Set up private release access with a fine-grained token for this repository and read-only Contents permission. Windows Credential Manager stores it. Removing access affects all copies under this Windows account.": "对于私有发布版本，请在浏览器中登录 GitHub。如果旧版安装程序无法更新，请运行一次官方 Setup 安装程序。若要在应用内检查更新，请设置私有发布访问权限，使用仅适用于此仓库且拥有 Contents 只读权限的细粒度令牌。Windows 凭据管理器会保存令牌。移除访问权限会影响此 Windows 帐户下的所有副本。"
   }
 }
