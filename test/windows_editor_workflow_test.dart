@@ -106,6 +106,22 @@ void main(){
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);await settle();
     }
     expect(renders,initialRenders);
+    void checkHeaderAndTabs(String lastId){
+      Rect bounds(String key)=>tester.getRect(find.byKey(ValueKey(key)));
+      final home=bounds('windows-editor-home');
+      final destinations=bounds('windows-destinations');
+      final search=bounds('windows-command-search');
+      expect(destinations.center.dy,closeTo(home.center.dy,1));
+      expect(search.center.dy,closeTo(home.center.dy,1));
+      expect(destinations.left,greaterThanOrEqualTo(home.right));
+      expect(destinations.left-home.right,lessThanOrEqualTo(56));
+      expect(search.left,closeTo(destinations.right,1));
+      final close=bounds('windows-close-tab-$lastId');
+      final add=bounds('windows-new-tab');
+      expect(add.left,closeTo(close.right,1));
+      expect(add.center.dy,closeTo(close.center.dy,1));
+    }
+    checkHeaderAndTabs(first);
     await tap(find.byKey(const ValueKey('windows-destinations')));
     expect(find.text('Transfer'),findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);await settle();
@@ -157,6 +173,7 @@ void main(){
     expect(tester.getSize(row).height,28);
     expect(tester.getTopLeft(workspace).dy,lessThanOrEqualTo(86));
     final second=saved.keys.last;
+    checkHeaderAndTabs(second);
     expect(second,isNot(first));expect(saved,hasLength(2));
     expect(last['zoom'],original['zoom']);
     expect(last['Brightness'],0);

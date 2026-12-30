@@ -995,6 +995,28 @@ extension _DesktopCommands on _StudioState{
       child:command.enabled?Text(tr(command.label)):Tooltip(message:tr(reason),child:Text(tr(command.label))));
   }
 
+  Widget desktopSearchButton(List<DesktopCommand> commands,{bool showHome=false}){
+    final colors=Theme.of(context).colorScheme;
+    return IconButton(key:const ValueKey('windows-command-search'),
+      tooltip:desktopCommandTooltip('Search commands','palette'),
+      // Keep the locked Home surface visually stable during editor teardown.
+      color:colors.onSurfaceVariant,
+      disabledColor:showHome&&homeReturnPrepared?colors.onSurfaceVariant:null,
+      padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.search,size:17),onPressed:commands.firstWhere((command)=>command.id=='palette').run);
+  }
+
+  Widget desktopEditorTitle(Widget content){
+    final commands=desktopCommands();
+    return Row(children:[
+      if(MediaQuery.sizeOf(context).width>=960)
+        ConstrainedBox(constraints:const BoxConstraints(maxWidth:140),
+          child:FittedBox(fit:BoxFit.scaleDown,child:desktopDestinations(false,commands))),
+      desktopSearchButton(commands),
+      const SizedBox(width:8),
+      Expanded(child:content),
+    ]);
+  }
+
   Widget desktopMenuLayer(bool showHome,Widget child){
     if(!_desktop||(desktopFullscreen&&desktopFocusMode&&editing))return child;
     return LayoutBuilder(builder:(ctx,box){
@@ -1012,7 +1034,6 @@ extension _DesktopCommands on _StudioState{
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4)));
       final commands=desktopCommands();
       final menus=showHome?homeMenus:editorMenus;
-      final search=commands.firstWhere((command)=>command.id=='palette');
       final recent=desktopRecentCommands.available(commands);
       final favourites=DesktopFavouriteCommands.resolve(desktopToolbar.ordered(desktopFavouriteIds),commands);
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -1056,17 +1077,12 @@ extension _DesktopCommands on _StudioState{
                       ],child:Text(tr(menu))),
               ])),
             const SizedBox(width:6),
-            if(box.maxWidth>=960)desktopDestinations(showHome,commands),
+            if((showHome||!editing)&&box.maxWidth>=960)desktopDestinations(showHome,commands),
             if(box.maxWidth>=1080&&desktopToolbarRestored&&desktopToolbar.visible&&
                 favourites.isNotEmpty&&box.maxHeight>=680)
               SizedBox(width:box.maxWidth*.36,child:desktopFavouriteStrip(
                 favourites,commands.firstWhere((command)=>command.id=='customToolbar'))),
-            IconButton(key:const ValueKey('windows-command-search'),
-              tooltip:desktopCommandTooltip('Search commands','palette'),
-              // Keep the locked Home surface visually stable during editor teardown.
-              color:colors.onSurfaceVariant,
-              disabledColor:showHome&&homeReturnPrepared?colors.onSurfaceVariant:null,
-              padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.search,size:17),onPressed:search.run),
+            if(showHome||!editing)desktopSearchButton(commands,showHome:showHome),
           ]))),
         Expanded(child:child),
       ]);
