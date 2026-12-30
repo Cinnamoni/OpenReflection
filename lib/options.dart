@@ -717,7 +717,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
           LayoutBuilder(builder:(_,box){
             final scale=MediaQuery.textScalerOf(context).scale(13)/13;
             final visual=const ['Profile','Color','Dither'].contains(widget.category);
-            final n=scale>1.4||box.maxWidth<300?1:compactTiles?3:2;
+            final n=scale>1.4||box.maxWidth<300?1:_desktop&&box.maxWidth>=620?(box.maxWidth/(200*scale)).floor().clamp(2,6).toInt():compactTiles?3:2;
             final w=(box.maxWidth-24-(n-1)*8)/n;
             double caption=0;
             for(final id in ids){

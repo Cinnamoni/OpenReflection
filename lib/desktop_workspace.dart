@@ -616,7 +616,9 @@ extension _DesktopStudioWorkspace on _StudioState{
     try{
       final raw=await bridge.invokeMethod<String>('desktopLayout');
       if(mounted&&desktopLayoutRevision==0&&raw!=null){
-        final next=DesktopWorkspaceLayout.fromJson(jsonDecode(raw));
+        final decoded=jsonDecode(raw);
+        if(decoded is Map&&decoded['custom'] is Map)stationCustom=DesktopWorkspaceLayout.fromJson(decoded['custom']);
+        final next=DesktopWorkspaceLayout.fromJson(decoded);
         setState(()=>desktopLayout=next);
       }
     }catch(_){/* A missing or corrupted local preference must not block editing. */}
@@ -627,7 +629,7 @@ extension _DesktopStudioWorkspace on _StudioState{
   void saveDesktopLayout(){
     // The backend serialises these small writes in order. This file is
     // separate from projects, Android settings, profiles and workspace export.
-    unawaited(bridge.invokeMethod<bool>('saveDesktopLayout',jsonEncode(desktopLayout.toJson())).then<void>((_){}).catchError((Object _){}));
+    unawaited(bridge.invokeMethod<bool>('saveDesktopLayout',jsonEncode({...desktopLayout.toJson(),if(stationCustom!=null)'custom':stationCustom!.toJson()})).then<void>((_){}).catchError((Object _){}));
   }
 
   void desktopStopLivePreview(){
@@ -723,8 +725,8 @@ extension _DesktopStudioWorkspace on _StudioState{
         (desktopTabs.length>1||MediaQuery.sizeOf(context).width<760||
           MediaQuery.textScalerOf(context).scale(16)>20.8))desktopTabStrip(),
     Expanded(child:LayoutBuilder(builder:(ctx,box){
-      final intermediate=box.maxWidth>=900&&box.maxWidth<1080&&box.maxHeight>=440&&
-        MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+      final intermediate=box.maxWidth>=760&&box.maxHeight>=470&&
+        (box.maxWidth<1080||MediaQuery.textScalerOf(ctx).scale(16)>20.8);
       if(intermediate)return desktopEditorCanvas(intermediate:true);
       if(!(desktopFullscreen&&desktopFocusMode)&&
         !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
@@ -788,14 +790,23 @@ extension _DesktopStudioWorkspace on _StudioState{
               !editing||framing||dragging||!ready)return;
           desktopSetZoom(next);
         },
-        itemBuilder:(_)=>[for(final stop in stops)CheckedPopupMenuItem<double>(
+        itemBuilder:(_){
+          final size=stationProofKey.currentContext?.size;
+          final ratio=MediaQuery.devicePixelRatioOf(ctx);
+          return [
+            if(size!=null&&size.width>0)
+              for(final percent in [50,100,200,400,800])
+                PopupMenuItem<double>(value:desktopPixelZoom(size.width,ratio,percent),
+                  enabled:desktopPixelZoom(size.width,ratio,percent)<=10&&desktopPixelZoom(size.width,ratio,percent)>=1,
+                  child:Text(percent==100?'100% · ${tr("Actual pixels")}':'$percent%')),
+            for(final stop in stops)CheckedPopupMenuItem<double>(
           key:ValueKey('windows-zoom-$stop'),value:stop,checked:(inspectionZoom-stop).abs()<.005,
-          child:Text(label(stop)))],
+          child:Text(stop==1?tr('Fit to window'):'${label(stop)} · ${tr("Fit")}'))];},
         child:Container(width:82,height:32,alignment:Alignment.center,
           decoration:BoxDecoration(border:Border.all(color:Theme.of(ctx).colorScheme.outlineVariant),
             borderRadius:BorderRadius.circular(4)),
           child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(label(inspectionZoom),
+            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(inspectionZoom==1?tr('Fit'):'${label(inspectionZoom)} ${tr("Fit")}',
               style:Theme.of(ctx).textTheme.labelMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])))),
             const _StudioIcon(Icons.arrow_drop_down,size:16),
           ])));
@@ -818,9 +829,9 @@ extension _DesktopStudioWorkspace on _StudioState{
   Widget desktopOptionSelector(String key,bool enabled){
     final label=sectionName(key),name=currentName(key);
     return Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),child:Row(children:[
-      SizedBox(width:92,child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis,
+      Expanded(flex:2,child:Text(label,softWrap:true,
         style:Theme.of(context).textTheme.labelMedium)),
-      Expanded(child:Tooltip(message:'$label · $name',child:OutlinedButton(
+      Expanded(flex:3,child:Tooltip(message:'$label · $name',child:OutlinedButton(
         key:ValueKey('windows-editor-choice-$key'),
         style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:8),
           minimumSize:const Size(0,32),tapTargetSize:MaterialTapTargetSize.shrinkWrap,
@@ -830,7 +841,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           browse();
         }:null,
         child:Row(children:[
-          Expanded(child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis)),
+          Expanded(child:Text(name,softWrap:true)),
           const _StudioIcon(Icons.expand_more,size:16),
         ])))),
     ]));
@@ -839,6 +850,8 @@ extension _DesktopStudioWorkspace on _StudioState{
   Widget desktopSectionControls(BuildContext ctx,bool enabled){
     final group=section;
     final keys=commands(group);
+    Widget unavailable(String key)=>ListTile(dense:true,enabled:false,
+      title:Text(sectionName(key)),subtitle:Text(tr(reason(key)!)));
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       if(group=='Frame')...[
         SizedBox(height:36,child:IconButtonTheme(data:IconButtonThemeData(style:IconButton.styleFrom(
@@ -858,7 +871,8 @@ extension _DesktopStudioWorkspace on _StudioState{
           for(final key in keys.where((key)=>const ['Profile','Filter','Texture','Color','Dither'].contains(key)))
             desktopOptionSelector(key,enabled),
         for(final key in keys)
-          if(sliders.containsKey(key)&&reason(key)==null&&
+          if(sliders.containsKey(key)&&reason(key)!=null)unavailable(key)
+          else if(sliders.containsKey(key)&&reason(key)==null&&
               !(group=='Dither'&&const ['Edge damping','Sharpening'].contains(key)))
             precision(key,desktopInline:true,finish:group=='Dither'&&key=='Strength'),
         if(group=='Dither'&&keys.contains('Edge damping'))
@@ -908,10 +922,16 @@ extension _DesktopStudioWorkspace on _StudioState{
       // Auto and the renderer keep their authoritative progress and
       // cancellation logic. Only their placement is different on desktop.
       final canvas=Column(children:[
-        if(!protect&&!desktopFocusMode)SizedBox(height:36,child:Material(
+        if(!protect&&!desktopFocusMode)SizedBox(height:42,child:Material(
           color:Theme.of(ctx).colorScheme.surfaceContainerLow,
           child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DesktopStripWheel(child:Row(
             key:const ValueKey('windows-canvas-tools'),children:[
+              if(hasTexture&&!framing&&reference==null)
+                PopupMenuButton<String>(enabled:canOpen&&!dragging,
+                  onSelected:(v)=>setState(()=>stationView=v),
+                  itemBuilder:(_)=>[for(final name in ['Original','Tone preview','Rendered'])
+                    CheckedPopupMenuItem(value:name,checked:name==stationView,child:Text(tr(name)))],
+                  child:Padding(padding:const EdgeInsets.all(8),child:Text('${tr(stationView)} ▾'))),
               if(proEdit)...[
                 Padding(key:const ValueKey('windows-pro-tool-options'),
                   padding:const EdgeInsets.symmetric(horizontal:8),child:Text(railName(section),
@@ -929,11 +949,24 @@ extension _DesktopStudioWorkspace on _StudioState{
                 ('Grid',Icons.grid_3x3,showGrid,toggleCompositionGrid),
                 ('Loupe',Icons.zoom_in,inspectMode,toggleInspectionMode),
                 ('E Ink simulation',Icons.tonality,values['paper']==1,()=>change({'paper':values['paper']==1?0:1})),
-              ])IconButton(key:ValueKey('windows-canvas-${action.$1}'),tooltip:tr(action.$1),
+              ])if(MediaQuery.sizeOf(ctx).width>=1500)
+                TextButton.icon(key:ValueKey('windows-canvas-label-${action.$1}'),
+                  style:TextButton.styleFrom(backgroundColor:action.$3?_lilacWash:null),
+                  onPressed:canOpen&&!dragging&&!comparingReference?action.$4:null,
+                  icon:Icon(action.$2,size:18),label:Text(tr(action.$1)))
+              else IconButton(key:ValueKey('windows-canvas-${action.$1}'),tooltip:tr(action.$1),
                 padding:EdgeInsets.zero,isSelected:action.$3,icon:_StudioIcon(action.$2,size:17),
                 onPressed:canOpen&&!dragging&&!comparingReference?action.$4:null),
             ]))))),
 
+        if(values['paper']==1&&!protect)
+          Material(color:Theme.of(ctx).colorScheme.secondaryContainer,
+            child:Row(children:[const SizedBox(width:8),Expanded(child:Text([
+              tr('E Ink simulation'),tr(['Daylight','Warm','Cool','Dim'][(values['light']??0).clamp(0,3).toInt()]),
+              tr(['Pixels','60 cm','1 m','2 m'][(values['distanceSim']??0).clamp(0,3).toInt()]),
+              tr('Preview only')].join(' · '))),
+              IconButton(tooltip:tr('Turn off E Ink simulation'),icon:const Icon(Icons.close),
+                onPressed:canOpen&&!dragging?()=>change({'paper':0}):null)])),
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
           child:ColoredBox(key:const ValueKey('windows-neutral-canvas'),
             color:highContrast?Theme.of(ctx).colorScheme.surface:
@@ -1000,9 +1033,7 @@ extension _DesktopStudioWorkspace on _StudioState{
             leading:const _StudioIcon(Icons.science_outlined,size:18),title:Text(tr('Lab')),
             onTap:canOpen&&!dragging?laboratory:null),
         ],
-        const Divider(),
-        desktopCommandHint('Settings','settings',ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
-          onTap:locked?null:()=>studio()),enabled:!locked),
+
       ]));
       final historyAction=IconButton(key:const ValueKey('windows-history-toggle'),
         tooltip:desktopCommandTooltip(desktopHistoryVisible?'Show adjustments':'Adjustment history',
@@ -1015,9 +1046,26 @@ extension _DesktopStudioWorkspace on _StudioState{
         child:_EditorTrayReveal(tab:desktopHistoryVisible?'history':'adjustments',
           revealKey:const ValueKey('windows-adjustment-history-reveal'),
           animate:!locked&&!dragging&&!motionConserve&&!highContrast,
-          child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
+          child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list-$section-$proEdit'),
             primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
               if(desktopHistoryVisible)desktopHistoryPanel(locked) else ...[
+                drawerHeader(allowFold:false),const Divider(),
+                _EditorTrayReveal(tab:section=='Frame'?section:'$section/$proEdit',
+                  revealKey:const ValueKey('windows-adjustment-section-reveal'),
+                  animate:!locked&&!dragging&&!motionConserve&&!highContrast,
+                  child:ExpansionTile(key:PageStorageKey('windows-adjustments-$section'),
+                    expansionAnimationStyle:AnimationStyle(
+                      duration:dragging||motionConserve?Duration.zero:_motion(ctx,_Motion.normal),
+                      curve:_Motion.settle),
+                    initiallyExpanded:true,maintainState:true,dense:true,
+                    tilePadding:const EdgeInsets.symmetric(horizontal:8),
+                    collapsedBackgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
+                    title:Text(railName(section)),children:[
+                      desktopSectionControls(ctx,!locked&&!dragging),
+                      Padding(padding:const EdgeInsets.all(6),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
+                    ])),
+                stationMap(),
+                stationDiff(!locked&&!dragging),
                 if(!proEdit)Column(key:const ValueKey('windows-quick-selectors'),
                   children:[for(final key in ['Profile','Color','Dither'])
                     desktopOptionSelector(key,canOpen&&!dragging)]),
@@ -1039,21 +1087,6 @@ extension _DesktopStudioWorkspace on _StudioState{
                     ],
                   ]),
                 const SizedBox(height:8),
-                drawerHeader(allowFold:false),const Divider(),
-                _EditorTrayReveal(tab:section=='Frame'?section:'$section/$proEdit',
-                  revealKey:const ValueKey('windows-adjustment-section-reveal'),
-                  animate:!locked&&!dragging&&!motionConserve&&!highContrast,
-                  child:ExpansionTile(key:PageStorageKey('windows-adjustments-$section'),
-                    expansionAnimationStyle:AnimationStyle(
-                      duration:dragging||motionConserve?Duration.zero:_motion(ctx,_Motion.normal),
-                      curve:_Motion.settle),
-                    initiallyExpanded:true,maintainState:true,dense:true,
-                    tilePadding:const EdgeInsets.symmetric(horizontal:8),
-                    collapsedBackgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
-                    title:Text(railName(section)),children:[
-                      desktopSectionControls(ctx,!locked&&!dragging),
-                      Padding(padding:const EdgeInsets.all(6),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
-                    ])),
               ],
             ]))));
       final stripHeight=desktopLayout.filmstripHeight.toDouble();
@@ -1115,7 +1148,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         desktopSaveIndicator(),
         Expanded(child:Tooltip(message:statusText,excludeFromSemantics:true,
           child:Text(statusText,maxLines:1,overflow:TextOverflow.ellipsis,
-            style:Theme.of(ctx).textTheme.bodySmall?.copyWith(fontSize:12)))),
+            style:Theme.of(ctx).textTheme.bodySmall?.copyWith(fontSize:13)))),
         IconButton(key:const ValueKey('windows-focus-toggle'),
           tooltip:desktopCommandTooltip(desktopFocusMode?'Exit focus view':'Focus view','focus',enabled:!locked),
           icon:_StudioIcon(desktopFocusMode?Icons.close_fullscreen:Icons.center_focus_strong),
@@ -1131,10 +1164,10 @@ extension _DesktopStudioWorkspace on _StudioState{
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
       final layout=intermediate?desktopLayout.copyWith(navigationVisible:desktopSnapNavigation):desktopLayout;
-      return DesktopWorkspaceShell(layout:layout,navigationTitle:proEdit?'Tools':'Navigation',
+      return Column(children:[stationBar(!locked&&!dragging),Expanded(child:DesktopWorkspaceShell(layout:layout,navigationTitle:proEdit?'Tools':'Navigation',
         inspectorTitle:proEdit?'Properties':'Adjustments',
         navigation:FocusScope(node:desktopToolFocus,child:navigation),
-        inspector:FocusScope(node:desktopPropertyFocus,child:inspector),
+        inspector:FocusScope(node:desktopPropertyFocus,child:stationDock(inspector,locked||dragging)),
         inspectorAction:historyAction,showingHistory:desktopHistoryVisible,
         canvas:FocusScope(node:desktopCanvasFocus,child:canvas),
         filmstrip:filmstrip,status:status,continuousEdit:dragging,onLayoutChanged:(next){
@@ -1144,7 +1177,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           }
           changeDesktopLayout(next);
         },
-        onLayoutSettled:saveDesktopLayout);
+        onLayoutSettled:saveDesktopLayout))]);
     });
 }
 

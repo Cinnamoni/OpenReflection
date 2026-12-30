@@ -319,10 +319,14 @@ extension _DesktopCommands on _StudioState{
         run:edit?desktopToggleHistory:null),
       DesktopCommand('library','File','Library',shortcut:const SingleActivator(LogicalKeyboardKey.keyL,control:true),
         run:available&&!busy?()=>libraryManager():null),
-      DesktopCommand('save','File','Export PNG',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
-        run:settled&&!editing&&hasPhoto?()=>saveReadyPhoto('export'):null),
+      DesktopCommand('saveProject','File','Save project',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
+        run:edit&&settled?stationSave:null),
+      DesktopCommand('save','File','Export PNG',shortcut:const SingleActivator(LogicalKeyboardKey.keyE,control:true,shift:true),
+        run:settled&&hasPhoto?()=>editing?stationOutput(false):saveReadyPhoto('export'):null),
       DesktopCommand('phoneTap','File','Send to Skipper via phone NFC',
-        run:settled&&!editing&&hasPhoto?()async{
+        shortcut:const SingleActivator(LogicalKeyboardKey.enter,control:true),
+        run:settled&&hasPhoto?()async{
+          if(editing){await stationOutput(true);return;}
           setState(()=>openingTransfer=true);
           try{await showPhoneTap(context,conserveMotion:motionConserve);}finally{if(mounted)setState(()=>openingTransfer=false);}
         }:null),
@@ -339,7 +343,7 @@ extension _DesktopCommands on _StudioState{
         run:edit&&history.isNotEmpty?()=>step(false):null),
       DesktopCommand('redo','Edit','Redo',shortcut:const SingleActivator(LogicalKeyboardKey.keyY,control:true),
         run:edit&&future.isNotEmpty?()=>step(true):null),
-      DesktopCommand('finish','Edit','Done',shortcut:const SingleActivator(LogicalKeyboardKey.enter,control:true),
+      DesktopCommand('finish','Edit','Done',
         run:edit&&settled?finishEditing:null),
       DesktopCommand('focus','View','Focus view',
         run:edit&&MediaQuery.sizeOf(context).width>=1092?()=>setState(()=>desktopFocusMode=!desktopFocusMode):null),

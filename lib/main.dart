@@ -54,6 +54,7 @@ part 'auto_suggestions.dart';
 part 'desktop_batch.dart';
 part 'drawer.dart';
 part 'desktop_workspace.dart';
+part 'desktop_station.dart';
 part 'desktop_compare.dart';
 part 'desktop_visual.dart';
 part 'desktop_dialog.dart';
@@ -394,6 +395,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool showOriginal=false;
   DesktopWorkspaceLayout desktopLayout=const DesktopWorkspaceLayout();
   int desktopLayoutRevision=0;
+  DesktopWorkspaceLayout? stationCustom;
+  bool stationHistory=false,stationChanges=false,stationNames=false,stationSort=false;
+  double stationHistoryHeight=210;
+  final stationSelection=<String>{};
+  String? stationAnchor;
+  final stationProofKey=GlobalKey();
+  String stationView='Rendered';
   final desktopRecentCommands=DesktopCommandHistory();
   bool desktopRecentCommandsRestored=false;
   Map<String,String> desktopShortcutOverrides={};
@@ -1352,7 +1360,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       savedSuggestions=null;project=DateTime.now().microsecondsSinceEpoch.toString();
       homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-      inspectMode=false;resetInspection();original=input;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
+      inspectMode=false;resetInspection();original=input;stationView='Rendered';reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
       texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
       return;
     }
@@ -2040,8 +2048,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final current=options(key);
       final id=choice<current.length&&current[choice]==name?choice:current.indexOf(name);
       if(id<0||name.isEmpty){retryChoice();return;}
-      if(key=='Profile')change(candidate(id,{...values}));
+      if(key=='Profile'){
+        if(!await stationProfile(candidate(id,{...values})))return;
+      }
       else change({key:id,if(key=='Dither')'PC-98':0});
+    }else if(key=='Profile'){
+      if(!await stationProfile(candidate(choice)))return;
     }else{change(candidate(choice));}
     try{
       await shelf.used(key,name);
@@ -2175,7 +2187,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       tween:Tween(begin:settledArtwork?1:.975,end:1),curve:_Motion.settle,
       builder:(_,scale,child)=>Transform.scale(key:const ValueKey('editor-artwork-scale'),scale:scale,child:child),
       child:Center(child:HeroMode(enabled:editing&&!motionConserve&&_decorativeMotionEnabled(context),
-        child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(aspectRatio:.75,child:Stack(
+        child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(key:_desktop&&editing?stationProofKey:null,aspectRatio:.75,child:Stack(
         fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
       decoration:BoxDecoration(borderRadius:radius,boxShadow:const [
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
@@ -2267,7 +2279,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }:null,
         child:ClipRRect(borderRadius:radius,clipBehavior:rounded?Clip.antiAlias:Clip.none,
           child:Stack(fit:StackFit.expand,children:[
-          viewport(gpu?fastView(box):AnimatedSwitcher(duration:dragging||motionConserve?Duration.zero:_motion(context,historyMotion==0?100:120),
+          viewport(_desktop&&inspect&&hasTexture&&stationView!='Rendered'&&reference==null
+            ?fastView(box,clean:stationView=='Original')
+            :gpu?fastView(box):AnimatedSwitcher(duration:dragging||motionConserve?Duration.zero:_motion(context,historyMotion==0?100:120),
             transitionBuilder:(child,a)=>FadeTransition(opacity:a,child:SlideTransition(
               position:Tween(begin:Offset(historyMotion*.035,0),end:Offset.zero).animate(a),child:child)),
             layoutBuilder:(active,old)=>Stack(fit:StackFit.expand,children:[...old,if(active!=null)active]),
