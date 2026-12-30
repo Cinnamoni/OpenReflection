@@ -44,10 +44,30 @@ void main(){
       await tester.pumpAndSettle();
     }
     const ctrl=LogicalKeyboardKey.controlLeft,shift=LogicalKeyboardKey.shiftLeft;
+    final card=find.byKey(const ValueKey('record-sent/s23'));
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    final accessibleRect=tester.getRect(card);
+    // Ctrl+A isolates layout from intentional keyboard scrolling: at
+    // 200% the first tile is taller than the viewport.
+    await key(LogicalKeyboardKey.keyA,ctrl);
+    expect(tester.getRect(card),accessibleRect,reason:'Keep the grid stable at 200% text');
+    await key(LogicalKeyboardKey.escape);
+    expect(tester.getRect(card),accessibleRect);
+    expect(tester.takeException(),isNull);
+    tester.platformDispatcher.textScaleFactorTestValue=1;
+    await tester.pumpAndSettle();
+    final initial=tester.getRect(card);
     await key(LogicalKeyboardKey.home);
+    expect(tester.getRect(card),initial,reason:'Selection should not shift the first artwork');
     await key(LogicalKeyboardKey.arrowRight,shift);
     expect(find.text('2 selected'),findsOneWidget);
     expect(find.byKey(const ValueKey('windows-bulk-Export ZIP')),findsOneWidget);
+    final selectedRect=tester.getRect(card);
+    await key(LogicalKeyboardKey.enter);
+    expect(tester.getRect(card),selectedRect,reason:'Group action menu must not shift the underlying grid');
+    await key(LogicalKeyboardKey.escape);
+    expect(tester.getRect(card),selectedRect);
     await key(LogicalKeyboardKey.arrowLeft,shift);
     expect(find.text('1 selected'),findsOneWidget);
     await key(LogicalKeyboardKey.arrowRight,shift);
