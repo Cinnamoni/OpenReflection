@@ -939,24 +939,51 @@ class DesktopDiagnosticsDialog extends StatelessWidget{
   final DesktopDiagnosticLog log;
   const DesktopDiagnosticsDialog({super.key,required this.log});
   @override Widget build(BuildContext context)=>ValueListenableBuilder<List<DesktopDiagnosticEvent>>(
-    valueListenable:log,builder:(ctx,events,_)=>AlertDialog(
-      title:Text(tr('Desktop diagnostics')),
-      content:SizedBox(width:520,height:math.min(400.0,MediaQuery.sizeOf(context).height*.45),
-        child:events.isEmpty?Center(child:Text(tr('No diagnostic events'))):
+    valueListenable:log,builder:(ctx,events,_){
+      final media=MediaQuery.of(ctx);
+      final compact=media.size.height<420+math.max(0.0,media.textScaler.scale(24)-24)*3;
+      Future<void> copy()async{
+        try{await Clipboard.setData(ClipboardData(text:log.report));}
+        catch(e){if(context.mounted)notice(context,tr('Could not copy'));}
+      }
+      final list=events.isEmpty?Center(child:Text(tr('No diagnostic events'))):
         ListView.builder(itemCount:events.length,itemBuilder:(_,i){
-          final event=events[i];
+          final event=events[i],status=tr(event.succeeded?'OK':'Error');
           return ListTile(dense:true,title:Text(event.method),
-            subtitle:Text('${event.elapsed.inMilliseconds} ms'),
-            trailing:Text(tr(event.succeeded?'OK':'Error')));
-        })),
-      actions:[
-        TextButton(onPressed:events.isEmpty?null:log.clear,child:Text(tr('Clear'))),
-        TextButton(onPressed:events.isEmpty?null:()async{
-          try{await Clipboard.setData(ClipboardData(text:log.report));}
-          catch(e){if(context.mounted)notice(context,tr('Could not copy'));}
-        },child:Text(tr('Copy'))),
-        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close'))),
-      ]));
+            // Keep the elapsed time and localized status readable without
+            // squeezing the event title beside a wide trailing label.
+            subtitle:compact?Text('${event.elapsed.inMilliseconds} ms · $status'):
+              Text('${event.elapsed.inMilliseconds} ms'),
+            trailing:compact?null:Text(status));
+        });
+      if(compact){
+        return Dialog(insetPadding:const EdgeInsets.all(8),child:ConstrainedBox(
+          constraints:const BoxConstraints(maxWidth:568,maxHeight:440),
+          child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+            Row(children:[
+              Expanded(child:Text(tr('Desktop diagnostics'),maxLines:1,overflow:TextOverflow.ellipsis,
+                style:Theme.of(ctx).textTheme.titleLarge)),
+              IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),
+                icon:const _StudioIcon(Icons.close)),
+            ]),
+            Expanded(child:list),
+            Row(children:[
+              IconButton(tooltip:tr('Clear'),onPressed:events.isEmpty?null:log.clear,
+                icon:const _StudioIcon(Icons.delete_outline)),
+              IconButton(tooltip:tr('Copy'),onPressed:events.isEmpty?null:copy,
+                icon:const _StudioIcon(Icons.copy)),
+            ]),
+          ]))));
+      }
+      return AlertDialog(title:Text(tr('Desktop diagnostics')),
+        content:SizedBox(width:520,height:math.min(400.0,media.size.height*.45),child:list),
+        actions:[
+          TextButton(onPressed:events.isEmpty?null:log.clear,child:Text(tr('Clear'))),
+          TextButton(onPressed:events.isEmpty?null:copy,child:Text(tr('Copy'))),
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close'))),
+        ]);
+    });
+
 }
 
 // Only vertical mouse wheels need translation. Let Flutter handle native
