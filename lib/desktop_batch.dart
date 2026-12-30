@@ -278,15 +278,46 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final selection=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
       final previews=[for(final i in indices)DesktopBatchNames.resolve(pattern,jobs[i].source,i+1)];
       final valid=previews.every((name)=>name!=null);
+      final theme=Theme.of(ctx),colors=theme.colorScheme;
+      final secondary=highContrast?colors.onSurface:colors.onSurfaceVariant;
+      final numbers=theme.textTheme.bodyMedium?.copyWith(color:secondary,
+        fontFeatures:const [ui.FontFeature.tabularFigures()]);
       return AlertDialog(scrollable:true,title:Text(tr('Batch rename')),
-        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(tr('Name future exports using [source] and [index]. Originals are unchanged. Existing names get a unique suffix.')),
+        titlePadding:const EdgeInsetsDirectional.fromSTEB(20,16,20,0),
+        contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,12),
+        actionsPadding:const EdgeInsetsDirectional.fromSTEB(16,0,16,12),
+        content:SizedBox(width:460,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(tr('Name future exports using [source] and [index]. Originals are unchanged. Existing names get a unique suffix.'),
+            style:theme.textTheme.bodyMedium?.copyWith(color:secondary)),
+          const SizedBox(height:12),
           TextFormField(key:const ValueKey('windows-batch-name-pattern'),initialValue:pattern,
+            textDirection:TextDirection.ltr,
             decoration:InputDecoration(labelText:tr('Output name pattern'),
               errorText:valid?null:tr('Enter a valid Windows filename pattern')),
             onChanged:(value)=>update(()=>pattern=value)),
-          for(final name in previews.take(3))Text(name==null?'—':'$name.png',maxLines:1,overflow:TextOverflow.ellipsis),
-        ]),actions:[
+          const SizedBox(height:10),
+          Container(key:const ValueKey('windows-batch-name-preview-panel'),
+            padding:const EdgeInsetsDirectional.fromSTEB(12,10,12,8),
+            decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),
+              borderRadius:BorderRadius.circular(6)),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Text(tr('Preview'),style:theme.textTheme.labelMedium?.copyWith(
+                color:secondary,fontWeight:FontWeight.w600)),
+              const SizedBox(height:4),
+              for(int i=0;i<math.min(3,previews.length);i++)...[
+                if(i>0)const Divider(height:1),
+                Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Row(
+                  crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    SizedBox(width:math.max(34.0,MediaQuery.textScalerOf(ctx).scale(16)*2.4),
+                      child:Text('${indices[i]+1}',textDirection:TextDirection.ltr,style:numbers)),
+                    const SizedBox(width:8),
+                    Expanded(child:SelectableText(previews[i]==null?'—':'${previews[i]}.png',
+                      key:ValueKey('windows-batch-name-preview-${indices[i]}'),textDirection:TextDirection.ltr,
+                      style:theme.textTheme.bodyMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]))),
+                  ])),
+              ],
+            ])),
+        ])),actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           FilledButton(onPressed:valid?()=>Navigator.pop(ctx,pattern):null,child:Text(tr('Apply'))),
         ]);
