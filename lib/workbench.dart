@@ -485,8 +485,11 @@ extension _Workbench on _StudioState {
     final commands=desktopWide?desktopCommands():const <DesktopCommand>[];
     Widget quick(String id,String label,IconData icon){
       final command=commands.firstWhere((entry)=>entry.id==id);
-      final hint=desktopShortcutHint(id);
-      final available=enabled&&command.enabled;
+      // The Home handoff blocks input above this rail. Keep its resting
+      // colours and shortcut widths while the editor releases its surface.
+      final binding=DesktopShortcutBindings.token(command.shortcut);
+      final hint=desktopShortcutsRestored&&binding!=DesktopShortcutBindings.off?binding:null;
+      final available=enabled&&(homeVisualReady||command.enabled);
       return desktopCommandHint(label,id,ListTile(
         key:ValueKey('windows-home-$id'),dense:true,
         shape:const RoundedRectangleBorder(borderRadius:_cardRadius),
