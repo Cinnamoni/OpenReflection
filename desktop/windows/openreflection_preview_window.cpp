@@ -4,6 +4,7 @@
 #endif
 #include "openreflection_preview_window.h"
 #include "openreflection_preview_geometry.h"
+#include "resource.h"
 #include <windowsx.h>
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -380,6 +381,7 @@ EncodableValue Open(HWND owner,const EncodableMap& args) {
     WNDCLASSEXW wc{};
     wc.cbSize=sizeof(wc); wc.style=CS_DBLCLKS;
     wc.lpfnWndProc=WindowProc; wc.hInstance=GetModuleHandleW(nullptr);
+    wc.hIcon=LoadIconW(wc.hInstance,MAKEINTRESOURCEW(IDI_APP_ICON));
     wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.lpszClassName=kClass;
     if (!RegisterClassExW(&wc) && GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)
       throw std::runtime_error("Could not register preview window");

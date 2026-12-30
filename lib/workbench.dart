@@ -677,10 +677,16 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
             :minimumWidths.map((w)=>w+math.max(0.0,available-total)/3).toList();
           final trackWidth=widths.fold(0.0,(a,b)=>a+b);
           final start=widths.take(widget.selected).fold(0.0,(a,b)=>a+b);
+          // High-contrast text inverts immediately. Sliding the fill under
+          // it would briefly paint black on black (or white on white).
+          // Rebase on layout changes too, so a rotation never animates
+          // from the previous screen's tab bounds.
+          final slide=widget.animate&&!highContrast&&_motionEnabled(context);
           final track=SizedBox(width:trackWidth,height:height,
             child:Stack(fit:StackFit.expand,children:[
               AnimatedPositionedDirectional(
-                duration:widget.animate?_motion(context,180):Duration.zero,
+                key:ValueKey((direction,widths[0],widths[1],widths[2],slide?null:widget.selected)),
+                duration:slide?_motion(context,180):Duration.zero,
                 curve:Curves.easeOutCubic,start:start,width:widths[widget.selected],top:0,bottom:0,
                 child:DecoratedBox(decoration:BoxDecoration(
                   color:highContrast?(widget.homePalette?_regularAccentInk:_accentInk):(widget.homePalette?_regularWash:_lilacWash),
