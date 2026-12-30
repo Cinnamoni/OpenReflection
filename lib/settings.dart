@@ -15,9 +15,11 @@ Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSetti
       final values=sizes.entries.where((e)=>e.value is num).toList();
       return SafeArea(child:ConstrainedBox(
         constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
-        child:ListView(key:const ValueKey('windows-library-storage-summary'),
-          shrinkWrap:true,padding:const EdgeInsetsDirectional.fromSTEB(20,16,20,12),
-          children:[
+        // All summary rows and footer actions are mounted for keyboard
+        // focus traversal, even when magnification requires scrolling.
+        child:SingleChildScrollView(key:const ValueKey('windows-library-storage-summary'),
+          padding:const EdgeInsetsDirectional.fromSTEB(20,16,20,12),
+          child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Text(tr('Storage'),style:theme.textTheme.titleLarge),
             const SizedBox(height:6),
             Text(tr('Shared images count in each collection.'),style:theme.textTheme.bodyMedium?.copyWith(
@@ -53,7 +55,7 @@ Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSetti
                   onPressed:()=>Navigator.pop(ctx,true),icon:const _StudioIcon(Icons.settings_outlined),
                   label:Text(tr('Photo library'))),
               ]),
-          ])));
+          ]))));
     }
     return SafeArea(child:ConstrainedBox(
       constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),

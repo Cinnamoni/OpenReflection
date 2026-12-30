@@ -106,6 +106,11 @@ extension _EditorDrawer on _StudioState {
   Widget expandedTools()=>Padding(padding:const EdgeInsets.all(_inset),child:Column(
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Wrap(spacing:_gap,runSpacing:_gap,children:[
+        if(!_desktop)ActionChip(key:const ValueKey('android-switch-editor-mode'),
+          avatar:const _StudioIcon(Icons.swap_horiz),
+          label:Text(tr(proEdit?'Switch to Quick Edit':'Switch to Pro Edit')),
+          onPressed:ready&&!autoLocked&&!dragging&&!returningHome&&!openingTransfer&&
+              !finishingEditor&&!switchingEditorMode?switchEditorMode:null),
         if(!_desktop&&proEdit)...[
           for(final action in <String,Future<void> Function()>{
             'Mixer':mixer,'Selective':local,'Lab':laboratory,
@@ -143,7 +148,9 @@ extension _EditorDrawer on _StudioState {
     expectedInterval:autoExpectedInterval,stage:autoWidth,
     builder:(ctx,motion)=>LayoutBuilder(builder:(ctx,box){
     final available=box.maxHeight;
-    final side=!_desktop&&box.maxWidth>=760&&box.maxWidth>available&&available>=260;
+    final touchScale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+    final side=!_desktop&&available>=260&&touchScale<=1.4&&
+        (box.maxWidth>=840||box.maxWidth>=760&&box.maxWidth>available);
     final inspector=side?(box.maxWidth*.42).clamp(352.0,480.0).toDouble():0.0;
     final left=_androidLeft||Directionality.of(ctx)==TextDirection.rtl;
     final status=autoPanelHeight(ctx);
@@ -155,7 +162,8 @@ extension _EditorDrawer on _StudioState {
     // During Auto give the frame and the drawer disjoint space, even at
     // the expanded snap or halfway through a drag. Controls still scroll.
     final previewReserve=(available*.38).clamp(108.0,240.0).toDouble();
-    final drawerLimit=protectPreview&&!side?math.max(header,available-previewReserve):available;
+    final shortTouch=!_desktop&&!side&&available<420;
+    final drawerLimit=(protectPreview||shortTouch)&&!side?math.max(header,available-previewReserve):available;
     final compact=side?math.min(available,header+body):math.min(drawerLimit,math.min(header+body,math.max(header,available*.64)));
     final expanded=side?available:math.min(drawerLimit,compact+math.min(200.0,available*.29));
     final stops=[header,compact,expanded];
@@ -165,7 +173,7 @@ extension _EditorDrawer on _StudioState {
     final moving=drawerDrag!=null;
     final visible=!folded||moving;
     // Outside Auto the extra tools can still slide over the compact preview.
-    final inset=protectPreview||focused?extent:math.min(extent,compact);
+    final inset=protectPreview||focused||shortTouch?extent:math.min(extent,compact);
     // Snap both constraints together when Auto takes focus. After the
     // verified result unlocks, ease the matched preview/drawer bounds
     // alongside the entering results sheet instead of jumping the artwork.

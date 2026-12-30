@@ -3,6 +3,12 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "System": "システム",
+    "Use wallpaper colours": "壁紙の色を使う",
+    "Left-handed controls": "左利き用の操作配置",
+    "Disable editing haptics": "編集中の振動をオフにする",
+    "Prefer Android Photo Picker": "Android のフォトピッカーを優先",
+    "Turn off to use Files. Older devices always use Files.": "オフにするとファイルアプリを使います。古い端末では常にファイルアプリを使います。",
     "Automatic Library sync": "ライブラリの自動同期",
     "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "ペアリング済みの両方の端末で有効にしてください。Windows で OpenReflection の起動中、Android が Wi-Fi 経由で定期的に同期します。",
     "Previous": "前へ",

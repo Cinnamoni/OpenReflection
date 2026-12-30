@@ -3,6 +3,12 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "System": "النظام",
+    "Use wallpaper colours": "استخدام ألوان الخلفية",
+    "Left-handed controls": "عناصر تحكم لليد اليسرى",
+    "Disable editing haptics": "إيقاف الاهتزاز أثناء التحرير",
+    "Prefer Android Photo Picker": "تفضيل منتقي الصور في Android",
+    "Turn off to use Files. Older devices always use Files.": "أوقف هذا الخيار لاستخدام تطبيق الملفات. تستخدم الأجهزة القديمة تطبيق الملفات دائمًا.",
     "Automatic Library sync": "مزامنة المكتبة تلقائيًا",
     "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "فعّلها على الجهازين المقترنين. يزامن Android دوريًا عبر Wi-Fi أثناء تشغيل OpenReflection على Windows.",
     "Previous": "السابق",

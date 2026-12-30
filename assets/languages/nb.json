@@ -3,6 +3,12 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "System": "System",
+    "Use wallpaper colours": "Bruk farger fra bakgrunnsbildet",
+    "Left-handed controls": "Kontroller for venstrehendte",
+    "Disable editing haptics": "Slå av vibrasjon ved redigering",
+    "Prefer Android Photo Picker": "Foretrekk Androids bildevelger",
+    "Turn off to use Files. Older devices always use Files.": "Slå av for å bruke Filer. Eldre enheter bruker alltid Filer.",
     "Automatic Library sync": "Automatisk biblioteksynkronisering",
     "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "Aktiver på begge parede enheter. Android synkroniserer jevnlig via Wi-Fi mens OpenReflection kjører på Windows.",
     "Previous": "Forrige",
