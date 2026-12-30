@@ -126,7 +126,7 @@ def association_entries(progid, description, extensions):
     )
 
 
-def build(version):
+def build(version, *, output=OUTPUT):
     inventory(BUNDLE)
     with tempfile.TemporaryDirectory(prefix='openreflection-installer-') as raw:
         temporary = Path(raw)
@@ -137,7 +137,7 @@ def build(version):
         result = temporary / OUTPUT.name
         if not result.is_file() or result.stat().st_size < 1024:
             raise SystemExit('Installer compiler did not produce an executable')
-        shutil.copy2(result, OUTPUT)
+        shutil.copy2(result, output)
     print(f'Optional installer: {OUTPUT.name}')
 
 
