@@ -236,6 +236,32 @@ class _WorkspaceState extends State<Workspace>{
       appearance.value=next;
     });
   }
+  static const _nfcVibrationLevels={
+    'off':'Off','gentle':'Gentle vibration','medium':'Medium vibration','strong':'Strong vibration',
+  };
+  String get nfcVibration=>_nfcVibrationLevels.containsKey(settings['nfcTapVibration'])?
+    settings['nfcTapVibration'] as String:'medium';
+  Future<void> chooseNfcVibration()async{
+    final selected=nfcVibration;
+    final next=await _motionActionDialog<String>(context,(ctx)=>AlertDialog(
+      title:Text(tr('NFC tap vibration')),scrollable:true,
+      content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(tr('Vibrate after a successful NFC tap in Transfer and NFC Remote. This confirms the tap, not the photo transfer.')),
+        const SizedBox(height:8),
+        for(final level in _nfcVibrationLevels.entries)RadioListTile<String>(
+          key:ValueKey('nfc-vibration-${level.key}'),contentPadding:EdgeInsets.zero,
+          title:Text(tr(level.value)),value:level.key,groupValue:selected,
+          onChanged:(value)=>Navigator.pop(ctx,value)),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]),
+      conserveMotion:conserveMotion);
+    if(!mounted||next==null||next==selected||!_nfcVibrationLevels.containsKey(next))return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('setting',{'key':'nfcTapVibration','value':next})!=true)
+        throw StateError(tr('Could not save preferences'));
+      await load();
+    });
+  }
   Future<void> chooseWindowsNotifications()async{
     var enabled=DesktopNotifications.enabled;
     final capability=DesktopNotifications.capability();
@@ -843,6 +869,8 @@ class _WorkspaceState extends State<Workspace>{
               })),
           ]),
           if(!_desktop)section('Transfer',[
+            row(Icons.vibration,'NFC tap vibration',chooseNfcVibration,
+              key:const ValueKey('nfc-vibration-setting'),detail:_nfcVibrationLevels[nfcVibration]),
             if(settings['hardware']=='other')
               ListTile(leading:const _StudioIcon(Icons.share_outlined),title:Text(tr('Share through another app')),
                 subtitle:Text(tr('The selected app handles the device transfer.')))

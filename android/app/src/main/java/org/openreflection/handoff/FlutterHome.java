@@ -1403,6 +1403,7 @@ public class FlutterHome extends TransferHost {
             case "settings":submit(result,()->{
                 Map<String,Object> opts=(Map<String,Object>)action(call);
                 for(String option:Arrays.asList("androidLeft","androidRight","androidQuiet","androidDynamic","androidPicker"))opts.put(option,prefs().getBoolean(option,false));
+                opts.put(NfcTapFeedback.KEY,NfcTapFeedback.normalize(prefs().getAll().get(NfcTapFeedback.KEY)));
                 if(android.os.Build.VERSION.SDK_INT>=31){
                     opts.put("androidAccentLight",getColor(android.R.color.system_accent1_700));
                     opts.put("androidAccentDark",getColor(android.R.color.system_accent1_200));
@@ -1411,7 +1412,14 @@ public class FlutterHome extends TransferHost {
             });break;
             case "setting":
                 String uiKey=call.argument("key");
-                if("androidHand".equals(uiKey)){
+                if(NfcTapFeedback.KEY.equals(uiKey)){
+                    Object value=call.argument("value");
+                    if(!NfcTapFeedback.valid(value)){
+                        result.error("setting","Invalid NFC vibration strength",null);
+                        break;
+                    }
+                    submit(result,()->prefs().edit().putString(NfcTapFeedback.KEY,(String)value).commit());
+                }else if("androidHand".equals(uiKey)){
                     String hand=call.argument("value");
                     if(!Arrays.asList("default","left","right").contains(hand)){
                         result.error("setting","Unknown control placement",null);

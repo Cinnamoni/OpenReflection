@@ -233,7 +233,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       TapPhase.sending=>(Icons.bluetooth,'Sending photo','Keep Skipper near your PC until the transfer finishes.'),
       TapPhase.connecting=>(Icons.bluetooth,'Connecting',message),
       TapPhase.reading=>(Icons.nfc,'Tap Skipper',message.startsWith('Lift')?message:
-        'Hold the back of your phone near the NFC corner until you feel a vibration.'),
+        'Hold the back of your phone against the NFC mark until the app confirms the tap.'),
       TapPhase.waiting when message.startsWith('Tap rejected')=>(Icons.info_outline,'Check pairing','Scan the PC’s code again or check the pairing details. The PC is still listening.'),
       TapPhase.waiting when !showCode=>(Icons.phone_android,'Waiting for phone tap','On Android, choose Start NFC and tap Skipper.'),
       _ when !loaded=>(Icons.wifi,'Checking pairing…',''),

@@ -2,6 +2,12 @@
 package org.openreflection.handoff;
 
 import android.app.Activity;
+import android.media.AudioAttributes;
+import android.os.Build;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import java.util.Map;
 import org.openreflection.FrameSender;
 import org.openreflection.Remote;
@@ -69,6 +75,31 @@ final class FrameTransfer implements FrameSender.Host {
     }
     void stopRemote(PhoneTap owner) {
         if (remote == owner) sender.stop();
+    }
+
+    @Override public void nfcTapAccepted() {
+        // This is intentional transfer confirmation, separate from editing
+        // haptics and presentation motion. Read the preference at each tap.
+        try {
+            VibratorManager manager = host.getSystemService(VibratorManager.class);
+            if (manager == null) return;
+            Vibrator vibrator = manager.getDefaultVibrator();
+            if (!vibrator.hasVibrator()) return;
+            Object selected = host.getSharedPreferences("Main", 0).getAll().get(NfcTapFeedback.KEY);
+            NfcTapFeedback.Pulse pulse = NfcTapFeedback.pulse(selected, vibrator.hasAmplitudeControl());
+            if (pulse == null) return;
+            VibrationEffect effect = VibrationEffect.createOneShot(pulse.duration(), pulse.amplitude());
+            if (Build.VERSION.SDK_INT >= 33) {
+                vibrator.vibrate(effect, new VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_TOUCH).build());
+            } else {
+                vibrator.vibrate(effect, new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            }
+        } catch (RuntimeException unavailable) {
+            // The transfer still proceeds on phones without usable haptics.
+        }
     }
 
     @Override public byte[] raster(boolean alternate) { return prepared; }

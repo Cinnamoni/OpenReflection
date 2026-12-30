@@ -11,7 +11,6 @@ import android.nfc.*;
 import android.nfc.tech.Ndef;
 import android.os.*;
 import android.util.SparseArray;
-import android.view.HapticFeedbackConstants;
 import java.io.*;
 import java.net.Socket;
 import java.util.*;
@@ -26,6 +25,8 @@ public final class FrameSender {
     String text(String phase);
 
     void disableFast();
+
+    void nfcTapAccepted();
 
     void changed(Map<String, Object> snapshot);
   }
@@ -331,10 +332,9 @@ public final class FrameSender {
             armed = false;
             reader(null);
             id = found;
-            activity
-                .getWindow()
-                .getDecorView()
-                .performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            // This is the one accepted NFC read, shared by local transfer
+            // and Windows handoff. Never vibrate for an invalid or stale tag.
+            host.nfcTapAccepted();
             progress("lift", -1);
             if (qr == null) scan();
             else remote();
