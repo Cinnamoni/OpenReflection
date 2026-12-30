@@ -298,7 +298,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           builder:(ctx,progress,_)=>Container(
             key:ValueKey('windows-divider-highlight-$leading'),
             width:1+2*progress,
-            color:Color.lerp(Theme.of(ctx).dividerColor,Theme.of(ctx).colorScheme.primary,progress))))))));
+            color:Color.lerp(Theme.of(ctx).dividerColor,Theme.of(ctx).colorScheme.primary,progress)))))))));
     }
     return Row(key:const ValueKey('windows-editor-workspace'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       navigation(),
