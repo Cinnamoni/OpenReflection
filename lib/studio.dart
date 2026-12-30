@@ -10,13 +10,18 @@ Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false
   final direction=sideTransition?Directionality.of(context):null;
   // Home has no editor proof to preserve. Retire its menus on entry.
   final owner=context is StatefulElement?context.state:null;
-  final panel=owner is _StudioState&&!owner.editing&&child is LayoutEditor
+  final panel=owner is _StudioState&&!owner.editing&&(child is LayoutEditor||child is Workspace||child is Review)
       ?null:_desktopToolWidth(child);
+  // A chapter replaces its parent guide. Keep only one active Back target.
+  final document=_desktop&&(child is _HelpDocumentPage||child is _HelpDetailsPage);
   final route=PageRouteBuilder<T>(
-    opaque:panel==null,
+    opaque:panel==null||document,
     transitionDuration:conserveMotion?Duration.zero:_motion(context,_Motion.emphasis),
     reverseTransitionDuration:conserveMotion?Duration.zero:_motion(context,_Motion.fast),
-    pageBuilder:(_,a,b)=>panel==null?child:_ToolDock(panel,child),transitionsBuilder:(_,a,b,page)=>sideTransition?
+    pageBuilder:(ctx,a,b)=>panel==null?child:document?
+      ColoredBox(color:Theme.of(ctx).scaffoldBackgroundColor,child:Center(
+        child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:840),child:child))):
+      _ToolDock(panel,child),transitionsBuilder:(_,a,b,page)=>sideTransition?
       SlideTransition(textDirection:direction,position:Tween<Offset>(begin:const Offset(1,0),end:Offset.zero)
         .animate(a.drive(CurveTween(curve:_Motion.settle))),child:page):
       FadeTransition(opacity:a.drive(CurveTween(curve:Curves.easeOut)),child:SlideTransition(
@@ -929,6 +934,10 @@ class _PanelReport extends StatelessWidget{
 // Keep the original proof visible while a draft owns input and its own undo boundary.
 double? _desktopToolWidth(Widget page){
   if(!_desktop)return null;
+  // Library storage replaces the Library route's controls and Back target.
+  if(page is Workspace)return page.storageOnly?null:940;
+  if(page is _HelpDocumentPage||page is _HelpDetailsPage||page is WelcomeTour)return 590;
+  if(page is Review||page is _ProofPair||page is _CompareSaved)return 980;
   if(page is _FramePicker)return 520;
   if(page is CropSheet)return 620;
   if(page is LayoutEditor||page is DesktopLutInspector)return 960;
@@ -950,8 +959,8 @@ class _ToolDock extends StatefulWidget {
 class _ToolDockState extends State<_ToolDock>{
   double? width;
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
-    final maxWidth=box.maxWidth>=780?box.maxWidth-160:box.maxWidth;
-    final w=box.maxWidth<780?maxWidth:(width??widget.initial).clamp(420.0,maxWidth).toDouble();
+    final maxWidth=box.maxWidth>=860?box.maxWidth-140:box.maxWidth;
+    final w=box.maxWidth<860?maxWidth:(width??widget.initial).clamp(420.0,maxWidth).toDouble();
     return Align(alignment:Alignment.centerRight,child:Material(elevation:14,
       child:SizedBox(width:w,height:box.maxHeight,child:Row(textDirection:TextDirection.ltr,children:[
         MouseRegion(cursor:SystemMouseCursors.resizeColumn,child:GestureDetector(
