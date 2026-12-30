@@ -9,7 +9,8 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  testWidgets('Windows Auto grid supports sorting, score detail and selected full-screen comparison',(tester)async{
+  for(final language in ['en','nb'])testWidgets('Windows Auto grid supports sorting, score detail and selected full-screen comparison ($language)',(tester)async{
+      app.selectAppLanguage(language);addTearDown(()=>app.selectAppLanguage('en'));
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
       const reduced=true;
@@ -31,7 +32,7 @@ void main(){
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
               'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
-            'autoIdentity':'palette-a','derivativeBaseIdentity':'base-a','projectTags':'{}','languageCode':'en'};
+            'autoIdentity':'palette-a','derivativeBaseIdentity':'base-a','projectTags':'{}','languageCode':language};
           case 'settings':return {'presets':'{}','hardware':'skipper','learnAuto':false,'animationMode':'Off'};
           case 'projects':case 'list':return [];
           case 'pick':return true;
@@ -66,10 +67,10 @@ void main(){
         await tester.pumpAndSettle();expect(f.hitTestable(),findsWidgets);
         await tester.tap(f.hitTestable().last);await tester.pumpAndSettle();
       }
-      await tap(find.text('Choose photo'));
+      await tap(find.text(app.tr('Choose photo')));
       final auto=find.widgetWithText(TextButton,'Auto');
       await tap(auto);await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
-      expect(find.text('Auto suggestions'),findsOneWidget);
+      expect(find.text(app.tr('Auto suggestions')),findsOneWidget);
       final grid=find.byKey(const ValueKey('windows-auto-grid'));
       expect(grid,findsOneWidget);
       final cards=find.descendant(of:grid,matching:find.byWidgetPredicate((w)=>w.key is ValueKey<String>&&
@@ -77,12 +78,17 @@ void main(){
       expect(cards.evaluate().length,greaterThan(1));
       final before=Map.of(last),count=renders,scored=scoreCalls;
       final divider=find.byKey(const ValueKey('windows-auto-divider'));
+      final widthLabel=language=='nb'?'Bredde på resultater':'Results width';
+      expect(find.ancestor(of:divider,matching:find.byWidgetPredicate((w)=>w is Semantics&&w.properties.label==widthLabel)),findsOneWidget);
       final width=tester.getSize(grid).width;
       await tester.drag(divider,const Offset(80,0));await tester.pumpAndSettle();
       expect(tester.getSize(grid).width,lessThan(width));
       final details=find.byKey(const ValueKey('windows-auto-details-toggle'));
+      expect(tester.widget<IconButton>(details).tooltip,language=='nb'?'Se delpoeng':'Inspect scores');
+      expect(find.text(language=='nb'?'Kvalitet':'Quality'),findsOneWidget);
+      expect(find.text(language=='nb'?'Sorter: ':'Sort: '),findsOneWidget);
       await tap(details);
-      expect(find.textContaining('Neutral accuracy'),findsWidgets);
+      expect(find.textContaining(app.tr('Neutral accuracy')),findsWidgets);
       await tap(details);
       expect(renders,count);expect(scoreCalls,scored);
       final sort=find.byKey(const ValueKey('windows-auto-sort'));
@@ -95,40 +101,42 @@ void main(){
         expect(cards.evaluate().length,greaterThan(1));
       }
       await tap(find.byKey(const ValueKey('windows-auto-score-0')));
-      expect(find.text('Colour accuracy'),findsOneWidget);
-      expect(find.text('Neutral accuracy'),findsOneWidget);
-      await tap(find.widgetWithText(TextButton,'Close'));
+      expect(find.text(app.tr('Colour accuracy')),findsOneWidget);
+      expect(find.text(app.tr('Neutral accuracy')),findsOneWidget);
+      await tap(find.widgetWithText(TextButton,app.tr('Close')));
       await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
       expect(find.byKey(const ValueKey('windows-auto-side-by-side')),findsOneWidget);
       expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==91),findsOneWidget);
       expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==92),findsOneWidget);
       expect(tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>).first).value,1);
-      await tester.pageBack();await tester.pumpAndSettle();
+      if(language=='en')await tester.pageBack();else await tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
       expect(grid,findsOneWidget);
       expect(last,before);expect(renders,count);expect(scoreCalls,scored);
       expect(find.byKey(const ValueKey('windows-auto-status-1')),findsOneWidget);
       final pin=find.byKey(const ValueKey('windows-auto-pin-1'));
+      expect(tester.widget<IconButton>(pin).tooltip,language=='nb'?'Fest forslag':'Pin candidate');
       await tap(pin);
       expect(cards.first.evaluate().single.widget.key,const ValueKey('auto-result-card-1'));
-      expect(tester.widget<IconButton>(pin).tooltip,'Unpin candidate');
+      expect(tester.widget<IconButton>(pin).tooltip,language=='nb'?'Løsne forslag':'Unpin candidate');
       tester.widget<DropdownButton<String>>(sort).onChanged!('Smoothness');
       await tester.pumpAndSettle();
       expect(cards.first.evaluate().single.widget.key,const ValueKey('auto-result-card-1'));
       await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
-      await tap(find.widgetWithText(FilledButton,'Use A'));
+      await tap(find.widgetWithText(FilledButton,app.tr('Use A')));
       expect(grid,findsOneWidget);
-      expect(find.text('Auto suggestions'),findsOneWidget);
+      expect(find.text(app.tr('Auto suggestions')),findsOneWidget);
       expect(renders,greaterThan(count));
-      expect(tester.widget<IconButton>(pin).tooltip,'Unpin candidate');
+      expect(tester.widget<IconButton>(pin).tooltip,language=='nb'?'Løsne forslag':'Unpin candidate');
       await tap(pin);
-      expect(tester.widget<IconButton>(pin).tooltip,'Pin candidate');
+      expect(tester.widget<IconButton>(pin).tooltip,language=='nb'?'Fest forslag':'Pin candidate');
       final applied=Map.of(last),appliedRenders=renders;
-      await tap(find.text('Generate variations ▾'));
-      await tap(find.text('Refine'));
-      expect(find.byTooltip('Previous suggestions'),findsOneWidget);
+      await tap(find.text(language=='nb'?'Lag varianter ▾':'Generate variations ▾'));
+      await tap(find.text(app.tr('Refine')));
+      expect(find.byTooltip(app.tr('Previous suggestions')),findsOneWidget);
       expect(scoreCalls,greaterThan(scored));
       expect(last,applied);expect(renders,appliedRenders);
-      await tap(find.byTooltip('Previous suggestions'));
+      await tap(find.byTooltip(app.tr('Previous suggestions')));
       tester.view.physicalSize=const Size(620,840);await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('auto-result-strip')),findsOneWidget);
       expect(last,applied);expect(renders,appliedRenders);
