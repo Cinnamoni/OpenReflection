@@ -185,6 +185,11 @@ def prepare_flutter(version):
         if 'GetCommandLineArguments()' not in entrypoint or 'set_dart_entrypoint_arguments' not in entrypoint:
             raise SystemExit('Windows runner does not forward Dart launch arguments')
         install_file_dialog(windows)
+        icon = windows/'runner/resources/app_icon.ico'
+        if not icon.is_file() or 'app_icon.ico' not in (windows/'runner/Runner.rc').read_text(encoding='utf-8'):
+            raise SystemExit('Unexpected Flutter runner icon resource')
+        run('java', '-Djava.awt.headless=true', 'scripts/WindowsIcon.java',
+            'android/app/src/main/res', icon)
     with phase('Resolve Flutter dependencies'):
         flutter('pub','get')
     with phase('Compile Flutter and native Windows runner (including native tests)'):
@@ -195,6 +200,15 @@ def prepare_flutter(version):
     release=ROOT/'build/windows/x64/runner/Release'
     if not (release/'OpenReflection.exe').exists():
         raise SystemExit('Expected x64 executable missing')
+    # The resource compiler embeds each PNG separately. Catch a stale
+    # incremental build or a template reverting to Flutter's default icon.
+    import struct
+    data = icon.read_bytes()
+    executable = (release/'OpenReflection.exe').read_bytes()
+    for i in range(int.from_bytes(data[4:6], 'little')):
+        length, offset = struct.unpack_from('<II', data, 14 + 16*i)
+        if data[offset:offset+length] not in executable:
+            raise SystemExit('Missing Android launcher icon in Windows executable')
     return release
 
 

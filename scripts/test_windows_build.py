@@ -11,6 +11,24 @@ import build_windows as windows
 
 
 class WindowsBuildTests(unittest.TestCase):
+    def test_android_launcher_icon(self):
+        import struct
+        import build_windows_installer as installer
+        with tempfile.TemporaryDirectory() as scratch:
+            icon = Path(scratch)/'OpenReflection.ico'
+            windows.run('java', '-Djava.awt.headless=true', 'scripts/WindowsIcon.java',
+                        'android/app/src/main/res', icon)
+            data = icon.read_bytes()
+            self.assertEqual(struct.unpack_from('<HHH', data), (0, 1, 10))
+            for i, size in enumerate((16,20,24,32,40,48,64,96,128,256)):
+                w,h,_,_,planes,bits,length,offset = struct.unpack_from('<BBBBHHII', data, 6+16*i)
+                self.assertEqual((w or 256,h or 256,planes,bits), (size,size,1,32))
+                self.assertLessEqual(offset+length, len(data))
+                self.assertEqual(data[offset:offset+8], bytes.fromhex('89504e470d0a1a0a'))
+                self.assertEqual(struct.unpack_from('>II', data, offset+16), (size,size))
+            self.assertIn('SetupIconFile=OpenReflection.ico',
+                          installer.setup_script(Path(scratch), Path(scratch), '3.00'))
+
     def test_parallel_stages_overlap_and_package_waits_for_both(self):
         with tempfile.TemporaryDirectory() as scratch, patch.object(windows, 'ROOT', Path(scratch)):
             java_started = threading.Event()
@@ -92,6 +110,12 @@ class WindowsBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch, patch.object(windows, 'ROOT', Path(scratch)):
             root = Path(scratch)
             release = root / 'build/windows/x64/runner/Release'
+            import shutil
+            source = Path(__file__).resolve().parents[1]
+            for name in ('scripts/WindowsIcon.java', 'android/app/src/main/res/drawable/art.xml',
+                         'android/app/src/main/res/values/colors.xml'):
+                (root/name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source/name, root/name)
             calls = []
 
             def flutter(*args):
@@ -101,12 +125,17 @@ class WindowsBuildTests(unittest.TestCase):
                     runner.mkdir(parents=True)
                     for path in (runner.parent / 'CMakeLists.txt', runner / 'Runner.rc'):
                         path.write_text('openreflection_flutter', encoding='utf-8')
+                    (runner/'resources').mkdir()
+                    (runner/'resources/app_icon.ico').write_bytes(b'default')
+                    (runner/'Runner.rc').write_text('openreflection_flutter app_icon.ico')
                     (runner / 'main.cpp').write_text(
                         'GetCommandLineArguments() set_dart_entrypoint_arguments openreflection_flutter',
                         encoding='utf-8')
                 elif args[0] == 'build':
                     release.mkdir(parents=True)
-                    (release / 'OpenReflection.exe').write_bytes(b'executable')
+                    icon = (root/'windows/runner/resources/app_icon.ico').read_bytes()
+                    self.assertNotEqual(icon, b'default')
+                    (release / 'OpenReflection.exe').write_bytes(b'executable'+icon)
 
             with patch.object(windows, 'flutter', side_effect=flutter), \
                     patch.object(windows, 'install_file_dialog') as install_native_tests:
