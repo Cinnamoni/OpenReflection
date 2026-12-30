@@ -54,10 +54,15 @@ extension _Sharing on _WorkspaceState{
     await load();
   }
   Future<void> exportLook()async{
-    final name=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>
-      SafeArea(child:ListView(shrinkWrap:true,children:[for(final key in presets.keys)
-        ListTile(title:Text(key),onTap:()=>Navigator.pop(ctx,key))])));
-    if(name==null)return;
+    ModalRoute<dynamic>? route;
+    final name=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+      sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx){
+        route=ModalRoute.of(ctx);
+        return SafeArea(child:ListView(shrinkWrap:true,children:[for(final key in presets.keys)
+          ListTile(title:Text(key),onTap:()=>Navigator.pop(ctx,key))]));
+      });
+    await route?.completed;
+    if(!mounted||name==null)return;
     // Export the effective creative finishes of an older local look.
     // Keep the stored recipe untouched and incoming .orlook validation strict.
     final local=Map.of(presets[name] as Map);
