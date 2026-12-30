@@ -324,11 +324,18 @@ class _WorkspaceState extends State<Workspace>{
     trFormat('Keep {count} projects + favourites',{'count':projectLimit});
 
   Future<void> chooseSentLimit()async{
+    ModalRoute<dynamic>? route;
     final limit=await showModalBottomSheet<int>(context:context,showDragHandle:true,
-      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
-        for(final n in [12,24,48,100,0])RadioListTile<int>(value:n,groupValue:settings['sentLimit']??24,
-          title:Text(n==0?tr('Unlimited'):'$n'),onChanged:(v)=>Navigator.pop(ctx,v))
-      ])));
+      sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
+      builder:(ctx){
+        route=ModalRoute.of(ctx);
+        return SafeArea(child:ListView(shrinkWrap:true,children:[
+          for(final n in [12,24,48,100,0])RadioListTile<int>(value:n,groupValue:settings['sentLimit']??24,
+            title:Text(n==0?tr('Unlimited'):'$n'),onChanged:(v)=>Navigator.pop(ctx,v))
+        ]));
+      });
+    // Keep the outgoing picker and its original selection stable until it closes.
+    await route?.completed;
     if(!mounted||limit==null)return;
     await task(()async{
       if(await bridge.invokeMethod('sentLimit',limit)!=true)throw StateError(tr('Could not save project limit'));
