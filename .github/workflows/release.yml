@@ -181,14 +181,7 @@ jobs:
       - run: python3 scripts/audit.py
       - id: version
         env:
-          # Override interactive Git helpers only while reading private tags.
-          GH_TOKEN: ${{ github.token }}
-          GIT_CONFIG_COUNT: '2'
-          GIT_CONFIG_KEY_0: credential.helper
-          GIT_CONFIG_VALUE_0: ''
-          GIT_CONFIG_KEY_1: credential.https://github.com.helper
-          GIT_CONFIG_VALUE_1: >-
-            !f() { if [ "$1" = get ]; then printf 'username=x-access-token\npassword=%s\n' "$GH_TOKEN"; fi; }; f
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/version.py --remote-tags
       - run: python3 scripts/test_android_ci.py
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -338,14 +331,7 @@ jobs:
           pub-cache: true
       - id: windows_version
         env:
-          # Override interactive Git helpers only while reading private tags.
-          GH_TOKEN: ${{ github.token }}
-          GIT_CONFIG_COUNT: '2'
-          GIT_CONFIG_KEY_0: credential.helper
-          GIT_CONFIG_VALUE_0: ''
-          GIT_CONFIG_KEY_1: credential.https://github.com.helper
-          GIT_CONFIG_VALUE_1: >-
-            !f() { if [ "$1" = get ]; then printf 'username=x-access-token\npassword=%s\n' "$GH_TOKEN"; fi; }; f
+          GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/version.py --remote-tags
       - name: Verify Windows build orchestration
         run: python scripts/test_windows_build.py
