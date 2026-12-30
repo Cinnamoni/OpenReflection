@@ -176,6 +176,87 @@ void main(){
     expect(renders,0);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
+  for(final lang in ['en','ar'])testWidgets('Batch rename preview is aligned, readable and explicit ($lang)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,850);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(()=>app.selectAppLanguage('en'));
+    final sources=['C:/photos/a.png','C:/photos/done.png','C:/photos/long-photo-name-for-the-preview.png',
+      'C:/photos/c.png','C:/photos/d.png'];
+    var saved=app.encodeDesktopBatchQueue([
+      for(int i=0;i<sources.length;i++)app.DesktopBatchJob(sources[i],'D:/exports','catalog',{'Profile':1},
+        state:i==1?'Completed':'Queued',output:i==1?'D:/exports/done.png':''),
+    ]);
+    final original=saved;
+    int writes=0,renders=0;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
+          'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+          'languageCode':lang,'projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'desktopBatchQueue':return saved;
+        case 'saveDesktopBatchQueue':saved=call.arguments as String;writes++;return true;
+        case 'renderBatchItem':renders++;return null;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),app.tr('Batch processing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile,app.tr('Batch processing')));await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar,app.tr('Batch processing')),findsOneWidget);
+    final dialog=find.widgetWithText(AlertDialog,app.tr('Batch rename'));
+    final pattern=find.byKey(const ValueKey('windows-batch-name-pattern'));
+    final panel=find.byKey(const ValueKey('windows-batch-name-preview-panel'));
+    Finder preview(int i)=>find.byKey(ValueKey('windows-batch-name-preview-$i'));
+    Finder action(Type type,String label)=>find.descendant(of:dialog,matching:find.widgetWithText(type,app.tr(label)));
+    Future<void> tap(Finder target)async{
+      await tester.ensureVisible(target);await tester.pumpAndSettle();
+      expect(target.hitTestable(),findsOneWidget);await tester.tap(target);await tester.pumpAndSettle();
+    }
+    Future<void> open()async{
+      await tap(find.text(app.tr('Batch rename')));expect(dialog,findsOneWidget);
+    }
+    await open();
+    expect(tester.getRect(panel).left,closeTo(tester.getRect(pattern).left,1));
+    expect(tester.getRect(panel).right,closeTo(tester.getRect(pattern).right,1));
+    expect(preview(0),findsOneWidget);expect(preview(1),findsNothing);
+    expect(preview(2),findsOneWidget);expect(preview(3),findsOneWidget);expect(preview(4),findsNothing);
+    expect(tester.widget<SelectableText>(preview(2)).textDirection,TextDirection.ltr);
+    await tester.enterText(pattern,'../unsafe');await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(action(FilledButton,'Apply')).onPressed,isNull);
+    await tester.enterText(pattern,'named-[index]-[source]');await tester.pumpAndSettle();
+    expect(tester.widget<SelectableText>(preview(2)).data,'named-003-long-photo-name-for-the-preview.png');
+    tester.view.physicalSize=const Size(560,640);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(preview(2));await tester.pumpAndSettle();
+    expect(preview(2).hitTestable(),findsOneWidget);expect(tester.takeException(),isNull);
+    await tap(action(TextButton,'Cancel'));
+    expect(saved,original);expect(writes,0);
+    tester.view.physicalSize=const Size(1280,850);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();await tester.pumpAndSettle();
+    await open();await tester.enterText(pattern,'named-[index]-[source]');await tester.pumpAndSettle();
+    await tap(action(FilledButton,'Apply'));
+    final rows=app.readDesktopBatchQueue(saved);
+    expect(rows.map((job)=>job.source),sources);
+    expect(rows[1].state,'Completed');expect(rows[1].output,'D:/exports/done.png');
+    expect(rows[1].namePattern,isEmpty);
+    expect(rows.where((job)=>job.state=='Queued').map((job)=>job.nameIndex),[1,3,4,5]);
+    expect(writes,1);expect(renders,0);expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+  });
   testWidgets('Windows batch pauses, restores, retries and cancels without losing committed output',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
@@ -268,7 +349,7 @@ void main(){
     await tester.enterText(pattern,'../unsafe');await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Apply')).onPressed,isNull);
     await tester.enterText(pattern,'named-[index]-[source]');await tester.pumpAndSettle();
-    expect(find.text('named-002-b.png'),findsOneWidget);
+    expect(tester.widget<SelectableText>(find.byKey(const ValueKey('windows-batch-name-preview-1'))).data,'named-002-b.png');
     await tester.tap(find.text('Apply'));await tester.pumpAndSettle();
     rows=app.readDesktopBatchQueue(saved);
     expect(rows.map((j)=>j.outputStem),['named-001-a','named-002-b','named-003-c']);
