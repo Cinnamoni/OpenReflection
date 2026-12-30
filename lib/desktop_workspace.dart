@@ -725,8 +725,8 @@ extension _DesktopStudioWorkspace on _StudioState{
         (desktopTabs.length>1||MediaQuery.sizeOf(context).width<760||
           MediaQuery.textScalerOf(context).scale(16)>20.8))desktopTabStrip(),
     Expanded(child:LayoutBuilder(builder:(ctx,box){
-      final intermediate=box.maxWidth>=760&&box.maxHeight>=470&&
-        (box.maxWidth<1080||MediaQuery.textScalerOf(ctx).scale(16)>20.8);
+      final intermediate=box.maxWidth>=900&&box.maxWidth<1080&&box.maxHeight>=440&&
+        MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
       if(intermediate)return desktopEditorCanvas(intermediate:true);
       if(!(desktopFullscreen&&desktopFocusMode)&&
         !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
@@ -746,6 +746,7 @@ extension _DesktopStudioWorkspace on _StudioState{
     }
     setState((){
       desktopFocusMode=false;
+      stationCatalog=null;
       desktopHistoryVisible=false;
     });
     selectSection(key);
@@ -783,7 +784,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         return '${value.toStringAsFixed(places)}×';
       }
       return PopupMenuButton<double>(
-        key:const ValueKey('windows-canvas-zoom'),tooltip:tr('Zoom preview'),
+        key:const ValueKey('windows-canvas-zoom'),tooltip:tr('Zoom relative to fit'),
         enabled:enabled,position:PopupMenuPosition.over,
         onSelected:(next){
           if(!mounted||generation!=ticket||id!=project||!desktopCommandsAvailable||
@@ -806,7 +807,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           decoration:BoxDecoration(border:Border.all(color:Theme.of(ctx).colorScheme.outlineVariant),
             borderRadius:BorderRadius.circular(4)),
           child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(inspectionZoom==1?tr('Fit'):'${label(inspectionZoom)} ${tr("Fit")}',
+            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(label(inspectionZoom),
               style:Theme.of(ctx).textTheme.labelMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])))),
             const _StudioIcon(Icons.arrow_drop_down,size:16),
           ])));
@@ -844,6 +845,8 @@ extension _DesktopStudioWorkspace on _StudioState{
           Expanded(child:Text(name,softWrap:true)),
           const _StudioIcon(Icons.expand_more,size:16),
         ])))),
+      IconButton(tooltip:'${tr("Browse in panel")} · $label',icon:const Icon(Icons.grid_view,size:18),
+        onPressed:enabled?()=>setState(()=>stationCatalog=key):null),
     ]));
   }
 
@@ -928,10 +931,10 @@ extension _DesktopStudioWorkspace on _StudioState{
             key:const ValueKey('windows-canvas-tools'),children:[
               if(hasTexture&&!framing&&reference==null)
                 PopupMenuButton<String>(enabled:canOpen&&!dragging,
-                  onSelected:(v)=>setState(()=>stationView=v),
-                  itemBuilder:(_)=>[for(final name in ['Original','Tone preview','Rendered'])
-                    CheckedPopupMenuItem(value:name,checked:name==stationView,child:Text(tr(name)))],
-                  child:Padding(padding:const EdgeInsets.all(8),child:Text('${tr(stationView)} ▾'))),
+                  onSelected:stationSwitchView,
+                  itemBuilder:(_)=>[for(final name in ['Original','Adjusted','Rendered','Simulation'])
+                    CheckedPopupMenuItem(value:name,checked:name==stationLabel,child:Text(tr(name)))],
+                  child:Padding(padding:const EdgeInsets.all(8),child:Text('${tr(stationLabel)} ▾'))),
               if(proEdit)...[
                 Padding(key:const ValueKey('windows-pro-tool-options'),
                   padding:const EdgeInsets.symmetric(horizontal:8),child:Text(railName(section),
@@ -959,7 +962,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                 onPressed:canOpen&&!dragging&&!comparingReference?action.$4:null),
             ]))))),
 
-        if(values['paper']==1&&!protect)
+        if(stationLabel=='Simulation'&&!protect)
           Material(color:Theme.of(ctx).colorScheme.secondaryContainer,
             child:Row(children:[const SizedBox(width:8),Expanded(child:Text([
               tr('E Ink simulation'),tr(['Daylight','Warm','Cool','Dim'][(values['light']??0).clamp(0,3).toInt()]),
@@ -1046,7 +1049,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         child:_EditorTrayReveal(tab:desktopHistoryVisible?'history':'adjustments',
           revealKey:const ValueKey('windows-adjustment-history-reveal'),
           animate:!locked&&!dragging&&!motionConserve&&!highContrast,
-          child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list-$section-$proEdit'),
+          child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
             primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
               if(desktopHistoryVisible)desktopHistoryPanel(locked) else ...[
                 drawerHeader(allowFold:false),const Divider(),
@@ -1179,7 +1182,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
       final layout=intermediate?desktopLayout.copyWith(navigationVisible:desktopSnapNavigation):desktopLayout;
-      return Column(children:[stationBar(!locked&&!dragging),Expanded(child:DesktopWorkspaceShell(layout:layout,navigationTitle:proEdit?'Tools':'Navigation',
+      return DesktopWorkspaceShell(layout:layout,navigationTitle:proEdit?'Tools':'Navigation',
         inspectorTitle:proEdit?'Properties':'Adjustments',
         navigation:FocusScope(node:desktopToolFocus,child:navigation),
         inspector:FocusScope(node:desktopPropertyFocus,child:stationDock(inspector,locked||dragging)),
@@ -1192,7 +1195,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           }
           changeDesktopLayout(next);
         },
-        onLayoutSettled:saveDesktopLayout))]);
+        onLayoutSettled:saveDesktopLayout);
     });
 }
 

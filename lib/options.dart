@@ -256,7 +256,8 @@ class _OptionBrowser extends StatefulWidget {
   final String? derivativeBase;
   final Set<int>? marked;
   final _CataloguePosition? position;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.conserveMotion=false,this.onInspectedSelection,this.derivativeBase,this.position});
+  final ValueChanged<int>? dockSelect;
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{super.key,this.dockSelect,this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.conserveMotion=false,this.onInspectedSelection,this.derivativeBase,this.position});
   bool get quickProfile=>category=='Profile'&&!pro;
   List<int> get availableIds=>catalogOptionIds(category,names,pro:pro);
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
@@ -344,6 +345,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
 
   void select(int id){
     rememberPosition();
+    if(widget.dockSelect!=null){widget.dockSelect!(id);return;}
     Navigator.pop(context,id);
   }
 

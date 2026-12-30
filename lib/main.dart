@@ -402,6 +402,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String? stationAnchor;
   final stationProofKey=GlobalKey();
   String stationView='Rendered';
+  Uint8List? stationRaster;
+  int stationRequest=0,stationRevision=-1;
+  String? stationCatalog;
   final desktopRecentCommands=DesktopCommandHistory();
   bool desktopRecentCommandsRestored=false;
   Map<String,String> desktopShortcutOverrides={};
@@ -1360,7 +1363,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       savedSuggestions=null;project=DateTime.now().microsecondsSinceEpoch.toString();
       homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-      inspectMode=false;resetInspection();original=input;stationView='Rendered';reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
+      inspectMode=false;resetInspection();original=input;stationView='Rendered';stationRaster=null;stationCatalog=null;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
       texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
       return;
     }
@@ -2279,8 +2282,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }:null,
         child:ClipRRect(borderRadius:radius,clipBehavior:rounded?Clip.antiAlias:Clip.none,
           child:Stack(fit:StackFit.expand,children:[
-          viewport(_desktop&&inspect&&hasTexture&&stationView!='Rendered'&&reference==null
-            ?fastView(box,clean:stationView=='Original')
+          viewport(_desktop&&inspect&&stationInspecting
+            ?Image.memory(stationRaster!,fit:BoxFit.fill,filterQuality:FilterQuality.none)
             :gpu?fastView(box):AnimatedSwitcher(duration:dragging||motionConserve?Duration.zero:_motion(context,historyMotion==0?100:120),
             transitionBuilder:(child,a)=>FadeTransition(opacity:a,child:SlideTransition(
               position:Tween(begin:Offset(historyMotion*.035,0),end:Offset.zero).animate(a),child:child)),
@@ -2577,7 +2580,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               enabled:!((!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings)),
             icon:const _StudioIcon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
-        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?desktopAutoButton():autoButton()):hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?LayoutBuilder(builder:(ctx,box){
+          if(box.maxWidth<310||desktopFocusMode)return desktopAutoButton();
+          return Row(children:[ConstrainedBox(constraints:BoxConstraints(maxWidth:box.maxWidth*.42),
+            child:desktopAutoButton()),Expanded(child:stationBar(!autoLocked&&!dragging&&!picking&&!openingTransfer))]);
+        }):autoButton()):hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
             child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
               child:const Align(alignment:AlignmentDirectional.centerStart,

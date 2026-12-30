@@ -319,12 +319,12 @@ extension _DesktopCommands on _StudioState{
         run:edit?desktopToggleHistory:null),
       DesktopCommand('library','File','Library',shortcut:const SingleActivator(LogicalKeyboardKey.keyL,control:true),
         run:available&&!busy?()=>libraryManager():null),
-      DesktopCommand('saveProject','File','Save project',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
-        run:edit&&settled?stationSave:null),
+      DesktopCommand('saveProject','File',editing?'Save project':'Save to file',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
+        run:edit&&settled?stationSave:settled&&hasPhoto?()=>saveReadyPhoto('export'):null),
       DesktopCommand('save','File','Export PNG',shortcut:const SingleActivator(LogicalKeyboardKey.keyE,control:true,shift:true),
         run:settled&&hasPhoto?()=>editing?stationOutput(false):saveReadyPhoto('export'):null),
       DesktopCommand('phoneTap','File','Send to Skipper via phone NFC',
-        shortcut:const SingleActivator(LogicalKeyboardKey.enter,control:true),
+        shortcut:editing?null:const SingleActivator(LogicalKeyboardKey.enter,control:true),
         run:settled&&hasPhoto?()async{
           if(editing){await stationOutput(true);return;}
           setState(()=>openingTransfer=true);
@@ -343,7 +343,7 @@ extension _DesktopCommands on _StudioState{
         run:edit&&history.isNotEmpty?()=>step(false):null),
       DesktopCommand('redo','Edit','Redo',shortcut:const SingleActivator(LogicalKeyboardKey.keyY,control:true),
         run:edit&&future.isNotEmpty?()=>step(true):null),
-      DesktopCommand('finish','Edit','Done',
+      DesktopCommand('finish','Edit','Done',shortcut:editing?const SingleActivator(LogicalKeyboardKey.enter,control:true):null,
         run:edit&&settled?finishEditing:null),
       DesktopCommand('focus','View','Focus view',
         run:edit&&MediaQuery.sizeOf(context).width>=1092?()=>setState(()=>desktopFocusMode=!desktopFocusMode):null),

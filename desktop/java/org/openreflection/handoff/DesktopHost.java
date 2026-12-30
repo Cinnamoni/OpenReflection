@@ -162,6 +162,23 @@ final class DesktopHost extends Context {
         var out=file.startWrite();
         try{out.write(bytes);file.finishWrite(out);}catch(IOException|RuntimeException e){file.failWrite(out);throw e;}
     }
+    private static JSONObject checkedLayout(JSONObject input)throws Exception{
+        JSONObject checked=new JSONObject();
+        for(String key:List.of("navigationWidth","inspectorWidth")){
+            double value=input.getDouble(key),min=key.equals("navigationWidth")?160:320,max=key.equals("navigationWidth")?260:480;
+            if(!Double.isFinite(value)||value<min||value>max)throw new IllegalArgumentException("Invalid panel width");
+            checked.put(key,value);
+        }
+        for(String key:List.of("navigationVisible","inspectorVisible","filmstripVisible"))
+            checked.put(key,input.getBoolean(key));
+        if(input.has("filmstripHeight")){
+            Object height=input.get("filmstripHeight");
+            if(!List.of(68,92,116).contains(height))throw new IllegalArgumentException("Invalid filmstrip size");
+            checked.put("filmstripHeight",height);
+        }
+        return checked;
+    }
+
     private void exportTo(File dest,byte[] raw,boolean extra)throws Exception{
         write(dest,png(raw,false));
         if(prefs().getBoolean("keep",true)){
@@ -556,19 +573,8 @@ final class DesktopHost extends Context {
                 if(!(m.arguments instanceof String json)||json.length()>1024)
                     throw new IllegalArgumentException("Invalid desktop layout");
                 JSONObject input=new JSONObject(json);
-                JSONObject checked=new JSONObject();
-                for(String key:List.of("navigationWidth","inspectorWidth")){
-                    double value=input.getDouble(key),min=key.equals("navigationWidth")?160:320,max=key.equals("navigationWidth")?260:480;
-                    if(!Double.isFinite(value)||value<min||value>max)throw new IllegalArgumentException("Invalid panel width");
-                    checked.put(key,value);
-                }
-                for(String key:List.of("navigationVisible","inspectorVisible","filmstripVisible"))
-                    checked.put(key,input.getBoolean(key));
-                if(input.has("filmstripHeight")){
-                    Object height=input.get("filmstripHeight");
-                    if(!List.of(68,92,116).contains(height))throw new IllegalArgumentException("Invalid filmstrip size");
-                    checked.put("filmstripHeight",height);
-                }
+                JSONObject checked=checkedLayout(input);
+                if(input.has("custom"))checked.put("custom",checkedLayout(input.getJSONObject("custom")));
                 writeWorkspace(new File(home,"desktop-layout.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
@@ -597,6 +603,12 @@ final class DesktopHost extends Context {
             // Match the approved full-resolution crop, not the small source
             // thumbnail. Clone the resize cache before masking the mat: it
             // is also used by reports, analysis and subsequent renders.
+            case "desktopOutputProof":return png(target(false),false);
+            case "desktopAdjustedCrop":{
+                if(lastLook==null||source==null||ready!=revision)return null;
+                int[] pixels=Main.preparedPixels(lastLook.copy(),source,resized().clone(),bank(0,true).panels);
+                return savedProofPng(pixels,Photo.W,Photo.H);
+            }
             case "desktopOriginalCrop":{
                 if(lastLook==null||source==null||ready!=revision)return null;
                 int[] pixels=resized().clone();
@@ -1293,6 +1305,7 @@ final class DesktopHost extends Context {
             throw new AssertionError("Invalid Mica setting replaced appearance");
         var layout=new JSONObject().put("navigationWidth",220).put("inspectorWidth",400)
             .put("navigationVisible",true).put("inspectorVisible",false).put("filmstripVisible",true);
+        layout.put("custom",new JSONObject(layout.toString()));
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopLayout",layout.toString()))))
             throw new AssertionError("Desktop layout save");
         String saved=(String)action(new MethodCall("desktopLayout",null));
@@ -1496,6 +1509,13 @@ final class DesktopHost extends Context {
         // Crop inspection must be a full-size pre-adjustment proof and
         // must not mutate either the approved pigment raster or resize cache.
         int[] geometry=resized().clone();
+        for(String operation:List.of("desktopAdjustedCrop","desktopOutputProof")){
+            byte[] proof=(byte[])action(new MethodCall(operation,null));
+            Bitmap check=BitmapFactory.decodeByteArray(proof,0,proof.length);
+            if(check==null||check.getWidth()!=Photo.W||check.getHeight()!=Photo.H)
+                throw new AssertionError(operation+" dimensions");
+            check.recycle();
+        }
         byte[] originalPng=(byte[])action(new MethodCall("desktopOriginalCrop",null));
         Bitmap originalCrop=BitmapFactory.decodeByteArray(originalPng,0,originalPng.length);
         if(originalCrop==null||originalCrop.getWidth()!=Photo.W||originalCrop.getHeight()!=Photo.H)

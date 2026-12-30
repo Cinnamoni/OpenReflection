@@ -1140,6 +1140,14 @@ public class Main extends Activity {
     return process(v,input,p,canvas,c,ticket,current,calibrated,paper,profiles,null);
  }
  static byte[] process(State v,Bitmap input,int[] p,Bitmap canvas,Canvas c,int ticket,java.util.function.IntSupplier current,boolean calibrated,int[] paper,Panel[] profiles,PreviewCache cache){
+    return process(v,input,p,canvas,c,ticket,current,calibrated,paper,profiles,cache,false);
+ }
+ // Inspection receives its own full-size buffer. No cache or approved raster is changed.
+ static int[] preparedPixels(State v,Bitmap input,int[] pixels,Panel[] profiles){
+    process(v,input,pixels,null,null,-1,()->0,false,Studio.PAPER,profiles,null,true);
+    return pixels;
+ }
+ static byte[] process(State v,Bitmap input,int[] p,Bitmap canvas,Canvas c,int ticket,java.util.function.IntSupplier current,boolean calibrated,int[] paper,Panel[] profiles,PreviewCache cache,boolean prepareOnly){
     int width=FrameTools.width(p),height=p.length/width,stride=width/2;
     float w=v.width(input)*v.scale/2,h=v.height(input)*v.scale/2;
     int top=Math.max(0,Math.round(v.y-h)),bottom=Math.min(height,Math.round(v.y+h));
@@ -1184,6 +1192,7 @@ public class Main extends Activity {
     matWhite(p,v.mat,width);
     if(canvas!=null)canvas.recycle();
     if(ticket>=0&&ticket!=current.getAsInt())return null;
+    if(prepareOnly)return null;
     byte[] packed=v.pc?Render.raster(p,5,v.strength,v.edge):cache==null?v.renderColor(p,profiles,Studio.PAPER):cache.skipper.render(v,p,profiles,Studio.PAPER);
     if(v.mat>0)for(int y=0;y<height;y++){
      if(y<v.mat||y>=height-v.mat)Arrays.fill(packed,y*stride,(y+1)*stride,(byte)17);

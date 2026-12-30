@@ -92,22 +92,9 @@ extension _Station on _StudioState {
     final ticket=generation,id=project;
     bool current()=>mounted&&editing&&project==id&&ticket==generation&&ready&&
       desktopCommandsAvailable&&!dragging&&ModalRoute.isCurrentOf(context)==true;
-    if(values['paper']==1){
-      final disable=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-        title:Text(tr('Review without simulation')),content:Text(tr('Turn off E Ink simulation to check the rendered pixels before output.')),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Turn off simulation')))]));
-      if(disable==true&&current()){
-        change({'paper':0});
-        final revision=generation;
-        while(mounted&&generation==revision&&displayRefreshActive){
-          await Future<void>.delayed(const Duration(milliseconds:40));
-        }
-        if(mounted&&project==id&&generation==revision&&values['paper']==0&&ready)await stationOutput(send);
-      }
-      return;
-    }
-    final bytes=await snapshot();
+    Uint8List? bytes;
+    try{bytes=await bridge.invokeMethod<Uint8List>('desktopOutputProof');}
+    catch(_){if(current())notice(context,tr('Preview unavailable'));return;}
     if(!current())return;
     if(bytes==null||!_comparisonPngIntact(bytes)||ByteData.sublistView(bytes).getUint32(16)!=1200||
         ByteData.sublistView(bytes).getUint32(20)!=1600){
@@ -123,7 +110,7 @@ extension _Station on _StudioState {
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:Text(tr('Review output')),scrollable:true,
       content:Column(mainAxisSize:MainAxisSize.min,children:[
-        Image.memory(bytes,width:150,height:200,filterQuality:FilterQuality.none),
+        Image.memory(bytes!,width:150,height:200,filterQuality:FilterQuality.none),
         Text('1200 × 1600 · PNG · ${tr("Portrait")}'),
         Text('${currentName("Profile")} · ${currentName("Dither")}'),
         if(send)Text(tr('Send to Skipper via phone NFC')),
@@ -141,9 +128,34 @@ extension _Station on _StudioState {
     desktopCommands().firstWhere((c)=>c.id==(send?'phoneTap':'save')).run?.call();
   }
 
+  Future<void> stationSwitchView(String name)async{
+    final request=++stationRequest;
+    if(name=='Simulation'){
+      setState((){stationView='Rendered';stationRaster=null;});
+      if(values['paper']!=1)change({'paper':1});
+      return;
+    }
+    if(name=='Rendered'&&values['paper']!=1){
+      setState((){stationView=name;stationRaster=null;});
+      return;
+    }
+    final id=project,ticket=generation;
+    final operation=name=='Original'?'desktopOriginalCrop':name=='Adjusted'?'desktopAdjustedCrop':'desktopOutputProof';
+    Uint8List? data;
+    try{data=await bridge.invokeMethod<Uint8List>(operation);}catch(_){/* handled below */}
+    if(!mounted||!editing||id!=project||ticket!=generation||request!=stationRequest||
+      !ready||dragging||!desktopCommandsAvailable||framing)return;
+    if(data==null||!_comparisonPngIntact(data)){notice(context,tr('Preview unavailable'));return;}
+    setState((){stationView=name;stationRaster=data;stationRevision=ticket;});
+  }
+
+  bool get stationInspecting=>stationRaster!=null&&stationRevision==generation&&
+      !dragging&&!framing&&reference==null&&ready;
+  String get stationLabel=>stationInspecting?stationView:values['paper']==1?'Simulation':'Rendered';
+
   Widget stationMap()=>ValueListenableBuilder<int>(valueListenable:previewMotion,builder:(ctx,_,__){
-    final bytes=proof;
-    if(inspectionZoom<=1||bytes==null||framing||stationView!='Rendered')return const SizedBox.shrink();
+    final bytes=stationInspecting?stationRaster:proof;
+    if(inspectionZoom<=1||bytes==null||framing)return const SizedBox.shrink();
     final rect=desktopNavigatorRect(inspectionZoom,inspectionPan);
     void move(Offset p){
       if(!desktopCommandsAvailable||dragging)return;
@@ -162,15 +174,15 @@ extension _Station on _StudioState {
 
   Widget stationBar(bool enabled){
     final actions=desktopCommands();
-    final wide=MediaQuery.sizeOf(context).width>=1280;
+    final wide=MediaQuery.sizeOf(context).width>=1600;
     return Material(color:Theme.of(context).colorScheme.surfaceContainerLow,
-      child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+      child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
         PopupMenuButton<String>(tooltip:tr('Workspace'),icon:const Icon(Icons.dashboard_customize_outlined),
           enabled:enabled,onSelected:stationLayout,itemBuilder:(_)=>[
             for(final name in [...desktopStationLayouts.keys,'Save layout',if(stationCustom!=null)'Custom'])
               PopupMenuItem(value:name,child:Text(tr(name)))]),
         for(final entry in const [
-          ('open','Open',Icons.folder_open),('undo','Undo',Icons.undo),('redo','Redo',Icons.redo),('auto','Auto',Icons.auto_awesome),
+          ('open','Open',Icons.folder_open),
           ('originalCompare','Compare',Icons.compare),('saveProject','Save project',Icons.save_outlined),
           ('save','Export PNG',Icons.file_download_outlined),('phoneTap','Send to Skipper',Icons.send_outlined),
           ('settings','Settings',Icons.settings_outlined)])
@@ -198,7 +210,32 @@ extension _Station on _StudioState {
             onPressed:enabled?()=>change({key:base[key]!}):null):null)]);
   }
 
+  Widget stationBrowser(String category,bool locked){
+    final names=List.of(options(category)),base={...values},ticket=generation,id=project;
+    Map<String,num> candidate(int index)=>category=='Profile'
+      ?_selectedProfileEdit(index,catalog,{...base})
+      :{...base,category:index,if(category=='Dither')'PC-98':0};
+    return Column(children:[
+      Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
+        onPressed:()=>setState(()=>stationCatalog=null),icon:const Icon(Icons.close),label:Text(tr('Show adjustments')))),
+      Expanded(child:AbsorbPointer(absorbing:locked||!ready,child:ExcludeFocus(excluding:locked||!ready,
+        child:_OptionBrowser(category,names,base[category]!.toInt(),candidate,
+          key:ValueKey((category,ticket,id,proEdit)),shelf:shelf,pro:proEdit,shared:optionCache,
+          recommendation:recommendedOption(category),conserveMotion:motionConserve,
+          derivativeBase:catalog['derivativeBase'] as String?,
+          dockSelect:(index)async{
+            if(!mounted||!editing||!desktopCommandsAvailable||ticket!=generation||id!=project||
+                !ready||dragging||index<0||index>=names.length)return;
+            if(category=='Profile'){
+              if(!await stationProfile(candidate(index)))return;
+            }else{change(candidate(index));}
+            try{await shelf.used(category,names[index] as String);}catch(_){/* Optional recent list. */}
+          })))),
+    ]);
+  }
+
   Widget stationDock(Widget inspector,bool locked)=>LayoutBuilder(builder:(ctx,box){
+    if(!desktopHistoryVisible&&stationCatalog!=null)return stationBrowser(stationCatalog!,locked);
     if(!stationHistory||desktopHistoryVisible||box.maxHeight<380)return inspector;
     final height=stationHistoryHeight.clamp(120.0,box.maxHeight-200).toDouble();
     return Column(children:[Expanded(child:inspector),
