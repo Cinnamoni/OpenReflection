@@ -1963,6 +1963,11 @@
     "1 render thread": "1 रेंडर थ्रेड",
     "2 render threads": "2 रेंडर थ्रेड",
     "3 render threads": "3 रेंडर थ्रेड",
-    "4 render threads": "4 रेंडर थ्रेड"
+    "4 render threads": "4 रेंडर थ्रेड",
+    "Split view": "विभाजित दृश्य",
+    "Navigator": "नेविगेटर",
+    "Navigator thumbnail. Select a region to pan both previews.": "नेविगेटर थंबनेल। दोनों पूर्वावलोकनों को खिसकाने के लिए एक क्षेत्र चुनें।",
+    "Navigation width": "नेविगेशन की चौड़ाई",
+    "Inspector width": "इंस्पेक्टर की चौड़ाई"
   }
 }

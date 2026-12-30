@@ -2227,7 +2227,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 Container(width:2,color:Colors.white),
                 CircleAvatar(radius:16,backgroundColor:_proEditorActive.value?_accentInk:accent,
                   child:_StudioIcon(Icons.swap_horiz,color:_proEditorActive.value?_onAccent:Colors.black)),
-              ])),label:'Split view',move:(step){
+              ])),label:'Split view',position:split,minimum:.04,maximum:.96,move:(step){
                 if(!desktopCommandsAvailable||!editing||reference==null)return;
                 updatePreview((){split=(split+step).clamp(.04,.96);saveProject();});
               })),

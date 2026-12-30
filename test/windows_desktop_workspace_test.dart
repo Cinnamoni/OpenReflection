@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -72,6 +73,46 @@ void main(){
     expect(find.text('Filmstrip slot'),findsOneWidget);
     expect(saves,3);
     expect(tester.takeException(),isNull);
+  });
+  testWidgets('desktop pane widths expose bounded semantic actions and hide while collapsed',(tester)async{
+    tester.view.physicalSize=const Size(1280,720);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var layout=const app.DesktopWorkspaceLayout();
+    var saves=0;
+    final handle=tester.ensureSemantics();
+    try{
+      await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(
+        builder:(context,setState)=>app.DesktopWorkspaceShell(
+          layout:layout,navigation:const Text('Nav slot'),inspector:const Text('Inspector slot'),
+          canvas:const Text('Canvas slot'),filmstrip:const Text('Filmstrip slot'),status:const Text('Status slot'),
+          onLayoutChanged:(next)=>setState(()=>layout=next),onLayoutSettled:()=>saves++,
+        )))));
+      final nav=find.bySemanticsLabel('Navigation width'),inspector=find.bySemanticsLabel('Inspector width');
+      expect(nav,findsOneWidget);expect(inspector,findsOneWidget);
+      final node=tester.getSemantics(nav);
+      expect(node.getSemanticsData().hasFlag(ui.SemanticsFlag.isSlider),isTrue);
+      expect(node.getSemanticsData().value,'190');
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id,ui.SemanticsAction.increase);
+      await tester.pumpAndSettle();
+      expect(layout.navigationWidth,198);
+      expect(tester.getSemantics(nav).getSemanticsData().value,'198');
+      expect(saves,1);
+      final inspectNode=tester.getSemantics(inspector);
+      expect(inspectNode.getSemanticsData().value,'350');
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(inspectNode.id,ui.SemanticsAction.decrease);
+      await tester.pumpAndSettle();
+      expect(layout.inspectorWidth,342);
+      expect(tester.getSemantics(inspector).getSemanticsData().value,'342');
+      expect(saves,2);
+      await tester.tap(find.byKey(const ValueKey('windows-toggle-navigation')));
+      await tester.pumpAndSettle();
+      expect(nav,findsNothing);
+      expect(inspector,findsOneWidget);
+      expect(find.text('Canvas slot'),findsOneWidget);
+      expect(saves,3);
+    }finally{handle.dispose();}
   });
   testWidgets('Windows wide workspace retains the shared editor recipe when focusing and resizing',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;

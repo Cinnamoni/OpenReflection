@@ -61,3 +61,10 @@ replies. EOF, invalid lengths and truncated responses fail the worker's
 pending requests rather than leaving a dangling proof. Existing generation and
 cancellation decisions are unchanged. GPU upload and physical Windows
 interaction measurements remain pending.
+
+The production-enabled repeat (Windows CI run 52649924963) confirmed the
+same exact byte counts and near-identical writer allocations. The 836,088-byte
+fixture measured p50 14.886→3.242 ms, p95 19.635→3.800 ms; the 971,554-byte
+fixture p50 18.449→3.396 ms, p95 20.680→4.157 ms. The small legacy fallback
+measured p50 4.114→4.506 ms, p95 4.951→5.447 ms. All 40 pairs per fixture
+matched byte-for-byte in both runs.

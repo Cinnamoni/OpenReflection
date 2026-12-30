@@ -1963,6 +1963,11 @@
     "1 render thread": "1 render thread",
     "2 render threads": "2 render threads",
     "3 render threads": "3 render threads",
-    "4 render threads": "4 render threads"
+    "4 render threads": "4 render threads",
+    "Split view": "Split view",
+    "Navigator": "Navigator",
+    "Navigator thumbnail. Select a region to pan both previews.": "Navigator thumbnail. Select a region to pan both previews.",
+    "Navigation width": "Navigation width",
+    "Inspector width": "Inspector width"
   }
 }

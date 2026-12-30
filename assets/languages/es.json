@@ -1963,6 +1963,11 @@
     "1 render thread": "1 hilo de renderizado",
     "2 render threads": "2 hilos de renderizado",
     "3 render threads": "3 hilos de renderizado",
-    "4 render threads": "4 hilos de renderizado"
+    "4 render threads": "4 hilos de renderizado",
+    "Split view": "Vista dividida",
+    "Navigator": "Navegador",
+    "Navigator thumbnail. Select a region to pan both previews.": "Miniatura del navegador. Selecciona una región para desplazar ambas vistas previas.",
+    "Navigation width": "Ancho de navegación",
+    "Inspector width": "Ancho del inspector"
   }
 }
