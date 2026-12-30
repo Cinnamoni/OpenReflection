@@ -11,7 +11,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.json.*;
 
-/** Persistent, private stdio worker. No ports, Android runtime or radio transport. */
+/** Persistent, private stdio worker. Phone tap listener is opt-in for one send. */
 final class DesktopHost extends Context {
     private final File home, cache;
     private final DesktopStorage storage;
@@ -268,8 +268,16 @@ final class DesktopHost extends Context {
         return data.toString();
     }
 
+    private final WindowsTap windowsTap = new WindowsTap();
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
+            case "tapAddresses": return WindowsTap.addresses();
+            case "tapPaired": return WindowsTap.paired();
+            case "tapPair": return windowsTap.pair();
+            case "tapForget": windowsTap.forget(); return true;
+            case "tapStart": windowsTap.start(target(false).clone(), (String)m.arguments); return true;
+            case "tapStatus": return windowsTap.status();
+            case "tapStop": windowsTap.stop(); return true;
             case "desktopStorageInfo":
                 return storage==null?null:storage.info();
             case "desktopScheduleStorage":{
