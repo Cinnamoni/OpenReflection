@@ -61,14 +61,14 @@ Progress / blockers:
 
 ## 4. Status and phase index
 
-All items below are **Planned** improvements to existing functionality. Existing source is baseline evidence, not completion of new criteria. Status vocabulary: Planned; Partial (link remaining criteria); Implemented — CI green, physical verification pending (link PR and evidence); Verified (link device acceptance); Blocked (reason). Do not count partial as complete. Claims never change status by themselves.
+Four Phase 1 items are partial. The remaining items are planned improvements to existing functionality. Existing source is baseline evidence, not completion of new criteria. Status vocabulary: Planned; Partial (link remaining criteria); Implemented — CI green, physical verification pending (link PR and evidence); Verified (link device acceptance); Blocked (reason). Do not count partial as complete. Claims never change status by themselves.
 
 | ID | Phase | Improvement | Priority | Status | Dependencies |
 |---|---:|---|---|---|---|
-| AUI-01 | 1 | Compact editing drawer and canvas | Critical | Planned | — |
-| AUI-02 | 1 | Persistent non-modal adjustment panels | Critical | Planned | AUI-01 |
-| AUI-08 | 1 | Stable toolbar geometry | High | Planned | — |
-| AUI-09 | 1 | Remember category adjustments | High | Planned | AUI-02 |
+| AUI-01 | 1 | Compact editing drawer and canvas | Critical | Partial (#783, device checks pending) | — |
+| AUI-02 | 1 | Persistent non-modal adjustment panels | Critical | Partial (#783, device checks pending) | AUI-01 |
+| AUI-08 | 1 | Stable toolbar geometry | High | Partial (#783, device checks pending) | — |
+| AUI-09 | 1 | Remember category adjustments | High | Partial (#783, device checks pending) | AUI-02 |
 | AUI-03 | 2 | Touch-first Quick Edit workspace | Critical | Planned | AUI-01, AUI-02, AUI-08, AUI-09 |
 | AUI-07 | 2 | Discoverable Quick/Pro entry | High | Planned | AUI-08, AUI-03 |
 | AUI-10 | 2 | Faster profile/preset access | High | Planned | AUI-03 |
@@ -88,13 +88,15 @@ All items below are **Planned** improvements to existing functionality. Existing
 
 | Phase | Primary items | Planned | Implemented/verified |
 |---|---:|---:|---:|
-| 1 | 4 | 4 | 0 |
+| 1 | 4 | 0 | 0 |
 | 2 | 3 | 3 | 0 |
 | 3 | 3 | 3 | 0 |
 | 4 | 4 | 4 | 0 |
 | 5 | 5 | 5 | 0 |
 | 6 | 1 | 1 | 0 |
-| Total | 20 | 20 | 0 |
+| Total | 20 | 16 | 0 |
+
+Phase 1 (#783) adds a compact drawer, persistent common adjustment shortcuts, session selection memory and a reserved Redo slot. Four partial items are excluded from both count columns. Physical measurements, expanded inspector coverage and complete lifecycle validation remain pending.
 
 ## 5. Implementation specifications
 

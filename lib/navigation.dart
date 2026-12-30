@@ -68,11 +68,36 @@ extension _Navigation on _StudioState {
   String railName(String key)=>!proEdit&&key=='Looks'?tr('Profile'):
       !proEdit&&key=='Dither'?tr('Dithering'):sectionName(key);
 
+  void rememberAdjustment(){
+    if(_desktop||tab!='Adjust')return;
+    if(memoryProject!=project){adjustmentMemory.clear();memoryProject=project;}
+    adjustmentMemory[(proEdit,sliderSection)]=adjust;
+  }
+
+  Widget adjustmentShortcuts()=>SizedBox(height:48,child:Row(
+    mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+      for(final entry in const {
+        'Brightness':Icons.brightness_6_outlined,
+        'Contrast':Icons.contrast,
+        'Saturation':Icons.water_drop_outlined,
+      }.entries)IconButton(
+        key:ValueKey('adjust-shortcut-${entry.key}'),
+        tooltip:sectionName(entry.key),isSelected:adjust==entry.key,
+        icon:_StudioIcon(entry.value,color:adjust==entry.key?_accentInk:_secondaryText),
+        onPressed:autoLocked||dragging||reason(entry.key)!=null?null:
+          ()=>setState((){adjust=entry.key;rememberAdjustment();})),
+    ]));
+
   void selectSection(String name){
     if(autoLocked)return;
     if(section!=name&&_decorativeMotionEnabled(context))HapticFeedback.selectionClick();
     setState((){
+      rememberAdjustment();
       if(name=='Frame')resetInspection();
+      final saved=memoryProject==project?adjustmentMemory[(proEdit,name)]:null;
+      if(!_desktop&&saved!=null&&commands(name).contains(saved)&&sliders.containsKey(saved)&&reason(saved)==null){
+        tab='Adjust';sliderSection=name;adjust=saved;return;
+      }
       if(name=='Adjust'){adjust='Brightness';sliderSection='Adjust';}
       tab=name=='Looks'?'Profile':name;
     });
@@ -85,6 +110,7 @@ extension _Navigation on _StudioState {
     try{
       await bridge.invokeMethod('setting',{'key':'proEdit','value':next});
       if(mounted)setState((){
+        rememberAdjustment();
         proEdit=next;
         if(!next&&(tab=='Texture'||tab=='Filter'||tab=='Adjust')){
           tab='Adjust';sliderSection='Adjust';adjust='Brightness';
