@@ -61,6 +61,8 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
             title:Text(tr('Automatic updates')),
             subtitle:Text(tr('Check daily and download stable updates. Installation starts when you close OpenReflection. Turn this off to cancel a pending installation.')),
             value:automatic.enabled,onChanged:automatic.saving||checking?null:automatic.setEnabled),
+          if(automatic.pending!=null)Padding(padding:const EdgeInsets.all(_inset),
+            child:Text(tr('Close all OpenReflection windows. Wait for Setup to finish before reopening.'))),
           if(automatic.failed)Padding(padding:const EdgeInsets.all(_inset),
             child:Text(tr('Automatic update unavailable. Retry or open the official release.'))),
         ]),

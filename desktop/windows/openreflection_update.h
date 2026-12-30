@@ -7,11 +7,6 @@
 #include <vector>
 
 namespace or_update {
-inline std::wstring& Pending() {
-  static std::wstring digest;
-  return digest;
-}
-
 inline std::wstring InstalledVersion() {
   wchar_t path[MAX_PATH] = {}, exe[MAX_PATH] = {}, version[32] = {};
   DWORD size = sizeof(path);
@@ -25,6 +20,16 @@ inline std::wstring InstalledVersion() {
   if (RegGetValueW(HKEY_CURRENT_USER, key, L"Version", RRF_RT_REG_SZ,
                    nullptr, version, &size) != ERROR_SUCCESS) return {};
   return version;
+}
+
+// A second launch during Setup would reacquire the installed-session
+// mutex and keep the old executable mapped. Portable copies are independent.
+inline bool SetupRunning() {
+  if (InstalledVersion().empty()) return false;
+  HANDLE setup = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\OpenReflection.Installing");
+  if (!setup) return false;
+  CloseHandle(setup);
+  return true;
 }
 
 inline std::wstring Directory() {
@@ -69,48 +74,77 @@ inline bool Matches(HANDLE file, const std::wstring& digest) {
   return ok;
 }
 
-// Lives outside the Flutter window. No installer runs while editing or on a crash.
+// The runner and the platform channel share one process-lifetime session.
+// Launch from final window teardown, before Flutter can terminate its loop.
+// Normal process shutdown is a fallback, never a second launch.
 class Session {
  public:
   Session() : version_(InstalledVersion()), directory_(Directory()) {
     if (!version_.empty())
       mutex_ = CreateMutexW(nullptr, FALSE, L"Local\\OpenReflection.Installed");
   }
-  ~Session() {
-    const auto& digest = Pending();
+  static Session& Current() {
+    static Session session;
+    return session;
+  }
+  bool Schedule(const std::wstring& digest) {
+    if (!digest.empty() && (!mutex_ || InstalledVersion() != version_ ||
+        !UpdatesAllowed(directory_) || digest.size() != 64 ||
+        digest.find_first_not_of(L"0123456789abcdef") != std::wstring::npos)) return false;
+    pending_ = digest;
+    return true;
+  }
+  ~Session() { LaunchOnExit(); }
+  DWORD LaunchOnExit() {
+    std::wstring digest;
+    digest.swap(pending_);
+    DWORD launched = 0;
     if (!mutex_ || directory_.empty() || digest.size() != 64 ||
         digest.find_first_not_of(L"0123456789abcdef") != std::wstring::npos ||
-        InstalledVersion() != version_ || !UpdatesAllowed(directory_)) return;
+        InstalledVersion() != version_ || !UpdatesAllowed(directory_)) return 0;
     const auto path = directory_ + L"\\" + digest + L".exe";
     // Deny writes and deletion through verification and process creation.
     HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                               OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return;
+    if (file == INVALID_HANDLE_VALUE) return 0;
     BY_HANDLE_FILE_INFORMATION info = {};
     if (GetFileInformationByHandle(file, &info) &&
         !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
         !info.nFileSizeHigh && info.nFileSizeLow <= 256u*1024u*1024u && Matches(file, digest)) {
+      wchar_t exe[MAX_PATH] = {};
+      const DWORD length = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+      const std::wstring application(exe, length);
+      const auto slash = application.find_last_of(L"\\");
+      if (!length || length >= MAX_PATH || slash == std::wstring::npos) {
+        CloseHandle(file);
+        return 0;
+      }
+      // Use the verified installation directory even for custom installs.
+      // /SILENT keeps progress visible while files are being replaced.
       std::wstring args = L"\"" + path +
-          L"\" /ORUPDATE=1 /VERYSILENT /SP- /SUPPRESSMSGBOXES /NOCLOSEAPPLICATIONS /NORESTART";
+          L"\" /ORUPDATE=1 /SILENT /SP- /SUPPRESSMSGBOXES /NOCLOSEAPPLICATIONS /NORESTART /LOG /DIR=\"" +
+          application.substr(0, slash) + L"\"";
       STARTUPINFOW si = {};
       si.cb = sizeof(si);
       PROCESS_INFORMATION pi = {};
       if (UpdatesAllowed(directory_) &&
           CreateProcessW(path.c_str(), &args[0], nullptr, nullptr, FALSE, 0,
                          nullptr, directory_.c_str(), &si, &pi)) {
+        launched = pi.dwProcessId;
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
       }
     } else {
       CloseHandle(file);
       DeleteFileW(path.c_str());
-      return;
+      return 0;
     }
     CloseHandle(file);
     // Windows releases the session mutex at process exit. Setup waits for it.
+    return launched;
   }
  private:
-  std::wstring version_, directory_;
+  std::wstring version_, directory_, pending_;
   HANDLE mutex_ = nullptr;
 };
 }  // namespace or_update

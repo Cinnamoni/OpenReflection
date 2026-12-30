@@ -54,6 +54,7 @@ def setup_script(bundle, output, version):
     source, target = safe_path(bundle), safe_path(output)
     return f"""[Setup]
 SetupIconFile=OpenReflection.ico
+SetupMutex=Local\\OpenReflection.Installing
 AppId={APP_ID}
 AppName=OpenReflection
 AppVersion={version}
@@ -247,6 +248,45 @@ def verify_open_with(installed):
                 raise RuntimeError(f'Missing Open With association: {extension}')
 
 
+def verify_exit_handoff(candidate, installed, updates, expected):
+    """Use only the fresh CI installation created by verify_install."""
+    import _winapi
+    import winreg
+    harness = ROOT / 'build/windows/x64/openreflection-tests/Release/openreflection_update_test.exe'
+    exe = installed / 'OpenReflection.exe'
+    with candidate.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    updates.mkdir(exist_ok=False)
+    staged = updates / (digest + '.exe')
+    try:
+        shutil.copyfile(candidate, staged)
+        # Exercise the actual verification, process creation and mutex handoff
+        # from the registered path, including a non-default folder with spaces.
+        shutil.copyfile(harness, exe)
+        pid = int(subprocess.check_output([str(exe), '--verify-exit', digest],
+                                          text=True, timeout=60).strip())
+        handle = _winapi.OpenProcess(0x00100000 | 0x1000, False, pid)
+        try:
+            if _winapi.WaitForSingleObject(handle, 180000) != 0:
+                raise RuntimeError('Timed out waiting for exit update')
+            code = _winapi.GetExitCodeProcess(handle)
+            if code:
+                raise RuntimeError(f'Exit update returned {code}')
+        finally:
+            _winapi.CloseHandle(handle)
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\OpenReflection\Installation',
+                            0, winreg.KEY_QUERY_VALUE | winreg.KEY_WOW64_64KEY) as key:
+            if winreg.QueryValueEx(key, 'Version')[0] == '0.00':
+                raise RuntimeError('Exit installer did not upgrade the registered version')
+        with exe.open('rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != expected[Path('OpenReflection.exe')]:
+                raise RuntimeError('Exit installer did not restore the release executable')
+        print('Verified cached installer handoff, exit and in-place upgrade', flush=True)
+    finally:
+        staged.unlink(missing_ok=True)
+        updates.rmdir()
+
+
 def verify_install(candidate, expected):
     """Run only in a fresh CI runner; never uninstall an existing user app."""
     if os.environ.get('GITHUB_ACTIONS') != 'true':
@@ -327,6 +367,12 @@ def verify_install(candidate, expected):
                     if created_marker:
                         marker.unlink(missing_ok=True)
                     updates.rmdir()
+            if not updates.exists():
+                verify_exit_handoff(candidate, installed, updates, expected)
+                # Reset only our disposable version for the original direct upgrade test.
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\OpenReflection\Installation',
+                                    0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as key:
+                    winreg.SetValueEx(key, 'Version', 0, winreg.REG_SZ, '0.00')
             if not (updates / 'disabled').exists():
                 run_setup('/ORUPDATE=1', '/NOCLOSEAPPLICATIONS')
             run_setup()  # Same AppId supports a normal in-place reinstall.

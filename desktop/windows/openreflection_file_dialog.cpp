@@ -509,8 +509,7 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
               digest->find_first_not_of("0123456789abcdef") != std::string::npos))) {
             result->Success(EncodableValue(false)); return;
           }
-          or_update::Pending() = Wide(*digest);
-          result->Success(EncodableValue(true));
+          result->Success(EncodableValue(or_update::Session::Current().Schedule(Wide(*digest))));
           return;
         }
         if (call.method_name() == "openStableWindowsRelease") {
