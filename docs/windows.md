@@ -41,7 +41,7 @@ hardware-only workflows; frame choice remains useful for paper simulation.
 
 ## Build and test
 
-Install Flutter 3.24.5, Temurin JDK 17 x64, Python 3 and Visual Studio 2022
+Install Flutter 3.24.5, Temurin JDK 17 x64, Python 3.11+ and Visual Studio 2022
 with Desktop development with C++. Set JAVA_HOME and put Flutter on PATH.
 
 From repository root:
@@ -53,6 +53,17 @@ Flutter UI, compiles the desktop Java host and shared rendering sources,
 runs an end-to-end headless rendering/storage smoke test, bundles a jlink
 runtime and repeats the smoke test against that bundled runtime, then creates
 `OpenReflection-Windows-x64.zip`. No Android SDK, frame or radio is needed.
+The build stages the generated runner before replacement. Each backend
+smoke test has a two-minute timeout. Packaging checks the runtime, AOT
+library, Flutter assets and notices and rejects links and junctions.
+ZIP entries have fixed timestamps and sorted paths. Identical input bytes
+with the same compressor produce repeatable archives. Compiler outputs
+can still vary between builds. Keep the ZIP alongside the build tree for
+installer generation. Setup verifies the ZIP file list and SHA-256 digests
+against the release directory before compiling. Each artifact replaces
+its previous file only after its own checks pass. A failed setup build
+can therefore leave an older installer beside a newer ZIP.
+
 The normal release workflow builds Windows on each PR/main push; published
 releases include the versioned ZIP and SHA-256 alongside the Android APK.
 
