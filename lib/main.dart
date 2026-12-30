@@ -405,6 +405,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Uint8List? stationRaster;
   int stationRequest=0,stationRevision=-1;
   String? stationCatalog;
+  bool stationReviewing=false,stationFavourites=false,stationComfort=false;
+  final stationExports=<String>{};
+  final stationBookmarks=<String,String>{};
+  int stationHover=0;
+  Uint8List? stationHoverBytes;
+  int stationHoverRevision=-1;
   final desktopRecentCommands=DesktopCommandHistory();
   bool desktopRecentCommandsRestored=false;
   Map<String,String> desktopShortcutOverrides={};
@@ -991,6 +997,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       presentAutoWhenReady();
     }else{
       cancelIdeas();stopInspectionWheel();
+      if(_desktop&&showOriginal)endHold();
       // 'inactive' can be a transient initial focus change on Android. A
       // genuinely hidden/paused task skips the intro permanently on return.
       if(launching&&(state==AppLifecycleState.hidden||state==AppLifecycleState.paused||
@@ -1363,7 +1370,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       savedSuggestions=null;project=DateTime.now().microsecondsSinceEpoch.toString();
       homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-      inspectMode=false;resetInspection();original=input;stationView='Rendered';stationRaster=null;stationCatalog=null;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
+      inspectMode=false;resetInspection();original=input;stationView='Rendered';stationRaster=null;stationCatalog=null;stationHoverBytes=null;stationHover++;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
       texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
       return;
     }
@@ -1499,6 +1506,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return;
       }
       if(await bridge.invokeMethod(action,false)==true&&mounted){
+        if(_desktop&&(action=='export'||action=='exportDefault'))stationExports.add(id);
         // Only an explicitly successful single PNG export can request a
         // native toast; the native window decides if we are foreground.
         final result=_desktop&&(action=='export'||action=='exportDefault')
@@ -2282,7 +2290,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }:null,
         child:ClipRRect(borderRadius:radius,clipBehavior:rounded?Clip.antiAlias:Clip.none,
           child:Stack(fit:StackFit.expand,children:[
-          viewport(_desktop&&inspect&&stationInspecting
+          viewport(_desktop&&inspect&&stationHoverBytes!=null&&stationHoverRevision==generation&&
+            (desktopHistoryVisible||stationHistory)
+            ?Image.memory(stationHoverBytes!,fit:BoxFit.fill)
+            :_desktop&&inspect&&stationInspecting
             ?Image.memory(stationRaster!,fit:BoxFit.fill,filterQuality:FilterQuality.none)
             :gpu?fastView(box):AnimatedSwitcher(duration:dragging||motionConserve?Duration.zero:_motion(context,historyMotion==0?100:120),
             transitionBuilder:(child,a)=>FadeTransition(opacity:a,child:SlideTransition(

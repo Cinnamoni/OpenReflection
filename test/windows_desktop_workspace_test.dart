@@ -182,6 +182,18 @@ void main(){
     expect(workspace,findsOneWidget);
     expect(renders,greaterThan(0));
     final before=Map.of(lastRecipe!),count=renders;
+    // Filtering and choosing a workspace must not touch the render recipe.
+    await tester.tap(find.byKey(const ValueKey('windows-modified-only')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Modified settings'),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('windows-modified-only')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('windows-workspace-presets')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Standard').last);
+    await tester.pumpAndSettle();
+    expect(lastRecipe,before);
+    expect(renders,count);
     for(final screen in screens){
       tester.view.devicePixelRatio=screen.ratio;
       tester.view.physicalSize=screen.size;

@@ -217,7 +217,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       });
     Widget label(String value)=>Padding(padding:const EdgeInsetsDirectional.only(start:12),
       child:Text(tr(value),maxLines:1,style:Theme.of(ctx).textTheme.titleSmall?.copyWith(
-        fontSize:13,letterSpacing:.15),overflow:TextOverflow.ellipsis));
+        fontSize:15,letterSpacing:.15),overflow:TextOverflow.ellipsis));
     // A fixed hairline separates chrome from the scrollable controls.
     // It consumes no layout space and never fades or moves the artwork.
     Widget panelHeader(Widget child)=>Stack(children:[
@@ -417,20 +417,26 @@ extension _DesktopStudioWorkspace on _StudioState{
           icon:const _StudioIcon(Icons.undo)),
         IconButton(tooltip:desktopCommandTooltip('Redo','redo',enabled:usable&&current<all.length-1),onPressed:usable&&current<all.length-1?()=>step(true):null,
           icon:const _StudioIcon(Icons.redo)),
+        if(future.isNotEmpty)IconButton(tooltip:tr('Latest'),icon:const Icon(Icons.last_page),
+          onPressed:usable?()=>restoreHistoryStage(all.length-1):null),
         const Spacer(),
-        TextButton(onPressed:usable&&ready?timeline:null,child:Text(tr('History tools'))),
+        Flexible(child:TextButton(onPressed:usable&&ready?timeline:null,child:Text(tr('History tools')))),
       ]),
       const Divider(),
       for(var index=0;index<all.length;index++)
-        ListTile(key:ValueKey('windows-history-stage-$index'),dense:true,
+        MouseRegion(onEnter:usable&&index!=current?(_)=>stationPreviewStage(all[index]):null,
+          onExit:(_)=>stationPreviewStage(null),
+          child:ListTile(key:ValueKey('windows-history-stage-$index'),dense:true,
           selected:index==current,selectedTileColor:_lilacWash,
           leading:_StudioIcon(index==current?Icons.check_circle_outline:
             index>current?Icons.redo:Icons.history_outlined),
-          title:Text(index==0?tr('Start'):describeStage(all[index-1],all[index])),
+          title:Text(stationBookmarks[stationStageId(all[index])]??
+            (index==0?tr('Start'):describeStage(all[index-1],all[index]))),
+          onLongPress:usable?()=>stationNameStage(all[index]):null,
           subtitle:index==current?Text(tr('Current')):null,
           trailing:checkpoints.any((saved)=>mapEquals(saved,all[index]))?
             const _StudioIcon(Icons.bookmark_outline):null,
-          enabled:usable,onTap:usable&&index!=current?()=>restoreHistoryStage(index):null),
+          enabled:usable,onTap:usable&&index!=current?()=>restoreHistoryStage(index):null)),
     ]);
   }
 
@@ -571,6 +577,7 @@ extension _DesktopStudioWorkspace on _StudioState{
     // The compact editor already exposes the complete History workflow.
     if(desktopFocusMode||!DesktopWorkspaceLayout.fits(MediaQuery.sizeOf(context),
         MediaQuery.textScalerOf(context).scale(16))){timeline();return;}
+    stationPreviewStage(null);
     setState(()=>desktopHistoryVisible=!desktopHistoryVisible);
     if(desktopHistoryVisible&&!desktopLayout.inspectorVisible){
       changeDesktopLayout(desktopLayout.copyWith(inspectorVisible:true));saveDesktopLayout();
@@ -746,9 +753,10 @@ extension _DesktopStudioWorkspace on _StudioState{
     }
     setState((){
       desktopFocusMode=false;
-      stationCatalog=null;
+      stationCatalog=null;stationChanges=false;
       desktopHistoryVisible=false;
     });
+    stationPreviewStage(null);
     selectSection(key);
   }
 
@@ -925,7 +933,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       // Auto and the renderer keep their authoritative progress and
       // cancellation logic. Only their placement is different on desktop.
       final canvas=Column(children:[
-        if(!protect&&!desktopFocusMode)SizedBox(height:42,child:Material(
+        if(!protect&&!desktopFocusMode)SizedBox(height:MediaQuery.sizeOf(ctx).width>=1500?42:36,child:Material(
           color:Theme.of(ctx).colorScheme.surfaceContainerLow,
           child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DesktopStripWheel(child:Row(
             key:const ValueKey('windows-canvas-tools'),children:[
@@ -951,9 +959,9 @@ extension _DesktopStudioWorkspace on _StudioState{
                 ('Crop',Icons.crop,framing,()=>desktopSelectSection('Frame')),
                 ('Grid',Icons.grid_3x3,showGrid,toggleCompositionGrid),
                 ('Loupe',Icons.zoom_in,inspectMode,toggleInspectionMode),
-                ('E Ink simulation',Icons.tonality,values['paper']==1,()=>change({'paper':values['paper']==1?0:1})),
+                ('E Ink simulation',Icons.tonality,stationLabel=='Simulation',(){if(stationLabel=='Simulation'){change({'paper':0});}else{stationSwitchView('Simulation');}}),
               ])if(MediaQuery.sizeOf(ctx).width>=1500)
-                TextButton.icon(key:ValueKey('windows-canvas-label-${action.$1}'),
+                TextButton.icon(key:ValueKey('windows-canvas-${action.$1}'),
                   style:TextButton.styleFrom(backgroundColor:action.$3?_lilacWash:null),
                   onPressed:canOpen&&!dragging&&!comparingReference?action.$4:null,
                   icon:Icon(action.$2,size:18),label:Text(tr(action.$1)))
@@ -1010,8 +1018,12 @@ extension _DesktopStudioWorkspace on _StudioState{
           key:ValueKey('windows-section-$key'),leading:_StudioIcon(categories[key]),
           title:Text(railName(key),maxLines:2,overflow:TextOverflow.ellipsis),
           selected:section==key,selectedTileColor:_lilacWash,
-          trailing:modified(key)?_ChangeDot(active:false):null,
-          dense:true,visualDensity:VisualDensity.compact,
+          trailing:modified(key)?Tooltip(message:tr('Modified settings'),child:Builder(builder:(_){
+            final initial=defaults;
+            final count=commands(key).where((k)=>values.containsKey(k)&&values[k]!=initial[k]).length;
+            return count==0?_ChangeDot(active:false):Text('$count',style:const TextStyle(fontWeight:FontWeight.bold));
+          })):null,
+          dense:!stationComfort,visualDensity:stationComfort?VisualDensity.standard:VisualDensity.compact,
           contentPadding:const EdgeInsets.symmetric(horizontal:10),
           minLeadingWidth:20,horizontalTitleGap:10,
           enabled:!locked&&!dragging,onTap:locked||dragging?null:()=>desktopSelectSection(key)),enabled:!locked),
@@ -1052,6 +1064,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
             primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
               if(desktopHistoryVisible)desktopHistoryPanel(locked) else ...[
+                if(stationChanges)stationDiff(!locked&&!dragging) else ...[
                 drawerHeader(allowFold:false),const Divider(),
                 _EditorTrayReveal(tab:section=='Frame'?section:'$section/$proEdit',
                   revealKey:const ValueKey('windows-adjustment-section-reveal'),
@@ -1090,16 +1103,18 @@ extension _DesktopStudioWorkspace on _StudioState{
                     ],
                   ]),
                 const SizedBox(height:8),
+                ],
               ],
             ]))));
       final stripHeight=desktopLayout.filmstripHeight.toDouble();
-      final stripRows=List.of(projects);
-      if(stationSort)stripRows.sort((a,b)=>_projectTitle(a,tags).compareTo(_projectTitle(b,tags)));
+      final stripRows=stationRows();
       final ids=[for(final row in stripRows)row[0] as String];
-      final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:stripHeight,
+      final filmstrip=stationFavourites&&stripRows.isEmpty
+        ?TextButton(onPressed:()=>setState(()=>stationFavourites=false),child:Text(tr('Show all projects')))
+        :projects.isEmpty?const SizedBox.shrink():SizedBox(height:stripHeight,
         child:ListView.builder(
           key:const ValueKey('windows-editor-filmstrip'),primary:false,scrollDirection:Axis.horizontal,
-          padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemExtent:stripHeight*.75-1,itemCount:projects.length,
+          padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemExtent:stripHeight*.75-1,itemCount:stripRows.length,
           findChildIndexCallback:(key){
             final index=key is ValueKey<String>?stripRows.indexWhere((row)=>row[0]==key.value):-1;
             return index<0?null:index;
@@ -1117,6 +1132,9 @@ extension _DesktopStudioWorkspace on _StudioState{
                       child:Column(children:[
                         Expanded(child:Stack(fit:StackFit.expand,children:[
                           projectPreviews.image(row,120,enabled:true),
+                          if(stationExports.contains(id))
+                            Align(alignment:Alignment.bottomLeft,child:Tooltip(message:tr('Exported this session'),
+                              child:const ColoredBox(color:Colors.black54,child:Icon(Icons.file_download_done,color:Colors.white,size:16)))),
                           if(stationSelection.contains(id)||tags[id]?['star']==true)
                             Align(alignment:Alignment.topRight,child:ColoredBox(color:Colors.black54,
                               child:Icon(stationSelection.contains(id)?Icons.check_circle:Icons.favorite,size:16,color:Colors.white))),
@@ -1143,9 +1161,11 @@ extension _DesktopStudioWorkspace on _StudioState{
             changeDesktopLayout(desktopLayout.copyWith(filmstripVisible:!desktopLayout.filmstripVisible));
             saveDesktopLayout();
           }),
-        if(stationSelection.isNotEmpty)TextButton(onPressed:canOpen&&!dragging
+        if(stationFavourites)IconButton(tooltip:tr('Show all projects'),icon:const Icon(Icons.filter_alt_off),
+          onPressed:()=>setState(()=>stationFavourites=false)),
+        if(stationSelection.isNotEmpty)IconButton(tooltip:'${tr("Prepare favourites")} (${stationSelection.length})',onPressed:canOpen&&!dragging
             ?()=>stationBatch(ids.where(stationSelection.contains).toList()):null,
-            child:Text('${stationSelection.length} ✓')),
+            icon:Text('${stationSelection.length} ✓')),
         if(desktopLayout.filmstripVisible)PopupMenuButton<int>(
           key:const ValueKey('windows-filmstrip-size'),tooltip:tr('Filmstrip size'),
           icon:const _StudioIcon(Icons.arrow_drop_down,size:16),padding:EdgeInsets.zero,
@@ -1185,8 +1205,14 @@ extension _DesktopStudioWorkspace on _StudioState{
       return DesktopWorkspaceShell(layout:layout,navigationTitle:proEdit?'Tools':'Navigation',
         inspectorTitle:proEdit?'Properties':'Adjustments',
         navigation:FocusScope(node:desktopToolFocus,child:navigation),
-        inspector:FocusScope(node:desktopPropertyFocus,child:stationDock(inspector,locked||dragging)),
-        inspectorAction:historyAction,showingHistory:desktopHistoryVisible,
+        inspector:FocusScope(node:desktopPropertyFocus,child:Theme(
+          data:Theme.of(ctx).copyWith(visualDensity:stationComfort?VisualDensity.standard:VisualDensity.compact),
+          child:stationDock(inspector,locked||dragging))),
+        inspectorAction:Row(mainAxisSize:MainAxisSize.min,children:[
+          if(!desktopHistoryVisible)IconButton(key:const ValueKey('windows-modified-only'),tooltip:tr(stationChanges?'Show adjustments':'Show modified only'),
+            isSelected:stationChanges,icon:const Icon(Icons.filter_list,size:18),
+            onPressed:locked||dragging?null:()=>setState((){stationChanges=!stationChanges;stationCatalog=null;})),
+          historyAction]),showingHistory:desktopHistoryVisible,
         canvas:FocusScope(node:desktopCanvasFocus,child:canvas),
         filmstrip:filmstrip,status:status,continuousEdit:dragging,onLayoutChanged:(next){
           if(intermediate){

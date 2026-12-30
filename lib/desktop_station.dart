@@ -30,6 +30,9 @@ Set<String> desktopStripSelection(List<String> ids,Set<String> selected,
 
 extension _Station on _StudioState {
   void stationLayout(String name){
+    if(name=='Comfortable controls'){
+      setState(()=>stationComfort=!stationComfort);return;
+    }
     if(name=='Save layout'){
       setState(()=>stationCustom=desktopLayout);
       saveDesktopLayout();
@@ -88,6 +91,12 @@ extension _Station on _StudioState {
   }
 
   Future<void> stationOutput(bool send)async{
+    if(stationReviewing)return;
+    stationReviewing=true;
+    try{await reviewStationOutput(send);}finally{stationReviewing=false;}
+  }
+
+  Future<void> reviewStationOutput(bool send)async{
     if(!ready||!editing||!desktopCommandsAvailable||dragging||snap.isAnimating)return;
     final ticket=generation,id=project;
     bool current()=>mounted&&editing&&project==id&&ticket==generation&&ready&&
@@ -113,10 +122,12 @@ extension _Station on _StudioState {
         Image.memory(bytes!,width:150,height:200,filterQuality:FilterQuality.none),
         Text('1200 × 1600 · PNG · ${tr("Portrait")}'),
         Text('${currentName("Profile")} · ${currentName("Dither")}'),
-        if(send)Text(tr('Send to Skipper via phone NFC')),
+        Text(tr(send?'Send to Skipper via phone NFC':'Export PNG')),
+        Text(tr('Six-colour raster · Render complete')),
         if(w>0)Text('${tr("Source")} · $w × $h'),
         if(w>0&&scale>1.001)Text(tr('Source will be enlarged')),
-        if(scale>sx+.001||scale>sy+.001)Text(tr('Check cropped edges')),
+        if(scale>sx+.001||scale>sy+.001)
+          Text('${tr("Check cropped edges")} · ≈ ${(100*(1-math.min(1,sx/scale)*math.min(1,sy/scale))).round()}%'),
         if(values['paper']==1)Text(tr('E Ink simulation is preview only')),
       ]),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
@@ -177,8 +188,9 @@ extension _Station on _StudioState {
     final wide=MediaQuery.sizeOf(context).width>=1600;
     return Material(color:Theme.of(context).colorScheme.surfaceContainerLow,
       child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
-        PopupMenuButton<String>(tooltip:tr('Workspace'),icon:const Icon(Icons.dashboard_customize_outlined),
+        PopupMenuButton<String>(key:const ValueKey('windows-workspace-presets'),tooltip:tr('Workspace'),icon:const Icon(Icons.dashboard_customize_outlined),
           enabled:enabled,onSelected:stationLayout,itemBuilder:(_)=>[
+            CheckedPopupMenuItem(value:'Comfortable controls',checked:stationComfort,child:Text(tr('Comfortable controls'))),
             for(final name in [...desktopStationLayouts.keys,'Save layout',if(stationCustom!=null)'Custom'])
               PopupMenuItem(value:name,child:Text(tr(name)))]),
         for(final entry in const [
@@ -193,7 +205,13 @@ extension _Station on _StudioState {
               child:wide?TextButton.icon(onPressed:run,icon:Icon(entry.$3,size:18),label:Text(tr(entry.$2))):
                 IconButton(onPressed:run,icon:Icon(entry.$3,size:20)));
           }),
-        TextButton.icon(onPressed:enabled?()=>setState(()=>stationHistory=!stationHistory):null,
+        TextButton.icon(onPressed:enabled?(){
+          stationPreviewStage(null);
+          setState((){stationHistory=!stationHistory;desktopHistoryVisible=false;stationCatalog=null;});
+          if(stationHistory&&!desktopLayout.inspectorVisible){
+            changeDesktopLayout(desktopLayout.copyWith(inspectorVisible:true));saveDesktopLayout();
+          }
+        }:null,
           icon:Icon(stationHistory?Icons.push_pin:Icons.push_pin_outlined,size:18),label:Text(tr('Dock history'))),
       ])));
   }
@@ -201,7 +219,7 @@ extension _Station on _StudioState {
   Widget stationDiff(bool enabled){
     final base=defaults;
     final keys=values.keys.where((k)=>base.containsKey(k)&&values[k]!=base[k]).toList();
-    return ExpansionTile(title:Text('${tr("Modified settings")} (${keys.length})'),
+    return ExpansionTile(key:ValueKey(stationChanges),initiallyExpanded:stationChanges,title:Text('${tr("Modified settings")} (${keys.length})'),
       tilePadding:const EdgeInsets.symmetric(horizontal:8),
       children:[for(final key in keys)ListTile(dense:true,title:Text(sectionName(key)),
         subtitle:Text('${stationValue(key,base[key])} → ${stationValue(key,values[key])}'),
@@ -247,6 +265,40 @@ extension _Station on _StudioState {
     ]);
   });
 
+  List stationRows(){
+    final rows=projects.where((row)=>!stationFavourites||tags[row[0]]?['star']==true).toList();
+    if(stationSort)rows.sort((a,b)=>_projectTitle(a,tags).compareTo(_projectTitle(b,tags)));
+    return rows;
+  }
+
+  String stationStageId(Map<String,num> edit)=>'$project/${jsonEncode(edit)}';
+
+  Future<void> stationNameStage(Map<String,num> edit)async{
+    final key=stationStageId(edit),id=project;
+    final name=await _nameDialog(context,tr('Name this history step (this session)'),initial:stationBookmarks[key]??'');
+    if(!mounted||name==null||project!=id)return;
+    setState((){
+      if(name.trim().isEmpty){stationBookmarks.remove(key);}
+      else{stationBookmarks[key]=name.trim();}
+    });
+  }
+
+  Future<void> stationPreviewStage(Map<String,num>? edit)async{
+    final request=++stationHover,ticket=generation;
+    if(stationHoverBytes!=null)updatePreview(()=>stationHoverBytes=null);
+    if(edit==null||framing)return;
+    await Future<void>.delayed(const Duration(milliseconds:320));
+    bool valid()=>mounted&&request==stationHover&&ticket==generation&&desktopCommandsAvailable&&
+        (desktopHistoryVisible||stationHistory)&&editing&&ready&&!dragging;
+    if(!valid())return;
+    try{
+      final data=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':300});
+      if(valid()&&data!=null&&_comparisonPngIntact(data)){
+        updatePreview((){stationHoverBytes=data;stationHoverRevision=ticket;});
+      }
+    }catch(_){/* An unavailable history preview must leave the approved view intact. */}
+  }
+
   void stationSelect(List<String> ids,String id){
     final keyboard=HardwareKeyboard.instance;
     if(!keyboard.isShiftPressed&&!keyboard.isControlPressed){
@@ -272,6 +324,7 @@ extension _Station on _StudioState {
         PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
         PopupMenuItem(value:'star',child:Text(tr(tags[id]?['star']==true?'Unfavourite':'Favourite'))),
         CheckedPopupMenuItem(value:'names',checked:stationNames,child:Text(tr('Show names'))),
+        CheckedPopupMenuItem(value:'favourites',checked:stationFavourites,child:Text(tr('Favourites only'))),
         CheckedPopupMenuItem(value:'sort',checked:stationSort,child:Text(tr('Sort by name'))),
         if(stationSelection.isNotEmpty)PopupMenuItem(value:'clear',child:Text(tr('Clear selection'))),
       ]);
@@ -284,6 +337,7 @@ extension _Station on _StudioState {
     }
     setState((){
       if(action=='names')stationNames=!stationNames;
+      if(action=='favourites'){stationFavourites=!stationFavourites;stationSelection.clear();}
       if(action=='sort')stationSort=!stationSort;
       if(action=='clear')stationSelection.clear();
     });
@@ -292,6 +346,7 @@ extension _Station on _StudioState {
   // Render separate favourites. Never write recipes into the target projects.
   Future<void> stationBatch(List<String> ids)async{
     final ticket=generation,source=project;
+    if(ids.isEmpty)return;
     final recipe=desktopAdjustmentRecipe(values);
     final groups={'Profile and dithering','Tone and colour','Filters'};
     final selected={...groups};
