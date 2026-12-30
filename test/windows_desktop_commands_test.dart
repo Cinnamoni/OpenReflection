@@ -363,11 +363,13 @@ void main(){
     expect(shown.where((c)=>c.enabled).map((c)=>c.id),['cmd2','cmd4','cmd8']);
     expect(app.DesktopFavouriteCommands.restore('malformed',commands),isEmpty);
   });
-  testWidgets('desktop favourite commands can be selected, invoked, removed and restored without changing Android',(tester)async{
+  for(final lang in ['en','ar'])testWidgets('desktop favourite commands remain responsive, bounded and persistent ($lang)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(()=>app.selectAppLanguage('en'));
     String? favourites;
     var reads=0,picks=0,writes=0;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -376,7 +378,7 @@ void main(){
         case 'claimLaunchAnimation':return false;
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
           'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
-          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':lang,'projectTags':'{}'};
         case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
         case 'projects':case 'list':return [];
         case 'pick':picks++;return false;
@@ -393,9 +395,9 @@ void main(){
       await tester.pumpAndSettle();
     }
     Future<void> manage()async{
-      await palette();await tester.enterText(find.byType(TextField),'Favourite commands');await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile,'Favourite commands'));await tester.pumpAndSettle();
-      expect(find.widgetWithText(AlertDialog,'Favourite commands'),findsOneWidget);
+      await palette();await tester.enterText(find.byType(TextField),app.tr('Favourite commands'));await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile,app.tr('Favourite commands')));await tester.pumpAndSettle();
+      expect(find.widgetWithText(AlertDialog,app.tr('Favourite commands')),findsOneWidget);
     }
     final strip=find.byKey(const ValueKey('windows-favourite-strip'));
     final open=find.byKey(const ValueKey('windows-favourite-command-open'));
@@ -404,8 +406,37 @@ void main(){
     final tabChoice=find.byKey(const ValueKey('windows-favourite-choice-newTab'));
     final save=find.byKey(const ValueKey('windows-favourite-save'));
     app.main();await tester.pumpAndSettle();expect(reads,1);expect(strip,findsNothing);
-    await manage();await tester.tap(openChoice);await tester.pumpAndSettle();
+    await manage();
+    final count=find.byKey(const ValueKey('windows-favourite-count'));
+    String selectedCount()=>tester.widget<Text>(count).data!;
+    expect(selectedCount(),'0/6');
+    final tile=tester.widget<CheckboxListTile>(openChoice);
+    expect(tile.controlAffinity,ListTileControlAffinity.leading);
+    expect(tile.dense,isTrue);
+    await tester.tap(openChoice);await tester.pumpAndSettle();
+    expect(selectedCount(),'1/6');
     await tester.tap(tabChoice);await tester.pumpAndSettle();
+    expect(selectedCount(),'2/6');
+    tester.view.physicalSize=const Size(560,640);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();expect(tester.takeException(),isNull);
+    expect(tester.widget<CheckboxListTile>(openChoice).dense,isFalse);
+    expect(tester.widget<CheckboxListTile>(openChoice).value,isTrue);
+    expect(tester.widget<CheckboxListTile>(tabChoice).value,isTrue);
+    Finder choice(String id)=>find.byKey(ValueKey('windows-favourite-choice-$id'));
+    Future<void> select(String id)async{
+      final row=choice(id);await tester.ensureVisible(row);await tester.pumpAndSettle();
+      expect(row.hitTestable(),findsOneWidget);await tester.tap(row);await tester.pumpAndSettle();
+    }
+    for(final id in ['folder','collage','batchWorkspace','paste'])await select(id);
+    expect(selectedCount(),'6/6');
+    expect(tester.widget<CheckboxListTile>(choice('library')).onChanged,isNull);
+    for(final id in ['folder','collage','batchWorkspace','paste'])await select(id);
+    expect(selectedCount(),'2/6');
+    await tester.ensureVisible(save);await tester.pumpAndSettle();
+    expect(save.hitTestable(),findsOneWidget);
+    tester.view.physicalSize=const Size(1280,800);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();await tester.pumpAndSettle();
     await tester.tap(save);await tester.pumpAndSettle();
     expect(jsonDecode(favourites!),['open','newTab']);expect(writes,1);
     expect(strip,findsOneWidget);expect(tester.widget<TextButton>(open).onPressed,isNotNull);
@@ -420,10 +451,10 @@ void main(){
     app.main();await tester.pumpAndSettle();expect(reads,2);expect(strip,findsOneWidget);
     tester.view.physicalSize=const Size(1000,800);await tester.pumpAndSettle();expect(strip,findsNothing);
     await palette();expect(find.byKey(const ValueKey('windows-favourite-palette-open')),findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton,app.tr('Cancel')));await tester.pumpAndSettle();
     tester.view.physicalSize=const Size(1280,800);await tester.pumpAndSettle();
     await manage();await tester.tap(openChoice);await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton,app.tr('Cancel')));await tester.pumpAndSettle();
     expect(open,findsOneWidget);expect(writes,1);
     await manage();await tester.tap(openChoice);await tester.pumpAndSettle();
     await tester.tap(save);await tester.pumpAndSettle();
