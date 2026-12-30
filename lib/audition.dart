@@ -27,7 +27,7 @@ class _AuditionState extends State<_Audition>{
     final available=browser.availableIds;
     final stars=browser.shelf?.read('stars/${browser.category}')??[];
     final recents=browser.shelf?.read('recent/${browser.category}')??[];
-    ids=<int>{if(!browser.quickProfile||available.contains(selected))selected,for(final n in [...stars,...recents])
+    ids=<int>{if((!browser.quickProfile&&!compareDither)||available.contains(selected))selected,for(final n in [...stars,...recents])
       ...available.where((i)=>browser.names[i]==n),...available}.toList();
     // Preserve the selected legacy ID in Pro Edit, but never surface it
     // as an audition choice in Quick Edit.
@@ -79,7 +79,7 @@ class _AuditionState extends State<_Audition>{
           shelf:browser.shelf,pro:browser.pro,shared:browser.shared,recommendation:browser.recommendation,conserveMotion:browser.conserveMotion,derivativeBase:browser.derivativeBase);});
       await route?.completed;
       if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
-      setState((){thumbs.clear();if(choice!=null&&choice>=0&&choice!=selected){previous=selected;selected=choice;}
+      setState((){thumbs.clear();if(choice!=null&&choice>=0&&choice!=selected&&(!compareDither||ids.contains(choice))){previous=selected;selected=choice;}
         mainPreview=selectedPreview(selected);if(!compareDither)view.value=Matrix4.identity();});
     }finally{if(mounted)setState(()=>openingCatalogue=false);}
   }

@@ -68,13 +68,13 @@ Four Phase 1 items are partial. The remaining items are planned improvements to 
 | AUI-01 | 1 | Compact editing drawer and canvas | Critical | Implemented #784, #788 · geometry checks #790 · device evidence deferred | — |
 | AUI-02 | 1 | Persistent non-modal adjustment panels | Critical | Implemented #784, #788 · geometry checks #790 · device evidence deferred | AUI-01 |
 | AUI-08 | 1 | Stable toolbar geometry | High | Implemented #784, #788 · geometry checks #790 · device evidence deferred | — |
-| AUI-09 | 1 | Remember category adjustments | High | Selection #788, per-mode panel memory #809 | AUI-02 |
+| AUI-09 | 1 | Remember category adjustments | High | Selection #788, per-mode panel memory #810 | AUI-02 |
 | AUI-03 | 2 | Touch-first Quick Edit workspace | Critical | Quick access and mode entry (#793) | AUI-01, AUI-02, AUI-08, AUI-09 |
 | AUI-07 | 2 | Discoverable Quick/Pro entry | High | Quick access and mode entry (#793) | AUI-08, AUI-03 |
 | AUI-10 | 2 | Faster profile/preset access | High | Quick access and mode entry (#793) | AUI-03 |
 | AUI-04 | 3 | Purpose-built Pro Edit workspace | Critical | Pro tools and proof shortcuts (#796) | AUI-02, AUI-07 |
-| AUI-11 | 3 | Dithering-method comparisons | High | Native dither proofs and shared inspection #811 | AUI-04 |
-| AUI-12 | 3 | Consistent proof gestures and loupe | High | Native dither proofs and shared inspection #811 | AUI-04 |
+| AUI-11 | 3 | Dithering-method comparisons | High | Native dither proofs and shared inspection #812 | AUI-04 |
+| AUI-12 | 3 | Consistent proof gestures and loupe | High | Native dither proofs and shared inspection #812 | AUI-04 |
 | AUI-05 | 4 | Safe landscape and resizing | Critical | Partial · split window #799 | AUI-12; enablement gate AUI-13, AUI-20 |
 | AUI-06 | 4 | Tablet/foldable adaptive layouts | Critical | Partial · split window #799 | AUI-05 layout preparation |
 | AUI-13 | 4 | Restore editor presentation state | High | Partial · local resume and display isolation #801 | AUI-05 layout preparation, AUI-06 |

@@ -115,7 +115,8 @@ extension _EditorDrawer on _StudioState {
               onPressed:ready&&!autoLocked&&reason(action.key)==null?action.value:null),
           ActionChip(key:const ValueKey('pro-dither-preview'),
             label:Text('${tr("Dither")} · ${tr("Try options live")}'),
-            onPressed:!ready||autoLocked||dragging?null:()async{
+            onPressed:!ready||autoLocked||dragging||
+                desktopDitherComparisonIds(catalog,values).length<2?null:()async{
               rememberAdjustment();
               setState(()=>tab='Dither');
               await browse(audition:true);
