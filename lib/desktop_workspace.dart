@@ -773,7 +773,10 @@ extension _DesktopStudioWorkspace on _StudioState{
             ])))),
 
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
-          child:_OperationRoom(active:protect,animate:motion.animate,
+          child:ColoredBox(key:const ValueKey('windows-neutral-canvas'),
+            color:highContrast?Theme.of(ctx).colorScheme.surface:
+              Theme.of(ctx).brightness==Brightness.dark?const Color(0xff202020):const Color(0xffe5e5e5),
+            child:_OperationRoom(active:protect,animate:motion.animate,
             child:ExcludeFocus(excluding:locked,child:IgnorePointer(ignoring:locked,
               child:preview(frameLight:protect?NeonFrame(
                 key:ValueKey('auto-frame-effect-$autoRun'),style:NeonFrameStyle.analysis,
@@ -781,7 +784,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                 animate:foreground&&_operationArtworkEnabled(ctx)&&TickerMode.of(ctx),
                 lightweight:motionConserve,onFinish:(){
                   if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);
-                }):null)))))),
+                }):null))))))),
         if(failed)TextButton(onPressed:retryEditorPreview,child:Text(tr('Retry preview'))),
         if(analysing)autoStatus(motion)
         else if(autoResults!=null)autoBanner(autoResults!,motion),

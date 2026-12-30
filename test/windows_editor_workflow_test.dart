@@ -91,6 +91,17 @@ void main(){
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     final first=saved.keys.single,original=Map.of(last);
     expect(find.byKey(const ValueKey('windows-canvas-tools')),findsOneWidget);
+    final backdrop=tester.widget<ColoredBox>(find.byKey(const ValueKey('windows-neutral-canvas'))).color;
+    expect(backdrop.red,backdrop.green);expect(backdrop.green,backdrop.blue);
+    final initialRenders=renders;
+    for(final label in ['Grid','Loupe']){
+      final control=find.byKey(ValueKey('windows-canvas-$label'));
+      await tap(control);
+      expect(tester.widget<IconButton>(control).isSelected,true);
+      await tap(control);
+      expect(tester.widget<IconButton>(control).isSelected,false);
+    }
+    expect(renders,initialRenders);
     await tap(find.byKey(const ValueKey('windows-destinations')));
     expect(find.text('Transfer'),findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);await settle();
