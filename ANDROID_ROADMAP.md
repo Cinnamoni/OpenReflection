@@ -84,7 +84,7 @@ Four Phase 1 items are partial. The remaining items are planned improvements to 
 | AUI-17 | 5 | System theme and optional dynamic colours | Medium | Android controls and integration (#804) | AUI-16 |
 | AUI-18 | 5 | Handedness and haptic preferences | Medium | Android controls and integration (#804) | AUI-16 |
 | AUI-19 | 5 | Android Photo Picker integration | Medium | Android controls and integration (#804) | AUI-15, AUI-13 |
-| AUI-14 | 6 | Refresh-aware rendering and final polish | High | Planned | Prior phase gates |
+| AUI-14 | 6 | Refresh-aware rendering and final polish | High | Adaptive draft policy · device benchmarks pending (#807) | Prior phase gates |
 
 | Phase | Primary items | Planned | Implemented/verified |
 |---|---:|---:|---:|
@@ -369,6 +369,8 @@ AUI-05/06/13/20 are closely coupled. Develop them in compatible small PRs; AUI-0
 **Acceptance:** Deterministic unit tests show correct 60/90/120 Hz pressure/fallback and hysteresis, no oscillation or extra work on geometry/theme/navigation alone. Targets (not hardware-independent promises): touch feedback ≤50 ms p95 for ordinary taps; animation p95 frame time within display period where practical (~16.67/11.11/8.33 ms); improve or at least do not regress p95 interaction latency and dropped-frame rate against matched baseline; aim for ≥30 fps interactive preview where hardware allows. Report median/p95, failed cases, final latency, peak memory and thermal conditions. If device cannot sustain targets, prove responsive UI/appropriate quality fallback and propose reviewed revised budgets, not fabricated results. Rendered pixel and wire bytes match baseline for unchanged recipes; no memory leak across repeated open/edit/close and cancellation.
 
 **Regression:** `test/editor_render_budget_test.dart`, `test/animation_policy_test.dart`, `test/editor_preview_performance_test.dart`, `test/editor_render_fallback_test.dart`, `test/editor_byte_proof_continuity_test.dart`, `test/editor_cached_proof_continuity_test.dart`, `test/default_profile_test.dart`, `test/editor_derivative_base_test.dart`, `test/windows_cache_budget_test.dart`, `test/windows_resize_render_neutrality_test.dart`; full Flutter and Java suite, Android profile-mode benchmark and physical Windows regression smoke test.
+
+**Automated evidence.** Compare the Phase 1 merge `0a1294ee` with the Phase 6 PR head using the same synthetic inputs and settings. The deterministic budget tests exercise 16,667 / 11,111 / 8,333 µs frame periods, trigger after three consecutive misses and recover after four healthy frames from that point. These are policy inputs, not measured device latencies. Physical median/p95, peak memory, thermals and end-to-end hardware parity remain pending. Portrait remains enabled.
 
 **Phase 6 gate:** All 20 items accounted for with PR/CI evidence, all blocking device checks resolved, benchmark report and parity results documented, remaining physical limitations explicit. No quality/transfer regressions and no unsupported claim of Adobe-equivalent polish.
 
