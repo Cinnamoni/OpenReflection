@@ -75,9 +75,14 @@ class _WorkspaceState extends State<Workspace>{
     searchFocus.addListener(searchChanged);initialLoad();
   }
   void searchChanged(){if(mounted)setState((){});}
-  @override void dispose(){searchFocus.dispose();searchController.dispose();helpSearchController.dispose();super.dispose();}
-  void openHit(_SettingsHit hit){
+  @override void dispose(){
+    for(final node in categoryFocus.values){node.dispose();}
+    navigationScroll.dispose();
+    preferencesFocus.dispose();
+    searchFocus.dispose();searchController.dispose();helpSearchController.dispose();super.dispose();}
+  void openHit(_SettingsHit hit,{bool focusMatch=false}){
     searchFocus.unfocus();
+    if(_desktop&&query.isNotEmpty&&preferencesFocus.context!=null)clearFilter();
     if(hit.page==_SettingsCategory.updates){
       openPage(context,const SoftwareUpdates());return;
     }
@@ -89,7 +94,18 @@ class _WorkspaceState extends State<Workspace>{
       setState(()=>target=hit);
       WidgetsBinding.instance.addPostFrameCallback((_){
         if(mounted&&targetKey.currentContext!=null){
-          Scrollable.ensureVisible(targetKey.currentContext!,alignment:.05,duration:_motion(context,220));
+          final anchor=targetKey.currentContext!;
+          if(focusMatch&&target==hit){
+            for(final node in preferencesFocus.traversalDescendants){
+              var matches=false;
+              node.context?.visitAncestorElements((element){
+                matches=element==anchor;
+                return !matches;
+              });
+              if(matches){node.requestFocus();break;}
+            }
+          }
+          Scrollable.ensureVisible(anchor,alignment:.05,duration:_motion(context,220));
         }
       });
     }
@@ -493,9 +509,15 @@ class _WorkspaceState extends State<Workspace>{
             _SettingsHit(page,group.title,_settingsLabel(item),_settingsSubtitle(item)),
     ],
   ];
-  Widget searchBox()=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(
+  Widget searchBox({bool compact=false})=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(
     key:const ValueKey('settings-search'),controller:searchController,focusNode:searchFocus,onTapOutside:(_)=>searchFocus.unfocus(),
-    decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),hintText:tr('Search settings'),
+    onSubmitted:!compact?null:(_){
+      if(query.isEmpty)return;
+      for(final hit in searchable){if(hit.matches(query)){openHit(hit,focusMatch:true);break;}}
+    },
+    decoration:InputDecoration(isDense:compact?true:null,
+      prefixIcon:compact?const Tooltip(message:'Ctrl+F',child:_StudioIcon(Icons.search)):
+        const _StudioIcon(Icons.search),hintText:tr('Search settings'),
       suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.close),
         onPressed:(){searchController.clear();setState(()=>query='');}),
       filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:_cardRadius,borderSide:BorderSide.none)),
@@ -1029,6 +1051,119 @@ class _WorkspaceState extends State<Workspace>{
     }
   }
 
+  final categoryFocus={for(final page in _SettingsCategory.values)page:FocusNode()};
+  final navigationScroll=ScrollController();
+  final preferencesFocus=FocusScopeNode(debugLabel:'Settings controls');
+
+  void findSetting(){
+    searchFocus.requestFocus();
+    searchController.selection=TextSelection(baseOffset:0,extentOffset:searchController.text.length);
+  }
+
+  void clearFilter(){
+    searchController.clear();
+    setState(()=>query='');
+  }
+
+  Widget desktopSettings(bool waiting){
+    final current=category??_SettingsCategory.appearance;
+    final pages=_SettingsCategory.values.where((p)=>p!=_SettingsCategory.reading).toList();
+    final colors=Theme.of(context).colorScheme;
+    void focusPage(_SettingsCategory page){
+      final node=categoryFocus[page]!;
+      node.requestFocus();
+      if(node.context!=null)Scrollable.ensureVisible(node.context!,alignment:.5);
+    }
+    void focusControls(){
+      if(preferencesFocus.focusedChild!=null){
+        preferencesFocus.requestFocus();
+      }else{
+        preferencesFocus.nextFocus();
+      }
+    }
+    void select(_SettingsCategory page){
+      openHit(_SettingsHit(page,'',categoryTitle(page),''));
+    }
+    Widget navigationItem(_SettingsCategory page){
+      final selected=current==page&&query.isEmpty;
+      return Focus(canRequestFocus:false,skipTraversal:true,onKeyEvent:(_,event){
+        if(event is! KeyDownEvent&&event is! KeyRepeatEvent)return KeyEventResult.ignored;
+        final keyboard=HardwareKeyboard.instance;
+        if(keyboard.isControlPressed||keyboard.isAltPressed||keyboard.isMetaPressed)return KeyEventResult.ignored;
+        if(event.logicalKey==LogicalKeyboardKey.tab){
+          if(keyboard.isShiftPressed){findSetting();}else{focusControls();}
+          return KeyEventResult.handled;
+        }
+        final index=pages.indexOf(page);
+        final next=switch(event.logicalKey){
+          LogicalKeyboardKey.arrowUp=>index-1,
+          LogicalKeyboardKey.arrowDown=>index+1,
+          LogicalKeyboardKey.home=>0,
+          LogicalKeyboardKey.end=>pages.length-1,
+          _=>null,
+        };
+        if(next==null)return KeyEventResult.ignored;
+        focusPage(pages[next.clamp(0,pages.length-1)]);
+        return KeyEventResult.handled;
+      },child:ListTile(
+        autofocus:page==current,key:ValueKey('settings-category-${page.name}'),focusNode:categoryFocus[page],
+        selected:selected,selectedTileColor:colors.secondaryContainer,
+        selectedColor:colors.onSecondaryContainer,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5)),
+        contentPadding:const EdgeInsets.symmetric(horizontal:10),minLeadingWidth:18,horizontalTitleGap:10,
+        leading:_StudioIcon(page.icon,size:18),title:Text(tr(categoryTitle(page))),
+        onTap:()=>select(page)));
+    }
+    final detailPane=_SettingsCategoryArrival(page:category,
+      animate:_decorativeMotionEnabled(context)&&!conserveMotion,
+      child:query.isNotEmpty?ListView(key:ValueKey('settings-results-$query'),
+        padding:const EdgeInsets.all(16),children:searchResults()):
+        target!=null?SingleChildScrollView(key:ValueKey('settings-target-${target!.label}'),
+          padding:const EdgeInsets.all(16),child:Column(children:detail(current))):
+        ListView(key:PageStorageKey('settings-${current.name}'),
+          padding:const EdgeInsets.all(16),children:[
+            ...detail(current),
+            if(category==null&&_settingsRecent.isNotEmpty)...searchResults(),
+          ]));
+    final sidebar=Material(color:colors.surfaceContainerLow,child:Padding(
+      padding:const EdgeInsets.fromLTRB(8,10,8,8),child:Column(children:[
+        searchBox(compact:true),
+        Expanded(child:Scrollbar(controller:navigationScroll,thumbVisibility:true,
+          child:SingleChildScrollView(controller:navigationScroll,
+            padding:const EdgeInsetsDirectional.only(end:9),
+            child:Column(children:[for(final page in pages)navigationItem(page)])))),
+      ])));
+    return CallbackShortcuts(bindings:{
+      if(!waiting)...{
+        const SingleActivator(LogicalKeyboardKey.keyF,control:true):findSetting,
+        const SingleActivator(LogicalKeyboardKey.f6):()=>focusPage(current),
+        if(query.isNotEmpty)const SingleActivator(LogicalKeyboardKey.escape):clearFilter,
+        if(category!=null||query.isNotEmpty)
+          const SingleActivator(LogicalKeyboardKey.arrowLeft,alt:true):query.isNotEmpty?clearFilter:backToIndex,
+      },
+    },child:Scaffold(
+      appBar:AppBar(toolbarHeight:42,automaticallyImplyLeading:false,
+        leading:category==null&&!Navigator.canPop(context)?null:BackButton(
+          onPressed:waiting?null:category==null?()=>Navigator.maybePop(context):backToIndex),
+        title:Text(tr('Settings'),style:Theme.of(context).textTheme.titleMedium),
+        titleSpacing:16,
+        actions:[IconButton(key:const ValueKey('settings-close'),tooltip:tr('Close'),
+          icon:const _StudioIcon(Icons.close,size:18),
+          onPressed:waiting||!Navigator.canPop(context)?null:()=>Navigator.pop(context))]),
+      body:Column(children:[
+        if(loading)const LinearProgressIndicator(),
+        Expanded(child:AbsorbPointer(absorbing:waiting,child:ExcludeFocus(excluding:waiting,
+          child:FocusTraversalGroup(policy:OrderedTraversalPolicy(),child:Row(
+            // Keep the primary scrollable first, with navigation at the leading edge.
+            textDirection:Directionality.of(context)==TextDirection.ltr?TextDirection.rtl:TextDirection.ltr,
+            children:[
+              Expanded(child:FocusTraversalOrder(order:const NumericFocusOrder(2),
+                child:FocusScope(node:preferencesFocus,child:detailPane))),
+              const VerticalDivider(width:1),
+              SizedBox(width:234,child:FocusTraversalOrder(order:const NumericFocusOrder(1),child:sidebar)),
+            ]))))),
+      ])));
+  }
+
   void backToIndex(){
     if(profileMenuPending)return;
     if(widget.storageOnly&&!loading){Navigator.pop(context);return;}
@@ -1041,7 +1176,14 @@ class _WorkspaceState extends State<Workspace>{
     return PopScope(
       canPop:!loading&&!profileMenuPending&&(page==null||widget.storageOnly),
       onPopInvokedWithResult:(didPop,result){if(!didPop&&!loading)backToIndex();},
-      child:_desktopActions(Scaffold(
+      child:_desktopActions(LayoutBuilder(builder:(ctx,box){
+        if(_desktop&&!widget.storageOnly&&!initialLoading&&settings.isNotEmpty&&
+            box.maxWidth>=680&&box.maxHeight>=360&&MediaQuery.textScalerOf(ctx).scale(16)<=20.8){
+          return Theme(data:Theme.of(ctx).copyWith(visualDensity:VisualDensity.compact,
+            materialTapTargetSize:MaterialTapTargetSize.shrinkWrap),
+            child:desktopSettings(waiting));
+        }
+        return Scaffold(
         appBar:AppBar(title:Text(tr(page==null?'Settings':categoryTitle(page)),maxLines:1,overflow:TextOverflow.ellipsis),
           leading:page!=null?BackButton(onPressed:waiting?null:backToIndex):null),
         body:SafeArea(child:Column(children:[
@@ -1066,7 +1208,7 @@ class _WorkspaceState extends State<Workspace>{
                   padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:detail(page)),
           ))),
         ])),
-      ),{
+      );}),{
         if(!waiting&&page==null)'Search settings':()=>searchFocus.requestFocus(),
         if(!waiting&&page!=null&&!widget.storageOnly)'Settings':backToIndex,
         if(!waiting&&!widget.storageOnly)'Windows appearance':chooseWindowsAppearance,
@@ -1195,8 +1337,9 @@ class _SettingsGroup extends StatelessWidget{
   @override Widget build(BuildContext context){
     if(items.isEmpty)return const SizedBox.shrink();
     final theme=Theme.of(context).textTheme;
+    final compact=_desktop&&Theme.of(context).visualDensity==VisualDensity.compact;
     bool selected(Widget item)=>target!=null&&target!.label==_settingsLabel(item);
-    return Padding(padding:const EdgeInsets.only(bottom:22),child:Column(
+    return Padding(padding:EdgeInsets.only(bottom:compact?14:22),child:Column(
       crossAxisAlignment:CrossAxisAlignment.start,children:[
         Padding(padding:const EdgeInsets.fromLTRB(4,0,4,8),child:Text(tr(title),
           style:theme.titleSmall?.copyWith(color:_accentInk,fontWeight:FontWeight.w700))),
@@ -1206,7 +1349,7 @@ class _SettingsGroup extends StatelessWidget{
           side:BorderSide(color:_hairline)),clipBehavior:Clip.antiAlias,
           child:ListTileTheme(
             minLeadingWidth:24,horizontalTitleGap:12,
-            contentPadding:const EdgeInsets.symmetric(horizontal:_inset,vertical:4),
+            contentPadding:EdgeInsets.symmetric(horizontal:_inset,vertical:compact?0:4),
             dense:false,iconColor:_accentInk,
             child:Column(children:[
             for(int i=0;i<items.length;i++)...[
