@@ -13,6 +13,7 @@ import org.json.*;
 
 /** Persistent, private stdio worker. Phone tap listener is opt-in for one send. */
 final class DesktopHost extends Context {
+    private static final int BATCH_QUEUE_BYTES=4*1024*1024;
     private final File home, cache;
     private final DesktopStorage storage;
     private final SharedPreferences preferences;
@@ -618,17 +619,31 @@ final class DesktopHost extends Context {
                 return true;
             }
             case "desktopBatchQueue":{
-                File file=new File(home,"desktop-batch-queue.json");
-                return file.isFile()&&file.length()<=4194304?Files.readString(file.toPath()):null;
+                Path file=home.toPath().resolve("desktop-batch-queue.json");
+                // Only a genuinely absent queue is new. An unreadable or
+                // oversized existing file must lock the workspace instead
+                // of allowing its queued jobs to be replaced as empty.
+                if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return null;
+                if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))
+                    throw new IOException("Batch queue is unreadable. Existing file retained.");
+                try(var in=Files.newInputStream(file)){
+                    byte[] bytes=in.readNBytes(BATCH_QUEUE_BYTES+1);
+                    if(bytes.length>BATCH_QUEUE_BYTES)
+                        throw new IOException("Batch queue is too large. Existing file retained.");
+                    return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+                }
             }
             case "saveDesktopBatchQueue":{
-                if(!(m.arguments instanceof String json)||json.length()>4194304)
+                if(!(m.arguments instanceof String json)||json.length()>BATCH_QUEUE_BYTES)
                     throw new IllegalArgumentException("Invalid batch queue");
                 JSONObject input=new JSONObject(json);
                 if(input.getInt("version")!=1||input.getJSONArray("jobs").length()>256||
                     input.has("presets")&&input.getJSONArray("presets").length()>16)
                     throw new IllegalArgumentException("Invalid batch queue");
-                writeWorkspace(new File(home,"desktop-batch-queue.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                byte[] bytes=input.toString().getBytes(StandardCharsets.UTF_8);
+                if(bytes.length>BATCH_QUEUE_BYTES)
+                    throw new IllegalArgumentException("Batch queue is too large. Existing file retained.");
+                writeWorkspace(new File(home,"desktop-batch-queue.json"),bytes);
                 return true;
             }
             case "renderBatchItem":{
@@ -1293,6 +1308,50 @@ final class DesktopHost extends Context {
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopBatchQueue",queue)))||
             !new JSONObject(queue).similar(new JSONObject((String)action(new MethodCall("desktopBatchQueue",null)))))
             throw new AssertionError("Batch queue persistence");
+        // Non-ASCII path bytes can exceed the durable queue limit even
+        // when the JSON character count is well below it. An oversized
+        // existing queue is not an empty queue and must never be discarded.
+        Path queuePath=home.toPath().resolve("desktop-batch-queue.json");
+        byte[] savedQueue=Files.readAllBytes(queuePath);
+        var longPaths=new JSONArray();
+        String longPhoto="C:/Photos/"+"漢".repeat(10000)+".png";
+        for(int i=0;i<150;i++)longPaths.put(new JSONObject().put("source",longPhoto)
+            .put("folder","C:/Output").put("catalog","test").put("recipe",new JSONObject().put("Profile",1))
+            .put("state","Queued").put("output","").put("error",""));
+        String largeQueue=new JSONObject().put("version",1).put("jobs",longPaths).toString();
+        byte[] largeBytes=largeQueue.getBytes(StandardCharsets.UTF_8);
+        if(largeQueue.length()>=4194304||largeBytes.length<=4194304)
+            throw new AssertionError("Invalid oversized queue fixture");
+        boolean readRejected=false,writeRejected=false,preserved=false;
+        try{
+            Files.write(queuePath,largeBytes);
+            try{action(new MethodCall("desktopBatchQueue",null));}
+            catch(IOException expected){readRejected=true;}
+            preserved=Arrays.equals(largeBytes,Files.readAllBytes(queuePath));
+            Files.write(queuePath,savedQueue);
+            try{action(new MethodCall("saveDesktopBatchQueue",largeQueue));}
+            catch(IllegalArgumentException expected){writeRejected=true;}
+            preserved&=Arrays.equals(savedQueue,Files.readAllBytes(queuePath));
+        }finally{Files.write(queuePath,savedQueue);}
+        if(!readRejected||!writeRejected||!preserved)
+            throw new AssertionError("Batch queue byte limit or preservation: read="+readRejected+
+                ", write="+writeRejected+", preserved="+preserved);
+        try{
+            Files.delete(queuePath);
+            if(action(new MethodCall("desktopBatchQueue",null))!=null)
+                throw new AssertionError("Absent batch queue is not new");
+            Files.createDirectory(queuePath);
+            try{
+                action(new MethodCall("desktopBatchQueue",null));
+                throw new AssertionError("Non-file batch queue treated as empty");
+            }catch(IOException expected){/* The workspace must remain locked. */}
+        }finally{
+            if(Files.isDirectory(queuePath))Files.delete(queuePath);
+            Files.write(queuePath,savedQueue);
+        }
+        System.out.println("Windows batch queue: oversized UTF-8 read/write rejected; previous queue retained");
+
+
         boolean keep=prefs().getBoolean("keep",true);
         prefs().edit().putBoolean("keep",false).apply();
         try{
