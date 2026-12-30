@@ -174,8 +174,25 @@ final class LibraryStore {
         if(dirs!=null)for(File d:dirs){
             File file=new File(d,"manifest");
             if(!file.exists())continue;
-            JSONObject r=read(file);
-            if(clean&&System.currentTimeMillis()-r.getLong("date")>=7L*86400000){erase(d);continue;}
+            JSONObject r;
+            long date;
+            try{
+                r=read(file);
+                // A damaged manifest is not a valid restore or expiry
+                // instruction. Preserve every part and continue listing
+                // independent recovery records and active artwork.
+                entry(d.getName());
+                parts(r.getString("kind"),r.getString("id"));
+                Object stamp=r.get("date");
+                if(!(stamp instanceof Integer||stamp instanceof Long))continue;
+                date=((Number)stamp).longValue();
+                if(date<=0||date>8640000000000000L)continue;
+                if(r.has("tags")&&!r.isNull("tags")){
+                    JSONObject tag=r.getJSONObject("tags");
+                    if(tag.has("name")&&!tag.isNull("name")&&!(tag.get("name") instanceof String))continue;
+                }
+            }catch(IOException|JSONException|IllegalArgumentException damaged){continue;}
+            if(clean&&System.currentTimeMillis()-date>=7L*86400000){erase(d);continue;}
             out.put(r.put("token",d.getName()).put("size",size(d)));
         }
         return out;

@@ -111,6 +111,7 @@ bool get highContrast=>contrastMode.value;
 void main([List<String> arguments=const []]){
   WidgetsFlutterBinding.ensureInitialized();
   final launchArguments=List<String>.unmodifiable(arguments);
+  final desktopNavigator=_desktop?GlobalKey<NavigatorState>():null;
   // Decoded photos are much larger than their compressed PNG thumbnails.
   // Bound the non-live Flutter cache; visible proofs retain full resolution.
   PaintingBinding.instance.imageCache
@@ -122,13 +123,32 @@ void main([List<String> arguments=const []]){
   builder:(_,language,child)=>ValueListenableBuilder<bool>(valueListenable:_proEditorActive,
   builder:(_,proEditor,child)=>ValueListenableBuilder<int>(valueListenable:_desktopVisualRevision,
   builder:(_,visualRevision,child)=>MaterialApp(
+  navigatorKey:desktopNavigator,
   debugShowCheckedModeBanner:false,
   theme:studioTheme(_effectiveBrightness,proEditor:proEditor),
   themeAnimationDuration:Duration.zero,
   locale:widgetLocale,
   supportedLocales:widgetLocales,
   localizationsDelegates:GlobalMaterialLocalizations.delegates,
-  builder:(_,child)=>_MotionScope(child:Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,child:child??const SizedBox.shrink())),
+  builder:(_,child){
+    final content=_MotionScope(child:Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,
+      child:child??const SizedBox.shrink()));
+    if(desktopNavigator==null)return content;
+    // Focused menus and controls get first refusal. Never pop the app's
+    // root, bypass PopScope, or interpret held Escape as multiple closes.
+    return Focus(canRequestFocus:false,skipTraversal:true,onKeyEvent:(_,event){
+      if(event.logicalKey!=LogicalKeyboardKey.escape)return KeyEventResult.ignored;
+      if(event is KeyRepeatEvent)return KeyEventResult.handled;
+      final keyboard=HardwareKeyboard.instance;
+      final nav=desktopNavigator.currentState;
+      if(event is! KeyDownEvent||keyboard.isAltPressed||keyboard.isControlPressed||
+          keyboard.isShiftPressed||keyboard.isMetaPressed||nav==null||!nav.canPop()){
+        return KeyEventResult.ignored;
+      }
+      unawaited(nav.maybePop());
+      return KeyEventResult.handled;
+    },child:content);
+  },
   home:Studio(launchArguments:launchArguments),
 )))))));
 }

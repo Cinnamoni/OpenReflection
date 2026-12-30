@@ -210,9 +210,10 @@ class _HomeArtworkShelf extends StatefulWidget {
   int get count=>ids.length;
   final double tileWidth,height;
   final bool enabled,projects,animate;
+  final int columns;
   final IndexedWidgetBuilder itemBuilder;
   const _HomeArtworkShelf({super.key,required this.storageId,required this.ids,required this.bookmark,
-    required this.tileWidth,required this.height,required this.enabled,required this.itemBuilder,required this.animate,this.projects=true});
+    required this.tileWidth,required this.height,required this.enabled,required this.itemBuilder,required this.animate,this.projects=true,this.columns=0});
   @override State<_HomeArtworkShelf> createState()=>_HomeArtworkShelfState();
 }
 
@@ -222,7 +223,11 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   bool restoring=true;
   int restoreEpoch=0;
   double get stride=>widget.tileWidth+gap;
-  double get savedOffset=>widget.bookmark.offset(widget.storageId,widget.ids,stride);
+  double get savedOffset{
+    if(widget.columns==0)return widget.bookmark.offset(widget.storageId,widget.ids,stride);
+    final index=widget.bookmark.offset(widget.storageId,widget.ids,1);
+    return ((index.floor()~/widget.columns)+(index-index.floor()))*(widget.height+gap);
+  }
   @override void initState(){
     super.initState();
     scroll=ScrollController(initialScrollOffset:savedOffset,keepScrollOffset:false,onAttach:(_){
@@ -232,8 +237,14 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   void _remember(){
     if(restoring||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
     final pos=scroll.position;
-    widget.bookmark.remember(widget.storageId,widget.ids,
-      pos.pixels.clamp(0.0,pos.maxScrollExtent).toDouble(),stride);
+    final offset=pos.pixels.clamp(0.0,pos.maxScrollExtent).toDouble();
+    if(widget.columns>0){
+      final row=offset/(widget.height+gap);
+      widget.bookmark.remember(widget.storageId,widget.ids,
+        row.floor()*widget.columns+(row-row.floor()),1);
+    }else{
+      widget.bookmark.remember(widget.storageId,widget.ids,offset,stride);
+    }
   }
   void _restore(){
     restoring=true;
@@ -249,7 +260,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   }
   @override void didUpdateWidget(covariant _HomeArtworkShelf old){
     super.didUpdateWidget(old);
-    if(old.tileWidth!=widget.tileWidth||old.storageId!=widget.storageId||
+    if(old.columns!=widget.columns||old.tileWidth!=widget.tileWidth||old.storageId!=widget.storageId||
       !listEquals(old.ids,widget.ids))_restore();
   }
   @override void dispose(){scroll.removeListener(_remember);scroll.dispose();super.dispose();}
@@ -264,6 +275,16 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   }
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final stride=widget.tileWidth+gap;
+    if(widget.columns>0){
+      return GridView.builder(
+        key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),
+        controller:scroll,primary:false,cacheExtent:widget.height,
+        padding:const EdgeInsetsDirectional.only(end:12,bottom:12),
+        gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount:widget.columns,mainAxisExtent:widget.height,
+          mainAxisSpacing:gap,crossAxisSpacing:gap),
+        itemCount:widget.count,itemBuilder:widget.itemBuilder);
+    }
     final maxOffset=math.max(0.0,widget.count*stride-gap-box.maxWidth);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       SizedBox(key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),height:widget.height,
@@ -681,8 +702,8 @@ class _HomeSavedPhotos extends StatefulWidget {
   final ValueChanged<String> onPhoto;
   final _HomeShelfBookmark bookmark;
   final _HomeSavedCache cache;
-  final int revision;
-  const _HomeSavedPhotos({required this.onSelect,super.key,required this.stars,required this.otherDevice,required this.tileWidth,required this.enabled,
+  final int revision,columns;
+  const _HomeSavedPhotos({this.columns=0,required this.onSelect,super.key,required this.stars,required this.otherDevice,required this.tileWidth,required this.enabled,
     required this.onPhoto,required this.bookmark,required this.cache,required this.revision,required this.animate});
   @override State<_HomeSavedPhotos> createState()=>_HomeSavedPhotosState();
 }
@@ -708,7 +729,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
     final decodeWidth=(widget.tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     final shelf=_HomeArtworkShelf(
         storageId:'saved-${widget.stars}',bookmark:widget.bookmark,ids:files,
-        projects:false,enabled:widget.enabled,animate:widget.animate,
+        projects:false,columns:widget.columns,enabled:widget.enabled,animate:widget.animate,
         tileWidth:widget.tileWidth,height:widget.tileWidth*4/3,
         itemBuilder:(_,i){
           final name=files[i];
@@ -732,7 +753,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       TextButton.icon(icon:const _StudioIcon(Icons.history),label:Text(tr('Last sent')),
         onPressed:widget.enabled?()=>widget.onPhoto(files.first):null),
-      shelf,
+      if(widget.columns>0)Expanded(child:shelf)else shelf,
     ]);
   });
 }
