@@ -98,6 +98,9 @@ def install_file_dialog(windows):
             '  // Give Flutter, including plugins')
     with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
         cmake.write('\n# OpenReflection native Windows services\n'
+                    'if(MSVC)\n'
+                    '  target_compile_options(${BINARY_NAME} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/MP2>")\n'
+                    'endif()\n'
                     'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp" "openreflection_preview_window.cpp")\n'
                     'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32 propsys shcore runtimeobject)\n'
                     'add_executable(openreflection_placement_test "openreflection_placement_test.cpp")\n'
@@ -198,7 +201,7 @@ def prepare_flutter(version):
     return release
 
 
-def package_windows(backend, release, staged_runtime):
+def package_windows(backend, release, staged_runtime, *, installer_version=None):
     with phase('Assemble portable Windows bundle'):
         bundle=release/'backend'
         bundle.mkdir(exist_ok=True)
@@ -213,6 +216,29 @@ def package_windows(backend, release, staged_runtime):
         for name in ('LICENSE','NOTICE.md','THIRD_PARTY.txt'):
             shutil.copy2(ROOT/name,release/name)
         shutil.copy2(ROOT/'docs/windows.md',release/'Windows.md')
+    if installer_version is None:
+        return portable_outputs(release, runtime, bundle)
+
+    import build_windows_installer as installer
+    # Both consumers only read the assembled tree. Keep the candidate private
+    # until the bundled JVM smoke, ZIP creation and Inno compiler all succeed.
+    with tempfile.TemporaryDirectory(dir=ROOT/'build') as scratch:
+        candidate = Path(scratch) / installer.OUTPUT.name
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(compile_installer, installer, installer_version, candidate)
+            portable_outputs(release, runtime, bundle)
+            pending.result()
+        candidate.replace(installer.OUTPUT)
+    with phase('Verify Windows installer'):
+        installer.verify_install()
+
+
+def compile_installer(installer, version, candidate):
+    with phase('Compile Windows installer'):
+        installer.build(version, output=candidate)
+
+
+def portable_outputs(release, runtime, bundle):
     # Prove that the shipped runtime, not just the development JDK, works.
     with phase('Bundled JVM backend smoke'):
         smoke_backend(runtime/'bin/java.exe', bundle)
@@ -221,7 +247,7 @@ def package_windows(backend, release, staged_runtime):
     print('Portable archive: OpenReflection-Windows-x64.zip')
 
 
-def build_windows(version, java_home, *, parallel=False):
+def build_windows(version, java_home, *, parallel=False, verify_installer=False):
     build = ROOT / 'build'
     build.mkdir(exist_ok=True)
     # Stage the runtime on the same volume as the release; the Flutter tool
@@ -240,7 +266,12 @@ def build_windows(version, java_home, *, parallel=False):
             else:
                 backend = prepare_backend(java_home, runtime)
                 release = prepare_flutter(version)
-        package_windows(backend, release, runtime)
+        if verify_installer:
+            if not version.endswith('.0'):
+                raise SystemExit('Installer requires a numbered Windows version ending in .0')
+            package_windows(backend, release, runtime, installer_version=version[:-2])
+        else:
+            package_windows(backend, release, runtime)
 
 
 def main():
@@ -248,11 +279,14 @@ def main():
     parser.add_argument('--version', default='2.0.0')
     parser.add_argument('--parallel', action='store_true',
                         help='Overlap independent JVM and Flutter preparation stages.')
+    parser.add_argument('--verify-installer', action='store_true',
+                        help='Build and verify the optional installer on a disposable CI runner.')
     args=parser.parse_args()
     if sys.platform!='win32' or platform.machine().upper() not in ('AMD64','X86_64'):
         raise SystemExit('Run on Windows x64 with Visual Studio C++ desktop tools.')
     with phase('Complete Windows build'):
-        build_windows(args.version, Path(os.environ['JAVA_HOME']), parallel=args.parallel)
+        build_windows(args.version, Path(os.environ['JAVA_HOME']), parallel=args.parallel,
+                      verify_installer=args.verify_installer)
 
 
 if __name__=='__main__':
