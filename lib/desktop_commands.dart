@@ -239,6 +239,12 @@ class _DesktopExportDragHandleState extends State<DesktopExportDragHandle>{
     });
 }
 
+class _DesktopMenus {
+  final fileKey=GlobalKey(debugLabel:'Windows File menu');
+  final file=MenuController();
+  final bar=MenuController();
+}
+
 extension _DesktopCommands on _StudioState{
   bool get desktopCommandsAvailable=>mounted&&foreground&&!picking&&!returningHome&&!finishingEditor&&
     !openingTransfer&&!openingSettings&&!autoLocked&&!homeAwaitingProof&&!launching&&
@@ -760,7 +766,7 @@ extension _DesktopCommands on _StudioState{
     command.run!();
   }
 
-  Widget desktopCommandScope(Widget child){
+  Widget desktopCommandScope(bool showHome,Widget child){
     if(!_desktop)return child;
     return Focus(autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
       // A text field owns its editing keys, and no shortcut can bypass a
@@ -769,15 +775,16 @@ extension _DesktopCommands on _StudioState{
         return KeyEventResult.ignored;
       final keyboard=HardwareKeyboard.instance;
       final key=event.logicalKey;
+      final menus=showHome?homeMenus:editorMenus;
       // A closed Flutter menu cannot take focus until its controller opens it.
       // Leave Escape and arrow navigation to the menu's own focus scope.
       if(key==LogicalKeyboardKey.f10&&!keyboard.isControlPressed&&!keyboard.isShiftPressed&&
-          !keyboard.isAltPressed&&!keyboard.isMetaPressed&&desktopFileKey.currentContext!=null&&
+          !keyboard.isAltPressed&&!keyboard.isMetaPressed&&menus.fileKey.currentContext!=null&&
           !desktopShortcutOverrides.containsValue('F10')){
-        if(desktopMenuBar.isOpen){
-          desktopMenuBar.close();
+        if(menus.bar.isOpen){
+          menus.bar.close();
         }else{
-          desktopFileMenu.open();
+          menus.file.open();
         }
         return KeyEventResult.handled;
       }
@@ -807,7 +814,7 @@ extension _DesktopCommands on _StudioState{
         onSecondaryTapUp:(event)=>desktopPreviewMenu(event.globalPosition,workspace:true),child:child)));
   }
 
-  Widget desktopMenuLayer(Widget child){
+  Widget desktopMenuLayer(bool showHome,Widget child){
     if(!_desktop||(desktopFullscreen&&desktopFocusMode&&editing))return child;
     return LayoutBuilder(builder:(ctx,box){
       if(box.maxWidth<760||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
@@ -820,6 +827,7 @@ extension _DesktopCommands on _StudioState{
         padding:const EdgeInsets.symmetric(horizontal:10),
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4)));
       final commands=desktopCommands();
+      final menus=showHome?homeMenus:editorMenus;
       final search=commands.firstWhere((command)=>command.id=='palette');
       final recent=desktopRecentCommands.available(commands);
       final favourites=DesktopFavouriteCommands.resolve(desktopToolbar.ordered(desktopFavouriteIds),commands);
@@ -827,15 +835,15 @@ extension _DesktopCommands on _StudioState{
         DecoratedBox(decoration:BoxDecoration(color:colors.surface,
           border:Border(bottom:BorderSide(color:colors.outlineVariant))),
           child:Padding(padding:const EdgeInsets.fromLTRB(4,2,6,3),child:Row(children:[
-            Expanded(child:MenuBar(controller:desktopMenuBar,
+            Expanded(child:MenuBar(controller:menus.bar,
               key:const ValueKey('windows-command-menu'),style:const MenuStyle(
                 padding:WidgetStatePropertyAll(EdgeInsets.zero),
                 elevation:WidgetStatePropertyAll(0)),children:[
                 // Keep menu targets stationary as the recent list changes.
                 for(final menu in ['File','Edit','View','Image','Tools','Help','Recent'])
                   if(menu!='Recent'||recent.isNotEmpty)
-                    SubmenuButton(key:menu=='File'?desktopFileKey:null,style:button,
-                      controller:menu=='File'?desktopFileMenu:null,
+                    SubmenuButton(key:menu=='File'?menus.fileKey:null,style:button,
+                      controller:menu=='File'?menus.file:null,
                       menuStyle:MenuStyle(backgroundColor:WidgetStatePropertyAll(colors.surface),
                         padding:const WidgetStatePropertyAll(EdgeInsets.all(4)),
                         side:WidgetStatePropertyAll(BorderSide(color:colors.outlineVariant)),
