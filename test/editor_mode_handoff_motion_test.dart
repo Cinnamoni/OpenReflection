@@ -119,6 +119,7 @@ void main(){
       expect(outgoing,findsNothing);expect(palette(),destination);
       expect(writes.length,initialWrites+1);expect(writes.last,next);
       if(changedOptions){
+        if(!desktop)expect(find.byKey(const ValueKey('quick-profile-actions')),next?findsNothing:findsOneWidget);
         final visible=next?proOptions:quickOptions;
         expect(visible.hitTestable(),findsOneWidget);
         expect(next?quickOptions:proOptions,findsNothing);
