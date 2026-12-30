@@ -508,10 +508,12 @@ extension _DesktopStudioWorkspace on _StudioState{
     final usable=desktopCommandsAvailable&&editing&&ready&&!dragging&&!snap.isAnimating;
     return SizedBox(key:const ValueKey('windows-document-row'),
       height:MediaQuery.textScalerOf(context).scale(16)<=20.8?28:40,child:Row(children:[
-      Expanded(child:DesktopProjectTabs(ids:desktopTabs.keys.toList(),active:project,
+      // Keep + beside the final tab. The strip scrolls only when it runs out of space.
+      Flexible(child:SizedBox(width:desktopTabs.length*_DesktopProjectTabsState.extent,
+        child:DesktopProjectTabs(ids:desktopTabs.keys.toList(),active:project,
         activeIndicator:desktopSaveIndicator(compact:true),title:desktopTabTitle,select:usable?desktopSwitchTab:null,close:usable?desktopCloseTab:null,
         closeLabel:desktopCommandTooltip('Close tab','closeTab',enabled:usable),continuousEdit:dragging,
-        revealSelectionOnMount:desktopTabs.length>1)),
+        revealSelectionOnMount:desktopTabs.length>1))),
       desktopNewTabButton(),
     ]));
   }

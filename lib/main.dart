@@ -2639,6 +2639,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final denseHeader=_desktop&&MediaQuery.sizeOf(context).width>=760&&
         MediaQuery.textScalerOf(context).scale(16)<=20.8;
     final single=denseHeader&&editVisible&&!desktopFocusMode&&desktopTabs.length==1;
+    Widget editorTitle(){
+      final content=finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):
+          _desktop?desktopAutoButton():autoButton();
+      return denseHeader?desktopEditorTitle(content):content;
+    }
     return Scaffold(
       backgroundColor:editVisible&&analysing&&!_light&&!highContrast
           ?const Color(0xff050609):null,
@@ -2664,7 +2669,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               enabled:!((!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings)),
             icon:const _StudioIcon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
-        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?desktopAutoButton():autoButton()):hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+        title:editVisible?editorTitle():hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
             child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
               child:const Align(alignment:AlignmentDirectional.centerStart,
