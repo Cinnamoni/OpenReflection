@@ -14,15 +14,20 @@ void main(){
   test('Explorer launch accepts exactly one absolute supported photo, not flags or multiple files',(){
     expect(WindowsFileActions.launchPhotoPath([photo]),photo);
     expect(WindowsFileActions.launchPhotoPath([r'\\server\share\a.png']),r'\\server\share\a.png');
+    expect(WindowsFileActions.launchPhotoPath([r'C:/Photos/Fjell 写真.JPG']),r'C:/Photos/Fjell 写真.JPG');
     for(final args in <List<String>>[
       [],[photo,photo],['relative.jpg'],['--photo.jpg'],['https://example.com/a.jpg'],
       [r'C:\Photos\preset.orlook'],[r'\\.\C:\a.png'],[r'\\?\C:\a.png'],
       [r'C:\Photos\bad.png'+'\u0000'],
+      [r'C:\Photos\host.jpg:stream.png'],[r'\\server\share\host:stream.jpg'],
+      [r'C:\Photos\bad?.png'],[r'C:\Photos\*.png'],[r'C:\Photos\bad|name.png'],
+      [r'C:\Photos\bad<name>.png'],[r'C:\Photos\bad"name.png'],
+      ['C:\\Photos\\bad\nname.png'],[r'C:\Photos\.png'],
     ]){
       expect(WindowsFileActions.launchPhotoPath(args),isNull,reason:args.toString());
     }
   });
-  for(final mode in ['valid','invalid','multiple','android','decode-failure']){
+  for(final mode in ['valid','invalid','stream','multiple','android','decode-failure']){
     testWidgets('Open With startup respects shared guarded import ($mode)',(tester)async{
       debugDefaultTargetPlatformOverride=mode=='android'?TargetPlatform.android:TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
@@ -50,7 +55,7 @@ void main(){
         return null;
       });
       addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
-      final arguments=mode=='invalid'?[r'C:\Photos\look.txt']:mode=='multiple'?[photo,photo]:[photo];
+      final arguments=mode=='invalid'?[r'C:\Photos\look.txt']:mode=='stream'?[r'C:\Photos\host.jpg:stream.png']:mode=='multiple'?[photo,photo]:[photo];
       app.main(arguments);await tester.pump();await tester.pump(const Duration(milliseconds:100));
       expect(calls,contains('settings'));
       expect(opened,isEmpty,reason:'Do not import before catalogue and settings');
