@@ -4,6 +4,11 @@ class EditorRenderBudget {
   int _width = 300;
   int _fastSamples = 0;
   int _slowFrames = 0;
+  bool _pressured = false;
+  int? _period;
+
+  static double validatedRate(double hz) =>
+      hz.isFinite && hz >= 24 && hz <= 240 ? hz : 60.0;
 
   void observeDraft(int width, int elapsedMs) {
     final estimate = elapsedMs * 90000 / (width * width);
@@ -22,22 +27,36 @@ class EditorRenderBudget {
     }
   }
 
-  void observeFrame(Duration build, Duration raster) {
-    if (build.inMicroseconds > 16667 || raster.inMicroseconds > 16667) {
+  // Omitted refresh rate retains the desktop threshold and recovery policy.
+  void observeFrame(Duration build, Duration raster, {double? refreshRate}) {
+    final period = refreshRate == null
+        ? 16667
+        : (1000000 / validatedRate(refreshRate)).round();
+    if (_period != period) {
+      resetFramePressure();
+      _period = period;
+    }
+    if (build.inMicroseconds > period || raster.inMicroseconds > period) {
       _slowFrames = (_slowFrames + 2).clamp(0, 8).toInt();
     } else {
       _slowFrames = (_slowFrames - 1).clamp(0, 8).toInt();
     }
+    _pressured = _slowFrames >= 6 ||
+        (refreshRate != null && _pressured && _slowFrames > 2);
   }
 
   int interactive({required bool economy, required bool performance}) {
-    if (economy || _slowFrames >= 6) return 120;
+    if (economy || _pressured) return 120;
     if (_width == 600 && !performance) return 300;
     return _width;
   }
 
   int settled({required bool economy, required bool performance}) =>
-      economy || _slowFrames >= 6 || !performance && cost > 95 ? 300 : 600;
+      economy || _pressured || !performance && cost > 95 ? 300 : 600;
 
-  void resetFramePressure() => _slowFrames = 0;
+  void resetFramePressure() {
+    _slowFrames = 0;
+    _pressured = false;
+    _period = null;
+  }
 }

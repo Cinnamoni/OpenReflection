@@ -1336,15 +1336,22 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   int get settledWidth=>previewBudget.settled(economy:economy,performance:renderBudget=='Performance');
   void trackPreviewFrames(List<ui.FrameTiming> frames){
     if(!mounted||!foreground)return;
-    if(_animationPolicy.mode=='Adaptive'&&!launching){
-      final hz=View.of(context).display.refreshRate;
+    final adaptive=_animationPolicy.mode=='Adaptive'&&!launching;
+    final measuring=editing&&(dragging||busy);
+    if(!adaptive&&!measuring)return;
+    final raw=View.of(context).display.refreshRate;
+    final hz=_desktop?raw:EditorRenderBudget.validatedRate(raw);
+    if(adaptive){
       for(final frame in frames){
         _animationPolicy.observeFrame(frame.buildDuration,frame.rasterDuration,hz);
       }
       _publishMotionLevel();
     }
-    if(editing&&(dragging||busy)){
-      for(final frame in frames)previewBudget.observeFrame(frame.buildDuration,frame.rasterDuration);
+    if(measuring){
+      for(final frame in frames){
+        previewBudget.observeFrame(frame.buildDuration,frame.rasterDuration,
+          refreshRate:_desktop?null:hz);
+      }
     }
   }
   void acceptThumbnail(Map? result,int ticket){
