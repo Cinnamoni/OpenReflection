@@ -52,6 +52,7 @@ class Workspace extends StatefulWidget{
 }
 class _WorkspaceState extends State<Workspace>{
   Map settings={},presets={};
+  _DesktopCpuStatus? desktopCpu;
   bool loading=false,initialLoading=true,profileMenuPending=false;
   bool professionalCalibration=false;
   Int32List? firstCalibrationSheet;
@@ -95,8 +96,12 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> load()async{
     try{
       final opts=(await bridge.invokeMethod<Map>('settings'))!;
+      _DesktopCpuStatus? cpu;
+      if(_desktop){
+        try{cpu=_DesktopCpuStatus.from(await bridge.invokeMethod<Map>('desktopCpuBudget'));}catch(_){/* Older host: disabled. */}
+      }
       if(mounted){_readAppearance(opts);_readMotionSettings(opts);contrastMode.value=opts['highContrast']==true;}
-      if(mounted)setState((){settings=opts;presets=jsonDecode(opts['presets']);});
+      if(mounted)setState((){settings=opts;presets=jsonDecode(opts['presets']);desktopCpu=cpu;});
     }catch(e){if(mounted)notice(context,e);}
   }
   Future<void> task(Future<void> Function() work)async{
@@ -758,6 +763,26 @@ class _WorkspaceState extends State<Workspace>{
             settings['renderBudget'] as String? ?? 'Balanced',loading?null:(value)=>task(()async{
               if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
             }))),
+          if(_desktop)section('Desktop CPU utilisation',[
+            if(desktopCpu==null)ListTile(title:Text(tr('CPU control unavailable'))),
+            if(desktopCpu!=null)...[
+              ListTile(leading:const _StudioIcon(Icons.memory),
+                title:Text(tr('Effective render thread limit')),
+                subtitle:Text(tr(_desktopCpuLabels[desktopCpu!.effective]!)),
+                key:const ValueKey('desktop-cpu-effective')),
+              for(final count in _desktopCpuChoices)RadioListTile<int>(
+                key:ValueKey('desktop-cpu-limit-$count'),
+                title:Text(tr(_desktopCpuLabels[count]!)),
+                value:count,groupValue:desktopCpu!.limit,
+                subtitle:count>desktopCpu!.maximum?Text(tr('Limited by this computer')):null,
+                onChanged:loading?null:(value)=>task(()async{
+                  if(value==null)return;
+                  final next=_DesktopCpuStatus.from(await bridge.invokeMethod<Map>('saveDesktopCpuBudget',value));
+                  if(next==null||next.limit!=value)throw StateError(tr('Could not save preferences'));
+                  if(mounted)setState(()=>desktopCpu=next);
+                })),
+            ],
+          ],description:'Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.'),
           if(_desktop)section('Image cache budget',[
             for(final mib in desktopCacheBudgets)RadioListTile<int>(
               key:ValueKey('desktop-cache-budget-$mib'),
@@ -1106,6 +1131,7 @@ class _SettingsHit{
       'theme':'appearance dark light oled display',
       'contrast':'accessibility contrast readability',
       'rendering budget':'performance preview speed efficiency',
+      if(_desktop)'desktop cpu utilisation':'cpu utilization processor threads performance worker',
       if(_desktop)'image cache budget':'memory ram cache decoded thumbnails',
       'animations':'motion effects smoothness reduce motion',
       'profile':'presets profiles looks',

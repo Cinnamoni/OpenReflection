@@ -1954,6 +1954,15 @@
     "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Ouvrez la version officielle dans votre navigateur. Pour une copie portable, fermez l’application et extrayez tout le ZIP dans un nouveau dossier. Pour une copie installée, utilisez le programme d’installation Windows x64. Aucun téléchargement ni installation automatique.",
     "Could not open the browser. Try again.": "Impossible d’ouvrir le navigateur. Réessayez.",
     "Open official stable release": "Ouvrir la version stable officielle",
-    "No newer stable Windows release found": "Aucune version stable Windows plus récente trouvée"
+    "No newer stable Windows release found": "Aucune version stable Windows plus récente trouvée",
+    "Desktop CPU utilisation": "Utilisation du processeur sur ordinateur",
+    "CPU control unavailable": "Contrôle du processeur indisponible",
+    "Effective render thread limit": "Limite effective des fils de rendu",
+    "Limited by this computer": "Limité par cet ordinateur",
+    "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.": "Limite le travail de rendu parallèle, y compris le fil appelant. L’économie d’énergie peut utiliser moins de fils. Le tramage séquentiel et les autres tâches restent inchangés.",
+    "1 render thread": "1 fil de rendu",
+    "2 render threads": "2 fils de rendu",
+    "3 render threads": "3 fils de rendu",
+    "4 render threads": "4 fils de rendu"
   }
 }

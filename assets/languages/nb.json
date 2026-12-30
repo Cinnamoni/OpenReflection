@@ -1954,6 +1954,15 @@
     "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Åpne den offisielle utgivelsen i nettleseren. For en portabel kopi, lukk appen og pakk ut hele ZIP-filen i en ny mappe. For en installert kopi, bruk Windows x64-installasjonsprogrammet. Ingenting lastes ned eller installeres automatisk.",
     "Could not open the browser. Try again.": "Kunne ikke åpne nettleseren. Prøv igjen.",
     "Open official stable release": "Åpne offisiell stabil utgivelse",
-    "No newer stable Windows release found": "Fant ingen nyere stabil Windows-utgivelse"
+    "No newer stable Windows release found": "Fant ingen nyere stabil Windows-utgivelse",
+    "Desktop CPU utilisation": "CPU-bruk på skrivebordet",
+    "CPU control unavailable": "CPU-kontroll utilgjengelig",
+    "Effective render thread limit": "Effektiv grense for gjengivelsestråder",
+    "Limited by this computer": "Begrenset av denne datamaskinen",
+    "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.": "Begrenser parallelt gjengivelsesarbeid, inkludert den kallende tråden. Strømsparing kan bruke færre tråder. Seriell dithering og andre appoppgaver er uendret.",
+    "1 render thread": "1 gjengivelsestråd",
+    "2 render threads": "2 gjengivelsestråder",
+    "3 render threads": "3 gjengivelsestråder",
+    "4 render threads": "4 gjengivelsestråder"
   }
 }

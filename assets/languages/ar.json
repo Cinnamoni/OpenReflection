@@ -1954,6 +1954,15 @@
     "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "افتح الإصدار الرسمي في المتصفح. للنسخة المحمولة، أغلق التطبيق وفك ضغط ملف ZIP كاملاً في مجلد جديد. للنسخة المثبتة، استخدم مثبّت Windows x64. لا يتم تنزيل أو تثبيت أي شيء تلقائياً.",
     "Could not open the browser. Try again.": "تعذر فتح المتصفح. حاول مجدداً.",
     "Open official stable release": "فتح الإصدار المستقر الرسمي",
-    "No newer stable Windows release found": "لم يُعثر على إصدار Windows مستقر أحدث"
+    "No newer stable Windows release found": "لم يُعثر على إصدار Windows مستقر أحدث",
+    "Desktop CPU utilisation": "استخدام المعالج على سطح المكتب",
+    "CPU control unavailable": "التحكم في المعالج غير متاح",
+    "Effective render thread limit": "الحد الفعلي لخيوط التصيير",
+    "Limited by this computer": "مقيّد بإمكانات هذا الكمبيوتر",
+    "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.": "يحد من عمل التصيير المتوازي بما فيه الخيط المستدعي. قد يستخدم توفير الطاقة خيوطاً أقل. يبقى التنقيط التسلسلي ومهام التطبيق الأخرى دون تغيير.",
+    "1 render thread": "خيط تصيير واحد",
+    "2 render threads": "خيطا تصيير",
+    "3 render threads": "3 خيوط تصيير",
+    "4 render threads": "4 خيوط تصيير"
   }
 }

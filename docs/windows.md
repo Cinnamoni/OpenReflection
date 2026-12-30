@@ -317,3 +317,17 @@ Settings → Photo library → Desktop storage locations schedules a change for 
 Portable mode is explicit and requires write access beside the executable. A marker and OpenReflection-data child travel with the app folder; app data and cache stay there. Native window placement remains a Windows user preference. To leave portable mode, choose a new separate workspace parent.
 
 An unavailable configured workspace/cache fails startup rather than silently opening an empty one. If a pending migration cannot finish, the original remains available where possible and Storage displays the pending destination and failure status. Cancel the intent or choose a different new destination. Inspect any orphaned staging/destination copy manually before removing it. Do not delete your previous workspace until you have verified the new one. Filesystem and power-loss behavior across physical Windows volumes still require testing.
+
+### Desktop CPU utilisation
+
+In Settings → Editor & rendering, choose Automatic or a limit of one to four
+render threads. The count includes the caller and is bounded by the processor
+count reported to the JVM; the current effective cap is shown in the setting.
+Power saving still limits independent stages to at most two threads. Automatic
+preserves the existing renderer default. These settings affect only independent
+parallel render stages (including batch and previews), not the serial dithering
+algorithm, entire JVM, operating-system scheduler, output quality or Android.
+The renderer serializes requests; changes apply to subsequent work and are
+stored locally outside portable workspace archives. Reducing the cap can lower
+peak render CPU use at the cost of throughput. Physical Windows measurements
+are still pending.

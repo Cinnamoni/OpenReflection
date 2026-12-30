@@ -54,6 +54,7 @@ part 'drawer.dart';
 part 'desktop_workspace.dart';
 part 'desktop_compare.dart';
 part 'desktop_visual.dart';
+part 'desktop_cpu.dart';
 part 'desktop_icons.dart';
 part 'desktop_commands.dart';
 part 'gallery.dart';

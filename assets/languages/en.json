@@ -1954,6 +1954,15 @@
     "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.",
     "Could not open the browser. Try again.": "Could not open the browser. Try again.",
     "Open official stable release": "Open official stable release",
-    "No newer stable Windows release found": "No newer stable Windows release found"
+    "No newer stable Windows release found": "No newer stable Windows release found",
+    "Desktop CPU utilisation": "Desktop CPU utilisation",
+    "CPU control unavailable": "CPU control unavailable",
+    "Effective render thread limit": "Effective render thread limit",
+    "Limited by this computer": "Limited by this computer",
+    "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.": "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.",
+    "1 render thread": "1 render thread",
+    "2 render threads": "2 render threads",
+    "3 render threads": "3 render threads",
+    "4 render threads": "4 render threads"
   }
 }

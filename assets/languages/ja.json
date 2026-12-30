@@ -1954,6 +1954,15 @@
     "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "ブラウザーで公式リリースを開きます。ポータブル版の場合はアプリを閉じ、ZIP 全体を新しいフォルダーに展開してください。インストール版の場合は Windows x64 インストーラーを使用してください。自動ダウンロードやインストールは行われません。",
     "Could not open the browser. Try again.": "ブラウザーを開けませんでした。もう一度お試しください。",
     "Open official stable release": "公式安定版リリースを開く",
-    "No newer stable Windows release found": "より新しい安定版 Windows リリースは見つかりませんでした"
+    "No newer stable Windows release found": "より新しい安定版 Windows リリースは見つかりませんでした",
+    "Desktop CPU utilisation": "デスクトップ CPU 使用設定",
+    "CPU control unavailable": "CPU 制御は利用できません",
+    "Effective render thread limit": "実際の描画スレッド上限",
+    "Limited by this computer": "このコンピューターの性能により制限されます",
+    "Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.": "呼び出し元スレッドを含む並列描画処理を制限します。省電力ではさらに少ないスレッドを使う場合があります。直列ディザリングとその他の処理は変わりません。",
+    "1 render thread": "描画スレッド 1 本",
+    "2 render threads": "描画スレッド 2 本",
+    "3 render threads": "描画スレッド 3 本",
+    "4 render threads": "描画スレッド 4 本"
   }
 }
