@@ -8,7 +8,8 @@ import 'support/home_refinement_fixture.dart';
 
 void main(){
   final f=HomeRefinementFixture();
-  for(final (reduced,power) in [(false,false),(true,false),(false,true)])testWidgets('Library selection and native refresh keep artwork stationary (reduced=$reduced,power=$power)',(tester)async{
+  for(final (reduced,power,mode) in [(false,false,null),(true,false,null),(false,true,null),(false,false,'Off'),(false,false,'Minimal'),(false,true,'Full')])testWidgets('Library selection and native refresh keep artwork stationary (reduced=$reduced,power=$power,mode=$mode)',(tester)async{
+    final conserve=reduced||mode=='Off'||mode=='Minimal'||(power&&mode==null);
     f.size(tester,reduced?const Size(320,780):const Size(390,844));
     tester.platformDispatcher.textScaleFactorTestValue=reduced?2:1;
     tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
@@ -23,7 +24,7 @@ void main(){
         case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
           'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
           'projectTags':'{}','languageCode':'en'};
-        case 'settings':return {'presets':'{}','hardware':'skipper','appearance':reduced?'Light':'Dark',if(power)'renderBudget':'Power saving'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','appearance':reduced?'Light':'Dark',if(power)'renderBudget':'Power saving',if(mode!=null)'animationMode':mode};
         case 'projects':projectReads++;return [for(int i=0;i<30;i++)['p$i',1700000000000-i,f.png,100,1]];
         case 'libraryIndex':indexReads++;return jsonEncode({'tags':{},'photos':[],'trash':[]});
         case 'librarySummaries':summaryReads++;return gate.future;
@@ -50,7 +51,7 @@ void main(){
     expect(find.text('30 projects'),findsOneWidget);
     final dock=find.byKey(const ValueKey('library-selection-dock-motion'));
     double dockOffset()=>tester.widget<Transform>(dock).transform.storage[13];
-    if(reduced||power){expect(dockOffset(),0);}
+    if(conserve){expect(dockOffset(),0);}
     else{
       expect(dockOffset(),closeTo(6,.01));
       await tester.pump(const Duration(milliseconds:50));
@@ -83,6 +84,11 @@ void main(){
     gate.complete('{}');await tester.pumpAndSettle();
     expect(tester.takeException(),isNull,reason:'Displaying filter sheet');
     expect(find.text('Sort and filter'),findsOneWidget);
+    // Inspect the real sheet controller: Flutter's route duration getter
+    // remains the framework default even when AnimationStyle overrides it.
+    final controller=tester.widget<BottomSheet>(find.byType(BottomSheet)).animationController!;
+    expect(controller.duration,conserve?Duration.zero:const Duration(milliseconds:180));
+    expect(controller.reverseDuration,conserve?Duration.zero:const Duration(milliseconds:140));
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(tester.getRect(a),top);
     expect(tester.getRect(b),second);
