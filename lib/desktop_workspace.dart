@@ -205,8 +205,23 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
                 alignment:AlignmentDirectional.centerEnd,minWidth:fullRight,maxWidth:fullRight,
                 child:widget.inspector))))))))),
       ])));
-    Widget divider(bool leading,bool visible)=>SizedBox(width:8,
-      child:visible?Semantics(label:tr(leading?'Navigation width':'Inspector width'),
+    Widget divider(bool leading,bool visible){
+      if(!visible)return SizedBox(width:8,child:Center(child:Container(width:1,color:Theme.of(ctx).dividerColor)));
+      final width=leading?left:right;
+      DesktopWorkspaceLayout resize(double delta)=>leading?layout.copyWith(navigationWidth:width+delta):
+        layout.copyWith(inspectorWidth:width+delta);
+      double actual(DesktopWorkspaceLayout next){
+        final geometry=next.geometry(box.maxWidth);
+        return leading?geometry.navigation:geometry.inspector;
+      }
+      final larger=resize(8),smaller=resize(-8);
+      final increase=actual(larger)>width+.01,decrease=actual(smaller)<width-.01;
+      void settle(DesktopWorkspaceLayout next){widget.onLayoutChanged(next);widget.onLayoutSettled();}
+      String text(double value)=>value.round().toString();
+      return SizedBox(width:8,child:Semantics(container:true,slider:true,
+        label:tr(leading?'Navigation width':'Inspector width'),value:text(width),
+        increasedValue:increase?text(actual(larger)):null,decreasedValue:decrease?text(actual(smaller)):null,
+        onIncrease:increase?()=>settle(larger):null,onDecrease:decrease?()=>settle(smaller):null,
         child:MouseRegion(cursor:SystemMouseCursors.resizeLeftRight,
           onEnter:(_)=>setState(()=>_hoveredDividers.add(leading)),
           onExit:(_)=>setState(()=>_hoveredDividers.remove(leading)),
@@ -227,7 +242,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           },
           child:GestureDetector(
         key:ValueKey(leading?'windows-navigation-divider':'windows-inspector-divider'),
-        behavior:HitTestBehavior.opaque,
+        behavior:HitTestBehavior.opaque,excludeFromSemantics:true,
         onHorizontalDragUpdate:(d){
           final delta=d.delta.dx*(rtl?-1:1);
           // Drag the visible width, not a larger preference clamped by the
@@ -242,8 +257,8 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           curve:Curves.easeOut,
           width:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading)?3:1,
           color:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading)?
-            Theme.of(ctx).colorScheme.primary:Theme.of(ctx).dividerColor)))))):
-        Center(child:Container(width:1,color:Theme.of(ctx).dividerColor)));
+            Theme.of(ctx).colorScheme.primary:Theme.of(ctx).dividerColor)))))));
+    }
     return Row(key:const ValueKey('windows-editor-workspace'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       navigation(),
       divider(true,expandedNow&&stationary&&!widget.continuousEdit),

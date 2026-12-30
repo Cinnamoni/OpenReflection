@@ -309,19 +309,38 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
         (position.dy/height).clamp(0.0,1.0).toDouble());
       setState(()=>center=_DesktopCompareGeometry(size,geometry.dpr,magnification,desired).boundedCenter);
     }
+    final current=geometry.boundedCenter;
+    Offset shifted(Offset delta)=>_DesktopCompareGeometry(size,geometry.dpr,magnification,current+delta).boundedCenter;
+    void pan(Offset delta){final next=shifted(delta);if(next!=current)setState(()=>center=next);}
+    VoidCallback? action(Offset delta)=>shifted(delta)==current?null:()=>pan(delta);
+    const left=Offset(-.1,0),right=Offset(.1,0),up=Offset(0,-.1),down=Offset(0,.1);
     return Positioned(right:8,bottom:8,child:Material(
       color:Colors.black,elevation:4,borderRadius:BorderRadius.circular(4),clipBehavior:Clip.antiAlias,
-      child:Semantics(label:'Navigator thumbnail. Select a region to pan both previews.',
-        child:GestureDetector(key:const ValueKey('compare-navigator'),behavior:HitTestBehavior.opaque,
-          onTapDown:(d)=>move(d.localPosition),onPanStart:(d)=>move(d.localPosition),
-          onPanUpdate:(d)=>move(d.localPosition),
-          child:SizedBox(width:width,height:height,child:Stack(fit:StackFit.expand,children:[
-            Image.memory(widget.original,fit:BoxFit.fill,filterQuality:FilterQuality.low),
-            Positioned.fromRect(rect:visible,child:IgnorePointer(child:DecoratedBox(
-              decoration:BoxDecoration(color:Colors.white.withOpacity(.10),
-                border:Border.all(color:Colors.black,width:3)),
-              child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:Colors.white,width:1.5)))))),
-          ]))))));
+      child:Semantics(container:true,label:tr('Navigator thumbnail. Select a region to pan both previews.'),
+        value:'${(current.dx*100).round()}%, ${(current.dy*100).round()}%',
+        onScrollLeft:action(left),onScrollRight:action(right),
+        onScrollUp:action(up),onScrollDown:action(down),
+        child:Focus(onKeyEvent:(_,event){
+          if(event is! KeyDownEvent&&event is! KeyRepeatEvent)return KeyEventResult.ignored;
+          final delta=switch(event.logicalKey){
+            LogicalKeyboardKey.arrowLeft=>left,LogicalKeyboardKey.arrowRight=>right,
+            LogicalKeyboardKey.arrowUp=>up,LogicalKeyboardKey.arrowDown=>down,_=>null};
+          if(delta==null)return KeyEventResult.ignored;
+          pan(delta);return KeyEventResult.handled;
+        },child:Builder(builder:(ctx)=>DecoratedBox(position:DecorationPosition.foreground,
+          decoration:BoxDecoration(border:Focus.of(ctx).hasPrimaryFocus?
+            Border.all(color:Theme.of(ctx).colorScheme.primary,width:2):null),
+          child:GestureDetector(key:const ValueKey('compare-navigator'),behavior:HitTestBehavior.opaque,
+            excludeFromSemantics:true,
+            onTapDown:(d)=>move(d.localPosition),onPanStart:(d)=>move(d.localPosition),
+            onPanUpdate:(d)=>move(d.localPosition),
+            child:SizedBox(width:width,height:height,child:Stack(fit:StackFit.expand,children:[
+              Image.memory(widget.original,fit:BoxFit.fill,filterQuality:FilterQuality.low,excludeFromSemantics:true),
+              Positioned.fromRect(rect:visible,child:IgnorePointer(child:DecoratedBox(
+                decoration:BoxDecoration(color:Colors.white.withOpacity(.10),
+                  border:Border.all(color:Colors.black,width:3)),
+                child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:Colors.white,width:1.5)))))),
+            ])))))))));
   }
 
   bool get splitMode=>mode==_DesktopCompareMode.splitLeftRight||mode==_DesktopCompareMode.splitTopBottom;
@@ -405,7 +424,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
         Positioned(left:vertical?0:divider*size.width-12,right:vertical?0:null,
           top:vertical?divider*size.height-12:0,bottom:vertical?null:0,
           width:vertical?null:24,height:vertical?24:null,
-          child:GestureDetector(behavior:HitTestBehavior.opaque,
+          child:_desktopProofControl(GestureDetector(behavior:HitTestBehavior.opaque,
             onHorizontalDragUpdate:vertical?null:(d)=>setState(()=>divider=(divider+d.delta.dx/size.width).clamp(.02,.98).toDouble()),
             onVerticalDragUpdate:vertical?(d)=>setState(()=>divider=(divider+d.delta.dy/size.height).clamp(.02,.98).toDouble()):null,
             child:Stack(alignment:Alignment.center,children:[
@@ -413,7 +432,8 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
               CircleAvatar(radius:12,backgroundColor:Theme.of(context).colorScheme.primary,
                 child:_StudioIcon(vertical?Icons.swap_vert:Icons.swap_horiz,size:16,
                   color:Theme.of(context).colorScheme.onPrimary)),
-            ]))),
+            ])),label:'Split view',vertical:vertical,position:divider,
+            move:(step)=>setState(()=>divider=(divider+step).clamp(.02,.98).toDouble()))),
       ],
       if(showNavigator&&original&&size.width>=180&&size.height>=180&&
           (rect.width>size.width||rect.height>size.height))navigator(geometry),
@@ -717,7 +737,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
             selected:showAnalysis,onSelected:(_)=>toggleAnalysis()),
           if(!showAnalysis&&visibility!=allPigments)
             TextButton(onPressed:()=>setPigmentVisibility(allPigments),child:Text(tr('Show all pigments'))),
-          FilterChip(key:const ValueKey('compare-navigator-toggle'),label:const Text('Navigator'),
+          FilterChip(key:const ValueKey('compare-navigator-toggle'),label:Text(tr('Navigator')),
             selected:showNavigator,onSelected:(value)=>setState(()=>showNavigator=value)),
         ])),
       if(physicalChanged)

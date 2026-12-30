@@ -1,11 +1,22 @@
 part of 'main.dart';
 
 Widget _desktopProofControl(Widget child,{required String label,VoidCallback? flip,
-    ValueChanged<double>? move,bool vertical=false}){
+    ValueChanged<double>? move,bool vertical=false,double? position,
+    double minimum=.02,double maximum=.98}){
   if(!_desktop)return child;
   final previous=vertical?LogicalKeyboardKey.arrowUp:LogicalKeyboardKey.arrowLeft;
   final next=vertical?LogicalKeyboardKey.arrowDown:LogicalKeyboardKey.arrowRight;
-  return Semantics(label:tr(label),child:MouseRegion(
+  final adjustable=move!=null&&position!=null;
+  String percent(double value)=>'${(value*100).round()}%';
+  final canIncrease=adjustable&&position<maximum;
+  final canDecrease=adjustable&&position>minimum;
+  return Semantics(label:tr(label),container:adjustable,slider:adjustable?true:null,
+    value:adjustable?percent(position):null,
+    increasedValue:canIncrease?percent(math.min(maximum,position+.05)):null,
+    decreasedValue:canDecrease?percent(math.max(minimum,position-.05)):null,
+    onIncrease:canIncrease?()=>move(.05):null,
+    onDecrease:canDecrease?()=>move(-.05):null,
+    child:MouseRegion(
     cursor:flip!=null?SystemMouseCursors.click:vertical?
       SystemMouseCursors.resizeUpDown:SystemMouseCursors.resizeLeftRight,
     child:Focus(onKeyEvent:(_,event){
@@ -20,7 +31,7 @@ Widget _desktopProofControl(Widget child,{required String label,VoidCallback? fl
       return KeyEventResult.ignored;
     },child:Builder(builder:(ctx)=>DecoratedBox(position:DecorationPosition.foreground,
       decoration:BoxDecoration(border:Focus.of(ctx).hasPrimaryFocus?Border.all(color:accent,width:2):null),
-      child:child)))));
+      child:adjustable?ExcludeSemantics(child:child):child)))));
 }
 
 
@@ -423,7 +434,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
               child:Stack(alignment:Alignment.center,children:[
                 Container(width:horizontal?null:2,height:horizontal?2:null,color:Colors.white),
                 CircleAvatar(radius:17,backgroundColor:accent,child:_StudioIcon(horizontal?Icons.swap_vert:Icons.swap_horiz,color:Colors.black)),
-              ])),label:'Split view',vertical:horizontal,move:(step){
+              ])),label:'Split view',vertical:horizontal,position:split,move:(step){
                 stopReset();setState(()=>split=(split+step).clamp(.02,.98));
               })),
         ]));

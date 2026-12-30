@@ -331,3 +331,31 @@ The renderer serializes requests; changes apply to subsequent work and are
 stored locally outside portable workspace archives. Reducing the cap can lower
 peak render CPU use at the cost of throughput. Physical Windows measurements
 are still pending.
+
+### Desktop screen-reader acceptance
+
+Desktop comparison split controls and the in-editor A/B split announce a
+percentage and provide bounded increase/decrease actions. The zoomed
+comparison navigator exposes directional pan actions, the current normalized
+centre and arrow-key navigation. Both inspector divider widths are adjustable
+by screen-reader actions, and unavailable/collapsed or continuously adjusting
+panels do not expose a stale control. These actions reuse the existing
+inspection or layout state; they do not render a new proof or change the
+approved image recipe. Crop grips are mouse conveniences; the existing
+framing zoom, pan and numeric controls remain the keyboard alternative.
+
+Source and Flutter semantics tests are not physical Windows UI Automation
+verification. On Windows x64, test Narrator and NVDA with Tab/Shift+Tab, arrow
+keys and the reader's activation/adjustment commands:
+- Home photo selection and recent items; Quick/Pro Editor, profile/dither
+  search, history, Frame controls, Auto status/results and Cancel.
+- A/B and Original/Rendered comparison: announce split percent, change it in
+  both orientations, pan the zoomed navigator in both axes, preserve the
+  selected artwork and leave without altering the edit.
+- Resize both panels, collapse/expand, and verify focus and announcements
+  at bounds, high contrast, system reduced motion and 200% text.
+- Library Grid/Focus Carousel/Museum, selection/favourites/actions,
+  Preferences search, Ready export and native file chooser, and the detached
+  native proof window's title/menu/focus. Verify no duplicated/hidden actions
+  or lost focus. Artwork remains visual; no automatic image description is
+  generated. Physical screen-reader and native shell behavior are pending.

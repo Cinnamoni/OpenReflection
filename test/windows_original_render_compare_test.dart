@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:typed_data';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'package:openreflection_flutter/desktop_bridge.dart';
@@ -119,6 +121,34 @@ void main(){
     await tester.pumpAndSettle();
     final navigator=find.byKey(const ValueKey('compare-navigator'));
     expect(navigator,findsOneWidget);
+    final semantics=tester.ensureSemantics();
+    try{
+    final navSemantic=find.bySemanticsLabel('Navigator thumbnail. Select a region to pan both previews.');
+    expect(navSemantic,findsOneWidget);
+    await tester.tapAt(tester.getCenter(navigator));
+    await tester.pumpAndSettle();
+    final beforeSemanticPan=relative(originalImage,originalPane);
+    final navNode=tester.getSemantics(navSemantic);
+    expect(navNode.getSemanticsData().value,'50%, 50%');
+    expect(navNode.getSemanticsData().hasAction(ui.SemanticsAction.scrollRight),isTrue);
+    expect(navNode.getSemanticsData().hasAction(ui.SemanticsAction.scrollDown),isTrue);
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(navNode.id,ui.SemanticsAction.scrollRight);
+    await tester.pumpAndSettle();
+    expect(relative(originalImage,originalPane).dx,lessThan(beforeSemanticPan.dx));
+    expect(relative(originalImage,originalPane).dx,closeTo(relative(renderedImage,renderedPane).dx,.01));
+    final beforeY=relative(originalImage,originalPane).dy;
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(tester.getSemantics(navSemantic).id,ui.SemanticsAction.scrollDown);
+    await tester.pumpAndSettle();
+    expect(relative(originalImage,originalPane).dy,lessThan(beforeY));
+    expect(relative(originalImage,originalPane).dy,closeTo(relative(renderedImage,renderedPane).dy,.01));
+    expect(tester.getSemantics(navSemantic).getSemanticsData().value,'60%, 60%');
+    Focus.of(tester.element(navigator)).requestFocus();
+    await tester.pump();
+    final beforeKey=relative(originalImage,originalPane);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(relative(originalImage,originalPane).dx,greaterThan(beforeKey.dx));
+    expect(tester.getSemantics(navSemantic).getSemanticsData().value,'50%, 60%');
     final beforeNavigator=relative(originalImage,originalPane);
     await tester.tapAt(tester.getBottomRight(navigator)-const Offset(5,5));
     await tester.pumpAndSettle();
@@ -139,8 +169,22 @@ void main(){
     await layout('Split top / bottom');
     expect(find.byIcon(Icons.swap_vert),findsOneWidget);
     expect(tester.getRect(originalImage),tester.getRect(renderedImage));
+    final split=find.bySemanticsLabel('Split view');
+    expect(split,findsOneWidget);
+    final splitNode=tester.getSemantics(split);
+    expect(splitNode.getSemanticsData().hasFlag(ui.SemanticsFlag.isSlider),isTrue);
+    expect(splitNode.getSemanticsData().value,'50%');
+    expect(splitNode.getSemanticsData().hasAction(ui.SemanticsAction.increase),isTrue);
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(splitNode.id,ui.SemanticsAction.increase);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(split).getSemanticsData().value,'55%');
     await layout('Split left / right');
     expect(find.byIcon(Icons.swap_horiz),findsOneWidget);
+    expect(tester.getSemantics(split).getSemanticsData().hasAction(ui.SemanticsAction.decrease),isTrue);
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(tester.getSemantics(split).id,ui.SemanticsAction.decrease);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(split).getSemanticsData().value,'45%');
+    }finally{semantics.dispose();}
     await tester.tap(find.byKey(const ValueKey('compare-zoom')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('400%').last);
@@ -192,6 +236,36 @@ void main(){
     expect(find.byKey(const ValueKey('windows-editor-workspace')),findsOneWidget);
     expect(lastRecipe,before);
     expect(renders,count);
+    // The in-editor A/B split exposes the same accessible adjustment.
+    final abSemantics=tester.ensureSemantics();
+    try{
+      final pinText=find.text('Pin A'),pinTooltip=find.byTooltip('Pin A');
+      final pin=pinText.evaluate().isNotEmpty?pinText:pinTooltip;
+      expect(pin,findsOneWidget);
+      await tester.tap(pin);
+      await tester.pumpAndSettle();
+      final abSplit=find.bySemanticsLabel('Split view');
+      expect(abSplit,findsOneWidget);
+      expect(tester.getSemantics(abSplit).getSemanticsData().value,'50%');
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(tester.getSemantics(abSplit).id,ui.SemanticsAction.increase);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(abSplit).getSemanticsData().value,'55%');
+      expect(lastRecipe,before);
+      expect(renders,count);
+      await tester.tap(find.text('A/B'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Split view'),findsOneWidget);
+      final routeNode=tester.getSemantics(find.bySemanticsLabel('Split view'));
+      expect(routeNode.getSemanticsData().hasFlag(ui.SemanticsFlag.isSlider),isTrue);
+      final prior=routeNode.getSemanticsData().value;
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(routeNode.id,ui.SemanticsAction.decrease);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(find.bySemanticsLabel('Split view')).getSemanticsData().value,isNot(prior));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(lastRecipe,before);
+      expect(renders,count);
+    }finally{abSemantics.dispose();}
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;

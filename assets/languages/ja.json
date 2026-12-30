@@ -1963,6 +1963,11 @@
     "1 render thread": "描画スレッド 1 本",
     "2 render threads": "描画スレッド 2 本",
     "3 render threads": "描画スレッド 3 本",
-    "4 render threads": "描画スレッド 4 本"
+    "4 render threads": "描画スレッド 4 本",
+    "Split view": "分割表示",
+    "Navigator": "ナビゲーター",
+    "Navigator thumbnail. Select a region to pan both previews.": "ナビゲーターのサムネイル。領域を選んで両方のプレビューを移動します。",
+    "Navigation width": "ナビゲーションの幅",
+    "Inspector width": "インスペクターの幅"
   }
 }
