@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import windows_bundle as packaging
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / 'build/windows/x64/runner/Release'
@@ -28,14 +29,6 @@ ASSOCIATIONS = (
     ('OpenReflection.Lut', 'OpenReflection LUT', ('.orlut',)),
 )
 ASSOCIATED_EXTENSIONS = tuple(ext for _, _, extensions in ASSOCIATIONS for ext in extensions)
-REQUIRED = (
-    'OpenReflection.exe', 'flutter_windows.dll', 'data/icudtl.dat',
-    'data/flutter_assets', 'backend/openreflection-desktop.jar',
-    'backend/json.jar', 'backend/runtime/bin/java.exe',
-    'LICENSE', 'NOTICE.md', 'THIRD_PARTY.txt', 'Windows.md',
-)
-
-
 def compiler():
     candidates = [shutil.which('ISCC.exe')]
     for variable in ('ProgramFiles(x86)', 'ProgramFiles'):
@@ -45,23 +38,6 @@ def compiler():
         if candidate and Path(candidate).is_file():
             return Path(candidate)
     raise SystemExit('Inno Setup 6.3+ is required (ISCC.exe on PATH or standard install).')
-
-
-def inventory(bundle):
-    for name in REQUIRED:
-        if not (bundle / name).exists():
-            raise SystemExit(f'Incomplete Windows bundle: {name}')
-    files = {}
-    for path in sorted(bundle.rglob('*')):
-        # Do not follow an unexpected junction/symlink into user files.
-        if path.is_symlink() or (getattr(path, 'is_junction', lambda: False)()):
-            raise SystemExit(f'Unexpected link in Windows bundle: {path}')
-        if path.is_file():
-            with path.open('rb') as file:
-                files[path.relative_to(bundle)] = hashlib.file_digest(file, 'sha256').hexdigest()
-    if not files:
-        raise SystemExit('Empty Windows bundle')
-    return files
 
 
 def safe_path(path):
@@ -74,10 +50,10 @@ def safe_path(path):
 
 
 def setup_script(bundle, output, version):
-    if not re.fullmatch(r'[0-9]{1,5}\.[0-9]{2}', version) or int(version.split('.')[0]) > 65535:
-        raise SystemExit('Expected a numbered release version, e.g. 2.73')
+    packaging.validate_version(version, installer=True)
     source, target = safe_path(bundle), safe_path(output)
     return f"""[Setup]
+SetupIconFile=OpenReflection.ico
 AppId={APP_ID}
 AppName=OpenReflection
 AppVersion={version}
@@ -126,18 +102,32 @@ def association_entries(progid, description, extensions):
     )
 
 
-def build(version, *, output=OUTPUT):
-    inventory(BUNDLE)
-    with tempfile.TemporaryDirectory(prefix='openreflection-installer-') as raw:
+def build(version, *, verify=False, portable=None):
+    packaging.validate_version(version, installer=True)
+    command = compiler()
+    expected = packaging.inventory(BUNDLE)
+    if portable is None:
+        packaging.verify_archive(ROOT/packaging.ARCHIVE, expected)
+    with tempfile.TemporaryDirectory(prefix='openreflection-installer-', dir=OUTPUT.parent) as raw:
         temporary = Path(raw)
+        subprocess.run(packaging.icon_command(ROOT, temporary/'OpenReflection.ico'),
+                       check=True, timeout=60)
         iss = temporary / 'OpenReflection.iss'
         # UTF-8 BOM also preserves non-ASCII Windows username paths.
         iss.write_text(setup_script(BUNDLE, temporary, version), encoding='utf-8-sig')
-        subprocess.run([str(compiler()), str(iss)], check=True, timeout=600)
+        subprocess.run([str(command), str(iss)], check=True, timeout=600)
         result = temporary / OUTPUT.name
         if not result.is_file() or result.stat().st_size < 1024:
             raise SystemExit('Installer compiler did not produce an executable')
-        shutil.copy2(result, output)
+        if portable is not None:
+            # Never accept a previous ZIP when the current smoke or archive failed.
+            portable.result()
+            packaging.verify_archive(ROOT/packaging.ARCHIVE, expected)
+        if packaging.inventory(BUNDLE) != expected:
+            raise SystemExit('Windows bundle changed during installer compilation')
+        if verify:
+            verify_install(result, expected)
+        result.replace(OUTPUT)
     print(f'Optional installer: {OUTPUT.name}')
 
 
@@ -217,14 +207,13 @@ def verify_open_with(installed):
                 raise RuntimeError(f'Missing Open With association: {extension}')
 
 
-def verify_install():
+def verify_install(candidate, expected):
     """Run only in a fresh CI runner; never uninstall an existing user app."""
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         raise SystemExit('Installation smoke test is reserved for a disposable CI runner.')
     link = shortcut_path()
     if link.exists() or has_registration() or open_with_registered():
         raise SystemExit('Refusing installer smoke test over an existing installation')
-    expected = inventory(BUNDLE)
     defaults = association_defaults()
     with tempfile.TemporaryDirectory(prefix='openreflection-install-test-') as raw:
         scratch = Path(raw)
@@ -237,7 +226,7 @@ def verify_install():
         probe = probe_dir / 'project.txt'
         probe.write_bytes(b'workspace remains untouched')
         def run_setup():
-            subprocess.run([str(OUTPUT), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+            subprocess.run([str(candidate), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
                             '/SP-', f'/DIR={installed}', f'/LOG={scratch / "setup.log"}'],
                            check=True, timeout=180)
             if not has_registration() or not link.is_file():
@@ -318,9 +307,7 @@ def main():
     args = parser.parse_args()
     if sys.platform != 'win32':
         raise SystemExit('Run the installer build on Windows x64.')
-    build(args.version)
-    if args.verify_install:
-        verify_install()
+    build(args.version, verify=args.verify_install)
 
 
 if __name__ == '__main__':

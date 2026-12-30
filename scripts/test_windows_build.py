@@ -8,9 +8,155 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import build_windows as windows
+import windows_bundle as packaging
 
 
 class WindowsBuildTests(unittest.TestCase):
+    def test_version_and_tool_preflight(self):
+        import os
+        for version in ('2.00.0','3.99.0','65535.0.0'):
+            packaging.validate_version(version)
+        for version in ('3.0','65536.00.0','1.2.-1','1.2.3 & echo'):
+            with self.assertRaises(SystemExit):
+                packaging.validate_version(version)
+        with tempfile.TemporaryDirectory() as raw, patch.dict(os.environ, JAVA_HOME=raw):
+            home = Path(raw).resolve()
+            with self.assertRaisesRegex(SystemExit,'jlink.exe'):
+                packaging.jdk_home()
+            (home/'bin').mkdir()
+            for tool in ('java','javac','jar','jlink'):
+                (home/'bin'/f'{tool}.exe').touch()
+            self.assertEqual(packaging.jdk_home(), home)
+
+    def test_smoke_is_bounded(self):
+        with patch.object(windows.subprocess, 'run') as run:
+            windows.smoke_backend(Path('java'), Path('backend'))
+            self.assertEqual(run.call_args.kwargs['timeout'], 120)
+            self.assertTrue(run.call_args.kwargs['check'])
+
+    def test_runner_generation_failure_preserves_last_runner(self):
+        with tempfile.TemporaryDirectory() as raw, patch.object(windows,'ROOT',Path(raw)):
+            dest = Path(raw)/'windows'
+            dest.mkdir()
+            marker = dest/'.openreflection-generated'
+            marker.write_bytes(b'previous')
+            def incomplete(*args):
+                (args[-1]/'windows').mkdir(parents=True)
+            with patch.object(windows,'flutter',side_effect=incomplete):
+                with self.assertRaises(FileNotFoundError):
+                    windows.generate_runner(dest)
+            self.assertEqual(marker.read_bytes(), b'previous')
+            marker.unlink()
+            with self.assertRaisesRegex(SystemExit,'not a generated'):
+                windows.generate_runner(dest)
+
+    def sample_bundle(self, root):
+        bundle = root/'release'
+        for name in (*packaging.REQUIRED, 'data/flutter_assets/manifest'):
+            path = bundle/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(name.encode())
+        return bundle
+
+    def test_required_payload_and_links(self):
+        with tempfile.TemporaryDirectory() as raw:
+            bundle = self.sample_bundle(Path(raw))
+            asset = bundle/'data/flutter_assets/manifest'
+            asset.write_bytes(b'')
+            with self.assertRaisesRegex(SystemExit,'assets'):
+                packaging.inventory(bundle)
+            asset.write_bytes(b'asset')
+            exe = bundle/'OpenReflection.exe'
+            exe.unlink()
+            exe.mkdir()
+            with self.assertRaisesRegex(SystemExit,'OpenReflection.exe'):
+                packaging.inventory(bundle)
+            # Reparse attributes also cover junctions on Windows without
+            # requiring developer mode to create a symbolic link.
+            from types import SimpleNamespace
+            import stat
+            with patch.object(Path, 'lstat',return_value=SimpleNamespace(
+                    st_mode=stat.S_IFDIR, st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)):
+                with self.assertRaisesRegex(SystemExit,'Unexpected link'):
+                    list(packaging.files_under(bundle))
+
+    def test_repeatable_archive_and_failed_publication(self):
+        import os
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            bundle = self.sample_bundle(root)
+            output = root/packaging.ARCHIVE
+            packaging.write_archive(bundle, output)
+            original = output.read_bytes()
+            exe = bundle/'OpenReflection.exe'
+            os.utime(exe, (1600000000,1600000000))
+            packaging.write_archive(bundle, output)
+            self.assertEqual(output.read_bytes(), original)
+            exe.write_bytes(b'new version')
+            with self.assertRaisesRegex(SystemExit,'content mismatch'):
+                packaging.verify_archive(output, packaging.inventory(bundle))
+            with patch.object(packaging,'verify_archive',side_effect=RuntimeError):
+                with self.assertRaises(RuntimeError):
+                    packaging.write_archive(bundle, output)
+            self.assertEqual(output.read_bytes(), original)
+            (bundle/'new.txt').touch()
+            with self.assertRaisesRegex(SystemExit,'file list'):
+                packaging.verify_archive(output, packaging.inventory(bundle))
+
+    def test_setup_verification_failure_keeps_previous_installer(self):
+        import build_windows_installer as installer
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            bundle = self.sample_bundle(root)
+            packaging.write_archive(bundle, root/packaging.ARCHIVE)
+            output = root/'Setup.exe'
+            output.write_bytes(b'previous')
+            def compile_setup(args, **kwargs):
+                if args[0]=='ISCC':
+                    (Path(args[1]).parent/output.name).write_bytes(b'x'*2048)
+            with patch.multiple(installer, ROOT=root,BUNDLE=bundle,OUTPUT=output), \
+                    patch.object(installer,'compiler',return_value='ISCC'), \
+                    patch.object(installer.subprocess,'run',side_effect=compile_setup), \
+                    patch.object(installer,'verify_install',side_effect=RuntimeError) as verify:
+                with self.assertRaises(RuntimeError):
+                    installer.build('3.00',verify=True)
+                verify.assert_called_once()
+                from concurrent.futures import Future
+                from zipfile import BadZipFile
+                failed = Future()
+                failed.set_exception(RuntimeError('portable failed'))
+                with self.assertRaisesRegex(RuntimeError, 'portable failed'):
+                    installer.build('3.00', verify=True, portable=failed)
+                verify.assert_called_once()
+                ready = Future()
+                ready.set_result(None)
+                (root/packaging.ARCHIVE).write_bytes(b'invalid')
+                with self.assertRaises(BadZipFile):
+                    installer.build('3.00', verify=True, portable=ready)
+                verify.assert_called_once()
+                packaging.write_archive(bundle, root/packaging.ARCHIVE)
+                self.assertEqual(output.read_bytes(),b'previous')
+                installer.build('3.00')
+                self.assertEqual(output.read_bytes(),b'x'*2048)
+
+    def test_android_launcher_icon(self):
+        import struct
+        import build_windows_installer as installer
+        with tempfile.TemporaryDirectory() as scratch:
+            icon = Path(scratch)/'OpenReflection.ico'
+            windows.run('java', '-Djava.awt.headless=true', 'scripts/WindowsIcon.java',
+                        'android/app/src/main/res', icon)
+            data = icon.read_bytes()
+            self.assertEqual(struct.unpack_from('<HHH', data), (0, 1, 10))
+            for i, size in enumerate((16,20,24,32,40,48,64,96,128,256)):
+                w,h,_,_,planes,bits,length,offset = struct.unpack_from('<BBBBHHII', data, 6+16*i)
+                self.assertEqual((w or 256,h or 256,planes,bits), (size,size,1,32))
+                self.assertLessEqual(offset+length, len(data))
+                self.assertEqual(data[offset:offset+8], bytes.fromhex('89504e470d0a1a0a'))
+                self.assertEqual(struct.unpack_from('>II', data, offset+16), (size,size))
+            self.assertIn('SetupIconFile=OpenReflection.ico',
+                          installer.setup_script(Path(scratch), Path(scratch), '3.00'))
+
     def test_parallel_stages_overlap_and_package_waits_for_both(self):
         with tempfile.TemporaryDirectory() as scratch, patch.object(windows, 'ROOT', Path(scratch)):
             java_started = threading.Event()
@@ -49,53 +195,6 @@ class WindowsBuildTests(unittest.TestCase):
                 packaged.assert_called_once()
             self.assertEqual(list((Path(scratch) / 'build').iterdir()), [],
                              'runtime staging directory must be cleaned')
-
-    def test_installer_overlaps_portable_checks_and_waits_for_success(self):
-        import build_windows_installer as installer
-        for failure in (None, 'portable', 'compiler'):
-            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as scratch:
-                root = Path(scratch)
-                (root / 'build').mkdir()
-                (root / 'release').mkdir()
-                (root / 'runtime').mkdir()
-                output = root / 'setup.exe'
-                output.write_bytes(b'previous')
-                compiling = threading.Event()
-                checking = threading.Event()
-
-                def compile_setup(version, *, output):
-                    self.assertEqual(version, '3.67')
-                    compiling.set()
-                    self.assertTrue(checking.wait(5))
-                    output.write_bytes(b'candidate')
-                    if failure == 'compiler':
-                        raise RuntimeError(failure)
-
-                def portable(*args):
-                    checking.set()
-                    self.assertTrue(compiling.wait(5))
-                    self.assertEqual(output.read_bytes(), b'previous')
-                    if failure == 'portable':
-                        raise RuntimeError(failure)
-
-                def package():
-                    windows.package_windows(root, root/'release', root/'runtime', installer_version='3.67')
-
-                with patch.object(windows, 'ROOT', root), patch.object(windows.shutil, 'copy2'), \
-                        patch.object(windows, 'portable_outputs', side_effect=portable), \
-                        patch.object(installer, 'OUTPUT', output), \
-                        patch.object(installer, 'build', side_effect=compile_setup), \
-                        patch.object(installer, 'verify_install') as verify:
-                    if failure:
-                        with self.assertRaisesRegex(RuntimeError, failure):
-                            package()
-                        verify.assert_not_called()
-                        self.assertEqual(output.read_bytes(), b'previous')
-                    else:
-                        package()
-                        verify.assert_called_once_with()
-                        self.assertEqual(output.read_bytes(), b'candidate')
-                self.assertEqual(list((root / 'build').iterdir()), [])
 
     def test_serial_mode_and_failure_gate(self):
         with tempfile.TemporaryDirectory() as scratch, patch.object(windows, 'ROOT', Path(scratch)):
@@ -139,6 +238,12 @@ class WindowsBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch, patch.object(windows, 'ROOT', Path(scratch)):
             root = Path(scratch)
             release = root / 'build/windows/x64/runner/Release'
+            import shutil
+            source = Path(__file__).resolve().parents[1]
+            for name in ('scripts/WindowsIcon.java', 'android/app/src/main/res/drawable/art.xml',
+                         'android/app/src/main/res/values/colors.xml'):
+                (root/name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source/name, root/name)
             calls = []
 
             def flutter(*args):
@@ -148,17 +253,23 @@ class WindowsBuildTests(unittest.TestCase):
                     runner.mkdir(parents=True)
                     for path in (runner.parent / 'CMakeLists.txt', runner / 'Runner.rc'):
                         path.write_text('openreflection_flutter', encoding='utf-8')
+                    (runner/'resources').mkdir()
+                    (runner/'resources/app_icon.ico').write_bytes(b'default')
+                    (runner/'Runner.rc').write_text('openreflection_flutter app_icon.ico')
                     (runner / 'main.cpp').write_text(
                         'GetCommandLineArguments() set_dart_entrypoint_arguments openreflection_flutter',
                         encoding='utf-8')
                 elif args[0] == 'build':
                     release.mkdir(parents=True)
-                    (release / 'OpenReflection.exe').write_bytes(b'executable')
+                    icon = (root/'windows/runner/resources/app_icon.ico').read_bytes()
+                    self.assertNotEqual(icon, b'default')
+                    (release / 'OpenReflection.exe').write_bytes(b'executable'+icon)
 
             with patch.object(windows, 'flutter', side_effect=flutter), \
                     patch.object(windows, 'install_file_dialog') as install_native_tests:
                 self.assertEqual(windows.prepare_flutter('3.67.0'), release)
-            install_native_tests.assert_called_once_with(root / 'windows')
+            install_native_tests.assert_called_once_with(calls[0][-1] / 'windows')
+            self.assertTrue((root/'windows/runner/resources/app_icon.ico').is_file())
             self.assertEqual(calls[1:], [
                 ('pub', 'get'),
                 ('build', 'windows', '--release', '--no-pub', '--build-name', '3.67.0',
@@ -174,6 +285,9 @@ class WindowsBuildTests(unittest.TestCase):
             runtime = root / 'build/staging/runtime'
             backend.mkdir(parents=True)
             release.mkdir(parents=True)
+            (release/'data/flutter_assets').mkdir(parents=True)
+            for name in ('flutter_windows.dll','data/icudtl.dat','data/app.so','data/flutter_assets/manifest'):
+                (release/name).write_bytes(b'flutter')
             (runtime / 'bin').mkdir(parents=True)
             (runtime / 'bin/java.exe').write_bytes(b'runtime')
             (release / 'OpenReflection.exe').write_bytes(b'executable')
