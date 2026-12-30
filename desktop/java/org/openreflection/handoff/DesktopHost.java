@@ -840,6 +840,8 @@ final class DesktopHost extends Context {
     private void selfTest()throws Exception{
         DesktopStorage.selfTest(home.toPath());
         testDesktopCpuPreferences();
+        DesktopPreviewReply.selfTest(DesktopHost::encode);
+        verifyPreviewReplyWire();
         if(!Integer.valueOf(32).equals(action(new MethodCall("desktopCacheMiB",null))))
             throw new AssertionError("Default desktop cache budget");
         for(int mib:new int[]{16,32,64,128}){
@@ -1362,7 +1364,7 @@ final class DesktopHost extends Context {
         if(v instanceof JSONArray){JSONArray a=(JSONArray)v;List<Object> result=new ArrayList<>();for(int i=0;i<a.length();i++)result.add(decode(a.get(i)));return result;}
         return v;
     }
-    private static Object encode(Object v){
+    static Object encode(Object v){
         if(v==null)return JSONObject.NULL;
         if(v instanceof byte[])return new JSONObject().put("__or_bytes",Base64.getEncoder().encodeToString((byte[])v));
         if(v instanceof int[])return new JSONObject().put("__or_ints",new JSONArray((int[])v));
@@ -1372,10 +1374,41 @@ final class DesktopHost extends Context {
         return v;
     }
     private static synchronized void reply(long id,Object result,Throwable error){
+        if(error==null){
+            try{if(DesktopPreviewReply.tryWrite(System.out,id,result,DesktopHost::encode))return;}
+            catch(IOException failed){throw new UncheckedIOException(failed);}
+        }
         JSONObject response=new JSONObject().put("id",id);
         if(error==null)response.put("result",encode(result));
         else response.put("error",error.getMessage()==null?error.toString():error.getMessage());
         System.out.println(response);System.out.flush();
+    }
+    // Exercise the real synchronized stdout writer during the isolated
+    // backend self-test, before starting any renderer requests.
+    private static void verifyPreviewReplyWire(){
+        byte[] png=new byte[DesktopPreviewReply.MIN_BYTES+1];new Random(151).nextBytes(png);
+        var captured=new ByteArrayOutputStream();PrintStream original=System.out;
+        try(var local=new PrintStream(captured,true,StandardCharsets.UTF_8)){
+            System.setOut(local);
+            CompletableFuture.allOf(
+                CompletableFuture.runAsync(()->reply(1,Map.of("bytes",png,"width",1200,"label","雪"),null)),
+                CompletableFuture.runAsync(()->reply(2,png,null)),
+                CompletableFuture.runAsync(()->reply(3,null,new IOException("Synthetic error"))),
+                CompletableFuture.runAsync(()->reply(4,new byte[0],null))
+            ).join();
+        }finally{System.setOut(original);}
+        var rows=captured.toString(StandardCharsets.UTF_8).lines().toList();
+        if(rows.size()!=4)throw new AssertionError("Preview reply line count");
+        Set<Long> ids=new HashSet<>();
+        for(String line:rows){
+            JSONObject row=new JSONObject(line);long id=row.getLong("id");
+            if(!ids.add(id))throw new AssertionError("Duplicate preview reply");
+            if(id==3){if(!"Synthetic error".equals(row.getString("error")))throw new AssertionError("Error reply");continue;}
+            JSONObject bytes=row.getJSONObject("result");
+            if(id==1){if(bytes.getInt("width")!=1200||!"雪".equals(bytes.getString("label")))throw new AssertionError("Preview metadata");bytes=bytes.getJSONObject("bytes");}
+            if(!Arrays.equals(id==4?new byte[0]:png,Base64.getDecoder().decode(bytes.getString("__or_bytes"))))throw new AssertionError("Preview wire bytes");
+        }
+        if(!ids.equals(Set.of(1L,2L,3L,4L)))throw new AssertionError("Preview reply IDs");
     }
     private void accept(JSONObject request){
         long id=request.getLong("id");
