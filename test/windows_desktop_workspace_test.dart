@@ -204,6 +204,15 @@ void main(){
     expect(workspace,findsOneWidget);
     tester.view.physicalSize=const Size(980,680);
     await tester.pumpAndSettle();
+    expect(workspace,findsOneWidget);
+    final nav=find.byKey(const ValueKey('windows-navigation-pane'));
+    expect(tester.getSize(nav).width,48);
+    await tester.tap(find.byKey(const ValueKey('windows-toggle-navigation')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(nav).width,greaterThan(48));
+    expect(tester.getSize(find.byKey(const ValueKey('auto-preview-pane'))).width,greaterThanOrEqualTo(360));
+    tester.view.physicalSize=const Size(840,680);
+    await tester.pumpAndSettle();
     expect(workspace,findsNothing);
     expect(find.byKey(const ValueKey('editor-controls-panel')),findsOneWidget);
     expect(lastRecipe,before);

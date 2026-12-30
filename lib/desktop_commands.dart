@@ -833,6 +833,57 @@ extension _DesktopCommands on _StudioState{
         onSecondaryTapUp:(event)=>desktopPreviewMenu(event.globalPosition,workspace:true),child:child)));
   }
 
+  Widget desktopDestinations(bool showHome,List<DesktopCommand> commands){
+    final active=showHome?'Home':editing?'Editor':'Transfer';
+    final byId={for(final command in commands)command.id:command};
+    final destinations=<(String,IconData,String)>[
+      ('Home',Icons.home_outlined,'home'),('Library',Icons.photo_library_outlined,'library'),
+      ('Editor',Icons.tune,'editor'),('Batch',Icons.collections_outlined,'batchWorkspace'),
+      ('Transfer',Icons.send_outlined,'finish'),
+    ];
+    return PopupMenuButton<String>(key:const ValueKey('windows-destinations'),
+      tooltip:tr('Navigate'),padding:EdgeInsets.zero,
+      onSelected:(id){
+        if(!desktopCommandsAvailable)return;
+        if(id=='editor'){
+          if(values.isEmpty){pick();}else if(ready&&!editing)setState(()=>editing=true);
+          return;
+        }
+        desktopExecuteCommand(desktopCommands().firstWhere((c)=>c.id==id));
+      },
+      itemBuilder:(_)=>[for(final destination in destinations)
+        PopupMenuItem(value:destination.$3,enabled:active!=destination.$1&&
+          (destination.$3=='editor'?(showHome?byId['open']!.enabled:ready):byId[destination.$3]!.enabled),
+          child:Row(children:[_StudioIcon(destination.$2,size:17),const SizedBox(width:10),
+            Expanded(child:Text(tr(destination.$1))),if(active==destination.$1)const _StudioIcon(Icons.check,size:16)]))],
+      child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:Row(children:[
+        Text(tr(active),style:Theme.of(context).textTheme.labelMedium),const _StudioIcon(Icons.arrow_drop_down,size:16)])));
+  }
+
+  Widget desktopMenuEntry(DesktopCommand command,ButtonStyle style){
+    final checked=switch(command.id){
+      'grid'=>showGrid,'fullscreen'=>desktopFullscreen,'focus'=>desktopFocusMode,
+      'historyPanel'=>desktopHistoryVisible,_=>command.id.startsWith('section-')&&command.id=='section-$tab',
+    };
+    final icon=switch(command.id){
+      'open'=>Icons.folder_open,'save'=>Icons.save_alt,'phoneTap'=>Icons.nfc,'library'=>Icons.photo_library_outlined,
+      'undo'=>Icons.undo,'redo'=>Icons.redo,'copy'=>Icons.copy,'paste'=>Icons.paste,
+      'settings'=>Icons.settings_outlined,'help'=>Icons.help_outline,'palette'=>Icons.search,
+      'home'=>Icons.home_outlined,'auto'=>Icons.auto_awesome_outlined,_=>null,
+    };
+    final reason=switch(command.id){
+      'reveal'=>'Export a file first','phoneTap'||'save'=>'Finish editing a photo first',
+      'defaultExport'=>'Choose an export folder and finish editing first',
+      'undo'=>'No edit to undo','redo'=>'No edit to redo','pasteAdjustments'=>'Copy adjustments first',
+      _=>busy?'Wait for the preview':values.isEmpty?'Open a photo first':'Unavailable in this view',
+    };
+    return MenuItemButton(style:style,shortcut:command.shortcut,
+      leadingIcon:SizedBox.square(dimension:18,child:checked?const _StudioIcon(Icons.check,size:16):
+        icon==null?null:_StudioIcon(icon,size:16)),
+      onPressed:command.enabled?()=>desktopExecuteCommand(command):null,
+      child:command.enabled?Text(tr(command.label)):Tooltip(message:tr(reason),child:Text(tr(command.label))));
+  }
+
   Widget desktopMenuLayer(bool showHome,Widget child){
     if(!_desktop||(desktopFullscreen&&desktopFocusMode&&editing))return child;
     return LayoutBuilder(builder:(ctx,box){
@@ -871,13 +922,15 @@ extension _DesktopCommands on _StudioState{
                         side:WidgetStatePropertyAll(BorderSide(color:colors.outlineVariant)),
                         shape:WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)))),
                       menuChildren:[
-                        for(final command in menu=='Recent'?recent:commands.where((c)=>c.menu==menu))
-                          MenuItemButton(style:button,shortcut:command.shortcut,
-                            onPressed:command.enabled?()=>desktopExecuteCommand(command):null,
-                            child:Text(tr(command.label))),
+                        for(final command in menu=='Recent'?recent:commands.where((c)=>c.menu==menu))...[
+                          if(menu!='Recent'&&const ['folder','save','undo','focus','auto','palette'].contains(command.id))
+                            const Divider(height:5),
+                          desktopMenuEntry(command,button),
+                        ],
                       ],child:Text(tr(menu))),
               ])),
             const SizedBox(width:6),
+            if(box.maxWidth>=960)desktopDestinations(showHome,commands),
             SizedBox(width:box.maxWidth>=1080?236:156,child:TextButton(
               key:const ValueKey('windows-command-search'),
               style:button.copyWith(foregroundColor:WidgetStatePropertyAll(colors.onSurfaceVariant),

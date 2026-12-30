@@ -90,6 +90,10 @@ void main(){
     app.main();await settle();
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     final first=saved.keys.single,original=Map.of(last);
+    expect(find.byKey(const ValueKey('windows-canvas-tools')),findsOneWidget);
+    await tap(find.byKey(const ValueKey('windows-destinations')));
+    expect(find.text('Transfer'),findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);await settle();
     await tap(find.text('View').first);
     await tap(find.text('Detach live preview'));
     final session=(nativeCalls.single.arguments as Map)['liveToken'];

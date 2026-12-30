@@ -382,7 +382,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   DesktopToolbarPreferences desktopToolbar=const DesktopToolbarPreferences();
   bool desktopToolbarRestored=false,desktopToolbarSaving=false;
   bool desktopFocusMode=false;
-  bool desktopHistoryVisible=false;
+  bool desktopHistoryVisible=false,desktopSnapNavigation=false;
   _Edit? desktopAdjustmentClipboard;
   // Home and the destination coexist during the artwork handoff.
   late final homeMenus=_DesktopMenus();
@@ -2223,7 +2223,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
                   child:Text(tr('Original'),style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w600))))))),
           ],
-          if(framing&&!autoLocked&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
+          if((framing||_desktop&&editing)&&!autoLocked&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
         ])))),
           if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:desktopCommandTooltip('Reset inspection zoom','resetZoom'),
             onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),

@@ -696,6 +696,9 @@ extension _DesktopStudioWorkspace on _StudioState{
   Widget adaptiveEditorCanvas()=>!_desktop?editorCanvas():Column(children:[
     if(!desktopFocusMode&&desktopTabs.isNotEmpty)desktopTabStrip(),
     Expanded(child:LayoutBuilder(builder:(ctx,box){
+      final intermediate=box.maxWidth>=900&&box.maxWidth<1080&&box.maxHeight>=440&&
+        MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+      if(intermediate)return desktopEditorCanvas(intermediate:true);
       if(!(desktopFullscreen&&desktopFocusMode)&&
         !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
         return editorCanvas();
@@ -742,7 +745,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           ])));
     });
 
-  Widget desktopEditorCanvas()=>AutoProgressMotion(active:analysing,run:autoRun,
+  Widget desktopEditorCanvas({bool intermediate=false})=>AutoProgressMotion(active:analysing,run:autoRun,
     fraction:autoWidth==0||progress==0?null:math.min(.99,progress),conserve:motionConserve,
     expectedInterval:autoExpectedInterval,stage:autoWidth,
     builder:(ctx,motion){
@@ -752,6 +755,23 @@ extension _DesktopStudioWorkspace on _StudioState{
       // Auto and the renderer keep their authoritative progress and
       // cancellation logic. Only their placement is different on desktop.
       final canvas=Column(children:[
+        if(!protect&&!desktopFocusMode)SizedBox(height:36,child:Material(
+          color:Theme.of(ctx).colorScheme.surfaceContainerLow,
+          child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(
+            key:const ValueKey('windows-canvas-tools'),children:[
+              for(final action in <(String,IconData,bool,VoidCallback)>[
+                ('Original and proof',Icons.compare_outlined,false,desktopCompareOriginal),
+                ('Proof',Icons.fullscreen_outlined,false,()=>fullPreview(immersive:true)),
+                ('Split comparison',Icons.vertical_split,referenceSettings!=null,pin),
+                ('Crop',Icons.crop,framing,()=>selectSection('Frame')),
+                ('Grid',Icons.grid_3x3,showGrid,()=>setState(()=>showGrid=!showGrid)),
+                ('Loupe',Icons.zoom_in,inspectMode,()=>setState(()=>inspectMode=!inspectMode)),
+                ('E Ink simulation',Icons.tonality,values['paper']==1,()=>change({'paper':values['paper']==1?0:1})),
+              ])IconButton(key:ValueKey('windows-canvas-${action.$1}'),tooltip:tr(action.$1),
+                padding:EdgeInsets.zero,isSelected:action.$3,icon:_StudioIcon(action.$2,size:17),
+                onPressed:canOpen&&!dragging&&!comparingReference?action.$4:null),
+            ])))),
+
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
           child:_OperationRoom(active:protect,animate:motion.animate,
             child:ExcludeFocus(excluding:locked,child:IgnorePointer(ignoring:locked,
@@ -771,10 +791,8 @@ extension _DesktopStudioWorkspace on _StudioState{
       ]);
       Widget navigation=ListTileTheme(
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
-        child:ListView(primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
-        desktopCommandHint('Home','home',ListTile(leading:const _StudioIcon(Icons.home_outlined),title:Text(tr('Home')),
-          enabled:!locked,onTap:!locked?home:null),enabled:!locked),
-        const Divider(),
+        child:ListView(key:const PageStorageKey("windows-editor-navigation"),primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
+
         for(final key in _sections)desktopCommandHint(railName(key),'section-$key',ListTile(
           key:ValueKey('windows-section-$key'),leading:_StudioIcon(categories[key]),
           title:Text(railName(key),maxLines:2,overflow:TextOverflow.ellipsis),
@@ -782,8 +800,6 @@ extension _DesktopStudioWorkspace on _StudioState{
           trailing:modified(key)?_ChangeDot(active:false):null,
           enabled:!locked,onTap:locked?null:()=>selectSection(key)),enabled:!locked),
         const Divider(),
-        desktopCommandHint('Tools','tools',ListTile(leading:const _StudioIcon(Icons.tune_outlined),title:Text(tr('Tools')),
-          onTap:locked?null:()=>editorMenu('Tools')),enabled:!locked),
         desktopCommandHint('Settings','settings',ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
           onTap:locked?null:()=>studio()),enabled:!locked),
       ]));
@@ -913,9 +929,16 @@ extension _DesktopStudioWorkspace on _StudioState{
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
-      return DesktopWorkspaceShell(layout:desktopLayout,navigation:navigation,inspector:inspector,
+      final layout=intermediate?desktopLayout.copyWith(navigationVisible:desktopSnapNavigation):desktopLayout;
+      return DesktopWorkspaceShell(layout:layout,navigation:navigation,inspector:inspector,
         inspectorAction:historyAction,showingHistory:desktopHistoryVisible,
-        canvas:canvas,filmstrip:filmstrip,status:status,continuousEdit:dragging,onLayoutChanged:changeDesktopLayout,
+        canvas:canvas,filmstrip:filmstrip,status:status,continuousEdit:dragging,onLayoutChanged:(next){
+          if(intermediate){
+            desktopSnapNavigation=next.navigationVisible;
+            next=next.copyWith(navigationVisible:desktopLayout.navigationVisible);
+          }
+          changeDesktopLayout(next);
+        },
         onLayoutSettled:saveDesktopLayout);
     });
 }
