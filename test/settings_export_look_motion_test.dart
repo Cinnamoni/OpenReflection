@@ -47,7 +47,7 @@ void main(){
     await tap(find.byTooltip(desktop?'Settings (Ctrl+Comma)':'Settings').first);
     await tap(find.byKey(const ValueKey('settings-category-looks')));
     final action=find.widgetWithText(ListTile,'Export .orlook');
-    final bottom=find.byType(BottomSheet);
+    final bottom=(desktop?find.byKey(const ValueKey('windows-tool-dialog')):find.byType(BottomSheet));
     Future<ModalRoute<dynamic>> openPicker()async{
       if(action.evaluate().isEmpty)await tester.scrollUntilVisible(action,130,scrollable:find.byType(Scrollable).first);
       await tester.ensureVisible(action);await tester.pumpAndSettle();
@@ -57,10 +57,14 @@ void main(){
     }
     final normal=!reduced&&(mode=='Full'||mode=='Adaptive'&&!power||mode==null&&!power);
     await openPicker();
-    final controller=tester.widget<BottomSheet>(bottom).animationController!;
-    print('EXPORT LOOK $mode $reduced $power $desktop ${controller.duration}/${controller.reverseDuration}');
-    expect(controller.duration,normal?const Duration(milliseconds:180):Duration.zero);
-    expect(controller.reverseDuration,normal?const Duration(milliseconds:140):Duration.zero);
+    final surface=bottom;
+    final routeForTiming=ModalRoute.of(tester.element(surface))!;
+    final controller=desktop?null:tester.widget<BottomSheet>(surface).animationController!;
+    final duration=desktop?routeForTiming.transitionDuration:controller!.duration;
+    final reverse=desktop?routeForTiming.reverseTransitionDuration:controller!.reverseDuration;
+    print('EXPORT LOOK $mode $reduced $power $desktop ${duration}/${reverse}');
+    expect(duration,normal?Duration(milliseconds:desktop?150:180):Duration.zero);
+    expect(reverse,normal?Duration(milliseconds:desktop?150:140):Duration.zero);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(exported,isEmpty);expect(writes,isEmpty);expect(bottom,findsNothing);
     final route=await openPicker();

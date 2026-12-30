@@ -13,9 +13,10 @@ Widget _windowsRenderProgress(BuildContext context,bool conserve)=>Semantics(
 /// Presentation-only preferences. No photo state or renderer keys live here.
 /// Persisted on Windows separately from the portable workspace archive.
 class DesktopWorkspaceLayout {
+  final int filmstripHeight;
   final double navigationWidth,inspectorWidth;
   final bool navigationVisible,inspectorVisible,filmstripVisible;
-  const DesktopWorkspaceLayout({this.navigationWidth=190,this.inspectorWidth=350,
+  const DesktopWorkspaceLayout({this.filmstripHeight=92,this.navigationWidth=190,this.inspectorWidth=350,
     this.navigationVisible=true,this.inspectorVisible=true,this.filmstripVisible=true});
   factory DesktopWorkspaceLayout.fromJson(Object? raw){
     if(raw is! Map)return const DesktopWorkspaceLayout();
@@ -25,16 +26,17 @@ class DesktopWorkspaceLayout {
     }
     bool visible(String key)=>raw[key] is bool?raw[key] as bool:true;
     return DesktopWorkspaceLayout(
+      filmstripHeight:const [68,92,116].contains(raw['filmstripHeight'])?(raw['filmstripHeight'] as num).toInt():92,
       navigationWidth:width('navigationWidth',190,160,260),
       inspectorWidth:width('inspectorWidth',350,320,480),
       navigationVisible:visible('navigationVisible'),inspectorVisible:visible('inspectorVisible'),
       filmstripVisible:visible('filmstripVisible'));
   }
-  Map<String,Object> toJson()=>{'navigationWidth':navigationWidth,'inspectorWidth':inspectorWidth,
+  Map<String,Object> toJson()=>{if(filmstripHeight!=92)'filmstripHeight':filmstripHeight,'navigationWidth':navigationWidth,'inspectorWidth':inspectorWidth,
     'navigationVisible':navigationVisible,'inspectorVisible':inspectorVisible,'filmstripVisible':filmstripVisible};
-  DesktopWorkspaceLayout copyWith({double? navigationWidth,double? inspectorWidth,
+  DesktopWorkspaceLayout copyWith({int? filmstripHeight,double? navigationWidth,double? inspectorWidth,
     bool? navigationVisible,bool? inspectorVisible,bool? filmstripVisible})=>DesktopWorkspaceLayout.fromJson({
-      ...toJson(),if(navigationWidth!=null)'navigationWidth':navigationWidth,
+      ...toJson(),if(filmstripHeight!=null)'filmstripHeight':filmstripHeight,if(navigationWidth!=null)'navigationWidth':navigationWidth,
       if(inspectorWidth!=null)'inspectorWidth':inspectorWidth,
       if(navigationVisible!=null)'navigationVisible':navigationVisible,
       if(inspectorVisible!=null)'inspectorVisible':inspectorVisible,
@@ -458,11 +460,24 @@ extension _DesktopStudioWorkspace on _StudioState{
     if(mounted&&project!=id&&(project.isNotEmpty||ids.length==1))setState(()=>desktopTabs.remove(id));
   }
 
+  Widget desktopSaveIndicator({bool compact=false})=>ValueListenableBuilder<(String,String)>(
+    valueListenable:desktopSaveNotice,builder:(ctx,notice,_){
+      if(notice.$1!=project||notice.$2.isEmpty)return const SizedBox.shrink();
+      final label=tr(dragging||busy?'Unsaved changes':notice.$2);
+      final icon=dragging||busy?Icons.edit_outlined:switch(notice.$2){
+        'Saved'=>Icons.check,'Saving…'=>Icons.schedule,'Save failed'=>Icons.error_outline,
+        _=>Icons.edit_outlined,
+      };
+      return Tooltip(message:label,child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),
+        child:_StudioIcon(icon,size:compact?14:17,
+          color:icon==Icons.error_outline?Theme.of(ctx).colorScheme.error:null)));
+    });
+
   Widget desktopTabStrip(){
     final usable=desktopCommandsAvailable&&editing&&ready&&!dragging&&!snap.isAnimating;
     return SizedBox(height:40,child:Row(children:[
       Expanded(child:DesktopProjectTabs(ids:desktopTabs.keys.toList(),active:project,
-        title:desktopTabTitle,select:usable?desktopSwitchTab:null,close:usable?desktopCloseTab:null,
+        activeIndicator:desktopSaveIndicator(compact:true),title:desktopTabTitle,select:usable?desktopSwitchTab:null,close:usable?desktopCloseTab:null,
         closeLabel:desktopCommandTooltip('Close tab','closeTab',enabled:usable),continuousEdit:dragging,
         revealSelectionOnMount:desktopTabs.length>1)),
       IconButton(key:const ValueKey('windows-new-tab'),tooltip:desktopCommandTooltip('Open photo in new tab','newTab',enabled:usable),
@@ -681,6 +696,9 @@ extension _DesktopStudioWorkspace on _StudioState{
   Widget adaptiveEditorCanvas()=>!_desktop?editorCanvas():Column(children:[
     if(!desktopFocusMode&&desktopTabs.isNotEmpty)desktopTabStrip(),
     Expanded(child:LayoutBuilder(builder:(ctx,box){
+      final intermediate=box.maxWidth>=900&&box.maxWidth<1080&&box.maxHeight>=440&&
+        MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+      if(intermediate)return desktopEditorCanvas(intermediate:true);
       if(!(desktopFullscreen&&desktopFocusMode)&&
         !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
         return editorCanvas();
@@ -727,7 +745,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           ])));
     });
 
-  Widget desktopEditorCanvas()=>AutoProgressMotion(active:analysing,run:autoRun,
+  Widget desktopEditorCanvas({bool intermediate=false})=>AutoProgressMotion(active:analysing,run:autoRun,
     fraction:autoWidth==0||progress==0?null:math.min(.99,progress),conserve:motionConserve,
     expectedInterval:autoExpectedInterval,stage:autoWidth,
     builder:(ctx,motion){
@@ -737,8 +755,28 @@ extension _DesktopStudioWorkspace on _StudioState{
       // Auto and the renderer keep their authoritative progress and
       // cancellation logic. Only their placement is different on desktop.
       final canvas=Column(children:[
+        if(!protect&&!desktopFocusMode)SizedBox(height:36,child:Material(
+          color:Theme.of(ctx).colorScheme.surfaceContainerLow,
+          child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(
+            key:const ValueKey('windows-canvas-tools'),children:[
+              for(final action in <(String,IconData,bool,VoidCallback)>[
+                ('Original and proof',Icons.compare_outlined,false,desktopCompareOriginal),
+                ('Proof',Icons.fullscreen_outlined,false,()=>fullPreview(immersive:true)),
+                ('Split comparison',Icons.vertical_split,referenceSettings!=null,pin),
+                ('Crop',Icons.crop,framing,()=>selectSection('Frame')),
+                ('Grid',Icons.grid_3x3,showGrid,toggleCompositionGrid),
+                ('Loupe',Icons.zoom_in,inspectMode,toggleInspectionMode),
+                ('E Ink simulation',Icons.tonality,values['paper']==1,()=>change({'paper':values['paper']==1?0:1})),
+              ])IconButton(key:ValueKey('windows-canvas-${action.$1}'),tooltip:tr(action.$1),
+                padding:EdgeInsets.zero,isSelected:action.$3,icon:_StudioIcon(action.$2,size:17),
+                onPressed:canOpen&&!dragging&&!comparingReference?action.$4:null),
+            ])))),
+
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
-          child:_OperationRoom(active:protect,animate:motion.animate,
+          child:ColoredBox(key:const ValueKey('windows-neutral-canvas'),
+            color:highContrast?Theme.of(ctx).colorScheme.surface:
+              Theme.of(ctx).brightness==Brightness.dark?const Color(0xff202020):const Color(0xffe5e5e5),
+            child:_OperationRoom(active:protect,animate:motion.animate,
             child:ExcludeFocus(excluding:locked,child:IgnorePointer(ignoring:locked,
               child:preview(frameLight:protect?NeonFrame(
                 key:ValueKey('auto-frame-effect-$autoRun'),style:NeonFrameStyle.analysis,
@@ -746,7 +784,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                 animate:foreground&&_operationArtworkEnabled(ctx)&&TickerMode.of(ctx),
                 lightweight:motionConserve,onFinish:(){
                   if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);
-                }):null)))))),
+                }):null))))))),
         if(failed)TextButton(onPressed:retryEditorPreview,child:Text(tr('Retry preview'))),
         if(analysing)autoStatus(motion)
         else if(autoResults!=null)autoBanner(autoResults!,motion),
@@ -756,10 +794,8 @@ extension _DesktopStudioWorkspace on _StudioState{
       ]);
       Widget navigation=ListTileTheme(
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
-        child:ListView(primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
-        desktopCommandHint('Home','home',ListTile(leading:const _StudioIcon(Icons.home_outlined),title:Text(tr('Home')),
-          enabled:!locked,onTap:!locked?home:null),enabled:!locked),
-        const Divider(),
+        child:ListView(key:const PageStorageKey("windows-editor-navigation"),primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
+
         for(final key in _sections)desktopCommandHint(railName(key),'section-$key',ListTile(
           key:ValueKey('windows-section-$key'),leading:_StudioIcon(categories[key]),
           title:Text(railName(key),maxLines:2,overflow:TextOverflow.ellipsis),
@@ -767,8 +803,6 @@ extension _DesktopStudioWorkspace on _StudioState{
           trailing:modified(key)?_ChangeDot(active:false):null,
           enabled:!locked,onTap:locked?null:()=>selectSection(key)),enabled:!locked),
         const Divider(),
-        desktopCommandHint('Tools','tools',ListTile(leading:const _StudioIcon(Icons.tune_outlined),title:Text(tr('Tools')),
-          onTap:locked?null:()=>editorMenu('Tools')),enabled:!locked),
         desktopCommandHint('Settings','settings',ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
           onTap:locked?null:()=>studio()),enabled:!locked),
       ]));
@@ -817,16 +851,24 @@ extension _DesktopStudioWorkspace on _StudioState{
                     tilePadding:const EdgeInsets.symmetric(horizontal:8),
                     collapsedBackgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
                     title:Text(railName(section)),children:[
-                      SizedBox(height:controlHeight(ctx),child:Center(child:optionsBar())),
+                      if(section=='Frame'||tab!='Adjust')SizedBox(height:controlHeight(ctx),child:Center(child:optionsBar())),
+                      if(section!='Frame')...[
+                        for(final key in commands(section))
+                          if(sliders.containsKey(key)&&reason(key)==null&&!(tab=='Dither'&&key=='Strength'))
+                            precision(key,desktopInline:true),
+                        Row(children:[Expanded(child:TextButton.icon(onPressed:locked?null:()=>editorMenu(section),
+                          icon:const _StudioIcon(Icons.tune,size:16),label:Text(tr('Options')))),
+                          TextButton(onPressed:modified(section)?()=>resetSection(section):null,child:Text(tr('Reset section')))]),
+                      ]else expandedTools(),
                       Padding(padding:const EdgeInsets.all(6),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
-                      expandedTools(),
                     ])),
               ],
             ]))));
-      final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:92,
+      final stripHeight=desktopLayout.filmstripHeight.toDouble();
+      final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:stripHeight,
         child:ListView.builder(
           key:const ValueKey('windows-editor-filmstrip'),primary:false,scrollDirection:Axis.horizontal,
-          padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemExtent:68,itemCount:projects.length,
+          padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemExtent:stripHeight*.75-1,itemCount:projects.length,
           findChildIndexCallback:(key){
             final index=key is ValueKey<String>?projects.indexWhere((row)=>row[0]==key.value):-1;
             return index<0?null:index;
@@ -839,7 +881,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                 child:_DesktopFeedback(highlighted:selected,revealOnMount:projects.length>1,
                   animate:!dragging&&!motionConserve&&_decorativeMotionEnabled(context),
                   child:InkWell(onTap:canOpen&&!selected?()=>resumeProject(id):null,
-                    child:SizedBox(width:62,child:Padding(padding:const EdgeInsets.all(3),
+                    child:SizedBox(width:stripHeight*.75-7,child:Padding(padding:const EdgeInsets.all(3),
                       child:projectPreviews.image(row,120,enabled:true)))),
                   builder:(ctx,progress,child)=>Material(
                     key:ValueKey('windows-filmstrip-card-$id'),
@@ -848,7 +890,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                       side:BorderSide(color:Color.lerp(_hairline,_accentInk,progress)!,width:1+progress)),
                     clipBehavior:Clip.antiAlias,child:child))))));
           }));
-      final statusText='1200 × 1600 · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}';
+      final statusText='1200 × 1600 · ${currentName("Profile")} · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}';
       final status=Material(color:surface,child:Stack(children:[
         IconButtonTheme(data:IconButtonThemeData(style:IconButton.styleFrom(
           minimumSize:const Size.square(34),padding:const EdgeInsets.all(6),iconSize:18,
@@ -861,8 +903,18 @@ extension _DesktopStudioWorkspace on _StudioState{
             changeDesktopLayout(desktopLayout.copyWith(filmstripVisible:!desktopLayout.filmstripVisible));
             saveDesktopLayout();
           }),
+        if(desktopLayout.filmstripVisible)PopupMenuButton<int>(
+          key:const ValueKey('windows-filmstrip-size'),tooltip:tr('Filmstrip size'),
+          icon:const _StudioIcon(Icons.arrow_drop_down,size:16),padding:EdgeInsets.zero,
+          onSelected:(height){
+            changeDesktopLayout(desktopLayout.copyWith(filmstripHeight:height));
+            saveDesktopLayout();
+          },itemBuilder:(_)=>[for(final height in const [68,92,116])
+            CheckedPopupMenuItem(value:height,checked:height==desktopLayout.filmstripHeight,
+              child:Text(tr(height==68?'Small':height==92?'Medium':'Large')))]),
         if(!framing&&!protect)desktopZoomMenu(canOpen&&!dragging),
         const SizedBox(width:6),
+        desktopSaveIndicator(),
         Expanded(child:Tooltip(message:statusText,excludeFromSemantics:true,
           child:Text(statusText,maxLines:1,overflow:TextOverflow.ellipsis,
             style:Theme.of(ctx).textTheme.bodySmall?.copyWith(fontSize:12)))),
@@ -880,9 +932,16 @@ extension _DesktopStudioWorkspace on _StudioState{
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
-      return DesktopWorkspaceShell(layout:desktopLayout,navigation:navigation,inspector:inspector,
+      final layout=intermediate?desktopLayout.copyWith(navigationVisible:desktopSnapNavigation):desktopLayout;
+      return DesktopWorkspaceShell(layout:layout,navigation:navigation,inspector:inspector,
         inspectorAction:historyAction,showingHistory:desktopHistoryVisible,
-        canvas:canvas,filmstrip:filmstrip,status:status,continuousEdit:dragging,onLayoutChanged:changeDesktopLayout,
+        canvas:canvas,filmstrip:filmstrip,status:status,continuousEdit:dragging,onLayoutChanged:(next){
+          if(intermediate){
+            desktopSnapNavigation=next.navigationVisible;
+            next=next.copyWith(navigationVisible:desktopLayout.navigationVisible);
+          }
+          changeDesktopLayout(next);
+        },
         onLayoutSettled:saveDesktopLayout);
     });
 }
@@ -896,8 +955,9 @@ class DesktopProjectTabs extends StatefulWidget {
   final String Function(String) title;
   final ValueChanged<String>? select,close;
   final String closeLabel;
+  final Widget? activeIndicator;
   final bool continuousEdit,revealSelectionOnMount;
-  const DesktopProjectTabs({super.key,required this.ids,required this.active,
+  const DesktopProjectTabs({super.key,this.activeIndicator,required this.ids,required this.active,
     required this.title,required this.select,required this.close,required this.closeLabel,
     this.continuousEdit=false,this.revealSelectionOnMount=false});
   @override State<DesktopProjectTabs> createState()=>_DesktopProjectTabsState();
@@ -950,6 +1010,7 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
               highlighted:active,revealOnMount:widget.revealSelectionOnMount,
               animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
               child:Row(children:[
+                if(active&&widget.activeIndicator!=null)widget.activeIndicator!,
                 Expanded(child:Tooltip(message:title,excludeFromSemantics:true,
                   child:TextButton(key:ValueKey('windows-edit-tab-$id'),
                   // The selected tab is not a redundant action, but its

@@ -44,15 +44,25 @@ void main(){
         expect(calls,contains(windows?'tapStartFast':'tapStart'));
         expect(find.text(windows?'Scan with Android':'Tap Skipper'),findsOneWidget);
         if(windows){
-          status='Sending photo · 54%';
+          status='Sending photo · 54%\n2048 2000';
           await tester.pump(const Duration(milliseconds:500));
           await tester.pump();
           expect(find.text('54%'),findsOneWidget);
+          expect(find.textContaining('2048 bytes written · 1.0 KiB/s · ~2 s left'),findsOneWidget);
+          expect(find.text('Send again'),findsNothing);
+          status='Transfer stopped. Check Bluetooth, frame access and range.';
+          await tester.pump(const Duration(milliseconds:500));await tester.pumpAndSettle();
+          expect(find.text('Transfer interrupted'),findsOneWidget);
+          expect(find.textContaining('bytes written'),findsNothing);
+          status='Waiting for phone tap';
+          await tester.tap(find.text('Try again'));await tester.pump();
+          expect(calls.where((name)=>name=='tapStartFast'),hasLength(2));
         }
         status=windows?'Frame accepted the photo. Check the display.':'Tap sent. Check Windows for progress.';
         await tester.pump(const Duration(milliseconds:500));
         await tester.pumpAndSettle();
         expect(find.text(windows?'Photo accepted':'Tap sent to Windows'),findsOneWidget);
+        expect(find.text('Send again'),windows?findsOneWidget:findsNothing);
         await tester.tap(find.text('Done'));
         await tester.pumpAndSettle();
         expect(calls.last,'tapStop');

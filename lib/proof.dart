@@ -311,7 +311,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
     await exit;
     if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
     if(mode==3){
-      await showModalBottomSheet<void>(context:context,useSafeArea:true,
+      await _adaptiveTool<void>(context:context,useSafeArea:true,
         sheetAnimationStyle:widget.conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
         builder:(_)=>_InkStages(widget.conserveMotion));
       return;

@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-only
+part of 'main.dart';
+
+/// A bounded, keyboard-traversable desktop form. Keep actions outside the
+/// scrolling body, but allow wrapping at narrow widths and large text sizes.
+class DesktopFormDialog extends StatelessWidget {
+  final String title;
+  final Widget content;
+  final List<Widget> actions;
+  final double width;
+  const DesktopFormDialog({super.key,required this.title,required this.content,
+    required this.actions,this.width=520});
+
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context);
+    return AlertDialog(
+      key:const ValueKey('windows-form-dialog'),scrollable:true,
+      insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12),
+      titlePadding:const EdgeInsets.fromLTRB(20,16,20,8),
+      contentPadding:const EdgeInsets.fromLTRB(20,8,20,12),
+      actionsPadding:const EdgeInsets.fromLTRB(16,8,16,12),
+      actionsOverflowDirection:VerticalDirection.down,
+      title:Text(title,style:theme.textTheme.titleLarge),
+      content:SizedBox(width:width,child:content),actions:actions,
+    );
+  }
+}
+
+/// Desktop tool routes use the existing dialog lifecycle, rather than a
+/// touch-oriented sheet. The caller owns tool state and route succession.
+Future<T?> _desktopToolDialog<T>(BuildContext context,WidgetBuilder content,
+    {required bool conserveMotion,double width=620,bool fullHeight=false})=>
+  _motionActionDialog<T>(context,(ctx)=>Dialog(
+    key:const ValueKey('windows-tool-dialog'),
+    insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12),
+    child:LayoutBuilder(builder:(ctx,box){
+      final available=MediaQuery.sizeOf(ctx);
+      return SizedBox(width:math.min(width,available.width-24),
+        height:fullHeight?math.max(0,math.min(available.height-24,box.maxHeight)):null,
+        child:content(ctx));
+    })),conserveMotion:conserveMotion);
+
+/// Keep the native mobile route and its animation options on touch devices.
+/// Desktop dialogs share the same result type and wait for dismissal.
+Future<T?> _adaptiveTool<T>({required BuildContext context,required WidgetBuilder builder,
+  bool useSafeArea=false,bool isScrollControlled=false,bool? showDragHandle,
+  AnimationStyle? sheetAnimationStyle,Color? backgroundColor,BoxConstraints? constraints,
+  bool enableDrag=true}){
+  if(!_desktop)return showModalBottomSheet<T>(context:context,builder:builder,
+    useSafeArea:useSafeArea,isScrollControlled:isScrollControlled,showDragHandle:showDragHandle,
+    sheetAnimationStyle:sheetAnimationStyle,backgroundColor:backgroundColor,
+    constraints:constraints,enableDrag:enableDrag);
+  return _desktopToolDialog<T>(context,builder,
+    width:constraints?.maxWidth??640,fullHeight:constraints!=null,
+    conserveMotion:sheetAnimationStyle==AnimationStyle.noAnimation);
+}

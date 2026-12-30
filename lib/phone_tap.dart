@@ -26,6 +26,19 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   Timer? poll;
   int epoch=0,seconds=90;
   final waiting=Stopwatch();
+  String? get transferStats{
+    if(!_desktop||phase!=TapPhase.sending||percent==null)return null;
+    final lines=message.split('\n');
+    if(lines.length!=2)return null;
+    final fields=lines.last.split(' ');
+    if(fields.length!=2)return null;
+    final bytes=int.tryParse(fields.first),ms=int.tryParse(fields.last);
+    if(bytes==null||ms==null||ms<=0||bytes<=0)return null;
+    final rate=(bytes*1000/ms/1024).toStringAsFixed(1);
+    final pct=percent!;
+    final eta=pct>=5&&pct<99&&ms>=1000?' · ~${(ms*(100-pct)/pct/1000).ceil()} s left':'';
+    return '$bytes bytes written · $rate KiB/s$eta';
+  }
   bool get done=>phase==TapPhase.accepted||phase==TapPhase.handedOff;
   bool get running=>!done&&phase!=TapPhase.setup&&phase!=TapPhase.failed;
   bool get valid=>parseTapPairing(tapPairingQr(address.text.trim(),code.text.trim()))!=null;
@@ -69,7 +82,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       if(text==null)throw StateError('Missing status');
       final remaining=(90-waiting.elapsed.inSeconds).clamp(0,90).toInt();
       if(message!=text||(phase==TapPhase.waiting&&seconds!=remaining)){
-        final state=tapProgress(text);
+        final state=tapProgress(_desktop?text.split('\n').first:text);
         setState((){
           phase=state.phase;
           seconds=remaining;
@@ -247,6 +260,18 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
             if(detail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(detail,
               textAlign:TextAlign.center,style:theme.bodyMedium?.copyWith(color:_secondaryText,height:1.4))),
             const SizedBox(height:16),
+            if(_desktop&&loaded)Padding(padding:const EdgeInsets.only(bottom:10),child:Column(children:[
+              Text('${paired?"Pairing configured":"Pairing needed"} · ${selected.isEmpty?"Offline":selected} · ${fast?"Fast":"Standard"} Bluetooth',
+                key:const ValueKey('windows-connection-summary'),textAlign:TextAlign.center,style:theme.bodySmall),
+              if(running||done)Wrap(alignment:WrapAlignment.center,spacing:10,children:[
+                for(final stage in const [(TapPhase.waiting,'Tap'),(TapPhase.connecting,'Connect'),
+                  (TapPhase.sending,'Send'),(TapPhase.accepted,'Accepted')])
+                  Semantics(selected:phase==stage.$1,child:Text(stage.$2,style:theme.labelMedium?.copyWith(
+                    color:phase==stage.$1?_accentInk:_secondaryText,
+                    fontWeight:phase==stage.$1?FontWeight.bold:FontWeight.normal))),
+              ]),
+              if(failed)const Text('Check Wi-Fi and Bluetooth. If sending stalls, turn off Fast Bluetooth transfer in Transfer options.'),
+            ])),
             if(!loaded&&!failed)const LinearProgressIndicator(),
             if(phase==TapPhase.waiting)Padding(padding:const EdgeInsets.only(bottom:12),
               child:Row(children:[
@@ -258,6 +283,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
             if(showCode)qr(),
             if(phase==TapPhase.sending&&percent!=null)panel([
               Text('$percent%',style:theme.headlineMedium),
+              if(transferStats case final String stats)Text(stats,style:theme.bodySmall),
               const SizedBox(height:10),
               TweenAnimationBuilder<double>(tween:Tween(end:percent!/100),
                 duration:animate?const Duration(milliseconds:300):Duration.zero,
@@ -283,6 +309,8 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
           if(!running)SizedBox(width:double.infinity,child:FilledButton(
             onPressed:busy?null:done?()=>Navigator.pop(context):()=>perform(action),
             child:Text(label))),
+          if(_desktop&&phase==TapPhase.accepted)TextButton(
+            onPressed:busy?null:()=>perform(start),child:const Text('Send again')),
           if(!done)SizedBox(width:double.infinity,child:TextButton(
             onPressed:()=>Navigator.pop(context),child:Text(running?'Stop and close':'Close'))),
     ]));

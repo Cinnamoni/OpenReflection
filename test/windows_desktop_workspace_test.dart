@@ -21,6 +21,12 @@ void main(){
     expect(layout.navigationVisible,false);
     expect(layout.inspectorVisible,true);
     expect(layout.filmstripVisible,false);
+    for(final height in [68,92,116]){
+      final sized=layout.copyWith(filmstripHeight:height);
+      expect(app.DesktopWorkspaceLayout.fromJson(sized.toJson()).filmstripHeight,height);
+      expect(sized.copyWith(filmstripHeight:92).filmstripHeight,92);
+    }
+    expect(layout.copyWith(filmstripHeight:999).filmstripHeight,92);
     expect(app.DesktopWorkspaceLayout.fromJson(layout.toJson()).toJson(),layout.toJson());
     expect(app.DesktopWorkspaceLayout.fromJson(null).toJson(),
       const app.DesktopWorkspaceLayout().toJson());
@@ -197,6 +203,15 @@ void main(){
     await tester.tap(focus);await tester.pumpAndSettle();
     expect(workspace,findsOneWidget);
     tester.view.physicalSize=const Size(980,680);
+    await tester.pumpAndSettle();
+    expect(workspace,findsOneWidget);
+    final nav=find.byKey(const ValueKey('windows-navigation-pane'));
+    expect(tester.getSize(nav).width,48);
+    await tester.tap(find.byKey(const ValueKey('windows-toggle-navigation')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(nav).width,greaterThan(48));
+    expect(tester.getSize(find.byKey(const ValueKey('auto-preview-pane'))).width,greaterThanOrEqualTo(360));
+    tester.view.physicalSize=const Size(840,680);
     await tester.pumpAndSettle();
     expect(workspace,findsNothing);
     expect(find.byKey(const ValueKey('editor-controls-panel')),findsOneWidget);

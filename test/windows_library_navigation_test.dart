@@ -42,6 +42,7 @@ void main(){
             for(var i=1;i<=3;i++)['p$i',1700000000000+i,f.png,1048576,1],
           ];
           case 'list':return [];
+          case 'desktopBatchQueue':return null;
           case 'libraryIndex':return jsonEncode({'tags':tags,'trash':[
             {'kind':'project','id':'d1','token':'deleted-proof','date':1700000000100,
               'tags':{'name':'Deleted proof'},'size':100},
@@ -171,6 +172,15 @@ void main(){
         await drag.moveTo(tester.getCenter(album('Field studies')));await tester.pump();
         await drag.up();await tester.pumpAndSettle();
         expect(moves,[{'name':'s3','stars':false,'album':'Field studies'}]);
+        final destinations=find.byKey(const ValueKey('windows-destinations'));
+        await click(destinations);
+        await click(find.widgetWithText(PopupMenuItem<String>,'Batch'));
+        expect(find.byKey(const ValueKey('windows-batch-add')),findsOneWidget);
+        await click(destinations);
+        await click(find.widgetWithText(PopupMenuItem<String>,'Library'));
+        expect(rail,findsOneWidget);
+        expect(selected(sent),true);
+        expect(calls.where((c)=>['render','draft','saveProject'].contains(c)),isEmpty);
       }
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());

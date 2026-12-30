@@ -52,17 +52,21 @@ void main(){
     Future<ModalRoute<dynamic>> openPicker()async{
       await tap(find.text('Actions'));
       await tap(find.text('Prepare favourites').last);
-      final bottom=find.byType(BottomSheet);
+      final bottom=(desktop?find.byKey(const ValueKey('windows-tool-dialog')):find.byType(BottomSheet));
       expect(bottom,findsOneWidget);
       expect(find.text('Keep each project’s framing and save new images to Favourites.'),findsOneWidget);
       return ModalRoute.of(tester.element(bottom))!;
     }
     final normal=!reduced&&(mode=='Full'||mode=='Adaptive'&&!power||mode==null&&!power);
     await openPicker();
-    final controller=tester.widget<BottomSheet>(find.byType(BottomSheet)).animationController!;
-    print('PREPARE FAVOURITES $mode $reduced $power $desktop ${controller.duration}/${controller.reverseDuration}');
-    expect(controller.duration,normal?const Duration(milliseconds:180):Duration.zero);
-    expect(controller.reverseDuration,normal?const Duration(milliseconds:140):Duration.zero);
+    final surface=(desktop?find.byKey(const ValueKey('windows-tool-dialog')):find.byType(BottomSheet));
+    final routeForTiming=ModalRoute.of(tester.element(surface))!;
+    final controller=desktop?null:tester.widget<BottomSheet>(surface).animationController!;
+    final duration=desktop?routeForTiming.transitionDuration:controller!.duration;
+    final reverse=desktop?routeForTiming.reverseTransitionDuration:controller!.reverseDuration;
+    print('PREPARE FAVOURITES $mode $reduced $power $desktop ${duration}/${reverse}');
+    expect(duration,normal?Duration(milliseconds:desktop?150:180):Duration.zero);
+    expect(reverse,normal?Duration(milliseconds:desktop?150:140):Duration.zero);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(reads,isEmpty);expect(pins,isEmpty);expect(find.text('2 selected'),findsOneWidget);
     expect(tester.getRect(a),rectA);expect(tester.getRect(b),rectB);

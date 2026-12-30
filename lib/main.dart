@@ -56,6 +56,7 @@ part 'drawer.dart';
 part 'desktop_workspace.dart';
 part 'desktop_compare.dart';
 part 'desktop_visual.dart';
+part 'desktop_dialog.dart';
 part 'desktop_cpu.dart';
 part 'desktop_icons.dart';
 part 'desktop_commands.dart';
@@ -335,6 +336,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool get homeNavigating=>homeNavigationRequest||(editing&&homeOpenedProject==project);
   int homeDecodeTicket=0;
   Timer? projectSaveTimer;
+  int desktopSaveRevision=0;
+  final desktopSaveNotice=ValueNotifier<(String,String)>(('',''));
   final encodedEdits=Expando<({Map<String,num> copy,String json})>();
   String encodeEdit(Map<String,num> edit){
     final old=encodedEdits[edit];
@@ -379,11 +382,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   DesktopToolbarPreferences desktopToolbar=const DesktopToolbarPreferences();
   bool desktopToolbarRestored=false,desktopToolbarSaving=false;
   bool desktopFocusMode=false;
-  bool desktopHistoryVisible=false;
+  bool desktopHistoryVisible=false,desktopSnapNavigation=false;
   _Edit? desktopAdjustmentClipboard;
   // Home and the destination coexist during the artwork handoff.
   late final homeMenus=_DesktopMenus();
   late final editorMenus=_DesktopMenus();
+  final desktopBatchStorage=PageStorageBucket();
+  final desktopLibraryOffsets=<int,double>{};
+  int? desktopLibraryTab;
   final desktopTabs=<String,int>{};
   int desktopTabSequence=0;
   ({int generation,Offset corner,Offset origin,double zoom,double factor,Offset delta})? desktopCropDrag;
@@ -421,6 +427,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool analysing=false,autoPresentPending=false,autoRetryPending=false,openingAutoResults=false;
   bool get autoLocked=>analysing||autoPresentPending;
   double progress=0;
+  final desktopAutoClock=Stopwatch();
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
   Timer? autoProgressTimer;
   Duration? autoExpectedInterval;
@@ -453,6 +460,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final ticket=generation;
     cancelIdeas();
     final run=++autoRun;
+    if(_desktop)desktopAutoClock..reset()..start();
     final fast=autoSpeed=='Fast',balanced=autoSpeed=='Balanced';
     final limited=fast||balanced&&economy;
     final preference=autoPreference,locks={...autoLocks},originalSettings={...values};
@@ -988,6 +996,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     WidgetsBinding.instance.removeObserver(this);
     SchedulerBinding.instance.removeTimingsCallback(trackPreviewFrames);
     _motionLevel.removeListener(motionChanged);
+    desktopSaveNotice.dispose();
     previewMotion.dispose();sliderMotion.dispose();settledEditRevision.dispose();
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();
     _inspectionWheelClock?.dispose();super.dispose();
@@ -1458,10 +1467,27 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         final result=_desktop&&(action=='export'||action=='exportDefault')
           ?await DesktopNotifications.exportCompleted(currentLanguage.code)
           :DesktopNotificationStatus.disabled;
-        if(mounted&&DesktopNotifications.needsLocalNotice(result))
-          notice(context,tr(action=='star'?'Saved to Favourites':'PNG exported'));
+        if(mounted&&DesktopNotifications.needsLocalNotice(result)){
+          final path=WindowsFileActions.lastExportPath;
+          if(_desktop&&action!='star'&&path!=null){
+            ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(
+              content:Text(tr('PNG exported')),action:SnackBarAction(label:tr('Reveal'),onPressed:(){
+                if(current()&&WindowsFileActions.lastExportPath==path){
+                  desktopExecuteCommand(desktopCommands().firstWhere((c)=>c.id=='reveal'));
+                }
+              })));
+          }else{notice(context,tr(action=='star'?'Saved to Favourites':'PNG exported'));}
+        }
       }
-    }catch(e){if(mounted)notice(context,e);}
+    }catch(e){
+      if(_desktop&&current()&&(action=='export'||action=='exportDefault')){
+        ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(
+          content:Text(tr('Could not export PNG. Choose a writable folder.')),
+          action:SnackBarAction(label:tr('Retry'),onPressed:(){
+            if(current()&&!openingTransfer)unawaited(saveReadyPhoto('export'));
+          })));
+      }else if(mounted){notice(context,e);}
+    }
     finally{if(mounted)setState(()=>openingTransfer=false);}
   }
 
@@ -1495,7 +1521,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       Row(children:[
         sendShortcut('Replace',Icons.image_outlined,ready&&!openingTransfer?pick:null,command:'open'),
         const SizedBox(width:6),
-        sendShortcut('Edit',Icons.tune_outlined,openingTransfer||picking?null:()=>setState(()=>editing=true)),
+        sendShortcut('Edit',Icons.tune_outlined,openingTransfer||picking?null:returnToEditor),
         const SizedBox(width:6),
         sendShortcut('Settings',Icons.settings_outlined,busy||picking||catalog.isEmpty||openingTransfer||openingSettings?null:studio,command:'settings'),
       ]),
@@ -1885,7 +1911,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final selected=List.generate(names.length,(i)=>i).indexWhere((i)=>
         candidate(i).entries.every((e)=>base[e.key]==e.value));
       ModalRoute<dynamic>? looksRoute;
-      final choice=await showModalBottomSheet<int>(context:context,
+      final choice=await _adaptiveTool<int>(context:context,
         sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
         builder:(ctx){
@@ -1944,7 +1970,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     int? choice;
     if(!audition){
       ModalRoute<dynamic>? route;
-      choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
+      choice=await _adaptiveTool<int>(context:context,sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return motionConserve?browser:_depthEntrance(route?.animation,browser,sheet:true);});
       if(choice==-2||choice==-3)await route?.completed;
     }
@@ -2035,6 +2061,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   double inspectionZoom=1,inspectionStart=1;
   Offset inspectionPan=Offset.zero,inspectionAnchor=Offset.zero,inspectionTap=Offset.zero;
   bool showGrid=false;
+  void toggleCompositionGrid()=>setState(()=>showGrid=!showGrid);
+  void toggleInspectionMode()=>setState(()=>inspectMode=!inspectMode);
+  void returnToEditor()=>setState(()=>editing=true);
   int? desktopPanPointer,desktopPanGeneration;
   Offset inspectionOffset(Size size)=>Offset(inspectionPan.dx*size.width,inspectionPan.dy*size.height);
   Offset inspectionPoint(Offset point,Size size)=>Offset(point.dx/size.width-.5,point.dy/size.height-.5);
@@ -2217,7 +2246,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
                   child:Text(tr('Original'),style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w600))))))),
           ],
-          if(framing&&!autoLocked&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
+          if((framing||_desktop&&editing)&&!autoLocked&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
         ])))),
           if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:desktopCommandTooltip('Reset inspection zoom','resetZoom'),
             onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
@@ -2291,7 +2320,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       IconButton(tooltip:tr('Rotate'),icon:const _StudioIcon(Icons.rotate_right_outlined),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
       IconButton(tooltip:desktopCommandTooltip('Composition grid','grid'),isSelected:showGrid,icon:const _StudioIcon(Icons.grid_3x3),
-        onPressed:()=>setState(()=>showGrid=!showGrid)),
+        onPressed:toggleCompositionGrid),
       IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const _StudioIcon(Icons.flip_outlined),
         onPressed:()=>change({'flip':1-values['flip']!})),
     ]);
@@ -2411,7 +2440,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final selected=currentLanguage;
       final choices=[selected,...availableLanguages.where((p)=>p.code!=selected.code)];
       ModalRoute<dynamic>? languageRoute;
-      final next=await showModalBottomSheet<String>(context:context,
+      final next=await _adaptiveTool<String>(context:context,
         sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
         showDragHandle:true,backgroundColor:surface,builder:(ctx){
           languageRoute=ModalRoute.of(ctx);
@@ -2475,7 +2504,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       ):AppBar(
         leadingWidth:editVisible?96:null,
         leading:editVisible?Row(children:[
-          IconButton(tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
+          IconButton(key:const ValueKey('windows-editor-home'),tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
             onPressed:autoLocked||returningHome||openingTransfer||picking||finishingEditor?null:home),
           IconButton(tooltip:desktopCommandTooltip('Undo','undo'),icon:const _StudioIcon(Icons.undo_outlined),
             onPressed:autoLocked||history.isEmpty||returningHome||openingTransfer||finishingEditor?null:()=>step(false)),
@@ -2486,7 +2515,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               enabled:!((!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings)),
             icon:const _StudioIcon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
-        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):autoButton()):hasProject?Text(tr(_desktop?'Save photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?desktopAutoButton():autoButton()):hasProject?Text(tr(_desktop?'Save photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
             child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
               child:const Align(alignment:AlignmentDirectional.centerStart,
@@ -2518,8 +2547,18 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           onPressed:(returningHome&&!homeReturnPrepared)||(!homeVisualReady&&picking)||changingLanguage?null:chooseLanguage)]:[
           if(_desktop)DesktopExportDragHandle(enabled:desktopCommandsAvailable&&!busy),
           _PhotoActionMenu(enabled:ready&&!openingTransfer,conserveMotion:motionConserve,
-            items:const [('star','Save to Favourites'),('export','Export PNG'),('batchZip','Batch export')],
-            onSelected:(action,exit)=>unawaited(saveReadyPhoto(action,menuExit:exit))),
+            items:[('star','Save to Favourites'),('export','Export PNG'),
+              if(_desktop)...[('phoneTap','Send to Skipper via phone NFC'),('copy','Copy rendered image'),
+                if(WindowsFileActions.lastExportPath!=null)('reveal','Reveal last export')],
+              ('batchZip','Batch export')],
+            onSelected:(action,exit)async{
+              if(_desktop&&const ['phoneTap','copy','reveal'].contains(action)){
+                final owner=project;
+                await exit;
+                if(!mounted||editing||project!=owner||!ready)return;
+                desktopExecuteCommand(desktopCommands().firstWhere((item)=>item.id==action));
+              }else{await saveReadyPhoto(action,menuExit:exit);}
+            }),
         ]),
       // Absorbing touches alone does not stop a focused keyboard control.
       // Match the existing navigation lock for keyboard/switch traversal too.

@@ -231,7 +231,7 @@ void main(){
           expect(renders,beforeRenders+2);
           if(config.mode=='Full'&&!config.interrupt&&!config.gpu){
             slider=false;
-            await tap(find.text('Home').hitTestable().first);
+            await tap(find.byKey(const ValueKey('windows-editor-home')).hitTestable());
             expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
             await tap(find.byKey(const ValueKey('home-choose-photo')));
             await work();await tester.pumpAndSettle();

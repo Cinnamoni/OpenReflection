@@ -186,9 +186,9 @@ extension _Precision on _StudioState {
     if(answer!=values[key])change({key:answer});
   }
 
-  Widget precision(String key,{bool finish=false})=>ValueListenableBuilder<int>(
-    valueListenable:sliderMotion,builder:(_,__,___)=>precisionControl(key,finish:finish));
-  Widget precisionControl(String key,{bool finish=false}){
+  Widget precision(String key,{bool finish=false,bool desktopInline=false})=>ValueListenableBuilder<int>(
+    valueListenable:sliderMotion,builder:(_,__,___)=>precisionControl(key,finish:finish,desktopInline:desktopInline));
+  Widget precisionControl(String key,{bool finish=false,bool desktopInline=false}){
     final range=sliders[key]!,value=values[key]!.round();
     final title=finish?currentName('Dither'):sectionName(key);
     final label=sectionName(key);
@@ -212,6 +212,46 @@ extension _Precision on _StudioState {
       draft(interactiveWidth);
     }
     void reset()=>set(range.last);
+    if(desktopInline){
+      final color=Theme.of(context).colorScheme;
+      return Padding(padding:const EdgeInsets.symmetric(horizontal:6,vertical:2),child:Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Row(children:[
+          if(modified(key))const Padding(padding:EdgeInsetsDirectional.only(end:4),child:_ChangeDot(active:false)),
+          Expanded(child:Tooltip(message:label,child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis))),
+          if(range[1]-range.first>1)_DesktopInlineValue(key:ValueKey('windows-inline-value-$key'),
+            value:value,minimum:range.first,maximum:range[1],label:label,onCommit:set)
+          else Text(shown),
+          IconButton(tooltip:'${tr("Reset")} · $label',style:IconButton.styleFrom(
+            minimumSize:const Size.square(32),padding:EdgeInsets.zero,tapTargetSize:MaterialTapTargetSize.shrinkWrap),
+            icon:const _StudioIcon(Icons.restart_alt_outlined,size:17),onPressed:value==range.last?null:reset),
+        ]),
+        Row(children:[
+          IconButton(tooltip:'$label -1',constraints:const BoxConstraints.tightFor(width:32,height:34),
+            padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.remove,size:16),
+            onPressed:value>range.first?()=>set(value-1):null),
+          Expanded(child:SizedBox(height:34,child:Listener(onPointerDown:(_)=>sliderPointer=true,
+          onPointerUp:(_)=>sliderPointer=false,onPointerCancel:(_)=>sliderPointer=false,
+          onPointerSignal:(event){
+            if(event is! PointerScrollEvent||event.scrollDelta.dy==0||!desktopCommandsAvailable)return;
+            GestureBinding.instance.pointerSignalResolver.register(event,(_){
+              final fine=HardwareKeyboard.instance.isShiftPressed;
+              final delta=event.scrollDelta.dy<0?1:-1;
+              set((values[key]!.round()+delta*(fine?1:5)).clamp(range.first,range[1]).toInt());
+            });
+          },child:GestureDetector(onDoubleTap:reset,child:SliderTheme(data:SliderTheme.of(context).copyWith(
+              trackHeight:3,thumbShape:const RoundSliderThumbShape(enabledThumbRadius:6),
+              overlayShape:const RoundSliderOverlayShape(overlayRadius:14),inactiveTrackColor:color.outlineVariant),
+              child:Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
+                min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
+                semanticFormatterCallback:(v)=>'$label ${format(v.round())}',
+                onChangeEnd:(_){if(dragging&&!returningHome&&!finishingEditor)render();},onChanged:(v)=>set(v.round(),drag:true))))))),
+          IconButton(tooltip:'$label +1',constraints:const BoxConstraints.tightFor(width:32,height:34),
+            padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.add,size:16),
+            onPressed:value<range[1]?()=>set(value+1):null),
+        ]),
+      ]));
+    }
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
       Expanded(child:Row(children:[
         Expanded(child:TextButton(
@@ -284,7 +324,7 @@ extension _SendSummary on _StudioState {
   Future<String?> selectSendSetting({BuildContext? from}) async {
     final presentingContext=from??context;
     ModalRoute<dynamic>? route;
-    final key=await showModalBottomSheet<String>(
+    final key=await _adaptiveTool<String>(
     context: presentingContext, showDragHandle: true, useSafeArea: true,
     sheetAnimationStyle: motionConserve?AnimationStyle.noAnimation:_sheetMotion(presentingContext),
     builder: (ctx) {
@@ -440,3 +480,65 @@ class _Graduations extends CustomPainter {
 }
 
 
+
+/// A compact numeric field remembers in-progress typing while the approved
+/// value stays authoritative. Only a validated submit changes the edit.
+class _DesktopInlineValue extends StatefulWidget{
+  final int value,minimum,maximum;
+  final String label;
+  final ValueChanged<int> onCommit;
+  const _DesktopInlineValue({super.key,required this.value,required this.minimum,
+    required this.maximum,required this.label,required this.onCommit});
+  @override State<_DesktopInlineValue> createState()=>_DesktopInlineValueState();
+}
+class _DesktopInlineValueState extends State<_DesktopInlineValue>{
+  late final controller=TextEditingController(text:'${widget.value}');
+  final focus=FocusNode();
+  final fieldScroll=ScrollController(keepScrollOffset:false);
+  bool invalid=false;
+  @override void initState(){super.initState();focus.addListener(blur);}
+  void blur(){if(!focus.hasFocus){controller.text='${widget.value}';if(invalid&&mounted)setState(()=>invalid=false);}}
+  @override void didUpdateWidget(covariant _DesktopInlineValue old){
+    super.didUpdateWidget(old);
+    if(old.value!=widget.value){controller.text='${widget.value}';invalid=false;}
+  }
+  @override void dispose(){fieldScroll.dispose();focus.removeListener(blur);focus.dispose();controller.dispose();super.dispose();}
+  void submit(String input){
+    final next=_parseEditorWholeNumber(input);
+    if(next==null||next<widget.minimum||next>widget.maximum){setState(()=>invalid=true);return;}
+    setState(()=>invalid=false);widget.onCommit(next);focus.unfocus();
+  }
+  @override Widget build(BuildContext context)=>Focus(canRequestFocus:false,onKeyEvent:(_,event){
+    if(event is! KeyDownEvent)return KeyEventResult.ignored;
+    if(event.logicalKey==LogicalKeyboardKey.escape){
+      focus.unfocus();
+      return KeyEventResult.handled;
+    }
+    if(event.logicalKey==LogicalKeyboardKey.arrowUp||event.logicalKey==LogicalKeyboardKey.arrowDown){
+      final value=_parseEditorWholeNumber(controller.text);
+      if(value==null||value<widget.minimum||value>widget.maximum){
+        setState(()=>invalid=true);
+      }else{
+        final delta=event.logicalKey==LogicalKeyboardKey.arrowUp?1:-1;
+        final next=(value+delta).clamp(widget.minimum,widget.maximum).toInt();
+        widget.onCommit(next);
+        controller.text='$next';
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  },child:Column(mainAxisSize:MainAxisSize.min,children:[
+    SizedBox(width:68,height:36,child:Tooltip(
+    message:'${widget.label} · ${widget.minimum} – ${widget.maximum}',
+    child:TextField(scrollController:fieldScroll,controller:controller,focusNode:focus,textAlign:TextAlign.center,
+      keyboardType:const TextInputType.numberWithOptions(signed:true),
+      style:Theme.of(context).textTheme.bodyMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]),
+      decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:4,vertical:7),
+        border:const OutlineInputBorder(),semanticCounterText:invalid?tr('Enter a whole number in range'):null,
+        focusedBorder:invalid?OutlineInputBorder(borderSide:BorderSide(color:Theme.of(context).colorScheme.error)):null,
+        enabledBorder:invalid?OutlineInputBorder(borderSide:BorderSide(color:Theme.of(context).colorScheme.error)):null),
+      onSubmitted:submit,onEditingComplete:(){},onChanged:(_){if(invalid)setState(()=>invalid=false);} ))),
+    if(invalid)Semantics(liveRegion:true,child:Text('${widget.minimum} … ${widget.maximum}',
+      style:Theme.of(context).textTheme.labelSmall?.copyWith(color:Theme.of(context).colorScheme.error))),
+  ]));
+}

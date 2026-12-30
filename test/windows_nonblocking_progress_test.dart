@@ -14,7 +14,7 @@ void main(){
     testWidgets('Windows ordinary preview stays non-modal and indeterminate ($mode compact=$compact reduced=$reduced)',(tester)async{
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
-      tester.view.physicalSize=compact?const Size(980,680):const Size(1280,800);
+      tester.view.physicalSize=compact?const Size(840,680):const Size(1280,800);
       tester.view.devicePixelRatio=1;
       tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
       addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);

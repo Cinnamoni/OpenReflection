@@ -87,7 +87,7 @@ void main(){
     }
     await tester.pumpAndSettle();
     expect(body,findsOneWidget);expect(reads,1);
-    final sheet=ModalRoute.of(tester.element(body))! as ModalBottomSheetRoute;
+    final sheet=ModalRoute.of(tester.element(body))!;
     bool sheetClosed=false;sheet.completed.then((_)=>sheetClosed=true);
     await capture('sheet');
     final go=find.ancestor(of:find.text('Photo library'),matching:find.byWidgetPredicate((w)=>w is FilledButton));
@@ -107,8 +107,14 @@ void main(){
     expect(sheetOverlap,isFalse,reason:'Storage settings must not mount over the exiting sheet');
     expect(popupClosed&&sheetClosed,isTrue);
     expect(popup.transitionDuration,animate?const Duration(milliseconds:140):Duration.zero);
-    expect(sheet.sheetAnimationStyle?.duration,animate?const Duration(milliseconds:180):Duration.zero);
+    if(desktop){
+      expect(sheet,isA<DialogRoute>());
+      expect(sheet.transitionDuration,animate?const Duration(milliseconds:150):Duration.zero);
+      expect(sheet.reverseTransitionDuration,sheet.transitionDuration);
+    }else{
+    expect((sheet as ModalBottomSheetRoute).sheetAnimationStyle?.duration,animate?const Duration(milliseconds:180):Duration.zero);
     expect(sheet.sheetAnimationStyle?.reverseDuration,animate?const Duration(milliseconds:140):Duration.zero);
+    }
     expect(page,findsOneWidget);
     expect(tester.widget<app.Workspace>(page).storageOnly,isTrue);
     expect(tester.widget<app.Workspace>(page).initialCategory,'library');
@@ -125,9 +131,14 @@ void main(){
     // read-only sheet is dismissed; sample the actual route, not its ticker.
     await tester.pump();await tester.pump(const Duration(milliseconds:300));
     expect(body,findsOneWidget);
-    final ownSheet=ModalRoute.of(tester.element(body))! as ModalBottomSheetRoute;
-    expect(ownSheet.sheetAnimationStyle?.duration,animate?const Duration(milliseconds:180):Duration.zero);
-    expect(find.descendant(of:find.byType(BottomSheet),matching:find.text('Photo library')),findsNothing);
+    final ownSheet=ModalRoute.of(tester.element(body))!;
+    if(desktop){
+      expect(ownSheet,isA<DialogRoute>());
+      expect(ownSheet.transitionDuration,sheet.transitionDuration);
+    }else{
+      expect((ownSheet as ModalBottomSheetRoute).sheetAnimationStyle?.duration,animate?const Duration(milliseconds:180):Duration.zero);
+    }
+    expect(find.descendant(of:desktop?find.byKey(const ValueKey('windows-tool-dialog')):find.byType(BottomSheet),matching:find.text('Photo library')),findsNothing);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();expect(body,findsNothing);
     await tester.pageBack();await tester.pumpAndSettle();
     expect(photo,findsOneWidget);expect(tester.getRect(photo),rect);
@@ -140,7 +151,8 @@ void main(){
       await tester.pumpAndSettle();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pumpAndSettle();
       expect(body,findsNothing,reason:'Do not open a delayed sheet after leaving the app');
-      expect(tester.widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>)).enabled,isTrue);
+      final options=find.byWidgetPredicate((w)=>w is PopupMenuButton<String>&&w.tooltip=='Project options');
+      expect(tester.widget<PopupMenuButton<String>>(options).enabled,isTrue);
     }
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;

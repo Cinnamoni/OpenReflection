@@ -245,11 +245,8 @@ extension _AutoUI on _StudioState {
     bool review=reviewAuto,learn=learnAuto,reset=false;
     var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
-    final accepted=await showModalBottomSheet<bool>(context:context,
-      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
-      builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:SingleChildScrollView(
-        padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),
+    Widget preferences(BuildContext ctx)=>StatefulBuilder(builder:(ctx,update){
+      final fields=<Widget>[
           const SizedBox(height:12),
           DropdownButtonFormField<String>(value:preference,isExpanded:true,
             decoration:InputDecoration(labelText:tr('Optimise for'),border:const OutlineInputBorder()),
@@ -275,9 +272,19 @@ extension _AutoUI on _StudioState {
           for(final key in autoLockKeys)CheckboxListTile(
             title:Text(tr(key=='Color'?'Colour table':key=='Dither'?'Dithering and profile':key)),
             value:locks.contains(key),onChanged:(v)=>update((){if(v==true){locks.add(key);}else{locks.remove(key);}})),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save preferences'))),
-          OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-        ])))));
+      ];
+      final save=FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save preferences')));
+      final cancel=OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel')));
+      return _desktop?DesktopFormDialog(title:tr('Auto preferences'),
+        content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:fields),
+        actions:[cancel,save]):SafeArea(child:SingleChildScrollView(
+          padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),...fields,save,cancel])));
+    });
+    final accepted=await (_desktop?_motionActionDialog<bool>(context,preferences,conserveMotion:motionConserve):
+      showModalBottomSheet<bool>(context:context,
+        sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
+        useSafeArea:true,isScrollControlled:true,builder:preferences));
     if(accepted==true&&mounted){
       // Do not start another Auto analysis or a second preference write
       // while its native acknowledgement still owns the previous recipe.
@@ -297,6 +304,18 @@ extension _AutoUI on _StudioState {
     setState((){autoRun++;analysing=false;autoPresentPending=false;autoRetryPending=false;autoVisualFinishing=false;});
     bridge.invokeMethod<void>('closeOptions',true);
   }
+
+  Widget desktopAutoButton()=>LayoutBuilder(builder:(ctx,box){
+    final summary='${tr(autoPreference)} · ${tr(autoSpeed)} · ${autoLocks.length} ${tr("locks")} · ${tr(reviewAuto?"Review":"Apply")}';
+    return Row(mainAxisSize:MainAxisSize.min,children:[
+    Flexible(child:Tooltip(message:'${tr("Optimise for")}: ${tr(autoPreference)} · ${tr("Search depth")}: ${tr(autoSpeed)}',
+      child:autoButton())),
+    if(box.maxWidth>=340)Flexible(flex:3,child:Text(summary,key:const ValueKey('windows-auto-summary'),
+      style:Theme.of(ctx).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis)),
+    IconButton(key:const ValueKey('windows-auto-preferences'),tooltip:tr('Auto preferences'),
+      onPressed:autoLocked||savingAutoPreferences||openingTransfer?null:configureAuto,
+      icon:const _StudioIcon(Icons.arrow_drop_down,size:19)),
+  ]);});
 
   Widget autoButton()=>LayoutBuilder(builder:(ctx,box){
     final labelWidth=MediaQuery.textScalerOf(ctx).scale(42)+8;
@@ -335,7 +354,9 @@ extension _AutoUI on _StudioState {
           Flexible(child:Semantics(key:ValueKey('auto-stage-$autoRun'),liveRegion:true,
             child:Text(stage,maxLines:2,overflow:TextOverflow.ellipsis,
               style:const TextStyle(fontSize:15,height:1.2,fontWeight:FontWeight.w700)))),
-          if(autoWidth!=0)Text('$autoStep / $autoCount',maxLines:1,
+          if(_desktop)_DesktopAutoElapsed(key:ValueKey(autoRun),clock:desktopAutoClock,
+            count:autoWidth==0?'':'$autoStep / $autoCount · ')
+          else if(autoWidth!=0)Text('$autoStep / $autoCount',maxLines:1,
             overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall?.copyWith(height:1.2)),
         ])),
       const SizedBox(width:8),
@@ -444,7 +465,7 @@ extension _AutoUI on _StudioState {
     }
     Future<void>? cleanup;
     try{
-      final choice=await showModalBottomSheet<int>(context:context,
+      final choice=await _adaptiveTool<int>(context:context,
         sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,
         isScrollControlled:true,backgroundColor:surface,
         constraints:_desktop?BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width):null,
@@ -524,7 +545,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   Future<void> explain()async{
     const labels=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
     final result=widget.results;
-    await showModalBottomSheet<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
+    await _adaptiveTool<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
       builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           if(result.confidence.isNotEmpty)Text(tr(result.confidence),style:Theme.of(context).textTheme.titleMedium),
@@ -586,7 +607,7 @@ const frameRatings=['Looks right','Too dark','Too bright','Too grainy','Lost det
 // compact, scrollable sheet and return only after it has actually exited.
 Future<String?> _chooseFrameRating(BuildContext context,{required bool conserveMotion})async{
   ModalRoute<dynamic>? route;
-  final rating=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+  final rating=await _adaptiveTool<String>(context:context,showDragHandle:true,
     isScrollControlled:true,
     sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
     builder:(ctx){
@@ -645,4 +666,21 @@ List<int> autoNativeCandidates(List<int> ordered,List<int> specialists,int budge
   if(ordered.isEmpty||budget<=0)return [];
   return {ordered.first,if(ordered.contains(0))0,...ordered.take(2),
     ...specialists.where(ordered.contains),...ordered}.take(budget).toList();
+}
+
+class _DesktopAutoElapsed extends StatefulWidget{
+  final Stopwatch clock;
+  final String count;
+  const _DesktopAutoElapsed({super.key,required this.clock,required this.count});
+  @override State<_DesktopAutoElapsed> createState()=>_DesktopAutoElapsedState();
+}
+class _DesktopAutoElapsedState extends State<_DesktopAutoElapsed>{
+  late final Timer timer;
+  @override void initState(){
+    super.initState();
+    timer=Timer.periodic(const Duration(seconds:1),(_)=>setState((){}));
+  }
+  @override void dispose(){timer.cancel();super.dispose();}
+  @override Widget build(BuildContext context)=>Text('${widget.count}${widget.clock.elapsed.inSeconds} s',
+    maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall?.copyWith(height:1.2));
 }

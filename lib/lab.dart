@@ -434,7 +434,7 @@ extension _Inspection on _StudioState{
       final crop=data['crop'];
       double opacity=crop is Uint8List ? .7 : 1.0;
       const names=['Black','White','Yellow','Red','Blue','Green'];
-      await showModalBottomSheet<void>(context:context,showDragHandle:true,useSafeArea:true,isScrollControlled:true,
+      await _adaptiveTool<void>(context:context,showDragHandle:true,useSafeArea:true,isScrollControlled:true,
         sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
         builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[

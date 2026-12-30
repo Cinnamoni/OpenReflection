@@ -141,9 +141,10 @@ List<Map<String,dynamic>> libraryRecords(List projects,Map index){
 extension _LibraryAccess on _StudioState{
   // Home's recent and saved shelves now enter the same indexed Library.
   // Older hosts without libraryIndex retain their existing navigation contract.
-  Future<bool> libraryManager({String? select,bool legacyFallback=false})async{
+  Future<bool> libraryManager({String? select,bool legacyFallback=false,bool restoreDesktopTab=false})async{
     if(picking||busy||catalog.isEmpty||openingLibrary)return true;
     openingLibrary=true;
+    String? destination;
     try{
       String? initialIndex;
       if(legacyFallback){
@@ -154,7 +155,10 @@ extension _LibraryAccess on _StudioState{
         catch(_){/* An index failure is not an unsupported host. Show retry. */}
       }
       if(!mounted||ModalRoute.isCurrentOf(context)!=true)return true;
-      final id=await openPage<String>(context,_LibraryManager(this,homeShelf,select,initialIndex:initialIndex),conserveMotion:motionConserve);
+      final start=_desktop&&restoreDesktopTab?desktopLibraryTab??homeShelf:homeShelf;
+      final id=await openPage<String>(context,_LibraryManager(this,start,select,
+        onNavigate:(id)=>destination=id,initialIndex:initialIndex),
+        conserveMotion:motionConserve,waitForExit:_desktop);
       if(!mounted)return true;
       setState(()=>savedShelfVersion++);
       if(id!=null){
@@ -164,7 +168,10 @@ extension _LibraryAccess on _StudioState{
       await load();
       if(mounted)await refreshProjects();
       return true;
-    }finally{openingLibrary=false;}
+    }finally{
+      openingLibrary=false;
+      if(mounted&&destination!=null)desktopNavigate(destination!);
+    }
   }
 }
 
@@ -173,7 +180,8 @@ class _LibraryManager extends StatefulWidget{
   final int start;
   final String? select;
   final String? initialIndex;
-  const _LibraryManager(this.studio,this.start,this.select,{this.initialIndex});
+  final ValueChanged<String> onNavigate;
+  const _LibraryManager(this.studio,this.start,this.select,{this.initialIndex,required this.onNavigate});
   @override State<_LibraryManager> createState()=>_LibraryManagerState();
 }
 
@@ -774,7 +782,20 @@ class _LibraryManagerState extends State<_LibraryManager>{
   bool isPinned(Map r)=>r['star']==true||confirmedPins.contains(pinKey(r));
   Object? failure;
   _StudioState get studio=>widget.studio;
-  @override void initState(){super.initState();restoreBrowse();reload(first:true);}
+  @override void initState(){
+    super.initState();
+    if(_desktop&&widget.select==null){
+      offsets.addAll(studio.desktopLibraryOffsets);
+      for(int i=0;i<scrolls.length;i++){
+        scrolls[i].addListener((){
+          if(tab==i&&activeSmartId==null&&search.text.isEmpty&&scrolls[i].positions.length==1){
+            studio.desktopLibraryOffsets[i]=scrolls[i].offset;
+          }
+        });
+      }
+    }
+    restoreBrowse();reload(first:true);
+  }
   void rememberBrowse({bool persist=false}){
     if(tab==3||activeSmartId!=null)return;
     studio.libraryOrders[tab]=order;
@@ -941,6 +962,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(scrolls[tab].hasClients)scrolls[tab].jumpTo(0);
   }
   @override void dispose(){
+    if(_desktop&&loaded&&tab<3&&activeSmartId==null)studio.desktopLibraryTab=tab;
     rememberBrowse(persist:loaded&&favouriteGallery);search.dispose();
     for(final c in scrolls)c.dispose();
     super.dispose();
@@ -980,6 +1002,14 @@ class _LibraryManagerState extends State<_LibraryManager>{
       selected.retainAll({for(final r in (tab==3?trash:rows))keyOf(r)});
       if(temporarySelectionScope&&selected.isEmpty)endSelection();
       failure=null;loaded=true;
+      if(first&&_desktop&&offsets.containsKey(tab)){
+        final initial=tab;
+        WidgetsBinding.instance.addPostFrameCallback((_){
+          if(!mounted||tab!=initial||scrolls[tab].positions.length!=1)return;
+          final c=scrolls[tab];
+          c.jumpTo(offsets[tab]!.clamp(0.0,c.position.maxScrollExtent).toDouble());
+        });
+      }
     }catch(e){failure=e;}
     finally{if(mounted)setState(()=>busy=false);}
   }
@@ -995,7 +1025,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   Future<void> batchProfile(List<_RowData> list)async{
     final profiles=studio.catalog['Profile'] as List;
     ModalRoute<dynamic>? route;
-    final id=await showModalBottomSheet<int>(context:context,showDragHandle:true,
+    final id=await _adaptiveTool<int>(context:context,showDragHandle:true,
       sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx){
         route=ModalRoute.of(ctx);
@@ -1190,7 +1220,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     for(final row in rows.where(belongs)){
       for(final e in labels(row).entries)(options[e.key]??=<String>{}).add(e.value);
     }
-    await showModalBottomSheet<void>(context:context,showDragHandle:true,isScrollControlled:true,
+    await _adaptiveTool<void>(context:context,showDragHandle:true,isScrollControlled:true,
       sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:FractionallySizedBox(heightFactor:.72,
         child:ListView(padding:const EdgeInsets.symmetric(horizontal:20),children:[
@@ -1452,7 +1482,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(tab!=1)'Delete':Icons.delete_outline
     };
     ModalRoute<dynamic>? actionRoute;
-    final choice=await showModalBottomSheet<String>(context:presenter,showDragHandle:true,isScrollControlled:true,
+    final choice=await _adaptiveTool<String>(context:presenter,showDragHandle:true,isScrollControlled:true,
       sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(presenter),
       builder:(ctx){
         actionRoute=ModalRoute.of(ctx);
@@ -1732,6 +1762,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
       title:Text(picking?trFormat('{count} selected',{'count':picks.length}):
         pinning?'${tr("Library")} · ${tr("Saving…")}':tr(tab==3?'Recently deleted':'Library'),maxLines:1,overflow:TextOverflow.ellipsis),
       actions:[
+        if(_desktop&&!picking&&!busy&&!pinning&&MediaQuery.sizeOf(context).width>=800)
+          studio.desktopDestinations(false,const [],page:'Library',leave:(id){
+            if(!mounted||busy||pinning)return;
+            widget.onNavigate(id);
+            Navigator.pop(context);
+          }),
         if(pinning&&pinQueue.length>1)TextButton(onPressed:()=>setState((){
           final active=pinQueue.keys.first;pinQueue.removeWhere((k,_)=>k!=active);
         }),child:Text('${tr("Cancel")} (${pinQueue.length-1})')),

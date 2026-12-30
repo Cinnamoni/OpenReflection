@@ -67,7 +67,7 @@ class _AuditionState extends State<_Audition>{
       // Keep the current audition and let a fresh tap reopen the catalogue.
       if(!canPresent())return;
       ModalRoute<dynamic>? route;
-      final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
+      final choice=await _adaptiveTool<int>(context:context,isScrollControlled:true,
         sheetAnimationStyle:browser.conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
         useSafeArea:true,showDragHandle:true,builder:(ctx){route=ModalRoute.of(ctx);return _OptionBrowser(
           browser.category,browser.names,selected,browser.settings,position:browser.position,

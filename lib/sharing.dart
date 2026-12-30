@@ -55,7 +55,7 @@ extension _Sharing on _WorkspaceState{
   }
   Future<void> exportLook()async{
     ModalRoute<dynamic>? route;
-    final name=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+    final name=await _adaptiveTool<String>(context:context,showDragHandle:true,
       sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx){
         route=ModalRoute.of(ctx);
         return SafeArea(child:ListView(shrinkWrap:true,children:[for(final key in presets.keys)

@@ -55,7 +55,7 @@ void main(){
     await tap(find.byTooltip(desktop?'Settings (Ctrl+Comma)':'Settings').first);
     await tap(find.byKey(const ValueKey('settings-category-appearance')));
     final theme=find.text('Theme');
-    final sheet=find.byType(BottomSheet,skipOffstage:false);
+    final sheet=desktop?find.byKey(const ValueKey('windows-tool-dialog'),skipOffstage:false):find.byType(BottomSheet,skipOffstage:false);
     Future<void> capture(String phase)async{
       final dir=Platform.environment['OPENREFLECTION_THEME_CAPTURE'];
       if(dir==null||mode!='Full'||reduced||desktop)return;

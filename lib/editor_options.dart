@@ -65,11 +65,13 @@ extension _EditorOptions on _StudioState{
     // close it before opening their existing routes.
     final sourceProject=project;
     ModalRoute<dynamic>? panelRoute;
-    final selection=await showModalBottomSheet<String>(context:context,
-      isScrollControlled:true,useSafeArea:true,showDragHandle:true,
-      barrierColor:Colors.transparent,backgroundColor:surface,
-      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
-      builder:(ctx){panelRoute=ModalRoute.of(ctx);return _EditorOptionsPanel(owner:this,initial:group);});
+    Widget panel(BuildContext ctx){panelRoute=ModalRoute.of(ctx);return _EditorOptionsPanel(owner:this,initial:group);}
+    final selection=await (_desktop?
+      _desktopToolDialog<String>(context,panel,conserveMotion:motionConserve,width:640,fullHeight:true):
+      showModalBottomSheet<String>(context:context,
+        isScrollControlled:true,useSafeArea:true,showDragHandle:true,
+        barrierColor:Colors.transparent,backgroundColor:surface,
+        sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),builder:panel));
     if(!mounted)return;
     if(dragging)render(); // Also settle an interrupted drag on back/dismiss.
     if(selection==null)return;
@@ -366,7 +368,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         onPressed:()=>Navigator.pop(context),child:Text(tr('Done')))),
     ]));
     final controller=scrollFor(group);
-    return FractionallySizedBox(heightFactor:MediaQuery.sizeOf(context).height<500 ? 0.92 : 0.69,
+    return FractionallySizedBox(heightFactor:_desktop?1:MediaQuery.sizeOf(context).height<500 ? 0.92 : 0.69,
       child:SafeArea(top:false,child:Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),child:LayoutBuilder(
         builder:(ctx,box){
           final header=Row(children:[Expanded(child:Text('${groupLabel(group)} · ${tr('Options')}',
