@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/desktop_bridge.dart';
@@ -143,5 +144,44 @@ void main(){
     await Future<void>.delayed(Duration.zero);
     expect(pipe.kills,1);
     expect(pipe._requests,isEmpty,reason:'Never enqueue after the exit callback has run');
+  });
+  test('Actual DesktopWorker negotiates preview frames and preserves legacy fallback and ownership',()async{
+    final pipe=_Transport();addTearDown(pipe.dispose);
+    final worker=DesktopWorker.forTesting(()async=>pipe);
+    final render=worker.call('render',{'Color':42});
+    final draft=worker.call('draft',{'Color':41});
+    final settings=worker.call('settings',null);
+    final first=await pipe.next(),second=await pipe.next(),third=await pipe.next();
+    expect(first['binaryPreview'],true);expect(second['binaryPreview'],true);
+    expect(third.containsKey('binaryPreview'),false);
+    final payload=Uint8List.fromList(List.generate(84003,(i)=>i%256));
+    // Emulate the legacy host ignoring negotiation for this draft.
+    pipe.reply(second,{'bytes':{'__or_bytes':base64Encode([3,2,1])}});
+    pipe.reply(third,{'hardware':'skipper'});
+    final header=utf8.encode(jsonEncode({'id':first['id'],'binaryPreview':payload.length,
+      'result':{'width':1200,'thumb':{'__or_bytes':base64Encode([1,2,3])}}})+'\n');
+    final combined=[...header,...payload];
+    for(int offset=0;offset<combined.length;offset+=701)
+      pipe.output.add(combined.sublist(offset,(offset+701).clamp(0,combined.length).toInt()));
+    final result=await render as Map;
+    expect(result['bytes'],isA<Uint8List>());
+    expect(result['bytes'],payload);expect(result['thumb'],[1,2,3]);
+    expect((await draft as Map)['bytes'],[3,2,1]);
+    expect(await settings,{'hardware':'skipper'});
+    final next=worker.call('render',null),request=await pipe.next();
+    pipe.output.add([...utf8.encode(jsonEncode({'id':request['id'],'binaryPreview':3,'result':{}})+'\n'),255,10,0]);
+    expect((await next as Map)['bytes'],[255,10,0]);
+    expect(result['bytes'],payload,reason:'Previously decoded proof owns independent bytes');
+  });
+
+  test('Truncated binary response fails all pending requests and never restarts',()async{
+    final pipe=_Transport();addTearDown(pipe.dispose);
+    final worker=DesktopWorker.forTesting(()async=>pipe);
+    final render=worker.call('render',null),settings=worker.call('settings',null);
+    final check=Future.wait([expectLater(render,throwsFormatException),expectLater(settings,throwsFormatException)]);
+    final request=await pipe.next();await pipe.next();
+    pipe.output.add([...utf8.encode(jsonEncode({'id':request['id'],'binaryPreview':100,'result':{}})+'\n'),1,2]);
+    await pipe.output.close();await check;expect(pipe.kills,1);
+    await expectLater(worker.call('settings',null),throwsStateError);
   });
 }
