@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-3.0-only
+part of 'main.dart';
+
+/// Explicit, foreground sync using the existing phone pairing. No NFC read or
+/// frame send is triggered. A dismissed dialog closes the LAN session.
+Future<String?> showLibrarySync(BuildContext context,{required bool conserveMotion}) async {
+  final route=_motionDialogRoute<String>(context,(_)=>const _LibrarySyncDialog(),
+    conserveMotion:conserveMotion,barrierDismissible:false);
+  try{return await Navigator.of(context,rootNavigator:true).push<String>(route);}
+  finally{
+    try{await bridge.invokeMethod<bool>('librarySyncStop');}catch(_){}
+    await route.completed;
+  }
+}
+
+class _LibrarySyncDialog extends StatefulWidget {
+  const _LibrarySyncDialog();
+  @override State<_LibrarySyncDialog> createState()=>_LibrarySyncDialogState();
+}
+
+class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
+  bool loading=true,paired=false,pending=false,unavailable=false;
+  List<String> addresses=[];
+  String selected='',phase='idle';
+  Map status={};
+  List<Map> history=[];
+  Timer? timer;
+  bool get running=>const ['waiting','connecting','syncing'].contains(phase);
+
+  @override void initState(){
+    super.initState();
+    load();
+  }
+  @override void dispose(){timer?.cancel();super.dispose();}
+  Future<void> load()async{
+    try{
+      paired=await bridge.invokeMethod<bool>('tapPaired')==true;
+      if(_desktop){
+        final text=await bridge.invokeMethod<String>('tapAddresses')??'';
+        addresses=text.split(', ').where((s)=>s.isNotEmpty).toSet().toList();
+        if(!addresses.contains(selected))selected=addresses.isEmpty?'':addresses.first;
+      }
+      await readStatus();
+      await readHistory();
+      if(mounted)timer=Timer.periodic(const Duration(milliseconds:750),(_)=>poll());
+    }catch(_){unavailable=true;}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  Future<void> readStatus()async{
+    final next=await bridge.invokeMethod<Map>('librarySyncStatus')??{};
+    if(!mounted)return;
+    status=next;phase=next['phase'] as String? ?? 'idle';
+  }
+  Future<void> readHistory()async{
+    final raw=await bridge.invokeMethod<String>('librarySyncHistory')??'[]';
+    final rows=jsonDecode(raw) as List;
+    if(mounted)history=rows.whereType<Map>().toList();
+  }
+  Future<void> poll()async{
+    if(!mounted||pending||!running)return;
+    pending=true;
+    try{
+      await readStatus();
+      if(!running)await readHistory();
+    }catch(_){phase='error';}
+    finally{pending=false;if(mounted)setState((){});}
+  }
+  Future<void> start()async{
+    if(pending||running||!paired)return;
+    setState(()=>pending=true);
+    try{
+      if(await bridge.invokeMethod<bool>('librarySyncStart',_desktop?selected:null)!=true)
+        throw StateError('Sync unavailable');
+      await readStatus();
+    }catch(_){phase='error';}
+    finally{if(mounted)setState(()=>pending=false);}
+  }
+  Future<void> cancel()async{
+    if(pending)return;
+    setState(()=>pending=true);
+    try{await bridge.invokeMethod<bool>('librarySyncStop');await readStatus();await readHistory();}
+    catch(_){phase='error';}
+    finally{if(mounted)setState(()=>pending=false);}
+  }
+  String get statusLabel=>switch(phase){
+    'waiting'=>'Waiting for Android',
+    'connecting'=>'Connecting',
+    'syncing'=>'Synchronizing Library…',
+    'success'=>'Sync complete',
+    'cancelled'=>'Cancelled',
+    'error'=>'Sync failed. Check pairing, private Wi-Fi and free space.',
+    _=>paired?'Paired device':'Not paired',
+  };
+  String outcome(Object? value)=>switch(value){
+    'started'=>'Sync started','success'=>'Sync complete','failed'=>'Sync failed',
+    'imported'=>'Imported','updated'=>'Updated','recovered'=>'Recovered','conflict'=>'Conflict copy','sent'=>'Sent to paired device',
+    'skipped'=>'Skipped','suppressed'=>'Kept deleted locally','reimport allowed'=>'Reimport allowed',_=>'History',
+  };
+
+  Future<void> allowReimport(String key)async{
+    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Allow reimport?')),
+      content:Text(tr('The next sync may restore this record from the paired device.')),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Allow reimport'))),
+      ]));
+    if(accepted!=true||!mounted)return;
+    setState(()=>pending=true);
+    try{
+      if(await bridge.invokeMethod<bool>('librarySyncAllowReimport',key)!=true)throw StateError('Reimport unavailable');
+      await readHistory();
+    }catch(_){phase='error';}
+    finally{if(mounted)setState(()=>pending=false);}
+  }
+
+  @override Widget build(BuildContext context){
+    final successes=history.where((r)=>r['outcome']=='success'&&r['date'] is int);
+    final success=successes.isEmpty?null:successes.first;
+    final conflictCount=history.where((r)=>r['outcome']=='conflict').length;
+    return AlertDialog(
+      title:Text(tr('Library sync')),
+      scrollable:true,
+      content:SizedBox(width:460,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+        if(loading)const LinearProgressIndicator()
+        else if(unavailable)Text(tr('Library sync is unavailable on this version.'))
+        else ...[
+          Text(tr(statusLabel),style:Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height:8),
+          if(!paired)Text(tr('Pair Android and Windows using the NFC remote first.'))
+          else Text(tr(_desktop?'Start Sync on this PC, then start Sync on Android.':'Start Sync on Windows first. Both devices must be on the same private Wi-Fi.')),
+          if(_desktop&&paired&&addresses.isNotEmpty)
+            DropdownButton<String>(isExpanded:true,value:selected,onChanged:running||pending?null:(v){if(v!=null)setState(()=>selected=v);},
+              items:[for(final address in addresses)DropdownMenuItem(value:address,child:Text(address))]),
+          const SizedBox(height:8),
+          Text(tr('Deletions stay local. Different versions are kept as separate copies.')),
+          if(running)...[const SizedBox(height:12),const LinearProgressIndicator()],
+          if(phase!='idle')...[
+            const SizedBox(height:12),
+            Text(trFormat('{imported} imported · {sent} sent · {skipped} skipped · {conflicts} conflicts',{
+              'imported':status['imported']??0,'sent':status['sent']??0,
+              'skipped':status['skipped']??0,'conflicts':status['conflicts']??0
+            })),
+          ],
+          if(success!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text(
+            '${tr('Last successful sync')}: ${_dateLabel(success['date'] as int)}')),
+          if(history.isNotEmpty)...[
+            const Divider(height:24),
+            Text('${tr('History')} · ${trFormat('{count} conflicts',{'count':conflictCount})}',
+              style:Theme.of(context).textTheme.titleSmall),
+            for(final r in history.take(100))
+              ListTile(dense:true,contentPadding:EdgeInsets.zero,
+                title:Text(tr(outcome(r['outcome']))),
+                subtitle:Text([
+                  if(r['date'] is int)_dateLabel(r['date'] as int),
+                  if(r['outcome']=='conflict')'${r['lineage']} → ${r['local']}',
+                  if(r['outcome']=='suppressed'||r['outcome']=='reimport allowed')'${r['lineage']}'
+                ].join('\n')),
+                trailing:r['outcome']=='conflict'&&r['local'] is String&&!running?
+                  IconButton(tooltip:tr('Review copy'),icon:const _StudioIcon(Icons.open_in_new),
+                    onPressed:()=>Navigator.pop(context,r['local'] as String)):
+                  r['outcome']=='suppressed'&&r['lineage'] is String&&!running?
+                    TextButton(onPressed:pending?null:()=>allowReimport(r['lineage'] as String),child:Text(tr('Allow reimport'))):null),
+          ],
+        ],
+      ])),
+      actions:[
+        TextButton(onPressed:pending?null:()=>Navigator.pop(context),child:Text(tr('Close'))),
+        if(running)TextButton(onPressed:pending?null:cancel,child:Text(tr('Cancel')))
+        else FilledButton(onPressed:loading||pending||unavailable||!paired||_desktop&&addresses.isEmpty?null:start,
+          child:Text(tr('Sync now'))),
+      ],
+    );
+  }
+}

@@ -54,6 +54,8 @@ final class DesktopHost extends Context {
             }
         }
         preferences=new SharedPreferences(new File(home,"preferences.json"));
+        try{new LibrarySyncStore(home,prefs()).recover();}
+        catch(Exception e){throw new IOException("Library sync recovery required",e);}
         desktopCpuLimit=readDesktopCpuLimit();
         refreshBudget();
         // The untouched desktop paper default is supplied by the shared
@@ -278,13 +280,29 @@ final class DesktopHost extends Context {
     }
 
     private final WindowsTap windowsTap = new WindowsTap();
+    private LibrarySyncSession librarySync;
+    private LibrarySyncSession librarySync(){
+        if(librarySync==null)librarySync=new LibrarySyncSession(worker,new LibrarySyncStore(home,prefs()));
+        return librarySync;
+    }
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
+            case "librarySyncStatus":return librarySync().status();
+            case "librarySyncAllowReimport":
+                new LibrarySyncStore(home,prefs()).allowReimport((String)m.arguments);return true;
+            case "librarySyncHistory":return new LibrarySyncStore(home,prefs()).history();
+            case "librarySyncStop":librarySync().stop();return true;
+            case "librarySyncStart":{
+                String ip=(String)m.arguments;
+                if(!Arrays.asList(WindowsTap.addresses().split(", ")).contains(ip)||ip.isEmpty())
+                    throw new IOException("Choose a private Wi-Fi address");
+                librarySync().start(true,java.net.InetAddress.getByName(ip),WindowsTap.pairingCode());return true;
+            }
             case "tapAddresses": return WindowsTap.addresses();
             case "tapPaired": return WindowsTap.paired();
-            case "tapPair": return windowsTap.pair();
+            case "tapPair": librarySync().stop();return windowsTap.pair();
             case "tapShowCode": return WindowsTap.pairingCode();
-            case "tapForget": windowsTap.forget(); return true;
+            case "tapForget": librarySync().stop();windowsTap.forget(); return true;
             case "tapStartFast":
             case "tapStart": windowsTap.start(target(false).clone(), (String)m.arguments,
                 "tapStartFast".equals(m.method)); return true;
@@ -1133,6 +1151,7 @@ final class DesktopHost extends Context {
         damagedHistorySelfTest(home.toPath());
         android.util.WorkspaceJournal.selfTest(home.toPath());
         WindowsTap.selfTest();
+        LibrarySyncCheck.run();
         DesktopStorage.selfTest(home.toPath());
         archiveLinkSelfTest(home.toPath());
         Path seed=Files.createTempDirectory(home.toPath(),"appearance-");
@@ -1927,7 +1946,7 @@ final class DesktopHost extends Context {
             savedThumbnails.offer(task,()->reply(id,null,new IOException("Thumbnail queue closed")));
         else worker.execute(task);
     }
-    private void shutdownWorker(){windowsTap.shutdown();savedThumbnails.close();worker.shutdownNow();}
+    private void shutdownWorker(){if(librarySync!=null)librarySync.stop();windowsTap.shutdown();savedThumbnails.close();worker.shutdownNow();}
     // Standalone developer benchmark: actual reply encoder, no real workspace
     // or image access. Only synthetic six-ink PNGs, cached before timing.
     private static void previewTransportBenchmark()throws Exception{

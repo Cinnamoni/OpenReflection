@@ -63,6 +63,7 @@ part 'desktop_commands.dart';
 part 'phone_tap.dart';
 part 'gallery.dart';
 part 'library.dart';
+part 'library_sync.dart';
 part 'desktop_smart_collections.dart';
 part 'collections.dart';
 part 'project_state.dart';

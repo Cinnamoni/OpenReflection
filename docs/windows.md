@@ -581,3 +581,9 @@ Wide windows place the comparison controls below the preview. Open score details
 Arrow keys follow the displayed order, including pinned results. Home and End jump to the first and last suggestions. Numbers 1–9 select by position. In grid view, P toggles a pin and D toggles details. R toggles the reference, Ctrl+0 resets zoom, C opens comparison and Ctrl+Enter applies the selected result.
 
 In side-by-side comparison, S swaps the pair, I switches between E Ink preview and ink pixels, and D opens the score breakdown.
+
+## Paired Library synchronization
+
+Use the existing phone pairing and the Library's **Library sync** menu to
+exchange editable projects, favourites, Recents and Sent/Exported records over
+private Wi-Fi. See [the sync protocol, deletion rules and hardware checklist](library-sync.md).

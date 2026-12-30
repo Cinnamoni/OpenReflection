@@ -1922,6 +1922,22 @@ class _LibraryManagerState extends State<_LibraryManager>{
             onSelected:(value,exit)async{
               if(value=='direct'){setState(()=>direct=!direct);rememberBrowse(persist:true);return;}
               if(value=='trash'){switchTab(3);return;}
+              if(value=='sync'){
+                await exit;
+                if(!currentLibrary||!studio.foreground)return;
+                final target=await showLibrarySync(context,conserveMotion:studio.motionConserve);
+                if(!mounted||!currentLibrary)return;
+                await reload();
+                if(target!=null&&mounted){
+                  final matches=rows.where((row)=>_identity(row)==target);
+                  if(matches.isNotEmpty){
+                    final row=matches.first;
+                    switchTab(row['kind']=='project'?0:row['kind']=='favorite'?1:2);
+                    setState((){selected.add(target);selectionMode=true;temporarySelectionScope=true;});
+                  }
+                }
+                return;
+              }
               await run(()async{
                 // Read storage while the menu leaves, but show only after
                 // the actual route is gone and the Library is still active.
@@ -1937,6 +1953,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             },
             items:[
               ('direct','Open on tap'),
+              ('sync','Library sync'),
               ('storage','Storage'),
               ('trash','Recently deleted'),
             ]),
