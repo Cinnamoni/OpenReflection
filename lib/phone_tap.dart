@@ -20,7 +20,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   final address=TextEditingController(),code=TextEditingController();
   List<String> addresses=[];
   String selected='',secret='',message='';
-  bool fast=true,paired=false,running=false,busy=false;
+  bool fast=true,paired=false,running=false,busy=false,polling=false;
   Timer? poll;
   @override
   void initState(){
@@ -49,12 +49,17 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> refresh() async {
+    // A busy desktop worker can take longer than the polling interval.
+    // Avoid queuing obsolete status reads ahead of an explicit Stop.
+    if(!mounted||!running||polling)return;
+    polling=true;
     try {
       final text=await bridge.invokeMethod<String>('tapStatus');
       if(mounted&&running&&text!=null&&message!=text)setState(()=>message=text);
     } catch(_){
-      if(mounted)setState(()=>message='Connection lost. Close and retry.');
-    }
+      const error='Connection lost. Close and retry.';
+      if(mounted&&running&&message!=error)setState(()=>message=error);
+    }finally{polling=false;}
   }
   Future<void> scan() async {
     String? raw;
