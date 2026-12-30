@@ -31,7 +31,7 @@ void main(){
     tester.view.physicalSize=const Size(1280,900);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     final png=onePixelPng(),messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    bool persisted=false,exportSuccess=true;
+    bool persisted=false,exportSuccess=true,exportError=false;
     String nativeStatus='foreground',capability='ready';
     int reads=0,exports=0,requests=0,settingsWrites=0;
     messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
@@ -61,7 +61,7 @@ void main(){
         case 'snapshot':return png;
         case 'draft':return {'texture':300};
         case 'render':return {'texture':1200,'thumb':png};
-        case 'export':exports++;return exportSuccess;
+        case 'export':exports++;if(exportError)throw PlatformException(code:'io');return exportSuccess;
       }
       return null;
     });
@@ -110,6 +110,17 @@ void main(){
     final before=requests;exportSuccess=false;
     await exportOnce(local:false);expect(requests,before);
     exportSuccess=true;
+    exportError=true;
+    final priorAttempts=exports;
+    await ctrl(LogicalKeyboardKey.keyS);
+    expect(find.text('Retry'),findsOneWidget);
+    expect(requests,before);
+    exportError=false;nativeStatus='foreground';
+    await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+    expect(exports,priorAttempts+2);
+    expect(requests,before+1);
+    expect(find.text('PNG exported'),findsOneWidget);
+    await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
     // Fresh app instance restores the durable opt-in.
     await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
     app.main();await tester.pumpAndSettle();expect(reads,2);expect(DesktopNotifications.enabled,true);

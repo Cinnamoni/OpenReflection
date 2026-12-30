@@ -1467,10 +1467,27 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         final result=_desktop&&(action=='export'||action=='exportDefault')
           ?await DesktopNotifications.exportCompleted(currentLanguage.code)
           :DesktopNotificationStatus.disabled;
-        if(mounted&&DesktopNotifications.needsLocalNotice(result))
-          notice(context,tr(action=='star'?'Saved to Favourites':'PNG exported'));
+        if(mounted&&DesktopNotifications.needsLocalNotice(result)){
+          final path=WindowsFileActions.lastExportPath;
+          if(_desktop&&action!='star'&&path!=null){
+            ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(
+              content:Text(tr('PNG exported')),action:SnackBarAction(label:tr('Reveal'),onPressed:(){
+                if(current()&&WindowsFileActions.lastExportPath==path){
+                  desktopExecuteCommand(desktopCommands().firstWhere((c)=>c.id=='reveal'));
+                }
+              })));
+          }else{notice(context,tr(action=='star'?'Saved to Favourites':'PNG exported'));}
+        }
       }
-    }catch(e){if(mounted)notice(context,e);}
+    }catch(e){
+      if(_desktop&&current()&&(action=='export'||action=='exportDefault')){
+        ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(
+          content:Text(tr('Could not export PNG. Choose a writable folder.')),
+          action:SnackBarAction(label:tr('Retry'),onPressed:(){
+            if(current()&&!openingTransfer)unawaited(saveReadyPhoto('export'));
+          })));
+      }else if(mounted){notice(context,e);}
+    }
     finally{if(mounted)setState(()=>openingTransfer=false);}
   }
 
