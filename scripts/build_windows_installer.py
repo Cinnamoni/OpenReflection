@@ -78,6 +78,7 @@ def setup_script(bundle, output, version):
         raise SystemExit('Expected a numbered release version, e.g. 2.73')
     source, target = safe_path(bundle), safe_path(output)
     return f"""[Setup]
+SetupIconFile=OpenReflection.ico
 AppId={APP_ID}
 AppName=OpenReflection
 AppVersion={version}
@@ -130,6 +131,9 @@ def build(version):
     inventory(BUNDLE)
     with tempfile.TemporaryDirectory(prefix='openreflection-installer-') as raw:
         temporary = Path(raw)
+        subprocess.run(['java', '-Djava.awt.headless=true', str(ROOT/'scripts/WindowsIcon.java'),
+                        str(ROOT/'android/app/src/main/res'), str(temporary/'OpenReflection.ico')],
+                       check=True, timeout=60)
         iss = temporary / 'OpenReflection.iss'
         # UTF-8 BOM also preserves non-ASCII Windows username paths.
         iss.write_text(setup_script(BUNDLE, temporary, version), encoding='utf-8-sig')
