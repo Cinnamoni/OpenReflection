@@ -817,9 +817,16 @@ extension _DesktopStudioWorkspace on _StudioState{
                     tilePadding:const EdgeInsets.symmetric(horizontal:8),
                     collapsedBackgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
                     title:Text(railName(section)),children:[
-                      SizedBox(height:controlHeight(ctx),child:Center(child:optionsBar())),
+                      if(section=='Frame'||tab!='Adjust')SizedBox(height:controlHeight(ctx),child:Center(child:optionsBar())),
+                      if(section!='Frame')...[
+                        for(final key in commands(section))
+                          if(sliders.containsKey(key)&&reason(key)==null&&!(tab=='Dither'&&key=='Strength'))
+                            precision(key,desktopInline:true),
+                        Row(children:[Expanded(child:TextButton.icon(onPressed:locked?null:()=>editorMenu(section),
+                          icon:const _StudioIcon(Icons.tune,size:16),label:Text(tr('Options')))),
+                          TextButton(onPressed:modified(section)?()=>resetSection(section):null,child:Text(tr('Reset section')))]),
+                      ]else expandedTools(),
                       Padding(padding:const EdgeInsets.all(6),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
-                      expandedTools(),
                     ])),
               ],
             ]))));
@@ -848,7 +855,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                       side:BorderSide(color:Color.lerp(_hairline,_accentInk,progress)!,width:1+progress)),
                     clipBehavior:Clip.antiAlias,child:child))))));
           }));
-      final statusText='1200 × 1600 · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}';
+      final statusText='1200 × 1600 · ${currentName("Profile")} · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}';
       final status=Material(color:surface,child:Stack(children:[
         IconButtonTheme(data:IconButtonThemeData(style:IconButton.styleFrom(
           minimumSize:const Size.square(34),padding:const EdgeInsets.all(6),iconSize:18,

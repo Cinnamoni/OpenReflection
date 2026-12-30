@@ -245,11 +245,8 @@ extension _AutoUI on _StudioState {
     bool review=reviewAuto,learn=learnAuto,reset=false;
     var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
-    final accepted=await showModalBottomSheet<bool>(context:context,
-      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
-      builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:SingleChildScrollView(
-        padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),
+    Widget preferences(BuildContext ctx)=>StatefulBuilder(builder:(ctx,update){
+      final fields=<Widget>[
           const SizedBox(height:12),
           DropdownButtonFormField<String>(value:preference,isExpanded:true,
             decoration:InputDecoration(labelText:tr('Optimise for'),border:const OutlineInputBorder()),
@@ -275,9 +272,19 @@ extension _AutoUI on _StudioState {
           for(final key in autoLockKeys)CheckboxListTile(
             title:Text(tr(key=='Color'?'Colour table':key=='Dither'?'Dithering and profile':key)),
             value:locks.contains(key),onChanged:(v)=>update((){if(v==true){locks.add(key);}else{locks.remove(key);}})),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save preferences'))),
-          OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-        ])))));
+      ];
+      final save=FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save preferences')));
+      final cancel=OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel')));
+      return _desktop?DesktopFormDialog(title:tr('Auto preferences'),
+        content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:fields),
+        actions:[cancel,save]):SafeArea(child:SingleChildScrollView(
+          padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),...fields,save,cancel])));
+    });
+    final accepted=await (_desktop?_motionActionDialog<bool>(context,preferences,conserveMotion:motionConserve):
+      showModalBottomSheet<bool>(context:context,
+        sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
+        useSafeArea:true,isScrollControlled:true,builder:preferences));
     if(accepted==true&&mounted){
       // Do not start another Auto analysis or a second preference write
       // while its native acknowledgement still owns the previous recipe.
@@ -297,6 +304,14 @@ extension _AutoUI on _StudioState {
     setState((){autoRun++;analysing=false;autoPresentPending=false;autoRetryPending=false;autoVisualFinishing=false;});
     bridge.invokeMethod<void>('closeOptions',true);
   }
+
+  Widget desktopAutoButton()=>Row(mainAxisSize:MainAxisSize.min,children:[
+    Flexible(child:Tooltip(message:'${tr("Optimise for")}: ${tr(autoPreference)} · ${tr("Search depth")}: ${tr(autoSpeed)}',
+      child:autoButton())),
+    IconButton(key:const ValueKey('windows-auto-preferences'),tooltip:tr('Auto preferences'),
+      onPressed:autoLocked||savingAutoPreferences||openingTransfer?null:configureAuto,
+      icon:const _StudioIcon(Icons.arrow_drop_down,size:19)),
+  ]);
 
   Widget autoButton()=>LayoutBuilder(builder:(ctx,box){
     final labelWidth=MediaQuery.textScalerOf(ctx).scale(42)+8;

@@ -88,9 +88,7 @@ extension _Navigation on _StudioState {
     final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
     final sourceProject=project;
     ModalRoute<dynamic>? menuRoute;
-    final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
-      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
-      useSafeArea:true,backgroundColor:surface,builder:(ctx){
+    Widget menu(BuildContext ctx){
         menuRoute=ModalRoute.of(ctx);
         return SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
@@ -133,7 +131,13 @@ extension _Navigation on _StudioState {
             if(!proEdit)ActionChip(avatar:const _StudioIcon(Icons.auto_awesome,size:18),label:Text(tr('Auto')),
               onPressed:ready?()=>Navigator.pop(ctx,'jump/Auto'):null),
           ]),
-        ]));});
+        ]));
+    }
+    final selection=await (_desktop?
+      _desktopToolDialog<String>(context,menu,conserveMotion:motionConserve,width:500):
+      showModalBottomSheet<String>(context:context,showDragHandle:true,
+        sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
+        useSafeArea:true,backgroundColor:surface,builder:menu));
     if(!mounted||selection==null||autoLocked)return;
     // Dedicated tools replace the outgoing menu. Wait for its exit
     // before opening another sheet or page, without stacking moving

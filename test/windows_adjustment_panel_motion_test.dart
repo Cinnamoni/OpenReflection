@@ -197,6 +197,16 @@ void main(){
         expect(lastRecipe,recipe);
         expect(renders,count);
       }
+      final field=find.descendant(of:find.byKey(const ValueKey("windows-inline-value-Brightness")),matching:find.byType(TextField));
+      await tester.ensureVisible(field);
+      await tester.enterText(field,"99999");
+      await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pump();
+      expect(lastRecipe,recipe);expect(renders,count);
+      await tester.enterText(field,"12");
+      await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
+      expect(lastRecipe!["Brightness"],12);
+      await tester.tap(find.byTooltip("Reset · Brightness"));await tester.pumpAndSettle();
+      expect(lastRecipe!["Brightness"],recipe["Brightness"]);
       // Dragging a real adjustment does not restart section/history reveals.
       final slider=find.byKey(const ValueKey('value-Brightness'));
       await tester.ensureVisible(slider);
