@@ -14,15 +14,19 @@ import org.json.*;
 final class LibrarySyncCheck {
     private static final String PROJECT="1234567890123456";
     private static void check(boolean pass,String message){if(!pass)throw new AssertionError(message);}
+    private static boolean busy(LibrarySyncSession session){
+        String phase=(String)session.status().get("phase");
+        return phase.equals("waiting")||phase.equals("connecting")||phase.equals("syncing");
+    }
     private static void waitFor(LibrarySyncSession... sessions)throws Exception{
         long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(45);
         while(System.nanoTime()<end){
             boolean done=true;
             for(LibrarySyncSession s:sessions){
-                String phase=(String)s.status().get("phase");
-                if(phase.equals("waiting")||phase.equals("connecting")||phase.equals("syncing"))done=false;
+                if(busy(s))done=false;
+                else check(s.port()==-1,"Terminal phase still owns listener");
             }
-            if(done){Thread.sleep(100);return;}
+            if(done)return;
             Thread.sleep(20);
         }
         throw new AssertionError("Sync timed out");
@@ -110,7 +114,20 @@ final class LibrarySyncCheck {
             phone.start(false,InetAddress.getLoopbackAddress(),TapLink.newKey(),pc.port());
             waitFor(pc,phone);
             check("error".equals(pc.status().get("phase"))&&"error".equals(phone.status().get("phase")),"Wrong key accepted");
-            pc.start(true,InetAddress.getLoopbackAddress(),key,0);pc.stop();waitFor(pc);
+            // Delay the worker to prove cancellation stays busy until terminal
+            // storage/log work finishes, rather than relying on a fixed sleep.
+            pc.start(true,InetAddress.getLoopbackAddress(),key,0);
+            CountDownLatch held=new CountDownLatch(1),release=new CountDownLatch(1);
+            pcWorker.submit(()->{held.countDown();release.await();return null;});
+            try{
+                check(held.await(5,TimeUnit.SECONDS),"Could not hold storage worker");
+                pc.stop();
+                check(busy(pc),"Cancelled before storage/log cleanup");
+                try{pc.start(true,InetAddress.getLoopbackAddress(),key,0);
+                    throw new AssertionError("New session admitted during cleanup");
+                }catch(IOException expected){check("Sync already running".equals(expected.getMessage()),"Unexpected restart error");}
+            }finally{release.countDown();}
+            waitFor(pc);
             check("cancelled".equals(pc.status().get("phase")),"Cancel failed");
             sync(pc,phone,key);
             check(as.history().contains("success")&&bs.history().contains("success"),"History missing");
