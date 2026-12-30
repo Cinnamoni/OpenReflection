@@ -175,8 +175,17 @@ final class LibraryStore {
         catch(JSONException ignored){}
         JSONArray rows=new JSONArray();
         for(boolean star:new boolean[]{true,false})for(File f:list(star)){
-            JSONObject info=read(meta(f));
-            if(!info.has("hash")){
+            JSONObject info;
+            boolean unreadable=false;
+            try{info=read(meta(f));}
+            catch(IOException|JSONException damaged){
+                // One unreadable sidecar must not hide the entire Library.
+                // Keep its artwork accessible using filesystem information;
+                // retain the damaged metadata verbatim for possible recovery.
+                info=new JSONObject().put("date",f.lastModified());
+                unreadable=true;
+            }
+            if(!unreadable&&!info.has("hash")){
                 // Lazy index only. Never rename, prune or rewrite legacy images.
                 try{
                     info.put("hash",hash(Studio.read(f))).put("date",f.lastModified());

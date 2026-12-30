@@ -1253,6 +1253,27 @@ final class DesktopHost extends Context {
         rendered=(Map<?,?>)action(new MethodCall("render",recipe));
         if(rendered==null||!Arrays.equals(approved,raw))throw new AssertionError("Reopen parity");
         action(new MethodCall("star",false));if(library().list(true).length!=1)throw new AssertionError("Favourite");
+        // A damaged metadata sidecar must not hide the entire Library.
+        File favoriteFile=library().list(true)[0], sidecar=LibraryStore.meta(favoriteFile);
+        byte[] originalMetadata=Files.readAllBytes(sidecar.toPath());
+        byte[] damagedMetadata="{broken metadata".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try{
+            Files.write(sidecar.toPath(),damagedMetadata);
+            JSONArray photos=new JSONObject((String)action(new MethodCall("libraryIndex",null))).getJSONArray("photos");
+            boolean favoriteVisible=false,sentVisible=false;
+            for(int i=0;i<photos.length();i++){
+                JSONObject row=photos.getJSONObject(i);
+                if(row.getString("kind").equals("favorite")&&row.getString("id").equals(favoriteFile.getName())){
+                    favoriteVisible=true;
+                    if(row.getLong("size")!=favoriteFile.length()||row.getLong("date")!=favoriteFile.lastModified())
+                        throw new AssertionError("Invalid fallback metadata");
+                }
+                if(row.getString("kind").equals("sent"))sentVisible=true;
+            }
+            if(!favoriteVisible||!sentVisible||
+                !Arrays.equals(damagedMetadata,Files.readAllBytes(sidecar.toPath())))
+                throw new AssertionError("Damaged sidecar hid Library images or was overwritten");
+        }finally{Files.write(sidecar.toPath(),originalMetadata);}
         verifyDesktopThumbnailAdmission(id);
         for(boolean enabled:new boolean[]{true,false}){
             if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopNotifications",enabled)))||
