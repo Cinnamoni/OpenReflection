@@ -57,7 +57,10 @@ void main(){
     expect(tester.getTopRight(duration0).dx,closeTo(tester.getTopRight(duration1).dx,1));
     expect(tester.getTopRight(error).dx,closeTo(tester.getTopRight(ok).dx,1));
     expect(tester.getTopLeft(duration0).dy,closeTo(tester.getTopLeft(find.text('desktopOutputProof')).dy,1));
-    expect(tester.getSize(row(0)).height,lessThan(48));
+    // Longer method names may wrap: measure the ordinary short row,
+    // while retaining the complete method name in the first row.
+    expect(tester.getSize(row(1)).height,lessThan(48));
+    expect(tester.widget<Text>(find.text('desktopOutputProof')).maxLines,isNull);
     // At a narrow, tall presentation and enlarged type, rows stack rather
     // than constraining the timing or localized status to a narrow column.
     tester.view.physicalSize=const Size(460,840);
