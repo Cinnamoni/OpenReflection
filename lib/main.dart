@@ -2593,11 +2593,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               enabled:!((!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings)),
             icon:const _StudioIcon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
-        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?LayoutBuilder(builder:(ctx,box){
-          if(box.maxWidth<310||desktopFocusMode)return desktopAutoButton();
-          return Row(children:[ConstrainedBox(constraints:BoxConstraints(maxWidth:box.maxWidth*.42),
-            child:desktopAutoButton()),Expanded(child:stationBar(!autoLocked&&!dragging&&!picking&&!openingTransfer))]);
-        }):autoButton()):hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?desktopAutoButton():autoButton()):hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
             child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
               child:const Align(alignment:AlignmentDirectional.centerStart,

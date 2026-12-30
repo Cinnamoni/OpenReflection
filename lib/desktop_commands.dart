@@ -389,6 +389,17 @@ extension _DesktopCommands on _StudioState{
         run:available&&desktopFavouritesRestored&&!desktopFavouritesSaving&&!desktopToolbarSaving?openDesktopFavouriteCommands:null),
       DesktopCommand('customToolbar','Help','Customise toolbar',
         run:available&&desktopToolbarRestored&&desktopFavouritesRestored&&!desktopToolbarSaving&&!desktopFavouritesSaving?openDesktopToolbar:null),
+      DesktopCommand('dockHistory','View','Dock history',
+        run:edit&&!dragging?stationToggleDockHistory:null),
+      DesktopCommand('workspaceComfort','Workspace','Comfortable controls',
+        run:edit&&!dragging?()=>stationLayout('Comfortable controls'):null),
+      for(final name in desktopStationLayouts.keys)
+        DesktopCommand('workspace-$name','Workspace',name,
+          run:edit&&!dragging?()=>stationLayout(name):null),
+      DesktopCommand('workspaceSave','Workspace','Save layout',
+        run:edit&&!dragging?()=>stationLayout('Save layout'):null),
+      DesktopCommand('workspaceCustom','Workspace','Custom',
+        run:edit&&!dragging&&stationCustom!=null?()=>stationLayout('Custom'):null),
     ];
   }
 
@@ -940,7 +951,8 @@ extension _DesktopCommands on _StudioState{
   Widget desktopMenuEntry(DesktopCommand command,ButtonStyle style){
     final checked=switch(command.id){
       'grid'=>showGrid,'fullscreen'=>desktopFullscreen,'focus'=>desktopFocusMode,
-      'historyPanel'=>desktopHistoryVisible,_=>command.id.startsWith('section-')&&command.id=='section-$section',
+      'historyPanel'=>desktopHistoryVisible,'dockHistory'=>stationHistory,
+      'workspaceComfort'=>stationComfort,_=>command.id.startsWith('section-')&&command.id=='section-$section',
     };
     final icon=switch(command.id){
       'open'=>Icons.folder_open,'save'=>Icons.save_alt,'phoneTap'=>Icons.nfc,'library'=>Icons.photo_library_outlined,
@@ -1002,7 +1014,16 @@ extension _DesktopCommands on _StudioState{
                         for(final command in menu=='Recent'?recent:commands.where((c)=>c.menu==menu))...[
                           if(menu!='Recent'&&const ['folder','save','undo','focus','auto','palette'].contains(command.id))
                             const Divider(height:5),
-                          desktopMenuEntry(command,button),
+                          if((!showHome&&editing)||command.id!='dockHistory')desktopMenuEntry(command,button),
+                        ],
+                        if(menu=='View'&&!showHome&&editing)...[
+                          const Divider(height:5),
+                          SubmenuButton(key:const ValueKey('windows-workspace-presets'),
+                            style:button,menuChildren:[
+                              for(final command in commands.where((c)=>c.menu=='Workspace'))
+                                if(command.id!='workspaceCustom'||stationCustom!=null)
+                                  desktopMenuEntry(command,button),
+                            ],child:Text(tr('Workspace'))),
                         ],
                       ],child:Text(tr(menu))),
               ])),
@@ -1026,8 +1047,8 @@ extension _DesktopCommands on _StudioState{
 
   Future<void> desktopPreviewMenu(Offset position,{bool workspace=false})async{
     if(!desktopCommandsAvailable)return;
-    final ids=!workspace?['fullscreen','preview','originalCompare','detachPreview','detachOtherDisplay','resetZoom','grid']:
-      editing?['undo','redo','copyAdjustments','pasteAdjustments','grid','preview','tools','finish']:
+    final ids=!workspace?['fullscreen','preview','originalCompare','detachPreview','detachOtherDisplay','resetZoom','grid','palette']:
+      editing?['undo','redo','copyAdjustments','pasteAdjustments','grid','preview','tools','finish','palette']:
       values.isEmpty?['open','folder','paste','collage','batchWorkspace','library','settings','help']:
       ['save','defaultExport','reveal','copy','preview','detachPreview','library','home'];
     final commands=desktopCommands().where((c)=>ids.contains(c.id)&&(!workspace||c.enabled)).toList();

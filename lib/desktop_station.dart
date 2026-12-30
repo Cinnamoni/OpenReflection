@@ -183,37 +183,13 @@ extension _Station on _StudioState {
       ]))));
   });
 
-  Widget stationBar(bool enabled){
-    final actions=desktopCommands();
-    final wide=MediaQuery.sizeOf(context).width>=1600;
-    return Material(color:Theme.of(context).colorScheme.surfaceContainerLow,
-      child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
-        PopupMenuButton<String>(key:const ValueKey('windows-workspace-presets'),tooltip:tr('Workspace'),icon:const Icon(Icons.dashboard_customize_outlined),
-          enabled:enabled,onSelected:stationLayout,itemBuilder:(_)=>[
-            CheckedPopupMenuItem(value:'Comfortable controls',checked:stationComfort,child:Text(tr('Comfortable controls'))),
-            for(final name in [...desktopStationLayouts.keys,'Save layout',if(stationCustom!=null)'Custom'])
-              PopupMenuItem(value:name,child:Text(tr(name)))]),
-        for(final entry in const [
-          ('open','Open',Icons.folder_open),
-          ('originalCompare','Compare',Icons.compare),('saveProject','Save project',Icons.save_outlined),
-          ('save','Export PNG',Icons.file_download_outlined),('phoneTap','Send to Skipper',Icons.send_outlined),
-          ('settings','Settings',Icons.settings_outlined)])
-          Builder(builder:(_){
-            final command=actions.where((c)=>c.id==entry.$1).firstOrNull;
-            final run=enabled?command?.run:null;
-            return Tooltip(message:desktopCommandTooltip(entry.$2,entry.$1,enabled:run!=null),
-              child:wide?TextButton.icon(onPressed:run,icon:Icon(entry.$3,size:18),label:Text(tr(entry.$2))):
-                IconButton(onPressed:run,icon:Icon(entry.$3,size:20)));
-          }),
-        TextButton.icon(onPressed:enabled?(){
-          stationPreviewStage(null);
-          setState((){stationHistory=!stationHistory;desktopHistoryVisible=false;stationCatalog=null;});
-          if(stationHistory&&!desktopLayout.inspectorVisible){
-            changeDesktopLayout(desktopLayout.copyWith(inspectorVisible:true));saveDesktopLayout();
-          }
-        }:null,
-          icon:Icon(stationHistory?Icons.push_pin:Icons.push_pin_outlined,size:18),label:Text(tr('Dock history'))),
-      ])));
+  void stationToggleDockHistory(){
+    if(!desktopCommandsAvailable||!editing||dragging)return;
+    stationPreviewStage(null);
+    setState((){stationHistory=!stationHistory;desktopHistoryVisible=false;stationCatalog=null;});
+    if(stationHistory&&!desktopLayout.inspectorVisible){
+      changeDesktopLayout(desktopLayout.copyWith(inspectorVisible:true));saveDesktopLayout();
+    }
   }
 
   Widget stationDiff(bool enabled){
