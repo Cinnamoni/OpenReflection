@@ -96,10 +96,7 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> load()async{
     try{
       final opts=(await bridge.invokeMethod<Map>('settings'))!;
-      _DesktopCpuStatus? cpu;
-      if(_desktop){
-        try{cpu=_DesktopCpuStatus.from(await bridge.invokeMethod<Map>('desktopCpuBudget'));}catch(_){/* Older host: disabled. */}
-      }
+      final cpu=_desktop?_DesktopCpuStatus.from(opts['desktopCpuBudget']):null;
       if(mounted){_readAppearance(opts);_readMotionSettings(opts);contrastMode.value=opts['highContrast']==true;}
       if(mounted)setState((){settings=opts;presets=jsonDecode(opts['presets']);desktopCpu=cpu;});
     }catch(e){if(mounted)notice(context,e);}

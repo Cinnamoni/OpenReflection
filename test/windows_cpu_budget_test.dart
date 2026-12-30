@@ -27,9 +27,9 @@ void main(){
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
           'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
           'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
-        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off','renderBudget':budget};
+        case 'settings':reads++;return {'presets':'{}','hardware':'skipper','animationMode':'Off','renderBudget':budget,
+          'desktopCpuBudget':malformed?{'limit':0,'effective':9,'maximum':3}:status()};
         case 'projects':case 'list':return [];
-        case 'desktopCpuBudget':reads++;return malformed?{'limit':0,'effective':9,'maximum':3}:status();
         case 'saveDesktopCpuBudget':
           writes.add(call.arguments);
           if(!accept)return null;
@@ -48,9 +48,9 @@ void main(){
       await tester.tap(category);await tester.pumpAndSettle();
     }
     Finder choice(int n)=>find.byKey(ValueKey('desktop-cpu-limit-$n'));
-    Future<void> show(Finder target)async{
+    Future<void> show(Finder target,{double delta=200})async{
       if(target.evaluate().isEmpty)
-        await tester.scrollUntilVisible(target,200,scrollable:find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(target,delta,scrollable:find.byType(Scrollable).first);
       await tester.ensureVisible(target);await tester.pumpAndSettle();
     }
     Future<void> select(int n)async{
@@ -59,8 +59,9 @@ void main(){
     final effective=find.byKey(const ValueKey('desktop-cpu-effective'));
     String cap()=>((tester.widget<ListTile>(effective).subtitle) as Text).data!;
     app.main();await tester.pumpAndSettle();
+    final priorReads=reads;
     await openSettings();await show(choice(1));
-    expect(reads,1);expect(tester.widget<RadioListTile<int>>(choice(1)).groupValue,0);
+    expect(reads,priorReads+1);expect(tester.widget<RadioListTile<int>>(choice(1)).groupValue,0);
     expect(cap(),'3 render threads');
     await select(1);
     expect(tester.widget<RadioListTile<int>>(choice(1)).groupValue,0);
@@ -73,7 +74,7 @@ void main(){
     expect(tester.widget<RadioListTile<int>>(choice(4)).groupValue,4);
     expect(find.text('Limited by this computer'),findsOneWidget);
     final power=find.widgetWithText(RadioListTile<String>,'Power saving');
-    await show(power);await tester.tap(power);await tester.pumpAndSettle();
+    await show(power,delta:-200);await tester.tap(power);await tester.pumpAndSettle();
     await show(choice(4));expect(cap(),'2 render threads');
     expect(tester.widget<RadioListTile<int>>(choice(4)).groupValue,4);
     await select(0);expect(cap(),'2 render threads');expect(cpu,0);

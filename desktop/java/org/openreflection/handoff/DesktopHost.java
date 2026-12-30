@@ -362,9 +362,6 @@ final class DesktopHost extends Context {
                 write(new File(home,"desktop-notifications.json"),enabled.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
-            case "desktopCpuBudget":{
-                refreshBudget();return desktopCpuStatus();
-            }
             case "saveDesktopCpuBudget":{
                 if(!(m.arguments instanceof Integer value)||value<0||value>4)
                     throw new IllegalArgumentException("Invalid desktop CPU limit");
@@ -792,6 +789,9 @@ final class DesktopHost extends Context {
                 if(!Integer.valueOf(value).equals(status.get("limit"))||
                    !Integer.valueOf(expected).equals(status.get("effective")))
                     throw new AssertionError("CPU preference or hardware bound");
+                var settings=(Map<?,?>)action(new MethodCall("settings",null));
+                if(!status.equals(settings.get("desktopCpuBudget")))
+                    throw new AssertionError("CPU settings readback");
                 verifyCpuRanges(expected);
             }
             action(new MethodCall("saveDesktopCpuBudget",3));
