@@ -804,8 +804,9 @@ extension _DesktopCommands on _StudioState{
       final key=event.logicalKey;
       final menus=showHome?homeMenus:editorMenus;
       if(key==LogicalKeyboardKey.f6&&!keyboard.isControlPressed&&!keyboard.isAltPressed&&
-          !keyboard.isMetaPressed&&!desktopShortcutOverrides.containsValue('F6')&&
-          !desktopShortcutOverrides.containsValue('Shift+F6')&&!menus.bar.isOpen&&
+          !keyboard.isMetaPressed&&
+          !desktopShortcutOverrides.containsValue(keyboard.isShiftPressed?'Shift+F6':'F6')&&
+          (menus.fileKey.currentContext==null||!menus.bar.isOpen)&&
           desktopCycleEditorFocus(keyboard.isShiftPressed)){
         return KeyEventResult.handled;
       }
