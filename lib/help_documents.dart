@@ -277,11 +277,13 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Warm or skin"),Icons.wb_sunny_outlined,"bright"),
         _HelpPanel(_HelpText("Nature or pastel"),Icons.landscape_outlined,"soft"),
         _HelpPanel(_HelpText("Night and graphic"),Icons.wb_twilight,"dark"),
+        _HelpPanel(_HelpText("Derivative base"),Icons.account_tree_outlined,"derivative-base"),
       ],[
         _HelpStep(_HelpText("Faces and warm light"),_HelpText("Warm Portrait gives gentler skin contrast. Skin Correction softens red/yellow casts while preserving skin detail. Amber Boost emphasises warm gold and orange. Try these only when the picture benefits; natural skin varies.")),
         _HelpStep(_HelpText("Nature, graphic art and pastel"),_HelpText("Natural Vivid strengthens greens and blues; Foliage Boost separates green leaves. Illustration Vivid enhances bold illustrated colours; Pink & Violet lifts pinks and violets; Poster Contrast strengthens saturated fills. Soft Pastel favours gentle light midtones.")),
         _HelpStep(_HelpText("Dark art and mixed scenes"),_HelpText("Night Lift aims for shadow detail and neon colours. Shadow Lift raises dark midtones; Neon Contrast strengthens bright colours above a deep black point. Adaptive Blend mixes creative styles locally. Three-Ink Mix uses nearby mixes of up to three inks.")),
         _HelpStep(_HelpText("Make comparable tests"),_HelpText("Creative tables are separate from the chosen dithering method and inherit the selected base LUT. Browse Colour table descriptions and compare with the selected base at the same brightness.")),
+        _HelpStep(_HelpText("Derivative base"),_HelpText("Settings › Colour tables › Derivative base starts at Skipper Balanced if no choice was saved. Automatic uses My Calibration when available, otherwise Skipper Legacy. Only creative colour tables inherit this base.")),
       ],_HelpText("The drawings illustrate style goals rather than measured differences between colour tables."),warning:false),
     _HelpGuide("calibration",_HelpText("Camera calibration: when and why"),
       _HelpText("Measure your own frame if you need more accurate colour."),Icons.color_lens_outlined,[
@@ -328,6 +330,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpStep(_HelpText("Preview performance"),_HelpText("Settings › Editor & rendering › Rendering budget controls preview detail and background work. Power saving uses lighter previews; Balanced adapts to latency; Performance favours larger previews. Animations are separate: Off, Minimal, Adaptive or Full.")),
         _HelpStep(_HelpText("Keep the controls simple"),_HelpText("Default profile controls the initial recipe for new photos. Advanced adjustments and Pro Edit give more options but are not needed for most pictures. Search Settings for an unfamiliar label instead of opening every category.")),
         _HelpStep(_HelpText("Device conditions"),_HelpText("Battery saver, available memory and device temperature can limit preview speed. A smaller interactive draft does not mean the final transfer is reduced to that size. The final image is rendered for the target frame.")),
+        _HelpStep(_HelpText("Startup animation"),_HelpText("In Settings › Editor & rendering › Animations, turn off Startup animation to skip the intro on your next launch. Other animations and rendering quality are unchanged. System reduced motion still applies.")),
       ],_HelpText("If editing feels slow, try Balanced or Power saving before reducing image quality controls."),warning:false),
     _HelpGuide("frameprefs",_HelpText("Frame and transfer settings"),
       _HelpText("Choose hardware, confirmation and transfer preferences."),Icons.devices_outlined,[

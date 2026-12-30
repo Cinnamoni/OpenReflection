@@ -10,6 +10,7 @@ import 'support/help_fixture.dart';
 
 void main(){
   final f=HelpFixture();
+  const startup='In Settings › Editor & rendering › Animations, turn off Startup animation to skip the intro on your next launch. Other animations and rendering quality are unchanged. System reduced motion still applies.';
   const opening='Open Tools › Settings (Ctrl+Comma). Appearance › Theme offers Light, Dark and OLED. Windows appearance controls window style and density; High contrast increases text and control separation.';
   const cpu='Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.';
   const cache='Limit cached decoded images; visible previews and rendering quality are unchanged.';
@@ -22,7 +23,7 @@ void main(){
     app.selectAppLanguage(code);app.appearance.value=i.isEven?'Light':'Dark';
     addTearDown(()=>app.selectAppLanguage('en'));
     f.mockSettings(appearance:app.appearance.value);
-    for(final label in [opening,cpu,cache,'Windows appearance','Desktop CPU utilisation',
+    for(final label in [opening,cpu,cache,startup,'Startup animation','Windows appearance','Desktop CPU utilisation',
       'Effective render thread limit','Image cache budget',...cpuLabels]){
       expect(app.currentLanguage.strings.containsKey(label),isTrue,reason:'Missing localized label: $label');
     }
@@ -39,6 +40,14 @@ void main(){
     pager.controller!.jumpToPage(2);await tester.pumpAndSettle();
     final appearance=find.byKey(const ValueKey('help-example-settings-1'));
     expect(find.descendant(of:appearance,matching:find.text(app.tr('Windows appearance'))),findsOneWidget);
+    pager.controller!.jumpToPage(4);await tester.pumpAndSettle();
+    final animation=find.byKey(const ValueKey('help-example-settings-3'));
+    final startupSwitch=find.descendant(of:animation,matching:find.byType(SwitchListTile));
+    expect(startupSwitch,findsOneWidget);
+    final startupTile=tester.widget<SwitchListTile>(startupSwitch);
+    expect((startupTile.title as Text).data,app.tr('Startup animation'));
+    expect(startupTile.value,isTrue);
+    expect(startupSwitch.hitTestable(),findsNothing);
     final captures=<List<int>>[];
     for(final (index,labels,values,selected,group) in [
       (4,cpuLabels,[0,1,2,3,4],0,'Desktop CPU utilisation'),
@@ -73,6 +82,7 @@ void main(){
     await f.readDetails(tester,app.tr(opening));
     await f.readDetails(tester,app.tr(cpu));
     await f.readDetails(tester,app.tr(cache));
+    await f.readDetails(tester,app.tr(startup),title:app.tr('Startup animation'));
     expect(f.calls.length,reads,reason:'Offline read-only examples');
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
