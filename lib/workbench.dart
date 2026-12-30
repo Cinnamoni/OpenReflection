@@ -622,7 +622,7 @@ extension _Workbench on _StudioState {
         if(libraryAction!=null)libraryAction]),
         _HomeLibraryTabs(selected:homeShelf,enabled:enabled,homePalette:true,
           animate:!motionConserve,onSelected:(index){
-            if(homeShelf!=index){HapticFeedback.selectionClick();setState(()=>homeShelf=index);}
+            if(homeShelf!=index){_studioHaptic();setState(()=>homeShelf=index);}
           }),
         // Use the existing shelf separator for an in-flight Recent
         // refresh, so the resume action and artwork do not jump on return.

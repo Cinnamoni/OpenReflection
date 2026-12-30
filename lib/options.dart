@@ -786,7 +786,7 @@ class _OptionTileState extends State<_OptionTile>{
           sheet.widget.marked!.contains(id)?Icons.bookmark: selected?Icons.radio_button_checked:Icons.radio_button_unchecked,
           color:_accentInk,semanticLabel:sheet.widget.marked!.contains(id)?tr('Bookmark'):null),
         if(sheet.personal)IconButton(tooltip:favouriteLabel,
-          onPressed:(){if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();sheet.toggle(id);},
+          onPressed:(){if(!MediaQuery.disableAnimationsOf(context))_studioHaptic();sheet.toggle(id);},
           icon:_CatalogueFavouriteGlyph(starred:sheet.starred(id),animate:!sheet.widget.conserveMotion,color:_accentInk)),
       ]);
     return Semantics(selected:selected,button:true,
@@ -801,7 +801,7 @@ class _OptionTileState extends State<_OptionTile>{
                 tooltip:favouriteLabel,
                 style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:sheet.starred(id)?accent:Colors.white),
                 onPressed:(){
-                  if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
+                  if(!MediaQuery.disableAnimationsOf(context))_studioHaptic();
                   sheet.toggle(id);
                 },icon:_CatalogueFavouriteGlyph(starred:sheet.starred(id),animate:!sheet.widget.conserveMotion,
                   color:sheet.starred(id)?accent:Colors.white))),

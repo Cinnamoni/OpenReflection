@@ -165,7 +165,7 @@ class _WorkspaceState extends State<Workspace>{
         return SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
         Text(tr('Theme'),style:Theme.of(ctx).textTheme.titleLarge),
         const SizedBox(height:12),
-        for(final mode in _appearances)ListTile(
+        for(final mode in [..._appearances,if(!_desktop)'System'])ListTile(
           leading:Container(width:42,height:42,decoration:BoxDecoration(
             borderRadius:BorderRadius.circular(12),border:Border.all(color:_hairline),
             color:mode=='Light'?const Color(0xfff6f4fa):mode=='OLED'?Colors.black:const Color(0xff302c3b)),
@@ -740,6 +740,13 @@ class _WorkspaceState extends State<Workspace>{
               detail:'${tr(_desktopVisual.style)} · ${tr(_desktopVisual.density)}'),
             if(_desktop)row(Icons.notifications_outlined,'Windows notifications',chooseWindowsNotifications,
               key:const ValueKey('windows-notifications-setting'),detail:DesktopNotifications.enabled?'On':'Off'),
+            if(!_desktop)...[
+              toggle('androidDynamic','Use wallpaper colours',Icons.color_lens_outlined),
+              toggle('androidLeft','Left-handed controls',Icons.back_hand_outlined),
+              toggle('androidQuiet','Disable editing haptics',Icons.vibration),
+              toggle('androidPicker','Prefer Android Photo Picker',Icons.photo_library_outlined,
+                detail:'Turn off to use Files. Older devices always use Files.'),
+            ],
             toggle('highContrast','High contrast',Icons.contrast,
               detail:'Increase contrast for text and controls.'),
           ]),

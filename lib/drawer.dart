@@ -49,7 +49,7 @@ extension _EditorDrawer on _StudioState {
   void snapDrawer(int level){
     if(autoLocked)return;
     final next=level.clamp(0,2).toInt();
-    if(next!=drawerLevel&&!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
+    if(next!=drawerLevel&&!MediaQuery.disableAnimationsOf(context))_studioHaptic();
     setState((){drawerLevel=next;drawerDrag=null;});
   }
 
@@ -144,7 +144,7 @@ extension _EditorDrawer on _StudioState {
     final available=box.maxHeight;
     final side=!_desktop&&box.maxWidth>=760&&box.maxWidth>available&&available>=260;
     final inspector=side?(box.maxWidth*.42).clamp(352.0,480.0).toDouble():0.0;
-    final left=Directionality.of(ctx)==TextDirection.rtl;
+    final left=_androidLeft||Directionality.of(ctx)==TextDirection.rtl;
     final status=autoPanelHeight(ctx);
     final header=_desktop?70.0:48.0;
     final shortcuts=!inlineAdjustments&&!_desktop&&section=='Adjust'&&tab=='Adjust';

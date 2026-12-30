@@ -1036,7 +1036,20 @@ public class FlutterHome extends TransferHost {
             batchRecipe=m;code=731;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);break;
         case "photos":code=726;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,(boolean)m.arguments);break;
         }
+        if(code==726&&launchPhotoPicker((boolean)m.arguments,code))return;
         try{startActivityForResult(i,code);}catch(Exception err){picker=null;result.error("picker",err.toString(),null);}
+    }
+    private boolean launchPhotoPicker(boolean multiple,int code){
+        if(android.os.Build.VERSION.SDK_INT<33||!prefs().getBoolean("androidPicker",false))return false;
+        try{
+            Intent intent=new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+            if(multiple){
+                if(android.provider.MediaStore.getPickImagesMaxLimit()<12)return false;
+                intent.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,12);
+            }
+            startActivityForResult(intent,code);
+            return true;
+        }catch(android.content.ActivityNotFoundException|SecurityException unavailable){return false;}
     }
     private void sharePhoto(MethodCall call,MethodChannel.Result result){
         if(sending()||picker!=null){result.error("busy","Another action is running",null);return;}
@@ -1196,6 +1209,7 @@ public class FlutterHome extends TransferHost {
                 if(picker!=null){result.error("busy","Picker already open",null);return;}
                 picker=result;
                 try {
+                    if(launchPhotoPicker(false,DocumentPickerReply.PHOTO))break;
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),DocumentPickerReply.PHOTO);
                 } catch(Exception e){picker=null;result.error("picker",e.toString(),null);}
@@ -1386,6 +1400,27 @@ public class FlutterHome extends TransferHost {
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
             case "workspaceSave":case "workspaceRestore":case "libraryExport":case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "settings":submit(result,()->{
+                Map<String,Object> opts=(Map<String,Object>)action(call);
+                for(String option:Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker"))opts.put(option,prefs().getBoolean(option,false));
+                if(android.os.Build.VERSION.SDK_INT>=31){
+                    opts.put("androidAccentLight",getColor(android.R.color.system_accent1_700));
+                    opts.put("androidAccentDark",getColor(android.R.color.system_accent1_200));
+                }
+                return opts;
+            });break;
+            case "setting":
+                String uiKey=call.argument("key");
+                if(Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker").contains(uiKey)){
+                    submit(result,()->prefs().edit().putBoolean(uiKey,call.argument("value")).commit());
+                }else submit(result,()->action(call));
+                break;
+            case "setAppearance":
+                if("System".equals(call.arguments)){
+                    prefs().edit().putString("appearance","System").apply();
+                    result.success(true);
+                }else submit(result,()->action(call));
+                break;
             default:submit(result,()->action(call));
         }
     }

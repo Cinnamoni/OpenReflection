@@ -35,6 +35,7 @@ Brightness _windowsBrightness=Brightness.dark;
 bool get _fluentDesktop=>_desktop&&_desktopVisual.fluent;
 Brightness get _effectiveBrightness=>_desktop?_desktopVisual.brightness(
   appearance.value=='Light'?Brightness.light:Brightness.dark,_windowsBrightness):
+  appearance.value=='System'?WidgetsBinding.instance.platformDispatcher.platformBrightness:
   appearance.value=='Light'?Brightness.light:Brightness.dark;
 
 Color desktopAccessibleAccent(Color input,Brightness brightness){

@@ -14,13 +14,30 @@ final _proEditorActive=ValueNotifier<bool>(false);
 _StudioState? _accentOwner;
 const _appearances=['Dark','Light','OLED'];
 final appearance=ValueNotifier<String>('Dark');
+bool _androidQuiet=false,_androidLeft=false;
+Color? _androidDarkInk,_androidLightInk;
+void _studioHaptic({bool impact=false}){
+  if(!_desktop&&_androidQuiet)return;
+  if(impact){HapticFeedback.mediumImpact();}else{HapticFeedback.selectionClick();}
+}
 void _readAppearance(Map? prefs){
+  if(!_desktop){
+    _androidQuiet=prefs?['androidQuiet']==true;
+    _androidLeft=prefs?['androidLeft']==true;
+    Color? ink(String key){
+      final raw=prefs?[key];
+      return prefs?['androidDynamic']==true&&raw is int?Color(raw):null;
+    }
+    _androidLightInk=ink('androidAccentLight');
+    _androidDarkInk=ink('androidAccentDark');
+  }
   final name=prefs?['appearance'];
-  appearance.value=_appearances.contains(name)?name as String:'Dark';
+  appearance.value=(!_desktop&&name=='System'||_appearances.contains(name))?name as String:'Dark';
 }
 bool get _light=>_effectiveBrightness==Brightness.light;
 bool get _oled=>!_fluentDesktop&&appearance.value=='OLED';
-Color get _regularAccentInk=>_fluentDesktop?_fluentAccent(_effectiveBrightness):_light?const Color(0xff63329e):accent;
+Color get _regularAccentInk=>(!_desktop&&!highContrast?(_light?_androidLightInk:_androidDarkInk):null)??_fallbackInk;
+Color get _fallbackInk=>_fluentDesktop?_fluentAccent(_effectiveBrightness):_light?const Color(0xff63329e):accent;
 Color get _accentInk=>_proEditorActive.value
     ?(_light?_proLightAccent:_proDarkAccent):_regularAccentInk;
 Color get _onAccent=>_light?Colors.white:Colors.black;

@@ -201,6 +201,14 @@ enum DesktopLibraryThumbnailSize {
     return math.max(1,math.min(limit,((width+gap)/(target+gap)).floor()));
   }
 }
+int androidLibraryColumns(double width,double scale,double gap,DesktopLibraryThumbnailSize size){
+  final target=switch(size){
+    DesktopLibraryThumbnailSize.compact=>64.0,
+    DesktopLibraryThumbnailSize.standard=>64.0,
+    DesktopLibraryThumbnailSize.large=>128.0,
+  };
+  return ((width+gap)/(target*math.max(1.0,scale)+gap)).floor().clamp(1,size==DesktopLibraryThumbnailSize.standard?4:12).toInt();
+}
 final _desktopLibraryThumbnailSizes=Expando<Map<int,DesktopLibraryThumbnailSize>>();
 
 /// A presentation choice, independent of collection filtering and editing.
@@ -788,7 +796,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   final desktopThumbnailReflowKey=GlobalKey<_DesktopLibraryThumbnailReflowState>();
   int desktopThumbnailRevision=0;
   Widget desktopThumbnailSizeMenu()=>PopupMenuButton<DesktopLibraryThumbnailSize>(
-    key:const ValueKey('windows-library-thumbnail-size'),
+    key:ValueKey(_desktop?'windows-library-thumbnail-size':'android-library-thumbnail-size'),
     tooltip:tr('Size'),
     enabled:!busy&&!pinning,
     icon:const _StudioIcon(Icons.photo_size_select_actual_outlined),
@@ -2022,6 +2030,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                 suffixIcon:(activeSmartId!=null||temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr(activeSmartId!=null?'Clear search':'Clear filters'),icon:const _StudioIcon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid));
         final searchActions=<Widget>[
+            if(!_desktop)SizedBox(width:48,child:showingGallery||tab==3?null:desktopThumbnailSizeMenu()),
             if(desktopGridSized&&!showingGallery)...[
               if(!picking&&box.maxWidth>=1050)IconButton(
                 tooltip:'${tr("Select all")} (Ctrl+A)',icon:const _StudioIcon(Icons.select_all),
@@ -2114,7 +2123,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             final width=math.max(1.0,box.maxWidth-gridPadding*2);
             final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
             final rowsView=view!=DesktopLibraryView.grid;
-            final columns=rowsView?1:desktopGridSized&&tab!=3?desktopThumbnailSize.columns(width,scale,gap:gap):
+            final columns=rowsView?1:!_desktop&&tab!=3?androidLibraryColumns(width,scale,gap,desktopThumbnailSize):desktopGridSized&&tab!=3?desktopThumbnailSize.columns(width,scale,gap:gap):
                math.max(1,math.min(4,((width+gap)/(math.max(64.0,64*scale)+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
             final decodeWidth=((rowsView?48.0:tileWidth)*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
