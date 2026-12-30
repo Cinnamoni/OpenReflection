@@ -209,7 +209,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       TapPhase.reading=>(Icons.nfc,'Tap Skipper',message.startsWith('Lift')?message:
         'Hold the back of your phone near the NFC corner until you feel a vibration.'),
       TapPhase.waiting when message.startsWith('Tap rejected')=>(Icons.info_outline,'Check pairing','Scan the PC’s code again or check the pairing details. The PC is still listening.'),
-      TapPhase.waiting when !showCode=>(Icons.phone_android,'Waiting for a tap','On Android, choose Start NFC and tap Skipper.'),
+      TapPhase.waiting when !showCode=>(Icons.phone_android,'Waiting for phone tap','On Android, choose Start NFC and tap Skipper.'),
       _ when !loaded=>(Icons.wifi,'Checking pairing…',''),
       _ when offline=>(Icons.wifi_off,'Connect to Wi-Fi','Join the same trusted private network as your phone, then refresh.'),
       _ when showCode=>(Icons.qr_code,'Scan with Android',running?
