@@ -109,22 +109,31 @@ void main(){
     void checkHeaderAndTabs(String lastId){
       Rect bounds(String key)=>tester.getRect(find.byKey(ValueKey(key)));
       final home=bounds('windows-editor-home');
-      final destinations=bounds('windows-destinations');
+      expect(find.byKey(const ValueKey('windows-destinations')),findsNothing);
+      var right=home.right;
+      for(final id in ['library','editor','batchWorkspace','finish']){
+        final key='windows-nav-$id';
+        final control=find.byKey(ValueKey(key));
+        expect(control.hitTestable(),findsOneWidget);
+        final button=tester.widget<IconButton>(control);
+        expect(button.onPressed,id=='editor'?isNull:isNotNull);
+        expect(button.tooltip,isNotEmpty);
+        final rect=bounds(key);
+        expect(rect.center.dy,closeTo(home.center.dy,1));
+        expect(rect.left,closeTo(right,1));
+        right=rect.right;
+      }
       final search=bounds('windows-command-search');
-      expect(destinations.center.dy,closeTo(home.center.dy,1));
       expect(search.center.dy,closeTo(home.center.dy,1));
-      expect(destinations.left,greaterThanOrEqualTo(home.right));
-      expect(destinations.left-home.right,lessThanOrEqualTo(56));
-      expect(search.left,closeTo(destinations.right,1));
+      expect(search.left,greaterThanOrEqualTo(right));
+      expect(search.left-right,lessThanOrEqualTo(64));
       final close=bounds('windows-close-tab-$lastId');
       final add=bounds('windows-new-tab');
       expect(add.left,closeTo(close.right,1));
       expect(add.center.dy,closeTo(close.center.dy,1));
     }
     checkHeaderAndTabs(first);
-    await tap(find.byKey(const ValueKey('windows-destinations')));
-    expect(find.text('Transfer'),findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);await settle();
+    expect(tester.widget<IconButton>(find.byKey(const ValueKey('windows-nav-finish'))).tooltip,'Transfer');
     final autoOptions=find.byKey(const ValueKey('windows-auto-preferences'));
     final focus=Focus.of(tester.element(find.byWidget(tester.widget<IconButton>(autoOptions).icon)));
     focus.requestFocus();await settle();
@@ -207,6 +216,8 @@ void main(){
     await middle.up();await settle();
     expect(find.byKey(ValueKey('windows-edit-tab-$first')),findsNothing);
     expect(saved,hasLength(2),reason:'Closing a tab never deletes the saved project');
+    await tap(find.byKey(const ValueKey('windows-nav-finish')));
+    expect(find.widgetWithText(AppBar,'Review photo'),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;

@@ -941,19 +941,42 @@ extension _DesktopCommands on _StudioState{
     desktopExecuteCommand(desktopCommands().firstWhere((c)=>c.id==id));
   }
 
+  static const _destinations=<(String,IconData,String)>[
+    ('Home',Icons.home_outlined,'home'),('Library',Icons.photo_library_outlined,'library'),
+    ('Editor',Icons.tune,'editor'),('Batch',Icons.collections_outlined,'batchWorkspace'),
+    ('Transfer',Icons.send_outlined,'finish'),
+  ];
+
+  static const _navButtonWidth=36.0, _navDividerWidth=12.0;
+  double get desktopNavigationWidth=>(_destinations.length-1)*_navButtonWidth+_navDividerWidth;
+
+  // Home already occupies the first slot in the editor app bar.
+  Widget desktopEditorNavigation(List<DesktopCommand> commands){
+    final colors=Theme.of(context).colorScheme;
+    final enabled={for(final command in commands)if(command.enabled)command.id};
+    return Row(mainAxisSize:MainAxisSize.min,children:[
+      for(final (label,icon,id) in _destinations.skip(1))
+        Semantics(selected:id=='editor',child:SizedBox(width:_navButtonWidth,height:32,
+          child:IconButton(key:ValueKey('windows-nav-$id'),
+            tooltip:tr(label),padding:EdgeInsets.zero,
+            style:IconButton.styleFrom(
+              shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+              disabledBackgroundColor:id=='editor'?colors.secondaryContainer:null,
+              disabledForegroundColor:id=='editor'?colors.onSecondaryContainer:null),
+            icon:_StudioIcon(id=='editor'?Icons.edit_outlined:icon,size:18),
+            onPressed:id!='editor'&&enabled.contains(id)?()=>desktopNavigate(id):null))),
+      const VerticalDivider(width:_navDividerWidth,indent:7,endIndent:7),
+    ]);
+  }
+
   Widget desktopDestinations(bool showHome,List<DesktopCommand> commands,
       {String? page,ValueChanged<String>? leave}){
     final active=page??(showHome?'Home':editing?'Editor':'Transfer');
     final byId={for(final command in commands)command.id:command};
-    final destinations=<(String,IconData,String)>[
-      ('Home',Icons.home_outlined,'home'),('Library',Icons.photo_library_outlined,'library'),
-      ('Editor',Icons.tune,'editor'),('Batch',Icons.collections_outlined,'batchWorkspace'),
-      ('Transfer',Icons.send_outlined,'finish'),
-    ];
     return PopupMenuButton<String>(key:const ValueKey('windows-destinations'),
       tooltip:tr('Navigate'),padding:EdgeInsets.zero,
       onSelected:leave??desktopNavigate,
-      itemBuilder:(_)=>[for(final destination in destinations)
+      itemBuilder:(_)=>[for(final destination in _destinations)
         PopupMenuItem(value:destination.$3,enabled:active!=destination.$1&&
           (page!=null?(destination.$3!='finish'||values.isNotEmpty&&ready):
             destination.$3=='editor'?(showHome?byId['open']!.enabled:ready):byId[destination.$3]!.enabled),
@@ -1005,12 +1028,8 @@ extension _DesktopCommands on _StudioState{
       padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.search,size:17),onPressed:commands.firstWhere((command)=>command.id=='palette').run);
   }
 
-  Widget desktopEditorTitle(Widget content){
-    final commands=desktopCommands();
+  Widget desktopEditorTitle(Widget content,List<DesktopCommand> commands){
     return Row(children:[
-      if(MediaQuery.sizeOf(context).width>=960)
-        ConstrainedBox(constraints:const BoxConstraints(maxWidth:140),
-          child:FittedBox(fit:BoxFit.scaleDown,child:desktopDestinations(false,commands))),
       desktopSearchButton(commands),
       const SizedBox(width:8),
       Expanded(child:content),
