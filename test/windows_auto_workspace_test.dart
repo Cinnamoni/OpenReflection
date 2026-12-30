@@ -83,6 +83,28 @@ void main(){
       expect(secondCard.top,firstCard.top);
       expect(secondCard.left-firstCard.right,greaterThanOrEqualTo(12));
       expect(tester.takeException(),isNull);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final sortControl=find.byKey(const ValueKey('windows-auto-sort'));
+      final preResize=Map.of(last),preResizeRenders=renders,preResizeScores=scoreCalls;
+      for(final size in [const Size(1280,600),const Size(1120,540),const Size(960,520)]){
+        tester.view.physicalSize=size;
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(),isNull,reason:'Auto results at $size, 200% text ($language)');
+        expect(sortControl,findsOneWidget,reason:'Desktop sorting remains available at $size');
+        expect(tester.getSize(sortControl).width,greaterThanOrEqualTo(48),
+          reason:'The translated sort label must leave room for the dropdown.');
+        expect(sortControl.hitTestable(),findsOneWidget);
+      }
+      await tap(sortControl);
+      await tap(find.text(app.tr('Detail')).last);
+      expect(tester.widget<DropdownButton<String>>(sortControl).value,'Detail');
+      tester.view.physicalSize=const Size(1440,900);
+      tester.platformDispatcher.textScaleFactorTestValue=1;
+      await tester.pumpAndSettle();
+      await tap(sortControl);
+      await tap(find.text(app.tr('Quality')).last);
+      expect(last,preResize);expect(renders,preResizeRenders);expect(scoreCalls,preResizeScores);
       final before=Map.of(last),count=renders,scored=scoreCalls;
       Future<void> press(LogicalKeyboardKey key)async{
         await tester.sendKeyEvent(key);await tester.pumpAndSettle();
