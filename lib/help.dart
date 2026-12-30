@@ -140,10 +140,10 @@ const _phoneTapHelp=_HelpGuide('phone-tap',_HelpText('Send from Windows with a p
 
 // Exclude Android-only instructions from the Windows help catalogue.
 List<_HelpGroup> get _platformHelpGroups {
-  if(!_desktop)return [
-    _HelpGroup(_helpGroups.first.title,[..._helpGroups.first.guides,_phoneTapHelp]),
-    ..._helpGroups.skip(1),
-  ];
+  // Keep the optional Windows handoff separate from the existing guided
+  // first-photo walkthrough, including its final Contents action.
+  const phoneGroup=_HelpGroup(_HelpText('Windows'),[_phoneTapHelp]);
+  if(!_desktop)return [_helpGroups.first,phoneGroup,..._helpGroups.skip(1)];
   const excluded={'first','transfer','reading','calibration','wizard','lut','frameprefs','updates','troubleshoot'};
   return [
     const _HelpGroup(_HelpText('Getting started'),[
@@ -160,8 +160,8 @@ List<_HelpGroup> get _platformHelpGroups {
           _HelpStep(_HelpText('Final frame preview'),_HelpText('Check the final preview, then select Save to file.')),
           _HelpStep(_HelpText('Save to file'),_HelpText('Select Save to file again and choose a folder for the PNG.')),
         ],_HelpText('The original photo stays unchanged.')),
-      _phoneTapHelp,
     ]),
+    phoneGroup,
     for(final group in _helpGroups)
       if(group.guides.any((g)=>!excluded.contains(g.id)))
         _HelpGroup(group.title,group.guides.where((g)=>!excluded.contains(g.id)).map(_windowsGuide).toList()),

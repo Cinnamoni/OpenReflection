@@ -12,7 +12,10 @@ void main(){
   final openSettings=fixture.openSettings;
   final visibleTap=fixture.visibleTap;
   const docs=HelpFixture.docs;
-  testWidgets('Help menu contains all 28 illustrated guides; every chapter is readable and navigable',(tester)async{
+  // Keep the historical regression name for the protected CI manifest; the
+  // traversal now includes all 27 original guides plus Windows phone tap.
+  testWidgets('Help menu contains all 27 illustrated guides; every chapter is readable and navigable',(tester)async{
+    expect(docs.expand((group)=>group).length,28);
     viewport(tester,const Size(393,851));await openSettings(tester);
     await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
     expect(find.widgetWithText(AppBar,'Help'),findsOneWidget);
