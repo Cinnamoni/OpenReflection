@@ -314,10 +314,10 @@ extension _DesktopCommands on _StudioState{
         run:available&&!busy?()=>libraryManager():null),
       DesktopCommand('save','File','Export PNG',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
         run:settled&&!editing&&hasPhoto?()=>saveReadyPhoto('export'):null),
-      DesktopCommand('phoneTap','File','Send to Skipper via phone NFC (experimental)',
+      DesktopCommand('phoneTap','File','Send to Skipper via phone NFC',
         run:settled&&!editing&&hasPhoto?()async{
           setState(()=>openingTransfer=true);
-          try{await _showPhoneTap(context);}finally{if(mounted)setState(()=>openingTransfer=false);}
+          try{await showPhoneTap(context);}finally{if(mounted)setState(()=>openingTransfer=false);}
         }:null),
       DesktopCommand('defaultExport','File','Export to default folder',
         run:settled&&!editing&&hasPhoto&&WindowsFileActions.filePreferences.folder.isNotEmpty?()=>saveReadyPhoto('exportDefault'):null),
