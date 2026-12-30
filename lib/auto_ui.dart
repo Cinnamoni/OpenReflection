@@ -522,6 +522,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
     return future;
   }
   void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
+  void swapPair()=>setState((){final old=a;a=b;b=old;refresh();});
   String label(int id)=>'${_recipeTitle(widget.results.labels[id])} · ${widget.results.score(id)}';
   Widget selector(bool first)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
     child:DropdownButtonFormField<int>(isExpanded:true,value:first?a:b,
@@ -538,7 +539,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
         if(!simulated)setState((){simulated=true;refresh();});}),
       ChoiceChip(label:Text(tr('Ink pixels')),selected:!simulated,showCheckmark:false,onSelected:(_){
         if(simulated)setState((){simulated=false;refresh();});}),
-      TextButton.icon(onPressed:()=>setState((){final old=a;a=b;b=old;refresh();}),
+      TextButton.icon(onPressed:swapPair,
         icon:const _StudioIcon(Icons.swap_horiz),label:Text(tr('Swap'))),
     ]),
   ]));
@@ -580,7 +581,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   }
   @override Widget build(BuildContext context){
     final displayedPair=pair,first=a,second=b;
-    return FutureBuilder<List<_ProofFrame?>>(
+    final content=FutureBuilder<List<_ProofFrame?>>(
     future:displayedPair,builder:(_,snapshot){
       final bytes=snapshot.data;
       final done=snapshot.connectionState==ConnectionState.done;
@@ -598,6 +599,21 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
             Navigator.pop(context,i==0?first:second);
           });
     });
+    if(!_desktop)return content;
+    return Focus(autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
+      final keys=HardwareKeyboard.instance;
+      if(event is! KeyDownEvent||keys.isAltPressed||keys.isControlPressed||
+          keys.isMetaPressed||keys.isShiftPressed||ModalRoute.isCurrentOf(context)!=true){
+        return KeyEventResult.ignored;
+      }
+      switch(event.logicalKey){
+        case LogicalKeyboardKey.keyS:swapPair();return KeyEventResult.handled;
+        case LogicalKeyboardKey.keyI:
+          setState((){simulated=!simulated;refresh();});return KeyEventResult.handled;
+        case LogicalKeyboardKey.keyD:explain();return KeyEventResult.handled;
+        default:return KeyEventResult.ignored;
+      }
+    },child:content);
   }
 }
 

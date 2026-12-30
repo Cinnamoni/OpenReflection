@@ -549,3 +549,11 @@ Outside crop mode, Ctrl+plus and Ctrl+minus step through the preview zoom levels
 Ctrl+F focuses search. Escape returns focus to the collection. Use arrows, Home, End or Page Up/Down to select and scroll. Hold Shift to extend or shrink the range. Ctrl+arrows move the focus outline independently and Space toggles the focused image. Ctrl+A selects the visible collection and Ctrl+I inverts the selection. Search and filters limit the scope of both commands.
 
 Ctrl-click individual images, Shift-click a range, or draw a rectangle from a gap. Right-click a selected image or press Enter for group actions. Drag a selected image to an album in the sidebar to assign the group. The wide selection toolbar includes album assignment, comparison of two to four photos, export and available classification tools. Delete opens confirmation in Projects, Sent and Recently deleted. Escape clears the selection.
+
+### Auto on Windows
+
+Wide windows place the comparison controls below the preview. Open score details to inspect the selected result alongside the grid when space permits. Drag the divider to resize the grid or double-click it to reset. Right-click a candidate for pinning, scores, comparison or Apply.
+
+Arrow keys follow the displayed order, including pinned results. Home and End jump to the first and last suggestions. Numbers 1–9 select by position. In grid view, P toggles a pin and D toggles details. R toggles the reference, Ctrl+0 resets zoom, C opens comparison and Ctrl+Enter applies the selected result.
+
+In side-by-side comparison, S swaps the pair, I switches between E Ink preview and ink pixels, and D opens the score breakdown.

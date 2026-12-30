@@ -178,6 +178,97 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   double gridFraction=.55;
   bool showDetails=false;
 
+  final candidateKeys=<int,GlobalKey>{};
+  int gridColumns=1;
+  bool gridActive=false;
+  bool get canBrowse=>!working&&!applying&&!comparing&&!menuActionPending&&
+    referencePointer==null&&currentMenuVisit;
+
+  void revealCandidate(){
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||!gridActive||!currentMenuVisit)return;
+      final card=candidateKeys[index]?.currentContext;
+      if(card==null)return;
+      final scroll=Scrollable.maybeOf(card,axis:Axis.vertical);
+      final render=card.findRenderObject();
+      if(scroll==null||render is! RenderBox||!render.hasSize)return;
+      final viewport=scroll.context.findRenderObject();
+      if(viewport is! RenderBox||!viewport.hasSize)return;
+      final top=render.localToGlobal(Offset.zero,ancestor:viewport).dy;
+      final bottom=top+render.size.height-viewport.size.height;
+      final delta=top<0||render.size.height>viewport.size.height?top:math.max(0.0,bottom);
+      final position=scroll.position;
+      if(delta.abs()>.5)position.jumpTo((position.pixels+delta).clamp(0.0,position.maxScrollExtent).toDouble());
+    });
+  }
+
+  void navigateTo(int position){
+    if(!canBrowse)return;
+    final ids=gridActive?desktopIds:batch.rankedIds;
+    if(position>=0&&position<ids.length)pick(ids[position]);
+  }
+
+  KeyEventResult suggestionKey(KeyEvent event){
+    const ignored=KeyEventResult.ignored,handled=KeyEventResult.handled;
+    if(event is KeyUpEvent||!canBrowse||studio.desktopTextInputFocused())return ignored;
+    final keys=HardwareKeyboard.instance,key=event.logicalKey;
+    if(keys.isAltPressed||keys.isMetaPressed||keys.isShiftPressed)return ignored;
+    if(keys.isControlPressed){
+      if(key==LogicalKeyboardKey.enter||key==LogicalKeyboardKey.numpadEnter){
+        if(event is KeyDownEvent)applyHere(index);
+        return handled;
+      }
+      if(key==LogicalKeyboardKey.digit0){
+        if(event is KeyDownEvent)resetZoom();
+        return handled;
+      }
+      return ignored;
+    }
+    final ids=gridActive?desktopIds:batch.rankedIds;
+    final at=ids.indexOf(index);
+    final direction=Directionality.of(context)==TextDirection.rtl?-1:1;
+    final target=switch(key){
+      LogicalKeyboardKey.arrowLeft=>at-direction,LogicalKeyboardKey.arrowRight=>at+direction,
+      LogicalKeyboardKey.arrowUp=>at-gridColumns,LogicalKeyboardKey.arrowDown=>at+gridColumns,
+      LogicalKeyboardKey.home=>0,LogicalKeyboardKey.end=>ids.length-1,
+      _=>null,
+    };
+    if(target!=null){navigateTo(target);return handled;}
+    if(event is! KeyDownEvent)return ignored;
+    final digit=int.tryParse(key.keyLabel);
+    if(digit!=null&&digit>0&&digit<=ids.length){navigateTo(digit-1);return handled;}
+    if(key==LogicalKeyboardKey.keyC&&ids.length>1){comparePair(index);return handled;}
+    if(key==LogicalKeyboardKey.keyR){toggleReference();return handled;}
+    if(gridActive&&key==LogicalKeyboardKey.keyP){pin(index);return handled;}
+    if(gridActive&&key==LogicalKeyboardKey.keyD){
+      setState(()=>showDetails=!showDetails);revealCandidate();return handled;
+    }
+    return ignored;
+  }
+
+  Widget candidateNavigation(){
+    final ids=desktopIds,at=ids.indexOf(index);
+    return Row(mainAxisSize:MainAxisSize.min,children:[
+      IconButton(key:const ValueKey('windows-auto-previous'),tooltip:tr('Previous'),
+        icon:const _StudioIcon(Icons.chevron_left),onPressed:working||at<=0?null:()=>navigateTo(at-1)),
+      Semantics(liveRegion:true,child:Text('${at+1} / ${ids.length}',
+        key:const ValueKey('windows-auto-position'),style:Theme.of(context).textTheme.labelMedium)),
+      IconButton(key:const ValueKey('windows-auto-next'),tooltip:tr('Next'),
+        icon:const _StudioIcon(Icons.chevron_right),onPressed:working||at>=ids.length-1?null:()=>navigateTo(at+1)),
+    ]);
+  }
+
+  Widget desktopCandidate(int i,double height,double width,double artwork)=>KeyedSubtree(
+    key:candidateKeys.putIfAbsent(i,()=>GlobalKey()),
+    child:_desktopActions(card(i,height,width:width,desktop:true,artwork:artwork),{
+      if(!working)...{
+        (isPinned(i)?'Unpin candidate':'Pin candidate'):(){if(canBrowse)pin(i);},
+        'Score breakdown':(){if(canBrowse)scoresFor(i);},
+        if(batch.choices.length>1)'Compare':(){if(canBrowse)comparePair(i);},
+        'Apply':(){if(canBrowse)applyHere(i);},
+      },
+    }));
+
   Widget desktopDetails(){
     const names=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
     final scores=batch.criteria[index],before=studio.values;
@@ -200,6 +291,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   void pin(int i)=>setState((){
     final key=autoDraftKey(batch.choices[i]);
     if(!pinned.remove(key))pinned.add(key);
+    if(index==i)revealCandidate();
   });
   Future<void> applyHere(int choice)async{
     final apply=widget.applyInPlace;
@@ -414,6 +506,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   }
 
   void reveal({bool animate=false}){
+    if(_desktop&&gridActive){revealCandidate();return;}
     if(!roll.hasClients||!roll.position.hasContentDimensions)return;
     final position=roll.position;
     final start=batch.rankedIds.indexOf(index)*136.0;
@@ -440,7 +533,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   }
   void swipe(double speed){
     if(speed.abs()<120||transform.value.getMaxScaleOnAxis()>1.01)return;
-    final ids=batch.rankedIds;
+    final ids=_desktop&&gridActive?desktopIds:batch.rankedIds;
     for(int n=1;n<ids.length;n++){
       final i=ids[(ids.indexOf(index)+(speed<0?n:-n))%ids.length];
       if(!duplicates.contains(i)){pick(i);return;}
@@ -599,13 +692,13 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     return label;
   }
 
-  Widget card(int i,double titleHeight,{double width=136,bool desktop=false}){
+  Widget card(int i,double titleHeight,{double width=136,bool desktop=false,double artwork=120}){
     final selected=index==i;
     final label=batch.labels[i];
     final style=category(i),source=tiles[i];
     return _autoResultCard(context,materialKey:ValueKey('auto-result-card-$i'),
       selected:selected,title:_recipeTitle(style),score:batch.score(i),titleHeight:titleHeight,
-      width:width,artworkHeight:desktop?120:82,footerHeight:desktop?90:48,
+      width:width,artworkHeight:desktop?artwork:82,footerHeight:desktop?90:48,
       duration:studio.motionConserve?Duration.zero:_motion(context,_Motion.fast),
       artwork:imageFor(source,small:true,onRetry:()=>retryTile(i,source)),onPick:()=>pick(i),footer:[
         if(desktop)FutureBuilder<Uint8List?>(future:source,builder:(_,snapshot){
@@ -652,7 +745,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   @override Widget build(BuildContext context){
     final s=studio,titleHeight=_autoCardTitleHeight(context,
       batch.rankedIds.map((i)=>_recipeTitle(category(i))));
-    final preview=Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(key:frame,builder:(_,box){
+    final artwork=Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(key:frame,builder:(_,box){
             final size=box.biggest;
             resizePreview(size);
             // Cancel the old viewport's gesture inertia when its size changes.
@@ -663,6 +756,9 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
               child:imageFor(source,key:previewImageKey,onRetry:holding?null:()=>retryTile(selected,source),
                 onFailure:holding?()=>markReferenceFailed(name,source):null)));
           })));
+    // Start on the preview so the shortcut scope never impersonates a
+    // focused descendant. Tab still moves to the actual controls.
+    final preview=_desktop?Focus(autofocus:true,skipTraversal:true,child:artwork):artwork;
     final heading=Row(children:[
       IconButton(tooltip:tr('Close'),onPressed:menuActionPending||applying?null:()=>Navigator.pop(context),icon:const _StudioIcon(Icons.close_rounded)),
       Expanded(child:Text(tr('Auto suggestions'),textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
@@ -711,29 +807,40 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       Expanded(child:FilledButton(style:FilledButton.styleFrom(minimumSize:const Size(0,48)),
         onPressed:working?null:()=>applyHere(index),child:Text(tr('Apply'),maxLines:1,overflow:TextOverflow.ellipsis))),
     ]);
-    return PopScope(canPop:!comparing&&!menuActionPending&&!applying,child:ExcludeFocus(excluding:menuActionPending,child:AbsorbPointer(absorbing:comparing||menuActionPending,child:LayoutBuilder(builder:(ctx,box){
+    final content=PopScope(canPop:!comparing&&!menuActionPending&&!applying,child:ExcludeFocus(excluding:menuActionPending,child:AbsorbPointer(absorbing:comparing||menuActionPending,child:LayoutBuilder(builder:(ctx,box){
       final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight;
       final desktopGrid=_desktop&&box.maxWidth>=800;
+      final spacious=desktopGrid&&wide&&box.maxWidth>=1080&&box.maxHeight>=520;
+      final sideDetails=spacious&&showDetails&&box.maxWidth*gridFraction>=660;
+      gridActive=desktopGrid;
+      if(!desktopGrid)gridColumns=1;
       final strip=desktopGrid?LayoutBuilder(builder:(ctx,grid){
-        final columns=math.max(2,(grid.maxWidth/160).floor());
-        final width=grid.maxWidth/columns;
+        final ids=desktopIds;
+        final columns=math.min(ids.length,math.max(1,(grid.maxWidth/160).floor()));
+        if(gridColumns!=columns){gridColumns=columns;revealCandidate();}
+        final width=math.min(260.0,grid.maxWidth/columns);
+        final height=_autoCardTitleHeight(context,ids.map((i)=>_recipeTitle(category(i))),width:width-18);
+        final rows=(ids.length/columns).ceil();
+        final artwork=(grid.maxHeight/rows-height-144).clamp(120.0,math.max(120.0,width*1.25)).toDouble();
         return SingleChildScrollView(key:const ValueKey('windows-auto-grid'),child:Wrap(
-          children:[for(final i in desktopIds)card(i,_autoCardTitleHeight(context,
-            batch.rankedIds.map((i)=>_recipeTitle(category(i))),width:width-18),width:width,desktop:true)]));
+          alignment:WrapAlignment.center,children:[for(final i in ids)desktopCandidate(i,height,width,artwork)]));
       }):SingleChildScrollView(key:const ValueKey('auto-result-strip'),controller:roll,
         scrollDirection:Axis.horizontal,child:IntrinsicHeight(child:Row(
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final i in batch.rankedIds)card(i,titleHeight)])));
       final panel=Column(mainAxisSize:MainAxisSize.min,children:[
-        SizedBox(height:48,child:tools),
-        SizedBox(height:48,child:utilities),
+        if(!spacious)...[
+          SizedBox(height:48,child:tools),
+          SizedBox(height:48,child:utilities),
+        ],
         if(desktopGrid)Row(children:[
           Text('${tr('Sort')}: '),
           Expanded(child:DropdownButton<String>(key:const ValueKey('windows-auto-sort'),isExpanded:true,
             value:desktopSort,items:[for(final mode in ['Quality','Saturation','Detail','Smoothness'])
               DropdownMenuItem(value:mode,child:Text(tr(mode)))],
-            onChanged:(v){if(v!=null)setState(()=>desktopSort=v);})),
+            onChanged:(v){if(v!=null){setState(()=>desktopSort=v);revealCandidate();}})),
+          if(spacious)candidateNavigation(),
           IconButton(key:const ValueKey('windows-auto-details-toggle'),tooltip:tr('Inspect scores'),
-            isSelected:showDetails,onPressed:()=>setState(()=>showDetails=!showDetails),
+            isSelected:showDetails,onPressed:(){setState(()=>showDetails=!showDetails);revealCandidate();},
             icon:const _StudioIcon(Icons.info_outline)),
 
         ]),
@@ -743,15 +850,23 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
               child:Chip(label:Text('${i+1}: ${tr(refinementStages[i])}'))),
           ])),
         if(desktopGrid&&applying)Text(tr('Applying result')),
-        if(desktopGrid&&showDetails)Flexible(flex:2,child:desktopDetails()),
-        Flexible(flex:3,child:strip),
+        if(desktopGrid&&showDetails&&!sideDetails)Flexible(flex:2,child:desktopDetails()),
+        Flexible(flex:3,fit:spacious?FlexFit.tight:FlexFit.loose,child:sideDetails?
+          Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Expanded(child:strip),const VerticalDivider(width:12),
+            SizedBox(width:248,child:desktopDetails()),
+          ]):strip),
         SizedBox(height:6,child:working?const Center(child:LinearProgressIndicator()):null),
         SizedBox(height:50,child:dock),
       ]);
       return Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Flex(
         direction:wide?Axis.horizontal:Axis.vertical,children:[
           if(!wide)SizedBox(height:48,child:heading),
-          Expanded(child:preview),
+          Expanded(child:spacious?Column(children:[
+            Expanded(child:preview),
+            SizedBox(height:48,child:tools),
+            SizedBox(height:48,child:utilities),
+          ]):preview),
           if(wide&&desktopGrid)Semantics(label:tr('Results width'),value:'${(gridFraction*100).round()}%',
             increasedValue:'${math.min(65,(gridFraction*100).round()+5)}%',
             decreasedValue:'${math.max(45,(gridFraction*100).round()-5)}%',
@@ -773,7 +888,8 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
             ])),
         ]));
     }))));
-
+    if(!_desktop)return content;
+    return Focus(canRequestFocus:false,skipTraversal:true,onKeyEvent:(_,event)=>suggestionKey(event),child:content);
   }
 }
 

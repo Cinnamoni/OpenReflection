@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:convert';
+import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +79,35 @@ void main(){
         (w.key as ValueKey<String>).value.startsWith('auto-result-card-')));
       expect(cards.evaluate().length,greaterThan(1));
       final before=Map.of(last),count=renders,scored=scoreCalls;
+      Future<void> press(LogicalKeyboardKey key)async{
+        await tester.sendKeyEvent(key);await tester.pumpAndSettle();
+      }
+      final position=find.byKey(const ValueKey('windows-auto-position'));
+      String counter()=>tester.widget<Text>(position).data!;
+      final total=cards.evaluate().length;
+      await press(LogicalKeyboardKey.home);
+      expect(counter(),'1 / $total');
+      await press(LogicalKeyboardKey.arrowRight);
+      expect(counter(),'2 / $total');
+      await press(LogicalKeyboardKey.keyP);
+      expect(counter(),'1 / $total');
+      await press(LogicalKeyboardKey.keyP);
+      expect(counter(),'2 / $total');
+      await press(LogicalKeyboardKey.end);
+      expect(counter(),'$total / $total');
+      await press(LogicalKeyboardKey.digit1);
+      await tap(find.byKey(const ValueKey('windows-auto-next')));
+      expect(counter(),'2 / $total');
+      await tap(find.byKey(const ValueKey('windows-auto-previous')));
+      expect(counter(),'1 / $total');
+      await press(LogicalKeyboardKey.keyD);
+      expect(find.textContaining(app.tr('Neutral accuracy')),findsWidgets);
+      await press(LogicalKeyboardKey.keyD);
+      await tester.tap(cards.first,buttons:kSecondaryMouseButton);await tester.pumpAndSettle();
+      expect(find.byType(PopupMenuItem<String>),findsWidgets);
+      await press(LogicalKeyboardKey.escape);
+      expect(grid,findsOneWidget);
+      expect(last,before);expect(renders,count);expect(scoreCalls,scored);
       final divider=find.byKey(const ValueKey('windows-auto-divider'));
       final widthLabel=language=='nb'?'Bredde på resultater':'Results width';
       expect(find.ancestor(of:divider,matching:find.byWidgetPredicate((w)=>w is Semantics&&w.properties.label==widthLabel)),findsOneWidget);
@@ -109,6 +140,11 @@ void main(){
       expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==91),findsOneWidget);
       expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==92),findsOneWidget);
       expect(tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>).first).value,1);
+      await press(LogicalKeyboardKey.keyS);
+      expect(tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>).last).value,1);
+      await press(LogicalKeyboardKey.keyS);
+      await press(LogicalKeyboardKey.keyI);
+      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip,app.tr('Ink pixels'))).selected,isTrue);
       if(language=='en')await tester.pageBack();else await tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(grid,findsOneWidget);
