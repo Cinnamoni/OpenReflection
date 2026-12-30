@@ -447,11 +447,13 @@ void main(){
     final invalid=app.DesktopToolbarPreferences.restore({'visible':'bad','order':'bad'},commands);
     expect(invalid.visible,true);expect(invalid.order,isEmpty);
   });
-  testWidgets('toolbar visibility and ordering are local, persistent and independent of palette favourites',(tester)async{
+  for(final lang in ['en','ar'])testWidgets('toolbar order and responsive layout remain persistent and independent ($lang)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(()=>app.selectAppLanguage('en'));
     String? toolbar;
     var toolbarReads=0,favouriteWrites=0;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -460,7 +462,7 @@ void main(){
         case 'claimLaunchAnimation':return false;
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
           'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
-          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':lang,'projectTags':'{}'};
         case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
         case 'projects':case 'list':return [];
         case 'desktopFavouriteCommands':return jsonEncode(['open','grid']);
@@ -478,34 +480,51 @@ void main(){
       await tester.pumpAndSettle();
     }
     Future<void> customise()async{
-      await palette();await tester.enterText(find.byType(TextField),'Customise toolbar');await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile,'Customise toolbar'));await tester.pumpAndSettle();
-      expect(find.widgetWithText(AlertDialog,'Customise toolbar'),findsOneWidget);
+      await palette();await tester.enterText(find.byType(TextField),app.tr('Customise toolbar'));await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile,app.tr('Customise toolbar')));await tester.pumpAndSettle();
+      expect(find.widgetWithText(AlertDialog,app.tr('Customise toolbar')),findsOneWidget);
     }
     final strip=find.byKey(const ValueKey('windows-favourite-strip'));
     final open=find.byKey(const ValueKey('windows-favourite-command-open'));
     final grid=find.byKey(const ValueKey('windows-favourite-command-grid'));
     final save=find.byKey(const ValueKey('windows-toolbar-save'));
     app.main();await tester.pumpAndSettle();expect(toolbarReads,1);expect(strip,findsOneWidget);
-    expect(tester.getCenter(open).dx,lessThan(tester.getCenter(grid).dx));
+    expect(tester.getCenter(open).dx,lang=='ar'?greaterThan(tester.getCenter(grid).dx):lessThan(tester.getCenter(grid).dx));
     await tester.tap(find.byKey(const ValueKey('windows-toolbar-customise')));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AlertDialog,'Customise toolbar'),findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('windows-toolbar-up-grid')));await tester.pumpAndSettle();
+    expect(find.widgetWithText(AlertDialog,app.tr('Customise toolbar')),findsOneWidget);
+    Finder key(String id)=>find.byKey(ValueKey(id));
+    final title=key('windows-toolbar-label-grid'),up=key('windows-toolbar-up-grid'),down=key('windows-toolbar-down-grid');
+    expect(tester.widget<Text>(key('windows-toolbar-position-open')).data,'1');
+    expect(tester.widget<Text>(key('windows-toolbar-position-grid')).data,'2');
+    expect(tester.getRect(up).center.dy,closeTo(tester.getRect(title).center.dy,1));
+    expect(tester.getRect(up).center.dy,closeTo(tester.getRect(down).center.dy,1));
+    if(lang=='ar')expect(tester.getRect(up).right,lessThanOrEqualTo(tester.getRect(title).left));
+    else expect(tester.getRect(up).left,greaterThanOrEqualTo(tester.getRect(title).right));
+    tester.view.physicalSize=const Size(560,640);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(up);await tester.pumpAndSettle();
+    expect(up.hitTestable(),findsOneWidget);
+    expect(tester.getRect(up).top,greaterThanOrEqualTo(tester.getRect(title).bottom));
+    expect(tester.takeException(),isNull);
+    tester.view.physicalSize=const Size(1280,800);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();await tester.pumpAndSettle();
+    await tester.tap(up);await tester.pumpAndSettle();
     await tester.tap(save);await tester.pumpAndSettle();
     expect(jsonDecode(toolbar!),{'visible':true,'order':['grid','open']});
-    expect(tester.getCenter(grid).dx,lessThan(tester.getCenter(open).dx));
+    expect(tester.getCenter(grid).dx,lang=='ar'?greaterThan(tester.getCenter(open).dx):lessThan(tester.getCenter(open).dx));
     expect(tester.widget<TextButton>(grid).onPressed,isNull);
     await customise();await tester.tap(find.byKey(const ValueKey('windows-toolbar-visible')));await tester.pumpAndSettle();
     await tester.tap(save);await tester.pumpAndSettle();
     expect(strip,findsNothing);expect(jsonDecode(toolbar!)['visible'],false);
     await palette();expect(find.byKey(const ValueKey('windows-favourite-palette-open')),findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton,app.tr('Cancel')));await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
     app.main();await tester.pumpAndSettle();expect(toolbarReads,2);expect(strip,findsNothing);
-    await customise();await tester.tap(find.widgetWithText(TextButton,'Reset'));await tester.pumpAndSettle();
+    await customise();await tester.tap(find.widgetWithText(TextButton,app.tr('Reset')));await tester.pumpAndSettle();
     await tester.tap(save);await tester.pumpAndSettle();
-    expect(strip,findsOneWidget);expect(tester.getCenter(open).dx,lessThan(tester.getCenter(grid).dx));
+    expect(strip,findsOneWidget);expect(tester.getCenter(open).dx,lang=='ar'?greaterThan(tester.getCenter(grid).dx):lessThan(tester.getCenter(grid).dx));
     expect(jsonDecode(toolbar!),{'visible':true,'order':['open','grid']});
     expect(favouriteWrites,0);
     await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();

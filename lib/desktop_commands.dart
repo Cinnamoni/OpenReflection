@@ -516,24 +516,55 @@ extension _DesktopCommands on _StudioState{
         void move(int from,int to)=>update((){
           final id=order.removeAt(from);order.insert(to,id);
         });
+        final theme=Theme.of(ctx),colors=theme.colorScheme;
+        final columns=MediaQuery.sizeOf(ctx).width>=640&&MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+        Widget orderRow(int i){
+          final id=order[i],command=commands[id]!;
+          final label=Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            SizedBox(width:26,child:Text('${i+1}',key:ValueKey('windows-toolbar-position-$id'),
+              textAlign:TextAlign.center,style:theme.textTheme.bodyMedium?.copyWith(
+                color:highContrast?colors.onSurface:colors.onSurfaceVariant,
+                fontFeatures:const [ui.FontFeature.tabularFigures()]))),
+            const SizedBox(width:8),
+            Expanded(child:Column(key:ValueKey('windows-toolbar-label-$id'),crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(tr(command.label),style:theme.textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600)),
+              Text(tr(command.menu),style:theme.textTheme.bodySmall?.copyWith(
+                color:highContrast?colors.onSurface:colors.onSurfaceVariant)),
+            ])),
+          ]);
+          final controls=Row(mainAxisSize:MainAxisSize.min,children:[
+            IconButton(key:ValueKey('windows-toolbar-up-$id'),
+              tooltip:tr('Move up'),onPressed:i==0?null:()=>move(i,i-1),
+              icon:const _StudioIcon(Icons.keyboard_arrow_up)),
+            IconButton(key:ValueKey('windows-toolbar-down-$id'),
+              tooltip:tr('Move down'),onPressed:i+1==order.length?null:()=>move(i,i+1),
+              icon:const _StudioIcon(Icons.keyboard_arrow_down)),
+          ]);
+          return Padding(key:ValueKey('windows-toolbar-order-$id'),
+            padding:const EdgeInsets.symmetric(vertical:4),child:columns?Row(children:[
+              Expanded(child:label),const SizedBox(width:8),controls,
+            ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              label,Align(alignment:AlignmentDirectional.centerEnd,child:controls),
+            ]));
+        }
         return AlertDialog(scrollable:true,title:Text(tr('Customise toolbar')),
-          content:SizedBox(width:480,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            SwitchListTile(key:const ValueKey('windows-toolbar-visible'),title:Text(tr('Show toolbar')),
-              value:visible,onChanged:(value)=>update(()=>visible=value)),
+          titlePadding:const EdgeInsetsDirectional.fromSTEB(20,16,20,0),
+          contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,8),
+          actionsPadding:const EdgeInsetsDirectional.fromSTEB(16,0,16,12),
+          content:SizedBox(width:460,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            SwitchListTile(key:const ValueKey('windows-toolbar-visible'),contentPadding:EdgeInsets.zero,
+              title:Text(tr('Show toolbar')),value:visible,onChanged:(value)=>update(()=>visible=value)),
+            const SizedBox(height:6),
+            Text(tr('Favourites'),style:theme.textTheme.titleSmall),
+            const SizedBox(height:6),
             if(order.isEmpty)Text(tr('Choose up to six favourite commands')),
-            for(var i=0;i<order.length;i++)ListTile(key:ValueKey('windows-toolbar-order-${order[i]}'),
-              title:Text(tr(commands[order[i]]!.label)),
-              trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-                IconButton(key:ValueKey('windows-toolbar-up-${order[i]}'),
-                  tooltip:tr('Move up'),onPressed:i==0?null:()=>move(i,i-1),
-                  icon:const _StudioIcon(Icons.keyboard_arrow_up)),
-                IconButton(key:ValueKey('windows-toolbar-down-${order[i]}'),
-                  tooltip:tr('Move down'),onPressed:i+1==order.length?null:()=>move(i,i+1),
-                  icon:const _StudioIcon(Icons.keyboard_arrow_down)),
-              ])),
-            TextButton(onPressed:()=>update((){
+            for(var i=0;i<order.length;i++)...[
+              const Divider(height:1),orderRow(i),
+            ],
+            if(order.isNotEmpty)const Divider(height:1),
+            Align(alignment:AlignmentDirectional.centerStart,child:TextButton(onPressed:()=>update((){
               visible=true;order=List<String>.of(desktopFavouriteIds);
-            }),child:Text(tr('Reset'))),
+            }),child:Text(tr('Reset')))),
           ])),
           actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
             FilledButton(key:const ValueKey('windows-toolbar-save'),onPressed:()=>Navigator.pop(ctx,
