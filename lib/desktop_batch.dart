@@ -450,10 +450,16 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final failed=jobs.where((j)=>j.state=='Failed').length;
     final eta=desktopBatchRemainingMs(durations,queued,active:jobs.any((j)=>j.state=='Rendering'),
       activeElapsedMs:activeClock?.elapsedMilliseconds??0);
-    final header=<Widget>[
-      if(loading)const LinearProgressIndicator(),
-      if(problem!=null)Padding(padding:const EdgeInsets.all(12),child:Text(problem!)),
-      Padding(padding:const EdgeInsets.all(12),child:Wrap(spacing:10,runSpacing:8,
+    final theme=Theme.of(context);
+    final toolbarShape=RoundedRectangleBorder(borderRadius:BorderRadius.circular(8));
+    final toolbar=Theme(data:theme.copyWith(
+      filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(
+        minimumSize:const Size(0,38),padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
+        shape:toolbarShape,textStyle:theme.textTheme.labelMedium?.copyWith(fontWeight:FontWeight.w600))),
+      textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(
+        minimumSize:const Size(0,38),padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+        shape:toolbarShape,textStyle:theme.textTheme.labelMedium?.copyWith(fontWeight:FontWeight.w600))),
+    ),child:Wrap(key:const ValueKey('windows-batch-toolbar'),spacing:6,runSpacing:4,
         crossAxisAlignment:WrapCrossAlignment.center,children:[
         FilledButton.icon(key:const ValueKey('windows-batch-add'),onPressed:working||loading||problem!=null?null:add,
           icon:const _StudioIcon(Icons.add),label:Text(tr('Choose photos'))),
@@ -469,21 +475,48 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         TextButton(onPressed:idle&&presets.isNotEmpty?managePresets:null,child:Text(tr('Export presets'))),
         TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued'||j.state=='Paused')?null:clearFinished,
           child:Text(tr('Clear finished'))),
-        Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}${failed>0?' · $failed ${tr('Failed')}':''}'),
-      ])),
-      if(processing)Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
-        child:Text(eta==null?tr('Estimating remaining time…'):
+      ]));
+    final queueStatus=Column(key:const ValueKey('windows-batch-status'),
+      mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}${failed>0?' · $failed ${tr('Failed')}':''}',
+          style:theme.textTheme.labelMedium?.copyWith(color:theme.colorScheme.onSurface)),
+        if(processing)Text(eta==null?tr('Estimating remaining time…'):
           '${tr("Estimated time remaining")}: ${desktopBatchEta(eta)}',
-          key:const ValueKey('windows-batch-eta'))),
-      if(jobs.isNotEmpty)LinearProgressIndicator(value:complete/jobs.length),
+          style:theme.textTheme.bodySmall,key:const ValueKey('windows-batch-eta')),
+      ]);
+    final header=<Widget>[
+      if(loading)const LinearProgressIndicator(),
+      if(problem!=null)Padding(padding:const EdgeInsets.all(12),child:Text(problem!)),
+      DecoratedBox(decoration:BoxDecoration(color:theme.colorScheme.surfaceContainerLow,
+        border:Border(bottom:BorderSide(color:theme.colorScheme.outlineVariant))),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
+          child:LayoutBuilder(builder:(ctx,box){
+            final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+            if(box.maxWidth>=900*scale)return Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+              Expanded(child:toolbar),const SizedBox(width:12),
+              ConstrainedBox(constraints:BoxConstraints(maxWidth:280*scale),child:queueStatus),
+            ]);
+            return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              toolbar,const SizedBox(height:4),queueStatus,
+            ]);
+          }))),
+      if(jobs.isNotEmpty)LinearProgressIndicator(value:complete/jobs.length,minHeight:3),
     ];
     Widget jobTile(int i,{required bool compact}){
       final job=jobs[i],name=job.source.split(RegExp(r'[/\\]')).last;
-      final detail=Text([profileLabel(job),job.output.isEmpty?job.folder:job.output,
-        if(job.output.isEmpty&&job.outputStem!=null)'${job.outputStem}.png',
-        if(job.error.isNotEmpty)tr(job.error)].join('\n'));
+      final destination=job.output.isEmpty?job.folder:job.output;
+      final detail=Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(profileLabel(job),style:theme.textTheme.labelMedium?.copyWith(color:theme.colorScheme.onSurface)),
+        Tooltip(message:destination,child:Text(destination,style:theme.textTheme.bodySmall,
+          maxLines:compact?null:1,overflow:compact?null:TextOverflow.ellipsis)),
+        if(job.output.isEmpty&&job.outputStem!=null)Text('${job.outputStem}.png',style:theme.textTheme.bodySmall),
+        if(job.error.isNotEmpty)Text(tr(job.error),style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.error)),
+      ]);
       final actions=<Widget>[
-        Text(tr(job.state)),
+        Padding(padding:const EdgeInsets.symmetric(vertical:4),child:DecoratedBox(
+          decoration:BoxDecoration(color:theme.colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(6)),
+          child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+            child:Text(tr(job.state),style:theme.textTheme.labelMedium)))),
         if(editable(job))PopupMenuButton<String>(
           tooltip:tr('Batch job actions'),enabled:idle,
           itemBuilder:(_)=>[
@@ -502,18 +535,22 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           onPressed:working||problem!=null||job.catalogIdentity!=widget.identity?null:()=>retry(job),
           child:Text(tr('Queue retry'))),
       ];
-      return ListTile(key:ValueKey('windows-batch-job-$i'),
+      return ListTile(key:ValueKey('windows-batch-job-$i'),dense:!compact,
+        contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
+        minLeadingWidth:24,horizontalTitleGap:10,
         leading:job.state=='Rendering'?const SizedBox.square(dimension:24,child:CircularProgressIndicator()):
           _StudioIcon(job.state=='Completed'?Icons.check_circle_outline:
-            job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule),
-        title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
-        subtitle:compact?Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule,size:20),
+        title:Tooltip(message:name,child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,
+          style:theme.textTheme.titleSmall)),
+        subtitle:compact?Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
           detail,Wrap(spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:actions),
         ]):detail,
         trailing:compact?null:Row(mainAxisSize:MainAxisSize.min,children:actions));
     }
     return PopScope(canPop:!working,child:Scaffold(
-      appBar:AppBar(title:Text(tr('Batch processing')),actions:[
+      appBar:AppBar(title:Text(tr('Batch processing')),centerTitle:false,
+        toolbarHeight:math.max(48.0,MediaQuery.textScalerOf(context).scale(20)+16),actions:[
         if(!working&&!loading&&MediaQuery.sizeOf(context).width>=760)
           widget.studio.desktopDestinations(false,const [],page:'Batch',leave:(id){
             if(mounted&&!working)Navigator.pop(context,id);
