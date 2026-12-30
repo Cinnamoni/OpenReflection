@@ -56,6 +56,24 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       if(mounted)setState(()=>message='Connection lost. Close and retry.');
     }
   }
+  Future<void> scan() async {
+    String? raw;
+    try {
+      raw=await bridge.invokeMethod<String>('tapScan');
+    } catch (_) {
+      message='Camera unavailable. Enter the address and code manually.';
+      return;
+    }
+    if(!mounted || raw==null)return;
+    final pair=parseTapPairing(raw);
+    if(pair==null){
+      message='Invalid QR code. Scan the code shown by OpenReflection on Windows.';
+      return;
+    }
+    address.text=pair.$1;
+    code.text=pair.$2;
+    message='Code scanned. Choose Wait for tap on the PC, then Start NFC here.';
+  }
   Future<void> start() async {
     await bridge.invokeMethod<bool>('tapStart',_desktop?selected:{
       'ip':address.text.trim(),'code':code.text.trim()});
@@ -70,7 +88,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   @override
   Widget build(BuildContext context){
     final canStart=_desktop?paired&&selected.isNotEmpty:paired||
-      (code.text.trim().length==22&&address.text.trim().isNotEmpty);
+      parseTapPairing(tapPairingQr(address.text.trim(),code.text.trim()))!=null;
     return AlertDialog(
       title:Text(_desktop?'Send to Skipper':'Windows NFC remote'),
       scrollable:true,
@@ -84,21 +102,29 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
           else DropdownButton<String>(value:selected,isExpanded:true,
             items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text('PC address · $ip'))],
             onChanged:busy?null:(ip)=>setState(()=>selected=ip!)),
-          if(!paired)FilledButton(onPressed:busy?null:()=>perform(()async{
+          if(!paired&&selected.isNotEmpty)FilledButton(onPressed:busy?null:()=>perform(()async{
             secret=await bridge.invokeMethod<String>('tapPair')??'';
             paired=secret.isNotEmpty;
-          }),child:const Text('Create pairing code')),
+          }),child:const Text('Create pairing QR code')),
           if(secret.isNotEmpty)...[
-            const Text('Enter this private code and PC address in Android Settings → Transfer → Windows NFC remote.'),
-            SelectableText(secret,style:const TextStyle(fontFamily:'monospace')),
+            const Text('On Android, open Windows NFC remote and scan this private QR code before choosing Wait for tap.'),
+            Center(child:QrImageView(data:tapPairingQr(selected,secret),size:224,
+              padding:const EdgeInsets.all(24),backgroundColor:Colors.white,
+              semanticsLabel:'Private Wi-Fi pairing code')),
+            ExpansionTile(title:const Text('Manual pairing code'),children:[
+              SelectableText(secret,style:const TextStyle(fontFamily:'monospace')),
+            ]),
           ],
           if(paired)const Text('Choose Wait for tap here, then Start NFC on your phone.'),
         ] else if(!running&&!paired)...[
-          const Text('On Windows, choose Send to Skipper via phone NFC and create a pairing code.'),
-          TextField(controller:address,onChanged:(_)=>setState((){}),
+          const Text('Connect both devices to the same Wi-Fi. On Windows, choose Send to Skipper via phone NFC and create a pairing QR code.'),
+          FilledButton.icon(onPressed:busy?null:()=>perform(scan),
+            icon:const Icon(Icons.qr_code_scanner),label:const Text('Scan pairing QR code')),
+          const Text('Or enter the details manually'),
+          TextField(controller:address,onChanged:(_)=>setState(()=>message=''),
             decoration:const InputDecoration(labelText:'PC address')),
           TextField(controller:code,autocorrect:false,enableSuggestions:false,obscureText:true,
-            onChanged:(_)=>setState((){}),decoration:const InputDecoration(labelText:'Pairing code')),
+            onChanged:(_)=>setState(()=>message=''),decoration:const InputDecoration(labelText:'Pairing code')),
         ] else if(!running)const Text('Choose Wait for tap on the paired PC first.'),
         if(message.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),
           child:Text(message,semanticsLabel:message)),

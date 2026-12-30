@@ -10,12 +10,15 @@ Bluetooth LE adapter on the PC.
    PC in Bluetooth range of the frame. Turn on phone NFC and PC Bluetooth.
    To isolate the transfer path, turn off Bluetooth on the phone.
 2. Finish the edit on Windows. In the Save photo preview, choose the send
-   icon. Select the PC's Wi-Fi IPv4 address and create a pairing code.
+   icon. Select the PC's Wi-Fi IPv4 address and choose **Create pairing QR code**.
 3. On Android open Settings → Frame & transfer → Transfer → Windows NFC
-   remote. Enter the PC address and private code exactly once. On Windows
+   remote. Choose **Scan pairing QR code**, allow camera access and scan
+   the PC screen. Check the address. Keep the QR private. It contains the
+   pairing key. If necessary, expand **Manual pairing code** on Windows
+   and enter both fields by hand. After scanning, on Windows
    choose **Wait for tap**. Allow the bundled Java worker on the private
    network only if prompted. On Android choose **Start NFC** and tap Skipper.
-4. Move the phone away. Check Windows for progress, final acceptance and
+4. Expect one short vibration at frame detection. Move the phone away. Check Windows for progress, final acceptance and
    disconnection. Check the physical panel separately against the preview.
    Only the NFC selection goes over Wi-Fi. Windows sends the image over BLE
    using acknowledged writes and the existing open-mode checks.

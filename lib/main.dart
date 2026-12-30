@@ -1,3 +1,5 @@
+import 'tap_pairing.dart';
+import 'package:qr_flutter/qr_flutter.dart' show QrImageView;
 import 'dart:typed_data';
 import 'dart:async';
 import 'dart:math' as math;

@@ -42,6 +42,14 @@ final class PhoneTap {
         status = "Tap Skipper now";
         attempt.start(id -> host.runOnUiThread(() -> {
             if (reader != attempt) return;
+            if (id == null) {
+                status = "Lift the phone and tap Skipper again";
+                return;
+            }
+            try {
+                host.getSystemService(android.os.VibratorManager.class).getDefaultVibrator()
+                    .vibrate(android.os.VibrationEffect.createOneShot(65, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+            } catch (RuntimeException ignored) {}
             status = "Contacting Windows…";
             Socket socket = active = new Socket();
             new Thread(() -> {
