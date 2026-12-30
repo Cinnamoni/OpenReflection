@@ -57,6 +57,35 @@ void main(){
   });
 
   for(final direction in TextDirection.values){
+    testWidgets('Palette keeps search and commands usable in a short window with large text ($direction)',(tester)async{
+      tester.view.physicalSize=const Size(480,320);
+      tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      String? choice;
+      await tester.pumpWidget(MaterialApp(builder:(context,child)=>MediaQuery(
+        data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(2)),
+        child:Directionality(textDirection:direction,child:child!)),
+        home:Scaffold(body:Builder(builder:(context)=>TextButton(onPressed:()async{
+          choice=await showDialog<String>(context:context,builder:(_)=>app.DesktopCommandPalette(
+            commands:[app.DesktopCommand('open','File','Open photo',run:()=>fail('Return the ID')),
+              app.DesktopCommand('save','File','Save photo',run:()=>fail('Return the ID'))],
+            favourites:const [],recent:const []));
+        },child:const Text('Palette'))))));
+      await tester.tap(find.text('Palette'));await tester.pumpAndSettle();
+      expect(tester.takeException(),isNull);
+      expect(find.byType(TextField).hitTestable(),findsOneWidget);
+      expect(find.text('Open photo').hitTestable(),findsOneWidget);
+      expect(find.byTooltip('Cancel').hitTestable(),findsOneWidget);
+      await tester.enterText(find.byType(TextField),'save');await tester.pumpAndSettle();
+      expect(find.text('Save photo').hitTestable(),findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);await tester.pumpAndSettle();
+      expect(choice,'save');
+      expect(tester.takeException(),isNull);
+    });
+  }
+
+  for(final direction in TextDirection.values){
     testWidgets('Vertical wheel browses overflowing tabs without activating in $direction',(tester)async{
       await tester.pumpWidget(MaterialApp(home:Scaffold(body:Directionality(textDirection:direction,
         child:SizedBox(width:420,height:40,child:app.DesktopProjectTabs(

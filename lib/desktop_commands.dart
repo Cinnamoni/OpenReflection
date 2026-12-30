@@ -984,32 +984,49 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
   @override Widget build(BuildContext context){
     final browsing=input.text.trim().isEmpty;
     extent=math.max(76.0,MediaQuery.textScalerOf(context).scale(16)*3.4+24);
+    final field=TextField(controller:input,focusNode:focus,autofocus:true,onChanged:filter,
+      decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
+        hintText:tr('Search commands'),suffixIcon:input.text.isEmpty?null:IconButton(
+          tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.clear),
+          onPressed:(){input.clear();filter('');focus.requestFocus();})));
+    final results=Expanded(child:rows.isEmpty?Center(child:Semantics(liveRegion:true,
+      child:Text(tr('No matching options')))):ListView.builder(controller:scroll,
+      itemExtent:extent,itemCount:rows.length,itemBuilder:(ctx,index){
+        final entry=rows[index],id=entry.command.id;
+        final favourite=browsing&&favourites.contains(id);
+        final history=browsing&&!favourite&&recent.contains(id);
+        final key=favourite?'windows-favourite-palette-$id':history?
+          'windows-recent-command-$id':'windows-palette-$id';
+        return ListTile(key:ValueKey(key),enabled:entry.command.enabled,
+          selected:selected==index,selectedTileColor:Theme.of(ctx).colorScheme.primary.withOpacity(.12),
+          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
+          title:Text(entry.title,maxLines:1,overflow:TextOverflow.ellipsis),
+          subtitle:Text(favourite?tr('Favourites'):history?tr('Recent'):entry.menu,
+            maxLines:1,overflow:TextOverflow.ellipsis),
+          trailing:entry.shortcut.isEmpty?null:ConstrainedBox(
+            constraints:BoxConstraints(maxWidth:math.min(128.0,MediaQuery.sizeOf(ctx).width*.24)),
+            child:FittedBox(fit:BoxFit.scaleDown,child:Text(entry.shortcut))),
+          onTap:entry.command.enabled?()=>choose(index):null);
+      }));
+    // Keep both search and results usable in snapped or short windows,
+    // including large system text. The normal alert's title, padding and
+    // actions can otherwise consume the entire height before the list.
+    final media=MediaQuery.of(context);
+    if(media.size.height<420+math.max(0.0,media.textScaler.scale(24)-24)*3){
+      return Dialog(insetPadding:const EdgeInsets.all(8),child:ConstrainedBox(
+        constraints:const BoxConstraints(maxWidth:548,maxHeight:420),
+        child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+          Row(children:[
+            Expanded(child:Text(tr('Search commands'),maxLines:1,overflow:TextOverflow.ellipsis,
+              style:Theme.of(context).textTheme.titleLarge)),
+            IconButton(tooltip:tr('Cancel'),onPressed:()=>Navigator.pop(context),
+              icon:const _StudioIcon(Icons.close)),
+          ]),
+          field,results,
+        ]))));
+    }
     return AlertDialog(title:Text(tr('Search commands')),
-      content:SizedBox(width:500,height:360,child:Column(children:[
-        TextField(controller:input,focusNode:focus,autofocus:true,onChanged:filter,
-          decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
-            hintText:tr('Search commands'),suffixIcon:input.text.isEmpty?null:IconButton(
-              tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.clear),
-              onPressed:(){input.clear();filter('');focus.requestFocus();}))),
-        Expanded(child:rows.isEmpty?Center(child:Semantics(liveRegion:true,
-          child:Text(tr('No matching options')))):ListView.builder(controller:scroll,
-          itemExtent:extent,itemCount:rows.length,itemBuilder:(ctx,index){
-            final entry=rows[index],id=entry.command.id;
-            final favourite=browsing&&favourites.contains(id);
-            final history=browsing&&!favourite&&recent.contains(id);
-            final key=favourite?'windows-favourite-palette-$id':history?
-              'windows-recent-command-$id':'windows-palette-$id';
-            return ListTile(key:ValueKey(key),enabled:entry.command.enabled,
-              selected:selected==index,selectedTileColor:Theme.of(ctx).colorScheme.primary.withOpacity(.12),
-              shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
-              title:Text(entry.title,maxLines:1,overflow:TextOverflow.ellipsis),
-              subtitle:Text(favourite?tr('Favourites'):history?tr('Recent'):entry.menu,
-                maxLines:1,overflow:TextOverflow.ellipsis),
-              trailing:entry.shortcut.isEmpty?null:ConstrainedBox(
-                constraints:BoxConstraints(maxWidth:math.min(128.0,MediaQuery.sizeOf(ctx).width*.24)),
-                child:FittedBox(fit:BoxFit.scaleDown,child:Text(entry.shortcut))),
-              onTap:entry.command.enabled?()=>choose(index):null);
-          })),
-      ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))]);
+      content:SizedBox(width:500,height:360,child:Column(children:[field,results])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))]);
   }
 }
