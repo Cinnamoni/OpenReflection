@@ -224,6 +224,7 @@ class _ProofPair extends StatefulWidget{
 class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMixin{
   late int presentation=widget.desktopSideBySide?4:0;
   bool back=false;
+  ModalRoute<dynamic>? presentationMenuRoute;
   final controlsScroll=ScrollController();
   late final AnimationController settling=AnimationController(vsync:this)..addListener((){
     final t=_Motion.settle.transform(settling.value);
@@ -297,6 +298,27 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
       return SizedBox(height:height,child:Center(child:text));
     });
   }
+  PopupMenuItem<int> presentationItem(int value,String label)=>PopupMenuItem(value:value,
+    child:Builder(builder:(ctx){
+      presentationMenuRoute=ModalRoute.of(ctx);
+      return Text(label);
+    }));
+  Future<void> selectPresentation(int mode)async{
+    final exit=presentationMenuRoute?.completed;
+    presentationMenuRoute=null;
+    // Keep the current proof still until the layers menu has departed.
+    // The explanatory sheet must not overlap the outgoing popup.
+    await exit;
+    if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
+    if(mode==3){
+      await showModalBottomSheet<void>(context:context,useSafeArea:true,
+        sheetAnimationStyle:widget.conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
+        builder:(_)=>_InkStages(widget.conserveMotion));
+      return;
+    }
+    stopReset();
+    setState((){presentation=mode;back=false;});
+  }
   @override Widget build(BuildContext context){
     // The painted action belongs to this proof, not a callback supplied by
     // a later widget update while the same comparison state is retained.
@@ -305,22 +327,20 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
     return _desktopActions(Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
       PopupMenuButton<int>(tooltip:tr('Compare'),icon:const _StudioIcon(Icons.layers_outlined),
-        initialValue:presentation,onSelected:(mode){
-          if(mode==3){
-            showModalBottomSheet<void>(context:context,useSafeArea:true,
-              sheetAnimationStyle:widget.conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
-              builder:(_)=>_InkStages(widget.conserveMotion));
-            return;
-          }
-          stopReset();
-          setState((){presentation=mode;back=false;});
-        },itemBuilder:(_)=>[
-          if(widget.desktopSideBySide)PopupMenuItem(value:4,child:Text(tr('Side by side'))),
-          const PopupMenuItem(value:0,child:Text('Split view')),
-          PopupMenuItem(value:1,child:Text('Flip print')),
-          PopupMenuItem(value:2,child:Text('Floating prints')),
-          PopupMenuItem(value:3,child:Text('How E Ink works')),
-        ]),
+        initialValue:presentation,
+        popUpAnimationStyle:widget.conserveMotion||!_decorativeMotionEnabled(context)?
+          AnimationStyle.noAnimation:AnimationStyle(duration:const Duration(milliseconds:_Motion.fast)),
+        onSelected:selectPresentation,onCanceled:()=>presentationMenuRoute=null,
+        itemBuilder:(_){
+          presentationMenuRoute=null;
+          return [
+            if(widget.desktopSideBySide)presentationItem(4,tr('Side by side')),
+            presentationItem(0,'Split view'),
+            presentationItem(1,'Flip print'),
+            presentationItem(2,'Floating prints'),
+            presentationItem(3,'How E Ink works'),
+          ];
+        }),
       if(presentation==0)IconButton(key:const ValueKey('compare-axis'),tooltip:horizontal?'A | B':'A ↕ B',
         onPressed:!ready?null:(){stopReset();setState((){horizontal=!horizontal;split=.5;});},
         icon:_StudioIcon(horizontal?Icons.vertical_split:Icons.horizontal_split)),
