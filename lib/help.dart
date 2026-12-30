@@ -152,6 +152,18 @@ const _phoneTapHelp=_HelpGuide('phone-tap',_HelpText('Send from Windows with a p
     _HelpStep(_HelpText('Check Windows and the frame'),_HelpText('A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.')),
   ],_HelpText('Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.'),warning:true);
 
+// Windows workspace changes are optional and take effect only on restart.
+const _windowsStorageHelp=_HelpGuide('windows-storage',_HelpText('Desktop storage locations'),
+  _HelpText('Move or protect your local projects on Windows.'),Icons.storage_outlined,[
+    _HelpPanel(_HelpText('Workspace location'),Icons.folder_outlined,'windows-storage-settings'),
+    _HelpPanel(_HelpText('Copy workspace to another folder'),Icons.folder_copy_outlined,'windows-storage-move'),
+    _HelpPanel(_HelpText('Pending restart'),Icons.restart_alt,'windows-storage-pending'),
+  ],[
+    _HelpStep(_HelpText('Workspace location'),_HelpText('Open Tools › Settings › Photo library › Desktop storage locations. Back up workspace creates a separate ZIP before moving projects.')),
+    _HelpStep(_HelpText('Copy workspace to another folder'),_HelpText('Choose a new destination and Apply on restart. The previous workspace stays intact. Choose cache folder changes only the cache. Enable portable mode copies the workspace beside the app and requires a writable application folder. Downloading the portable ZIP alone does not enable this mode.')),
+    _HelpStep(_HelpText('Pending restart'),_HelpText('Cancel pending change if the destination is wrong. If interrupted writes need review, storage changes pause; existing files and recovery data are retained.')),
+  ],_HelpText('Keep your previous workspace until the new one opens with the projects you expect.'),warning:true);
+
 // Exclude Android-only instructions from the Windows help catalogue.
 List<_HelpGroup> get _platformHelpGroups {
   // Keep the optional Windows handoff separate from the existing guided
@@ -176,6 +188,7 @@ List<_HelpGroup> get _platformHelpGroups {
         ],_HelpText('The original photo stays unchanged.')),
     ]),
     phoneGroup,
+    const _HelpGroup(_HelpText('Storage'),[_windowsStorageHelp]),
     for(final group in _helpGroups)
       if(group.guides.any((g)=>!excluded.contains(g.id)))
         _HelpGroup(group.title,group.guides.where((g)=>!excluded.contains(g.id)).map(_windowsGuide).toList()),
@@ -291,7 +304,7 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'windows-save':[0,1,2,3], 'phone-tap':[0,1,2], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
+  'windows-save':[0,1,2,3], 'windows-storage':[0,1,2], 'phone-tap':[0,1,2], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
   'auto':[0,1,4,5,6,8,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3,4],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
@@ -483,6 +496,7 @@ class _GuideScene extends StatelessWidget {
         _StudioIcon(b,size:42,color:_accentInk)]));
     final layers = switch(id) {
       'windows-save' => [picture('art',16,3,100,133),mark(Icons.laptop_windows,3,108,43),mark(Icons.save_alt_rounded,81,116,44)],
+      'windows-storage' => [picture('art',16,3,100,133),mark(Icons.storage_outlined,3,108,43),mark(Icons.folder_copy_outlined,81,116,44)],
       'phone-tap' => [picture('tap',0,8,132,104),mark(Icons.laptop_windows,4,112,40),mark(Icons.wifi,46,112,40),mark(Icons.bluetooth,88,112,40)],
       'first' => [picture('art',14,8,104,139),mark(Icons.add_a_photo_outlined,80,114,48)],
       'home' => [picture('gallery',3,45,126,86),mark(Icons.home_outlined,44,5,44),mark(Icons.add,48,126)],
