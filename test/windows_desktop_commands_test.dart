@@ -259,6 +259,8 @@ void main(){
   testWidgets('custom shortcut changes, persists across restart, and resets through real command UI',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    addTearDown(()=>app.selectAppLanguage('en'));
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     String? bindings;
@@ -298,7 +300,25 @@ void main(){
     expect(find.byTooltip('Choose photo (Ctrl+O)'),findsOneWidget);
     await ctrl(LogicalKeyboardKey.keyO);expect(picks,1);
     await settings();
-    await tester.tap(find.byKey(const ValueKey('windows-shortcut-modifier-open-Ctrl')));await tester.pumpAndSettle();
+    final modifier=find.byKey(const ValueKey('windows-shortcut-modifier-open-Ctrl'));
+    final keyField=find.byKey(const ValueKey('windows-shortcut-key-open-O'));
+    expect(tester.getRect(modifier).top,closeTo(tester.getRect(keyField).top,1));
+    expect(tester.getRect(modifier).right,lessThan(tester.getRect(keyField).left));
+    // A magnified narrow RTL dialog stacks the binding fields, retaining
+    // the current value and an accessible Save without persisting anything.
+    app.selectAppLanguage('ar');
+    tester.view.physicalSize=const Size(620,700);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    expect(Directionality.of(tester.element(modifier)),TextDirection.rtl);
+    expect(tester.getRect(keyField).top,greaterThan(tester.getRect(modifier).bottom));
+    expect(save.hitTestable(),findsOneWidget);
+    expect(bindings,isNull);expect(tester.takeException(),isNull);
+    app.selectAppLanguage('en');
+    tester.view.physicalSize=const Size(1280,800);
+    tester.platformDispatcher.textScaleFactorTestValue=1;
+    await tester.pumpAndSettle();
+    await tester.tap(modifier);await tester.pumpAndSettle();
     await tester.tap(find.text('Ctrl+Shift').last);await tester.pumpAndSettle();
     await tester.tap(save);await tester.pumpAndSettle();
     expect(jsonDecode(bindings!),{'open':'Ctrl+Shift+O'});
