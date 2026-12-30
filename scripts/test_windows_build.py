@@ -50,6 +50,53 @@ class WindowsBuildTests(unittest.TestCase):
             self.assertEqual(list((Path(scratch) / 'build').iterdir()), [],
                              'runtime staging directory must be cleaned')
 
+    def test_installer_overlaps_portable_checks_and_waits_for_success(self):
+        import build_windows_installer as installer
+        for failure in (None, 'portable', 'compiler'):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as scratch:
+                root = Path(scratch)
+                (root / 'build').mkdir()
+                (root / 'release').mkdir()
+                (root / 'runtime').mkdir()
+                output = root / 'setup.exe'
+                output.write_bytes(b'previous')
+                compiling = threading.Event()
+                checking = threading.Event()
+
+                def compile_setup(version, *, output):
+                    self.assertEqual(version, '3.67')
+                    compiling.set()
+                    self.assertTrue(checking.wait(5))
+                    output.write_bytes(b'candidate')
+                    if failure == 'compiler':
+                        raise RuntimeError(failure)
+
+                def portable(*args):
+                    checking.set()
+                    self.assertTrue(compiling.wait(5))
+                    self.assertEqual(output.read_bytes(), b'previous')
+                    if failure == 'portable':
+                        raise RuntimeError(failure)
+
+                def package():
+                    windows.package_windows(root, root/'release', root/'runtime', installer_version='3.67')
+
+                with patch.object(windows, 'ROOT', root), patch.object(windows.shutil, 'copy2'), \
+                        patch.object(windows, 'portable_outputs', side_effect=portable), \
+                        patch.object(installer, 'OUTPUT', output), \
+                        patch.object(installer, 'build', side_effect=compile_setup), \
+                        patch.object(installer, 'verify_install') as verify:
+                    if failure:
+                        with self.assertRaisesRegex(RuntimeError, failure):
+                            package()
+                        verify.assert_not_called()
+                        self.assertEqual(output.read_bytes(), b'previous')
+                    else:
+                        package()
+                        verify.assert_called_once_with()
+                        self.assertEqual(output.read_bytes(), b'candidate')
+                self.assertEqual(list((root / 'build').iterdir()), [])
+
     def test_serial_mode_and_failure_gate(self):
         with tempfile.TemporaryDirectory() as scratch, patch.object(windows, 'ROOT', Path(scratch)):
             order = []
