@@ -76,3 +76,21 @@ For an interactive release check on physical Windows 10 and 11:
 
 The CI test uses a disposable runner and silent installation. These manual
 checks remain outstanding.
+
+## Private releases on Windows
+
+In **Settings → Software updates → Read-only GitHub access**, choose **Set up private release access**.
+Create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new)
+restricted to Cinnamoni/OpenReflection with read-only Contents permission and an expiration date.
+Paste it into the masked field and save. Saving triggers a check unless an installer is already pending.
+
+The generic Windows Credential Manager entry is shared by installed and portable copies
+running under the same Windows user on this computer. It stays outside the workspace.
+Use **Replace GitHub token** to rotate it or **Remove GitHub access** to delete the local
+entry. Revoke it separately in GitHub. Removing access does not cancel an already scheduled
+installation. Turn off automatic updates to cancel it.
+
+Installed builds can check and download privately. Portable copies still update manually.
+Browser downloads require a separate GitHub sign-in. For older versions, first download the
+current Windows build from [Releases](https://github.com/Cinnamoni/OpenReflection/releases)
+while signed in.

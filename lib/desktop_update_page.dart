@@ -15,6 +15,39 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
     if(automatic.enabled)result=automatic.result;
     automatic.addListener(refreshAutomatic);
     unawaited(automatic.start());
+    unawaited(loadAccess());
+  }
+  bool accessBusy=true,hasAccess=false,accessError=false;
+  Future<void> loadAccess()async{
+    try{
+      final saved=await WindowsReleaseAccess.saved();
+      if(mounted)setState((){hasAccess=saved;accessError=false;accessBusy=false;});
+    }catch(_){if(mounted)setState((){accessError=true;accessBusy=false;});}
+  }
+  Future<void> configureAccess({bool remove=false})async{
+    if(accessBusy||checking||automatic.busy||automatic.saving)return;
+    setState(()=>accessBusy=true);
+    try{
+      if(remove){
+        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:Text(tr('Remove GitHub access')),
+          content:Text(tr('This removes the saved token for all OpenReflection copies under this Windows account.')),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Remove'))),
+          ]));
+        if(confirmed!=true||!mounted)return;
+        if(!await WindowsReleaseAccess.remove())throw StateError('remove');
+      }else{
+        final value=await showDialog<String>(context:context,builder:(_)=>const _WindowsAccessDialog());
+        if(value==null||!mounted)return;
+        if(!await WindowsReleaseAccess.save(value))throw StateError('save');
+      }
+      if(!mounted)return;
+      setState((){hasAccess=!remove;accessError=false;result=null;});
+      if(!remove&&automatic.pending==null)await check();
+    }catch(_){if(mounted)setState(()=>accessError=true);}
+    finally{if(mounted)setState(()=>accessBusy=false);}
   }
   void refreshAutomatic(){
     if(mounted)setState((){if(automatic.enabled)result=automatic.result;});
@@ -48,7 +81,9 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
     switch(result?.status){
       case WindowsUpdateStatus.available:return tr('Update available');
       case WindowsUpdateStatus.current:return tr('No newer stable Windows release found');
-      case WindowsUpdateStatus.unavailable:return tr('No accessible stable Windows release. Sign in to GitHub in your browser if needed.');
+      case WindowsUpdateStatus.unavailable:return tr(hasAccess
+          ?'No accessible release. Check token expiry, repository access and GitHub rate limits.'
+          :'No accessible stable Windows release. Sign in to GitHub in your browser if needed.');
       case WindowsUpdateStatus.failed:return tr('Could not check for updates. Try again.');
       case WindowsUpdateStatus.invalid:return tr('Invalid Windows release information. Check in your browser.');
       case WindowsUpdateStatus.unknownVersion:return tr('Cannot compare the current version. Check the release in your browser.');
@@ -57,7 +92,7 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
   }
   @override Widget build(BuildContext context){
     final release=result?.release;
-    final waiting=automatic.busy||automatic.saving||checking||opening;
+    final waiting=automatic.busy||automatic.saving||checking||opening||accessBusy;
     final version=WindowsReleaseVersion.parse(service.installed);
     final pane=widget is _WindowsUpdatePane?widget as _WindowsUpdatePane:null;
     Widget group(String title,List<Widget> rows)=>_SettingsGroup(title,rows,
@@ -98,6 +133,19 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
         if(openFailed)ListTile(leading:const _StudioIcon(Icons.error_outline),
           title:Semantics(liveRegion:true,child:Text(tr('Could not open the browser. Try again.')))),
       ]),
+      group('Read-only GitHub access',[
+        ListTile(key:const ValueKey('windows-release-access'),
+          leading:const _StudioIcon(Icons.lock_outline),
+          title:Text(tr(hasAccess?'Replace GitHub token':'Set up private release access')),
+          subtitle:Text(tr(hasAccess
+              ?'Saved in Windows Credential Manager. Browser downloads still require GitHub sign-in.'
+              :'Optional for private releases. Shared by OpenReflection copies under this Windows account.')),
+          enabled:!waiting,onTap:waiting?null:()=>configureAccess()),
+        if(hasAccess||accessError)ListTile(key:const ValueKey('windows-remove-release-access'),
+          leading:const _StudioIcon(Icons.link_off),title:Text(tr('Remove GitHub access')),
+          enabled:!waiting,onTap:waiting?null:()=>configureAccess(remove:true)),
+        if(accessError)ListTile(title:Text(tr('Could not access Windows Credential Manager. Try again.'))),
+      ]),
       if(release!=null)_SettingsGroup('Latest stable Windows release',[
         ListTile(leading:const _StudioIcon(Icons.system_update_outlined),
           title:Text('OpenReflection ${release.version}')),
@@ -112,4 +160,37 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
       appBar:AppBar(title:Text(tr('Software updates'))),
       body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:groups)));
   }
+}
+
+class _WindowsAccessDialog extends StatefulWidget {
+  const _WindowsAccessDialog();
+  @override State<_WindowsAccessDialog> createState()=>_WindowsAccessDialogState();
+}
+
+class _WindowsAccessDialogState extends State<_WindowsAccessDialog>{
+  final input=TextEditingController();
+  bool invalid=false;
+  @override void dispose(){input.dispose();super.dispose();}
+  void save(){
+    final value=input.text.trim();
+    if(!WindowsReleaseAccess.valid(value)){setState(()=>invalid=true);return;}
+    input.clear();
+    Navigator.pop(context,value);
+  }
+  @override Widget build(BuildContext context)=>AlertDialog(
+    scrollable:true,title:Text(tr('Read-only GitHub access')),
+    content:Column(mainAxisSize:MainAxisSize.min,children:[
+      Text(tr('Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.')),
+      const SizedBox(height:12),
+      TextField(key:const ValueKey('windows-release-token'),controller:input,
+        autofocus:true,obscureText:true,enableSuggestions:false,autocorrect:false,
+        enableIMEPersonalizedLearning:false,autofillHints:null,
+        onSubmitted:(_)=>save(),decoration:InputDecoration(
+          labelText:tr('GitHub access token'),
+          errorText:invalid?tr('Enter a fine-grained GitHub token.'):null)),
+    ]),
+    actions:[
+      TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel'))),
+      FilledButton(onPressed:save,child:Text(tr('Save'))),
+    ]);
 }
