@@ -1,6 +1,6 @@
 # Windows photo editor
 
-Use **Workspace** in the title bar to choose Standard, Framing, Colour,
+Use **View → Workspace** to choose Standard, Framing, Colour,
 Dithering, Compare, Batch or Minimal. Drag a divider to resize a pane.
 **Save layout** stores one custom panel arrangement. Choose **Custom** to
 restore it. **Standard** restores the default workstation arrangement.
@@ -8,7 +8,8 @@ restore it. **Standard** restores the default workstation arrangement.
 
 When space is limited the navigation rail collapses first. Narrow windows and
 large text use compact editing controls. Expand the window to see both panes.
-Use **Settings** in the toolbar or Tools menu for application settings.
+If the menu bar is hidden, press Ctrl+K or right-click and select Search commands.
+Use **Tools → Settings** for application settings.
 
 ## Check an image
 
@@ -38,7 +39,7 @@ the tool controls to move the inspected area.
 - Select **Show modified only** to review differences from the editor defaults.
 - Enter a number or press Up or Down in a numeric field. Hold Shift for steps
   of ten. Escape cancels an uncommitted entry. Double-click a slider to reset it.
-- Use **Dock history** and drag the horizontal divider to resize the timeline.
+- Use **View → Dock history** and drag the horizontal divider to resize the timeline.
   Hover over an earlier step outside Frame to preview it. Long-press a step to
   give it a session label. Use History tools to save a project bookmark.
 - When a profile would overwrite non-default values, check the proposed changes.
@@ -65,7 +66,7 @@ Check the completion count after a batch.
 | Ctrl+Shift+E | Export PNG |
 | Ctrl+Enter | Finish editing, or start phone-assisted sending from Ready |
 
-The Editor's Export and Send commands open an output review. Check the crop,
+The Editor's File → Export PNG and File → Send to Skipper commands open an output review. Check the crop,
 source resolution and unsimulated PNG before proceeding. Crop percentages are
 estimates based on scale and frame proportions. They do not account for manual
 offsets. Cancel to keep editing. Sending requires the usual phone and NFC steps.

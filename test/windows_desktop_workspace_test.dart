@@ -188,10 +188,44 @@ void main(){
     expect(find.textContaining('Modified settings'),findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('windows-modified-only')));
     await tester.pumpAndSettle();
+    final header=find.byType(AppBar);
+    expect(find.descendant(of:header,matching:find.byKey(const ValueKey('windows-workspace-presets'))),findsNothing);
+    expect(find.descendant(of:header,matching:find.text('Dock history')),findsNothing);
+    for(final label in ['Open','Compare','Save project','Export PNG','Send to Skipper','Settings']){
+      expect(find.descendant(of:header,matching:find.text(label)),findsNothing);
+      expect(find.descendant(of:header,matching:find.byWidgetPredicate((widget)=>
+        widget is Tooltip&&(widget.message==label||widget.message?.startsWith('$label (')==true))),findsNothing);
+    }
+    expect(find.byKey(const ValueKey('windows-auto-preferences')),findsOneWidget);
+    Future<void> openView()async{
+      await tester.tap(find.widgetWithText(SubmenuButton,'View'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.widgetWithText(SubmenuButton,'File'));
+    await tester.pumpAndSettle();
+    for(final label in ['Choose photo','Save project','Export PNG','Send to Skipper via phone NFC']){
+      final item=find.widgetWithText(MenuItemButton,label);
+      expect(item,findsOneWidget);
+      expect(tester.widget<MenuItemButton>(item).onPressed,isNotNull);
+    }
+    await tester.tap(find.widgetWithText(SubmenuButton,'File'));
+    await tester.pumpAndSettle();
+    await openView();
+    expect(tester.widget<MenuItemButton>(find.widgetWithText(MenuItemButton,'Compare original and rendered')).onPressed,isNotNull);
     await tester.tap(find.byKey(const ValueKey('windows-workspace-presets')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Standard').last);
     await tester.pumpAndSettle();
+    expect(lastRecipe,before);
+    expect(renders,count);
+    await openView();
+    await tester.tap(find.widgetWithText(MenuItemButton,'Dock history'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('windows-history-stage-0')),findsOneWidget);
+    await openView();
+    await tester.tap(find.widgetWithText(MenuItemButton,'Dock history'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('windows-history-stage-0')),findsNothing);
     expect(lastRecipe,before);
     expect(renders,count);
     for(final screen in screens){
