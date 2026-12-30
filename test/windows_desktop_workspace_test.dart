@@ -388,6 +388,8 @@ void main(){
     await wheel(100);await tester.pumpAndSettle();
     expect(scale(),closeTo(math.exp(.45),.001));
     expect(region().dx,closeTo(original.dx,.001));expect(region().dy,closeTo(original.dy,.001));
+    final zoom=find.byKey(const ValueKey('windows-canvas-zoom'));
+    expect(find.descendant(of:zoom,matching:find.text('1.57×')),findsOneWidget);
     await wheel(-500);await tester.pump(const Duration(milliseconds:16));
     if(animated){
       tester.platformDispatcher.accessibilityFeaturesTestValue=const FakeAccessibilityFeatures(disableAnimations:true);
@@ -398,6 +400,12 @@ void main(){
     final alternate=find.byTooltip('Reset inspection zoom');
     await tester.tap(reset.evaluate().isNotEmpty?reset:alternate);await tester.pumpAndSettle();
     expect(scale(),closeTo(1,.001));expect(recipe,before);expect(renders,count);
+    for(final value in [2.0,1.0]){
+      await tester.tap(zoom);await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('windows-zoom-$value')));await tester.pumpAndSettle();
+      expect(scale(),closeTo(value,.001));
+      expect(recipe,before);expect(renders,count);
+    }
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });

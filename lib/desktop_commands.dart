@@ -509,17 +509,36 @@ extension _DesktopCommands on _StudioState{
     finally{if(mounted)setState(()=>desktopToolbarSaving=false);}
   }
 
-  Widget desktopFavouriteStrip(List<DesktopCommand> favourites){
-    return SizedBox(key:const ValueKey('windows-favourite-strip'),height:40,
-      child:SingleChildScrollView(scrollDirection:Axis.horizontal,
-        child:DesktopStripWheel(child:Row(children:[
-          Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Text(tr('Favourites'),
-            style:Theme.of(context).textTheme.labelMedium)),
-          for(final command in favourites)TextButton(
-            key:ValueKey('windows-favourite-command-${command.id}'),
-            onPressed:command.enabled?()=>desktopExecuteCommand(command):null,
-            child:Text(tr(command.label))),
-        ]))));
+  Widget desktopFavouriteStrip(List<DesktopCommand> favourites,DesktopCommand customise){
+    final colors=Theme.of(context).colorScheme;
+    final style=TextButton.styleFrom(foregroundColor:colors.onSurface,
+      minimumSize:const Size(32,32),padding:const EdgeInsets.symmetric(horizontal:10),
+      tapTargetSize:MaterialTapTargetSize.shrinkWrap,
+      textStyle:Theme.of(context).textTheme.labelMedium?.copyWith(fontSize:13),
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4)));
+    return Container(key:const ValueKey('windows-favourite-strip'),height:40,
+      decoration:BoxDecoration(color:colors.surface,
+        border:Border(bottom:BorderSide(color:colors.outlineVariant))),
+      child:Row(children:[
+        const SizedBox(width:12),
+        _StudioIcon(Icons.star_outline,size:16,color:colors.onSurfaceVariant),
+        const SizedBox(width:6),
+        Text(tr('Favourites'),style:Theme.of(context).textTheme.labelMedium),
+        const VerticalDivider(indent:10,endIndent:10),
+        Expanded(child:SingleChildScrollView(scrollDirection:Axis.horizontal,
+          child:DesktopStripWheel(child:Row(children:[
+            for(final command in favourites)Tooltip(
+              message:desktopCommandTooltip(command.label,command.id,enabled:command.enabled),
+              excludeFromSemantics:true,child:TextButton(
+                key:ValueKey('windows-favourite-command-${command.id}'),style:style,
+                onPressed:command.enabled?()=>desktopExecuteCommand(command):null,
+                child:Text(tr(command.label)))),
+          ])))),
+        const VerticalDivider(indent:10,endIndent:10),
+        IconButton(key:const ValueKey('windows-toolbar-customise'),
+          tooltip:tr(customise.label),icon:const _StudioIcon(Icons.tune,size:18),
+          onPressed:customise.enabled?()=>desktopExecuteCommand(customise):null),
+      ]));
   }
 
   Future<void> restoreDesktopShortcuts()async{
@@ -872,7 +891,8 @@ extension _DesktopCommands on _StudioState{
                   Text(DesktopShortcutBindings.token(search.shortcut),style:Theme.of(ctx).textTheme.labelSmall),
               ]))),
           ]))),
-        if(box.maxWidth>=1080&&desktopToolbarRestored&&desktopToolbar.visible&&favourites.isNotEmpty&&box.maxHeight>=680)desktopFavouriteStrip(favourites),
+        if(box.maxWidth>=1080&&desktopToolbarRestored&&desktopToolbar.visible&&favourites.isNotEmpty&&box.maxHeight>=680)desktopFavouriteStrip(
+          favourites,commands.firstWhere((command)=>command.id=='customToolbar')),
         Expanded(child:child),
       ]);
     });
@@ -1033,6 +1053,25 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
       if(event is KeyDownEvent)choose(selected);
       return KeyEventResult.handled;
     }
+    if(key==LogicalKeyboardKey.pageDown||key==LogicalKeyboardKey.pageUp){
+      if(rows.isEmpty||!scroll.hasClients)return KeyEventResult.handled;
+      final direction=key==LogicalKeyboardKey.pageDown?1:-1;
+      final page=math.max(1,(scroll.position.viewportDimension/extent).floor());
+      final origin=selected<0?(direction>0?-1:rows.length):selected;
+      // Cross a fully disabled page instead of trapping keyboard focus.
+      final boundary=(origin+direction*page).clamp(0,rows.length-1).toInt();
+      var index=boundary;
+      while(index>=0&&index<rows.length&&!rows[index].command.enabled){index+=direction;}
+      if(index<0||index>=rows.length){
+        index=boundary;
+        while(index!=origin&&!rows[index].command.enabled){index-=direction;}
+      }
+      if(index!=origin){
+        setState(()=>selected=index);
+        reveal();
+      }
+      return KeyEventResult.handled;
+    }
     final step=key==LogicalKeyboardKey.arrowDown?1:key==LogicalKeyboardKey.arrowUp?-1:0;
     if(step==0)return KeyEventResult.ignored;
     var i=selected<0&&step<0?rows.length:selected;
@@ -1049,9 +1088,11 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
 
   @override Widget build(BuildContext context){
     final browsing=input.text.trim().isEmpty;
-    extent=math.max(76.0,MediaQuery.textScalerOf(context).scale(16)*3.4+24);
+    final colors=Theme.of(context).colorScheme;
+    extent=math.max(62.0,MediaQuery.textScalerOf(context).scale(16)*3+14);
     final field=TextField(controller:input,focusNode:focus,autofocus:true,onChanged:filter,
-      decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
+      decoration:InputDecoration(isDense:true,prefixIcon:const _StudioIcon(Icons.search,size:19),
+        border:OutlineInputBorder(borderRadius:BorderRadius.circular(6)),
         hintText:tr('Search commands'),suffixIcon:input.text.isEmpty?null:IconButton(
           tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.clear),
           onPressed:(){input.clear();filter('');focus.requestFocus();})));
@@ -1063,7 +1104,10 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
         final history=browsing&&!favourite&&recent.contains(id);
         final key=favourite?'windows-favourite-palette-$id':history?
           'windows-recent-command-$id':'windows-palette-$id';
-        return ListTile(key:ValueKey(key),enabled:entry.command.enabled,
+        return ListTile(key:ValueKey(key),enabled:entry.command.enabled,dense:true,
+          contentPadding:const EdgeInsets.symmetric(horizontal:12),
+          titleTextStyle:Theme.of(ctx).textTheme.bodyMedium?.copyWith(fontSize:14,fontWeight:FontWeight.w500),
+          subtitleTextStyle:Theme.of(ctx).textTheme.bodySmall?.copyWith(fontSize:12),
           selected:selected==index,selectedTileColor:Theme.of(ctx).colorScheme.primary.withOpacity(.12),
           shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
           title:Text(entry.title,maxLines:1,overflow:TextOverflow.ellipsis),
@@ -1071,7 +1115,11 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
             maxLines:1,overflow:TextOverflow.ellipsis),
           trailing:entry.shortcut.isEmpty?null:ConstrainedBox(
             constraints:BoxConstraints(maxWidth:math.min(128.0,MediaQuery.sizeOf(ctx).width*.24)),
-            child:FittedBox(fit:BoxFit.scaleDown,child:Text(entry.shortcut))),
+            child:FittedBox(fit:BoxFit.scaleDown,child:Container(
+              decoration:BoxDecoration(borderRadius:BorderRadius.circular(4),
+                border:Border.all(color:colors.outlineVariant)),
+              padding:const EdgeInsets.symmetric(vertical:2,horizontal:6),
+              child:Text(entry.shortcut,style:const TextStyle(fontSize:12))))),
           onTap:entry.command.enabled?()=>choose(index):null);
       }));
     // Keep both search and results usable in snapped or short windows,

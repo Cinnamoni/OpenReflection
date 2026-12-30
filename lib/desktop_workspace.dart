@@ -124,11 +124,13 @@ class _DesktopHoverSurfaceState extends State<DesktopHoverSurface>{
 class DesktopWorkspaceShell extends StatefulWidget {
   final DesktopWorkspaceLayout layout;
   final Widget navigation,inspector,canvas,filmstrip,status;
+  final Widget? inspectorAction;
+  final bool showingHistory;
   final ValueChanged<DesktopWorkspaceLayout> onLayoutChanged;
   final VoidCallback onLayoutSettled;
   final bool continuousEdit;
   const DesktopWorkspaceShell({super.key,required this.layout,required this.navigation,
-    required this.inspector,required this.canvas,required this.filmstrip,required this.status,
+    this.inspectorAction,this.showingHistory=false,required this.inspector,required this.canvas,required this.filmstrip,required this.status,
     required this.onLayoutChanged,required this.onLayoutSettled,this.continuousEdit=false});
   @override State<DesktopWorkspaceShell> createState()=>_DesktopWorkspaceShellState();
 }
@@ -211,7 +213,8 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
         widget.onLayoutSettled();
       });
     Widget label(String value)=>Padding(padding:const EdgeInsetsDirectional.only(start:12),
-      child:Text(tr(value),style:Theme.of(ctx).textTheme.titleSmall,overflow:TextOverflow.ellipsis));
+      child:Text(tr(value),maxLines:1,style:Theme.of(ctx).textTheme.titleSmall?.copyWith(
+        fontSize:13,letterSpacing:.15),overflow:TextOverflow.ellipsis));
     // A fixed hairline separates chrome from the scrollable controls.
     // It consumes no layout space and never fades or moves the artwork.
     Widget panelHeader(Widget child)=>Stack(children:[
@@ -243,7 +246,8 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         panelHeader(Row(children:[
           Expanded(child:ClipRect(child:Opacity(opacity:adjustmentProgress,
-            child:ExcludeSemantics(excluding:!inspectorExpandedNow,child:label('Adjustments'))))),
+            child:ExcludeSemantics(excluding:!inspectorExpandedNow,child:label(widget.showingHistory?'History':'Adjustments'))))),
+          if(inspectorExpandedNow&&widget.inspectorAction!=null)widget.inspectorAction!,
           toggle(leading:false,visible:layout.inspectorVisible),
         ])),
         // Retain the actual scrollable inspector and its controls. Do not
@@ -405,11 +409,6 @@ extension _DesktopStudioWorkspace on _StudioState{
     final current=history.length;
     final usable=!locked&&!dragging&&!snap.isAnimating;
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Row(children:[
-        Expanded(child:Text(tr('History'),style:Theme.of(context).textTheme.titleMedium)),
-        IconButton(tooltip:tr('Close'),onPressed:()=>setState(()=>desktopHistoryVisible=false),
-          icon:const _StudioIcon(Icons.close)),
-      ]),
       Row(children:[
         IconButton(tooltip:desktopCommandTooltip('Undo','undo',enabled:usable&&current>0),onPressed:usable&&current>0?()=>step(false):null,
           icon:const _StudioIcon(Icons.undo)),
@@ -690,6 +689,44 @@ extension _DesktopStudioWorkspace on _StudioState{
     })),
   ]);
 
+  // Magnification is relative to the fitted proof. Listen only here so
+  // panning and wheel zoom never rebuild the surrounding workspace.
+  Widget desktopZoomMenu(bool enabled)=>ValueListenableBuilder<int>(
+    valueListenable:previewMotion,builder:(ctx,_,__){
+      const stops=<double>[1,1.5,2,3,4,6,8,10];
+      final ticket=generation,id=project;
+      String label(double value){
+        final hundredths=(value*100).round();
+        final places=hundredths%100==0?0:hundredths%10==0?1:2;
+        return '${value.toStringAsFixed(places)}×';
+      }
+      return PopupMenuButton<double>(
+        key:const ValueKey('windows-canvas-zoom'),tooltip:tr('Zoom preview'),
+        enabled:enabled,position:PopupMenuPosition.over,
+        onSelected:(next){
+          if(!mounted||generation!=ticket||id!=project||!desktopCommandsAvailable||
+              !editing||framing||dragging||!ready)return;
+          if(next==1){updatePreview(resetInspection);return;}
+          updatePreview((){
+            stopInspectionWheel();
+            // Preserve the source point under the viewport centre.
+            inspectionPan=inspectionClamp(inspectionPan*(next/inspectionZoom),next);
+            inspectionZoom=next;
+          });
+        },
+        itemBuilder:(_)=>[for(final stop in stops)CheckedPopupMenuItem<double>(
+          key:ValueKey('windows-zoom-$stop'),value:stop,checked:(inspectionZoom-stop).abs()<.005,
+          child:Text(label(stop)))],
+        child:Container(width:82,height:32,alignment:Alignment.center,
+          decoration:BoxDecoration(border:Border.all(color:Theme.of(ctx).colorScheme.outlineVariant),
+            borderRadius:BorderRadius.circular(4)),
+          child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(label(inspectionZoom),
+              style:Theme.of(ctx).textTheme.labelMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])))),
+            const _StudioIcon(Icons.arrow_drop_down,size:16),
+          ])));
+    });
+
   Widget desktopEditorCanvas()=>AutoProgressMotion(active:analysing,run:autoRun,
     fraction:autoWidth==0||progress==0?null:math.min(.99,progress),conserve:motionConserve,
     expectedInterval:autoExpectedInterval,stage:autoWidth,
@@ -735,40 +772,38 @@ extension _DesktopStudioWorkspace on _StudioState{
         desktopCommandHint('Settings','settings',ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
           onTap:locked?null:()=>studio()),enabled:!locked),
       ]));
+      final historyAction=IconButton(key:const ValueKey('windows-history-toggle'),
+        tooltip:desktopCommandTooltip(desktopHistoryVisible?'Show adjustments':'Adjustment history',
+          'historyPanel',enabled:!locked),
+        icon:_StudioIcon(desktopHistoryVisible?Icons.tune:Icons.history,size:19),
+        onPressed:locked?null:desktopToggleHistory);
       Widget inspector=ExcludeFocus(excluding:locked,child:AbsorbPointer(absorbing:locked,
-        child:ListView(primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
-          summary(),
-          ExpansionTile(key:const PageStorageKey('windows-paper-simulation'),
-            title:Text(tr('Frame simulation')),tilePadding:EdgeInsets.zero,
-            children:[
-              SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('E Ink preview')),
-                value:values['paper']==1,onChanged:canOpen?(on)=>change({'paper':on?1:0}):null),
-              for(final key in ['light','distanceSim'])...[
-                Align(alignment:AlignmentDirectional.centerStart,
-                  child:Text(tr(key=='light'?'Lighting':'Viewing distance'))),
-                Wrap(spacing:4,runSpacing:4,children:[
-                  for(int k=0;k<4;k++)ChoiceChip(
-                    key:ValueKey('windows-paper-$key-$k'),
-                    label:Text(tr((key=='light'?['Daylight','Warm','Cool','Dim']:['Pixels','60 cm','1 m','2 m'])[k])),
-                    selected:values[key]==k,onSelected:canOpen?(_)=>change({key:k,'paper':1}):null),
-                ]),
-              ],
-            ]),
-
-          Align(alignment:AlignmentDirectional.centerEnd,child:desktopCommandHint(
-            desktopHistoryVisible?'Show adjustments':'Adjustment history','historyPanel',TextButton.icon(
-            key:const ValueKey('windows-history-toggle'),
-            label:Text(tr(desktopHistoryVisible?'Show adjustments':'Adjustment history')),
-            icon:_StudioIcon(desktopHistoryVisible?Icons.tune:Icons.history),
-            onPressed:locked?null:desktopToggleHistory),enabled:!locked)),
-          // Reveal one interactive surface, never two overlapping sets of
-          // adjustment controls. Keep the toolbar and proof still on section
-          // changes; only explicit section/mode/history changes restart it.
-          _EditorTrayReveal(tab:desktopHistoryVisible?'history':'adjustments',
-            revealKey:const ValueKey('windows-adjustment-history-reveal'),
-            animate:!locked&&!dragging&&!motionConserve&&!highContrast,
-            child:desktopHistoryVisible?desktopHistoryPanel(locked):
-              Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        // Each view retains its scroll offset. Switching to history from the
+        // bottom of the inspector must not open halfway down the timeline.
+        child:_EditorTrayReveal(tab:desktopHistoryVisible?'history':'adjustments',
+          revealKey:const ValueKey('windows-adjustment-history-reveal'),
+          animate:!locked&&!dragging&&!motionConserve&&!highContrast,
+          child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
+            primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
+              if(desktopHistoryVisible)desktopHistoryPanel(locked) else ...[
+                summary(),
+                ExpansionTile(key:const PageStorageKey('windows-paper-simulation'),
+                  title:Text(tr('Frame simulation')),tilePadding:const EdgeInsets.symmetric(horizontal:8),
+                  dense:true,backgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
+                  children:[
+                    SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('E Ink preview')),
+                      value:values['paper']==1,onChanged:canOpen?(on)=>change({'paper':on?1:0}):null),
+                    for(final key in ['light','distanceSim'])...[
+                      Align(alignment:AlignmentDirectional.centerStart,
+                        child:Text(tr(key=='light'?'Lighting':'Viewing distance'))),
+                      Wrap(spacing:4,runSpacing:4,children:[
+                        for(int k=0;k<4;k++)ChoiceChip(
+                          key:ValueKey('windows-paper-$key-$k'),
+                          label:Text(tr((key=='light'?['Daylight','Warm','Cool','Dim']:['Pixels','60 cm','1 m','2 m'])[k])),
+                          selected:values[key]==k,onSelected:canOpen?(_)=>change({key:k,'paper':1}):null),
+                      ]),
+                    ],
+                  ]),
                 const SizedBox(height:8),
                 drawerHeader(allowFold:false),const Divider(),
                 _EditorTrayReveal(tab:section=='Frame'?section:'$section/$proEdit',
@@ -778,14 +813,16 @@ extension _DesktopStudioWorkspace on _StudioState{
                     expansionAnimationStyle:AnimationStyle(
                       duration:dragging||motionConserve?Duration.zero:_motion(ctx,_Motion.normal),
                       curve:_Motion.settle),
-                    initiallyExpanded:true,maintainState:true,tilePadding:EdgeInsets.zero,
+                    initiallyExpanded:true,maintainState:true,dense:true,
+                    tilePadding:const EdgeInsets.symmetric(horizontal:8),
+                    collapsedBackgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
                     title:Text(railName(section)),children:[
                       SizedBox(height:controlHeight(ctx),child:Center(child:optionsBar())),
                       Padding(padding:const EdgeInsets.all(6),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
                       expandedTools(),
                     ])),
-              ])),
-        ])));
+              ],
+            ]))));
       final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:92,
         child:ListView.builder(
           key:const ValueKey('windows-editor-filmstrip'),primary:false,scrollDirection:Axis.horizontal,
@@ -811,15 +848,24 @@ extension _DesktopStudioWorkspace on _StudioState{
                       side:BorderSide(color:Color.lerp(_hairline,_accentInk,progress)!,width:1+progress)),
                     clipBehavior:Clip.antiAlias,child:child))))));
           }));
-      final status=Material(color:surface,child:Stack(children:[Row(children:[
+      final statusText='1200 × 1600 · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}';
+      final status=Material(color:surface,child:Stack(children:[
+        IconButtonTheme(data:IconButtonThemeData(style:IconButton.styleFrom(
+          minimumSize:const Size.square(34),padding:const EdgeInsets.all(6),iconSize:18,
+          tapTargetSize:MaterialTapTargetSize.shrinkWrap,
+          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5)))),
+          child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),child:Row(children:[
         IconButton(key:const ValueKey('windows-filmstrip-toggle'),
           tooltip:tr(desktopLayout.filmstripVisible?'Hide filmstrip':'Show filmstrip'),
           icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:(){
             changeDesktopLayout(desktopLayout.copyWith(filmstripVisible:!desktopLayout.filmstripVisible));
             saveDesktopLayout();
           }),
-        Expanded(child:Text('1200 × 1600 · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}',
-          maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(ctx).textTheme.bodySmall)),
+        if(!framing&&!protect)desktopZoomMenu(canOpen&&!dragging),
+        const SizedBox(width:6),
+        Expanded(child:Tooltip(message:statusText,excludeFromSemantics:true,
+          child:Text(statusText,maxLines:1,overflow:TextOverflow.ellipsis,
+            style:Theme.of(ctx).textTheme.bodySmall?.copyWith(fontSize:12)))),
         IconButton(key:const ValueKey('windows-focus-toggle'),
           tooltip:desktopCommandTooltip(desktopFocusMode?'Exit focus view':'Focus view','focus',enabled:!locked),
           icon:_StudioIcon(desktopFocusMode?Icons.close_fullscreen:Icons.center_focus_strong),
@@ -829,12 +875,13 @@ extension _DesktopStudioWorkspace on _StudioState{
           onPressed:locked||desktopFullscreenChanging?null:desktopToggleFullscreen),
         IconButton(key:const ValueKey('windows-full-preview'),tooltip:desktopCommandTooltip('Full screen preview','preview',enabled:canOpen),
           icon:const _StudioIcon(Icons.open_in_full),onPressed:canOpen?()=>fullPreview(immersive:true):null),
-      ]),PositionedDirectional(start:0,end:0,top:0,child:IgnorePointer(
+      ]))),PositionedDirectional(start:0,end:0,top:0,child:IgnorePointer(
         child:ColoredBox(color:Theme.of(ctx).dividerColor,child:const SizedBox(height:1)))),
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
       return DesktopWorkspaceShell(layout:desktopLayout,navigation:navigation,inspector:inspector,
+        inspectorAction:historyAction,showingHistory:desktopHistoryVisible,
         canvas:canvas,filmstrip:filmstrip,status:status,continuousEdit:dragging,onLayoutChanged:changeDesktopLayout,
         onLayoutSettled:saveDesktopLayout);
     });

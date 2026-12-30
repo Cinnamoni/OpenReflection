@@ -155,7 +155,13 @@ void main(){
       await tester.tap(toggle);await tester.pumpAndSettle();
       expect(tester.state<ScrollableState>(scroll).position,same(position));
       expect(position.pixels,offset);
-      position.jumpTo(0);await tester.pumpAndSettle();
+      expect(history.hitTestable(),findsOneWidget);
+      await tester.tap(history);await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('windows-history-stage-0')).hitTestable(),findsOneWidget);
+      await tester.tap(history);await tester.pumpAndSettle();
+      final restored=tester.state<ScrollableState>(scroll).position;
+      expect(restored.pixels,offset);
+      restored.jumpTo(0);await tester.pumpAndSettle();
       tester.view.physicalSize=const Size(1280,800);
       await tester.pumpAndSettle();
       expect(lastRecipe,recipe);
