@@ -101,6 +101,13 @@ void main(){
         expect(find.byKey(ValueKey('pro-tool-$name')),findsOneWidget);
       }
       expect(find.byKey(const ValueKey('pro-dither-preview')),findsOneWidget);
+      final mode=find.byKey(const ValueKey('android-switch-editor-mode'));
+      for(final pro in [false,true]){
+        await tester.ensureVisible(mode);await tester.pumpAndSettle();
+        await tester.tap(mode);await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('pro-dither-preview')),pro?findsOneWidget:findsNothing);
+        expect(renders,rendering);
+      }
       expect(expanded,findsOneWidget);
       expect(tester.getSize(panel).height,greaterThan(stablePanel.height));
       await tester.tap(find.byTooltip('Hide controls'));await tester.pump();

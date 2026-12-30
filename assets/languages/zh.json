@@ -3,6 +3,12 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "System": "跟随系统",
+    "Use wallpaper colours": "使用壁纸颜色",
+    "Left-handed controls": "左手操作布局",
+    "Disable editing haptics": "关闭编辑时的振动反馈",
+    "Prefer Android Photo Picker": "优先使用 Android 照片选择器",
+    "Turn off to use Files. Older devices always use Files.": "关闭后将使用“文件”应用。旧设备始终使用“文件”应用。",
     "Automatic Library sync": "自动同步图库",
     "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "在两台已配对设备上启用。Windows 上运行 OpenReflection 时，Android 会定期通过 Wi-Fi 同步。",
     "Previous": "上一步",

@@ -3,6 +3,12 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "System": "सिस्टम",
+    "Use wallpaper colours": "वॉलपेपर के रंग इस्तेमाल करें",
+    "Left-handed controls": "बाएँ हाथ के लिए नियंत्रण",
+    "Disable editing haptics": "संपादन के दौरान कंपन बंद करें",
+    "Prefer Android Photo Picker": "Android फ़ोटो पिकर को प्राथमिकता दें",
+    "Turn off to use Files. Older devices always use Files.": "Files इस्तेमाल करने के लिए इसे बंद करें। पुराने डिवाइस हमेशा Files इस्तेमाल करते हैं।",
     "Automatic Library sync": "लाइब्रेरी का स्वचालित सिंक",
     "Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.": "दोनों पेयर किए गए डिवाइस पर चालू करें। Windows पर OpenReflection चलने के दौरान Android समय-समय पर Wi-Fi से सिंक करता है।",
     "Previous": "पिछला",
