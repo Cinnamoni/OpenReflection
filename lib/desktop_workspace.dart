@@ -887,9 +887,11 @@ extension _DesktopStudioWorkspace on _StudioState{
           icon:const _StudioIcon(Icons.adjust,size:16),label:Text(tr('Selective'))),enabled:enabled),
         if(proEdit&&group=='Color')TextButton.icon(key:const ValueKey('windows-pro-mixer'),
           onPressed:enabled&&ready?mixer:null,icon:const _StudioIcon(Icons.color_lens_outlined,size:16),label:Text(tr('Mixer'))),
-        Row(children:[
-          Expanded(child:TextButton.icon(onPressed:enabled?()=>editorMenu(group):null,
-            icon:const _StudioIcon(Icons.tune,size:16),label:Text(tr('Options')))),
+        // Let longer translated captions wrap onto separate rows rather
+        // than squeezing the Options icon into an impossibly narrow button.
+        Wrap(alignment:WrapAlignment.spaceBetween,spacing:8,runSpacing:4,children:[
+          TextButton.icon(onPressed:enabled?()=>editorMenu(group):null,
+            icon:const _StudioIcon(Icons.tune,size:16),label:Text(tr('Options'))),
           TextButton(onPressed:enabled&&modified(group)?()=>resetSection(group):null,child:Text(tr('Reset section'))),
         ]),
       ],
