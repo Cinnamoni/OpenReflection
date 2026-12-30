@@ -956,6 +956,24 @@ final class DesktopHost extends Context {
                 !LibraryStore.read(LibraryStore.meta(store.image(false,different))).has("hash"))
                 throw new AssertionError("New history metadata was not saved");
             System.out.println("Windows history: damaged metadata does not prevent subsequent records; exact pixels and damaged sidecar preserved");
+            // A favorite's content-addressed filename can still match even
+            // when its packed pixels fail the CRC check. The approved raw
+            // image remains sufficient for a new independent Sent record.
+            byte[] third=first.clone();third[0]=(byte)(Photo.codes[2]*17);
+            if(Arrays.equals(third,first)||Arrays.equals(third,second))throw new AssertionError("Distinct favorite fixture");
+            String favoriteId=store.record(true,third,new JSONObject());
+            File favorite=store.image(true,favoriteId),favoriteMeta=LibraryStore.meta(favorite);
+            byte[] originalMeta=Files.readAllBytes(favoriteMeta.toPath());
+            byte[] corruptPixels=Files.readAllBytes(favorite.toPath());corruptPixels[0]^=1;
+            Files.write(favorite.toPath(),corruptPixels);
+            String fresh=store.record(false,third,new JSONObject());
+            String repeat=store.record(false,third,new JSONObject());
+            if(store.list(false).length!=5||!Arrays.equals(third,Studio.read(store.image(false,fresh)))||
+                !Arrays.equals(third,Studio.read(store.image(false,repeat)))||
+                !Arrays.equals(corruptPixels,Files.readAllBytes(favorite.toPath()))||
+                !Arrays.equals(originalMeta,Files.readAllBytes(favoriteMeta.toPath())))
+                throw new AssertionError("Damaged matching favorite prevented new history or was overwritten");
+            System.out.println("Windows history: damaged matching favorite cannot block new and repeated deliveries; original favorite preserved");
         }finally{
             try(var files=Files.walk(root)){
                 for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
