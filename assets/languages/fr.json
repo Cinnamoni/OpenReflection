@@ -2384,6 +2384,8 @@
     "Paste from clipboard": "Coller depuis le presse-papiers",
     "Process multiple photos": "Traiter plusieurs photos",
     "Drop photos here": "Déposez vos photos ici",
-    "Click to browse or drag photos from File Explorer.": "Cliquez pour choisir des photos ou faites-les glisser depuis l’Explorateur de fichiers."
+    "Click to browse or drag photos from File Explorer.": "Cliquez pour choisir des photos ou faites-les glisser depuis l’Explorateur de fichiers.",
+    "Control placement": "Position des commandes",
+    "Right-handed controls": "Commandes pour droitiers"
   }
 }

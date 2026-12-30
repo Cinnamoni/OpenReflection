@@ -2384,6 +2384,8 @@
     "Paste from clipboard": "क्लिपबोर्ड से पेस्ट करें",
     "Process multiple photos": "एक साथ कई फ़ोटो प्रोसेस करें",
     "Drop photos here": "फ़ोटो यहाँ छोड़ें",
-    "Click to browse or drag photos from File Explorer.": "फ़ोटो चुनने के लिए क्लिक करें या फ़ाइल एक्सप्लोरर से फ़ोटो यहाँ खींचें।"
+    "Click to browse or drag photos from File Explorer.": "फ़ोटो चुनने के लिए क्लिक करें या फ़ाइल एक्सप्लोरर से फ़ोटो यहाँ खींचें।",
+    "Control placement": "नियंत्रणों का स्थान",
+    "Right-handed controls": "दाएँ हाथ के लिए नियंत्रण"
   }
 }

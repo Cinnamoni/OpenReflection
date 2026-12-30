@@ -152,7 +152,7 @@ extension _EditorDrawer on _StudioState {
     final side=!_desktop&&available>=260&&touchScale<=1.4&&
         (box.maxWidth>=840||box.maxWidth>=760&&box.maxWidth>available);
     final inspector=side?(box.maxWidth*.42).clamp(352.0,480.0).toDouble():0.0;
-    final left=_androidLeft||Directionality.of(ctx)==TextDirection.rtl;
+    final left=(_androidControlDirection??Directionality.of(ctx))==TextDirection.rtl;
     final status=autoPanelHeight(ctx);
     final header=_desktop?70.0:48.0;
     final shortcuts=!inlineAdjustments&&!_desktop&&section=='Adjust'&&tab=='Adjust';

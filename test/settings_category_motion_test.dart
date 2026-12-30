@@ -6,6 +6,37 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
+  testWidgets('Control placement migrates the left preference and preserves haptics',(tester)async{
+    tester.view.devicePixelRatio=1;
+    tester.view.physicalSize=const Size(600,1500);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var hand='left';
+    final writes=<Object?>[];
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Dark',
+        'androidLeft':hand=='left','androidRight':hand=='right','androidQuiet':true};
+      if(call.method=='setting'){
+        writes.add(call.arguments);
+        hand=(call.arguments as Map)['value'] as String;
+        return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+      home:const app.Workspace(null,null,initialCategory:'appearance')));
+    await tester.pumpAndSettle();
+    Finder tile(String value)=>find.byKey(ValueKey('android-hand-$value'));
+    expect(tester.widget<RadioListTile<String>>(tile('left')).groupValue,'left');
+    for(final value in ['right','default']){
+      await tester.tap(tile(value));await tester.pumpAndSettle();
+      expect(tester.widget<RadioListTile<String>>(tile(value)).groupValue,value);
+      expect(writes.last,{'key':'androidHand','value':value});
+    }
+    expect(writes,hasLength(2));
+  });
   testWidgets('Expanded touch settings retain the active category when narrowed',(tester)async{
     tester.view.devicePixelRatio=1;
     tester.view.physicalSize=const Size(960,800);

@@ -2384,6 +2384,8 @@
     "Paste from clipboard": "从剪贴板粘贴",
     "Process multiple photos": "批量处理照片",
     "Drop photos here": "将照片拖放到此处",
-    "Click to browse or drag photos from File Explorer.": "点击选择照片，或从文件资源管理器中拖入照片。"
+    "Click to browse or drag photos from File Explorer.": "点击选择照片，或从文件资源管理器中拖入照片。",
+    "Control placement": "控件位置",
+    "Right-handed controls": "右手操作布局"
   }
 }
