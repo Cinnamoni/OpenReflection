@@ -413,3 +413,33 @@ java --class-path "build/desktop/openreflection-desktop.jar:build/desktop/json.j
 On Windows use a semicolon instead of a colon in the classpath. The benchmark
 uses disposable synthetic files, not the active workspace. Repeat on Windows
 and on a slow supported removable drive before drawing performance conclusions.
+
+### Editor chrome polish
+
+The navigation rail and adjustment panel retain their existing dimensions,
+scroll positions and shared controls. Subtle header and status separators
+distinguish chrome from content. The active project tab has a full-contrast
+title and an accent underline; tab and filmstrip selection feedback and
+command/divider hover feedback use the shared fast settle curve. Feedback
+is limited to the small chrome surface; it does not animate the artwork.
+Reduced motion, disabled decorative animations and continuous edits settle
+these feedback effects immediately. Project IDs key tab and filmstrip
+items so closing or reordering them does not reuse another project's
+highlight.
+
+Verify on a physical Windows x64 system at 100%, 150% and 200% display
+scale in both shared and Windows-specific themes, including high contrast:
+- Switch projects, close/reorder tabs, and resize the tab strip; selected
+  titles and indicators should remain readable and the close hit areas
+  should not move during feedback.
+- Move quickly between commands and dividers; change system animation
+  settings while feedback is running, and adjust a slider continuously.
+  The feedback should settle without a flash, extra render or lost focus.
+- Collapse and restore the panels, check the filmstrip and status bar,
+  and distinguish full-screen editing from full-screen artwork preview.
+- Inspect profile-mode accents (Quick and Pro), keyboard focus and
+  Narrator announcements throughout. Measure UI/raster frame timing on the
+  target GPU before drawing conclusions about physical smoothness.
+
+These checks supplement the automated widget-level coverage. They are not
+claims of physical Windows visual or performance verification.

@@ -47,4 +47,46 @@ void main(){
       expect(tester.takeException(),isNull);
     });
   }
+  for(final brightness in Brightness.values){
+    testWidgets('Selected desktop tabs remain legible and motion-safe in ${brightness.name}',(tester)async{
+      var active='one',reduced=false,editing=false;
+      var ids=['one','two','three'];
+      late StateSetter update;
+      await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness),
+        home:Scaffold(body:StatefulBuilder(builder:(ctx,set){
+          update=set;
+          return MediaQuery(data:MediaQuery.of(ctx).copyWith(disableAnimations:reduced),
+            child:SizedBox(width:700,height:40,child:app.DesktopProjectTabs(
+              ids:ids,active:active,title:(id)=>id,
+              closeLabel:'Close tab',close:(id)=>set(()=>ids=ids.where((item)=>item!=id).toList()),
+              select:(id)=>set(()=>active=id),continuousEdit:editing)));
+        }))));
+      final first=find.byKey(const ValueKey('windows-edit-tab-one'));
+      final second=find.byKey(const ValueKey('windows-edit-tab-two'));
+      final secondElement=tester.element(second),secondBounds=tester.getRect(second);
+      int alpha(String id)=>tester.widget<ColoredBox>(
+        find.byKey(ValueKey('windows-tab-indicator-$id'))).color.alpha;
+      expect(alpha('one'),255);expect(alpha('two'),0);
+      final button=tester.widget<TextButton>(first),colors=Theme.of(tester.element(first)).colorScheme;
+      expect(button.onPressed,isNull);
+      expect(button.style!.foregroundColor!.resolve({WidgetState.disabled}),colors.onSurface);
+      await tester.tap(second);await tester.pump();await tester.pump(const Duration(milliseconds:35));
+      expect(alpha('two'),inExclusiveRange(0,255));
+      expect(alpha('one'),inExclusiveRange(0,255));
+      expect(tester.getRect(second),secondBounds);
+      expect(tester.element(second),same(secondElement));
+      update(()=>reduced=true);await tester.pump();
+      expect(alpha('one'),0);expect(alpha('two'),255);
+      expect(tester.widget<Semantics>(find.byKey(const ValueKey('two'))).properties.selected,true);
+      await tester.pump(const Duration(milliseconds:200));
+      expect(alpha('two'),255);
+      update((){reduced=false;editing=true;active='three';});await tester.pump();
+      expect(alpha('two'),0);expect(alpha('three'),255);
+      update((){editing=false;active='two';});await tester.pumpAndSettle();
+      expect(alpha('two'),255);
+      await tester.tap(find.byKey(const ValueKey('windows-close-tab-one')));await tester.pumpAndSettle();
+      expect(first,findsNothing);expect(tester.element(second),same(secondElement));
+      expect(alpha('two'),255);
+    });
+  }
 }
