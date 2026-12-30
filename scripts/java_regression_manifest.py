@@ -91,7 +91,7 @@ BASELINE_TASKS = [
   "SpeedCheck",
   "TapCheck",
   "UpdatePolicyCheck",
-  "UploadSessionCheck",
+  # Superseded by tests/frame/WindowsRadioChecks.java (shared independent sender).
   "VisionCheck",
   "WarmGoldCheck",
   "WireCheck"
@@ -135,3 +135,4 @@ SPLIT_TASKS = {
         "RegionalRampCheck.shade996adc"
     ]
 }
+
