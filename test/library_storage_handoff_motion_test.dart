@@ -151,7 +151,8 @@ void main(){
       await tester.pumpAndSettle();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pumpAndSettle();
       expect(body,findsNothing,reason:'Do not open a delayed sheet after leaving the app');
-      expect(tester.widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>)).enabled,isTrue);
+      final options=find.byWidgetPredicate((w)=>w is PopupMenuButton<String>&&w.tooltip=='Project options');
+      expect(tester.widget<PopupMenuButton<String>>(options).enabled,isTrue);
     }
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
