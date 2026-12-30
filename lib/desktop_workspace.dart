@@ -735,9 +735,44 @@ extension _DesktopStudioWorkspace on _StudioState{
 
   // Magnification is relative to the fitted proof. Listen only here so
   // panning and wheel zoom never rebuild the surrounding workspace.
+  void desktopSelectSection(String key){
+    if(!desktopCommandsAvailable||dragging)return;
+    if(!desktopLayout.inspectorVisible){
+      changeDesktopLayout(desktopLayout.copyWith(inspectorVisible:true));
+      saveDesktopLayout();
+    }
+    setState((){
+      desktopFocusMode=false;
+      desktopHistoryVisible=false;
+    });
+    selectSection(key);
+  }
+
+  List<double> get desktopZoomStops=>const [1,1.5,2,3,4,6,8,10];
+
+  void desktopStepZoom(bool up){
+    final steps=up?desktopZoomStops:desktopZoomStops.reversed;
+    for(final step in steps){
+      if(up?step>inspectionZoom+.001:step<inspectionZoom-.001){
+        desktopSetZoom(step);
+        return;
+      }
+    }
+  }
+
+  void desktopSetZoom(double next){
+    if(next==1){updatePreview(resetInspection);return;}
+    updatePreview((){
+      stopInspectionWheel();
+      // Preserve the source point under the viewport centre.
+      inspectionPan=inspectionClamp(inspectionPan*(next/inspectionZoom),next);
+      inspectionZoom=next;
+    });
+  }
+
   Widget desktopZoomMenu(bool enabled)=>ValueListenableBuilder<int>(
     valueListenable:previewMotion,builder:(ctx,_,__){
-      const stops=<double>[1,1.5,2,3,4,6,8,10];
+      final stops=desktopZoomStops;
       final ticket=generation,id=project;
       String label(double value){
         final hundredths=(value*100).round();
@@ -750,13 +785,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         onSelected:(next){
           if(!mounted||generation!=ticket||id!=project||!desktopCommandsAvailable||
               !editing||framing||dragging||!ready)return;
-          if(next==1){updatePreview(resetInspection);return;}
-          updatePreview((){
-            stopInspectionWheel();
-            // Preserve the source point under the viewport centre.
-            inspectionPan=inspectionClamp(inspectionPan*(next/inspectionZoom),next);
-            inspectionZoom=next;
-          });
+          desktopSetZoom(next);
         },
         itemBuilder:(_)=>[for(final stop in stops)CheckedPopupMenuItem<double>(
           key:ValueKey('windows-zoom-$stop'),value:stop,checked:(inspectionZoom-stop).abs()<.005,
@@ -783,20 +812,20 @@ extension _DesktopStudioWorkspace on _StudioState{
       final canvas=Column(children:[
         if(!protect&&!desktopFocusMode)SizedBox(height:36,child:Material(
           color:Theme.of(ctx).colorScheme.surfaceContainerLow,
-          child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(
+          child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DesktopStripWheel(child:Row(
             key:const ValueKey('windows-canvas-tools'),children:[
               for(final action in <(String,IconData,bool,VoidCallback)>[
                 ('Original and proof',Icons.compare_outlined,false,desktopCompareOriginal),
                 ('Proof',Icons.fullscreen_outlined,false,()=>fullPreview(immersive:true)),
                 ('Split comparison',Icons.vertical_split,referenceSettings!=null,pin),
-                ('Crop',Icons.crop,framing,()=>selectSection('Frame')),
+                ('Crop',Icons.crop,framing,()=>desktopSelectSection('Frame')),
                 ('Grid',Icons.grid_3x3,showGrid,toggleCompositionGrid),
                 ('Loupe',Icons.zoom_in,inspectMode,toggleInspectionMode),
                 ('E Ink simulation',Icons.tonality,values['paper']==1,()=>change({'paper':values['paper']==1?0:1})),
               ])IconButton(key:ValueKey('windows-canvas-${action.$1}'),tooltip:tr(action.$1),
                 padding:EdgeInsets.zero,isSelected:action.$3,icon:_StudioIcon(action.$2,size:17),
                 onPressed:canOpen&&!dragging&&!comparingReference?action.$4:null),
-            ])))),
+            ]))))),
 
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
           child:ColoredBox(key:const ValueKey('windows-neutral-canvas'),
@@ -822,12 +851,40 @@ extension _DesktopStudioWorkspace on _StudioState{
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
         child:ListView(key:const PageStorageKey("windows-editor-navigation"),primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
 
+        Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
+          for(final pro in [false,true])Expanded(child:Tooltip(
+            message:tr(pro?'Pro Edit':'Quick Edit'),
+            child:TextButton(
+              key:ValueKey(pro?'windows-mode-pro':'windows-mode-quick'),
+              style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4),
+                backgroundColor:proEdit==pro?_lilacWash:null,
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8))),
+              onPressed:locked||dragging||proEdit==pro?null:switchEditorMode,
+              child:Semantics(selected:proEdit==pro,child:FittedBox(fit:BoxFit.scaleDown,
+                child:Text(tr(pro?'Pro':'Quick'),style:TextStyle(color:proEdit==pro?_accentInk:null))))))),
+        ])),
         for(final key in _sections)desktopCommandHint(railName(key),'section-$key',ListTile(
           key:ValueKey('windows-section-$key'),leading:_StudioIcon(categories[key]),
           title:Text(railName(key),maxLines:2,overflow:TextOverflow.ellipsis),
           selected:section==key,selectedTileColor:_lilacWash,
           trailing:modified(key)?_ChangeDot(active:false):null,
-          enabled:!locked,onTap:locked?null:()=>selectSection(key)),enabled:!locked),
+          dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10),
+          minLeadingWidth:20,horizontalTitleGap:10,
+          enabled:!locked&&!dragging,onTap:locked||dragging?null:()=>desktopSelectSection(key)),enabled:!locked),
+        const Divider(),
+        for(final item in <(String,String,IconData,bool,VoidCallback)>[
+          ('compareColour','Compare colour tables',Icons.palette_outlined,canCompareColour,desktopCompareColour),
+          ('compareDither','Compare dithering methods',Icons.grain,canCompareDither,desktopCompareDither),
+          ('detachPreview','Detach live preview',Icons.open_in_new,canOpen&&!comparingReference,()=>desktopDetachPreview()),
+        ])desktopCommandHint(item.$2,item.$1,ListTile(
+          key:ValueKey('windows-side-${item.$1}'),dense:true,
+          contentPadding:const EdgeInsets.symmetric(horizontal:10),minLeadingWidth:20,horizontalTitleGap:10,
+          leading:_StudioIcon(item.$3,size:18),
+          title:Text(tr(switch(item.$1){
+            'compareColour'=>'Compare colours','compareDither'=>'Compare dithers',_=>'Detach preview',
+          }),maxLines:2,overflow:TextOverflow.ellipsis),
+          enabled:item.$4&&!locked&&!dragging,onTap:item.$4&&!locked&&!dragging?item.$5:null),
+          enabled:item.$4&&!locked&&!dragging),
         const Divider(),
         desktopCommandHint('Settings','settings',ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
           onTap:locked?null:()=>studio()),enabled:!locked),
@@ -938,7 +995,13 @@ extension _DesktopStudioWorkspace on _StudioState{
           },itemBuilder:(_)=>[for(final height in const [68,92,116])
             CheckedPopupMenuItem(value:height,checked:height==desktopLayout.filmstripHeight,
               child:Text(tr(height==68?'Small':height==92?'Medium':'Large')))]),
-        if(!framing&&!protect)desktopZoomMenu(canOpen&&!dragging),
+        if(!framing&&!protect)...[
+          IconButton(key:const ValueKey('windows-zoom-out'),tooltip:'${tr("Zoom out")} (Ctrl+−)',
+            icon:const _StudioIcon(Icons.remove),onPressed:canOpen&&!dragging?()=>desktopStepZoom(false):null),
+          desktopZoomMenu(canOpen&&!dragging),
+          IconButton(key:const ValueKey('windows-zoom-in'),tooltip:'${tr("Zoom in")} (Ctrl++)',
+            icon:const _StudioIcon(Icons.add),onPressed:canOpen&&!dragging?()=>desktopStepZoom(true):null),
+        ],
         const SizedBox(width:6),
         desktopSaveIndicator(),
         Expanded(child:Tooltip(message:statusText,excludeFromSemantics:true,

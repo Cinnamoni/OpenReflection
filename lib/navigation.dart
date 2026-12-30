@@ -78,6 +78,22 @@ extension _Navigation on _StudioState {
     });
   }
 
+  Future<void> switchEditorMode()async{
+    if(autoLocked||switchingEditorMode)return;
+    switchingEditorMode=true;
+    final next=!proEdit;
+    try{
+      await bridge.invokeMethod('setting',{'key':'proEdit','value':next});
+      if(mounted)setState((){
+        proEdit=next;
+        if(!next&&(tab=='Texture'||tab=='Filter'||tab=='Adjust')){
+          tab='Adjust';sliderSection='Adjust';adjust='Brightness';
+        }
+      });
+    }catch(e){error(e);}
+    finally{switchingEditorMode=false;}
+  }
+
   Future<void> editorMenu(String group)async{
     if(autoLocked)return;
     if(const ['Looks','Color','Dither'].contains(group)){
@@ -166,16 +182,7 @@ extension _Navigation on _StudioState {
       case 'Edit mode':
         // Keep the outgoing Tools sheet in its original Quick/Pro palette.
         // The route has fully exited before revealing the new controls.
-        final next=!proEdit;
-        try{
-          await bridge.invokeMethod('setting',{'key':'proEdit','value':next});
-          if(mounted)setState((){
-            proEdit=next;
-            if(!next&&(tab=='Texture'||tab=='Filter'||tab=='Adjust')){
-              tab='Adjust';sliderSection='Adjust';adjust='Brightness';
-            }
-          });
-        }catch(e){error(e);}
+        await switchEditorMode();
         return;
       case 'Lab':await laboratory();return;
       case 'History':await timeline();return;

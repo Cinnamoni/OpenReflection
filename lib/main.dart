@@ -401,6 +401,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool desktopFavouritesRestored=false,desktopFavouritesSaving=false;
   DesktopToolbarPreferences desktopToolbar=const DesktopToolbarPreferences();
   bool desktopToolbarRestored=false,desktopToolbarSaving=false;
+  bool switchingEditorMode=false;
   bool desktopFocusMode=false;
   bool desktopHistoryVisible=false,desktopSnapNavigation=false;
   _Edit? desktopAdjustmentClipboard;
