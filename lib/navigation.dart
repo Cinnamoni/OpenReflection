@@ -94,7 +94,7 @@ extension _Navigation on _StudioState {
     ]));
 
   void selectSection(String name){
-    if(autoLocked)return;
+    if(autoLocked||(!_desktop&&sliderPointer&&dragging))return;
     if(section!=name&&_decorativeMotionEnabled(context))HapticFeedback.selectionClick();
     setState((){
       rememberAdjustment();
@@ -109,7 +109,7 @@ extension _Navigation on _StudioState {
   }
 
   Future<void> switchEditorMode()async{
-    if(autoLocked||switchingEditorMode)return;
+    if(autoLocked||switchingEditorMode||(!_desktop&&sliderPointer&&dragging))return;
     switchingEditorMode=true;
     final next=!proEdit;
     try{
