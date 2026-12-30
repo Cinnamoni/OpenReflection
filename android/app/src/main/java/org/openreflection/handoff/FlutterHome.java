@@ -57,7 +57,7 @@ public class FlutterHome extends TransferHost {
     private byte[] approved;
     private boolean paperProof;
     private int proofLight,proofDistance;
-    private MethodChannel.Result picker;
+    private MethodChannel.Result picker, pairingScan;
     private List<String> restoreGroups;
     private MethodCall batchRecipe;
     private List<Uri> batchInputs;
@@ -1062,6 +1062,26 @@ public class FlutterHome extends TransferHost {
     }
     private void call(MethodCall call,MethodChannel.Result result) {
         switch(call.method) {
+            case "tapScan": {
+                if (pairingScan != null || sending()) {
+                    result.error("busy", "Scanner unavailable", null);
+                    break;
+                }
+                pairingScan = result;
+                try {
+                    new com.google.zxing.integration.android.IntentIntegrator(this)
+                        .setDesiredBarcodeFormats(java.util.Collections.singletonList("QR_CODE"))
+                        .setRequestCode(736)
+                        .setPrompt("Scan the pairing QR code on your PC")
+                        .setBeepEnabled(false)
+                        .setBarcodeImageEnabled(false)
+                        .initiateScan();
+                } catch (RuntimeException unavailable) {
+                    pairingScan = null;
+                    result.error("scan", "Camera unavailable", null);
+                }
+                break;
+            }
             case "tapPaired": case "tapForget": case "tapStart": case "tapStatus": case "tapStop":{
                 if (phoneTap == null) phoneTap = new PhoneTap(this);
                 try {
@@ -1328,6 +1348,13 @@ public class FlutterHome extends TransferHost {
     }
     @Override protected void onActivityResult(int request,int code,Intent intent) {
         super.onActivityResult(request,code,intent);
+        if(request==736){
+            MethodChannel.Result pending=pairingScan;
+            pairingScan=null;
+            if(pending!=null)pending.success(code==RESULT_OK && intent!=null
+                ? intent.getStringExtra("SCAN_RESULT") : null);
+            return;
+        }
         if(request<721||request>735||picker==null)return;
         MethodChannel.Result result=picker;picker=null;
         if(request==734||request==735){
