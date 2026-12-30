@@ -110,6 +110,12 @@ final class LibraryStore {
         if(!key.matches("[a-f0-9-]{36}"))throw new IllegalArgumentException();
         return new File(bin,key);
     }
+    // An unreadable favorite association is unknown, not an unstarred
+    // project. Never remove project protection based on damaged metadata.
+    private static String favoriteProject(File sidecar)throws Exception{
+        try{return read(sidecar).optString("project");}
+        catch(IOException|JSONException damaged){return null;}
+    }
     // Stage every part before removing anything. The manifest commits the
     // recovery copy. Interrupted copies never replace an active file.
     String trash(String kind,String id)throws Exception{
@@ -127,10 +133,13 @@ final class LibraryStore {
         if(kind.equals("project")){
             JSONObject all=tags();all.remove(id);tags(all);
         }else if(kind.equals("favorite")){
-            String project=read(new File(dst,id+".meta")).optString("project");
-            if(!project.isEmpty()){
+            String project=favoriteProject(new File(dst,id+".meta"));
+            if(project!=null&&!project.isEmpty()){
                 boolean keep=false;
-                for(File f:list(true))if(project.equals(read(meta(f)).optString("project"))){keep=true;break;}
+                for(File f:list(true)){
+                    String associated=favoriteProject(meta(f));
+                    if(associated==null||project.equals(associated)){keep=true;break;}
+                }
                 if(!keep)mark(project,false);
             }
         }
@@ -150,7 +159,10 @@ final class LibraryStore {
         RecoveryFiles.restore(files,dir);
         if(kind.equals("project")){
             JSONObject all=tags();all.put(id,rec.optJSONObject("tags"));tags(all);
-        }else if(kind.equals("favorite"))mark(read(meta(files[1])).optString("project"),true);
+        }else if(kind.equals("favorite")){
+            String project=favoriteProject(meta(files[1]));
+            if(project!=null)mark(project,true);
+        }
         erase(dir);
     }
     JSONArray deleted(boolean clean)throws Exception{

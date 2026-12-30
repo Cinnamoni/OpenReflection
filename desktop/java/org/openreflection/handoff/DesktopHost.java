@@ -934,7 +934,45 @@ final class DesktopHost extends Context {
             }
         }
     }
+    private static void damagedFavoriteRecoverySelfTest(Path base)throws Exception{
+        Path root=Files.createTempDirectory(base,"damaged-favorite-");
+        try{
+            var store=new LibraryStore(root.toFile(),new SharedPreferences(root.resolve("preferences.json").toFile()));
+            String project="1234567890123456";
+            new Projects(root.toFile()).save(project,Bitmap.createBitmap(2,2,Bitmap.Config.ARGB_8888),"{}",null);
+            byte[] first=Studio.chart(),second=first.clone();
+            second[0]=(byte)(Photo.codes[1]*17);
+            JSONObject details=new JSONObject().put("project",project);
+            String a=store.record(true,first,details),b=store.record(true,second,details);
+            File damagedFile=store.image(true,b),sidecar=LibraryStore.meta(damagedFile);
+            byte[] original=Files.readAllBytes(sidecar.toPath()),damaged="{broken metadata".getBytes(StandardCharsets.UTF_8);
+            Files.write(sidecar.toPath(),damaged);
+            // An unknown association must never remove protection from a project.
+            String aToken=store.trash("favorite",a);
+            if(store.image(true,a).exists()||!store.tags().getJSONObject(project).optBoolean("star"))
+                throw new AssertionError("Damaged peer caused incorrect favorite trash or removed project protection");
+            store.restore(aToken,false);
+            if(!Arrays.equals(first,Studio.read(store.image(true,a))))throw new AssertionError("Valid favorite restore");
+            String bToken=store.trash("favorite",b);
+            if(damagedFile.exists()||sidecar.exists())throw new AssertionError("Damaged favorite remained active");
+            store.restore(bToken,false);
+            if(!Arrays.equals(second,Studio.read(damagedFile))||
+                !Arrays.equals(damaged,Files.readAllBytes(sidecar.toPath()))||
+                store.deleted(false).length()!=0||!store.tags().getJSONObject(project).optBoolean("star"))
+                throw new AssertionError("Damaged favorite recovery lost data or protection");
+            Files.write(sidecar.toPath(),original);
+            store.trash("favorite",a);store.trash("favorite",b);
+            if(store.tags().getJSONObject(project).optBoolean("star"))
+                throw new AssertionError("Last known favorite no longer clears project protection");
+            System.out.println("Windows favorite recovery: damaged metadata survives trash and restore; uncertain project protection retained");
+        }finally{
+            try(var files=Files.walk(root)){
+                for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
+            }
+        }
+    }
     private void selfTest()throws Exception{
+        damagedFavoriteRecoverySelfTest(home.toPath());
         damagedHistorySelfTest(home.toPath());
         android.util.WorkspaceJournal.selfTest(home.toPath());
         WindowsTap.selfTest();
