@@ -2001,7 +2001,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
             Padding(padding:EdgeInsets.symmetric(horizontal:12,vertical:combinedHeader?6:12),child:wide?
               Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 searchField,Row(mainAxisAlignment:MainAxisAlignment.end,children:searchActions),
-              ]):Row(children:[Expanded(child:desktopRail&&picking&&box.maxWidth>=1050?bulkTools(picks,ids):searchField),...searchActions]))
+              ]):Row(children:[Expanded(child:desktopRail&&picking&&box.maxWidth>=1050?
+                SizedBox(height:56,child:Offstage(offstage:!currentLibrary,child:bulkTools(picks,ids))):searchField),...searchActions]))
           ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
             leading:desktopRail?null:IconButton(icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
           if(tab==2&&studio.hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
