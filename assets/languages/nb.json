@@ -2038,6 +2038,7 @@
     "2 render threads": "2 gjengivelsestråder",
     "3 render threads": "3 gjengivelsestråder",
     "4 render threads": "4 gjengivelsestråder",
+    "{count} render threads": "{count} gjengivelsestråder",
     "Split view": "Delt visning",
     "Navigator": "Navigator",
     "Navigator thumbnail. Select a region to pan both previews.": "Miniatyrbilde for navigasjon. Velg et område for å flytte begge forhåndsvisningene.",

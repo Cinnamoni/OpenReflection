@@ -2038,6 +2038,7 @@
     "2 render threads": "2 luồng kết xuất",
     "3 render threads": "3 luồng kết xuất",
     "4 render threads": "4 luồng kết xuất",
+    "{count} render threads": "{count} luồng kết xuất",
     "Split view": "Chế độ xem chia đôi",
     "Navigator": "Bộ điều hướng",
     "Navigator thumbnail. Select a region to pan both previews.": "Ảnh thu nhỏ điều hướng. Chọn một vùng để di chuyển cả hai bản xem trước.",

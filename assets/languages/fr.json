@@ -2038,6 +2038,7 @@
     "2 render threads": "2 fils de rendu",
     "3 render threads": "3 fils de rendu",
     "4 render threads": "4 fils de rendu",
+    "{count} render threads": "{count} fils de rendu",
     "Split view": "Vue fractionnée",
     "Navigator": "Navigateur",
     "Navigator thumbnail. Select a region to pan both previews.": "Miniature du navigateur. Sélectionnez une zone pour déplacer les deux aperçus.",

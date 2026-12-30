@@ -807,7 +807,7 @@ class _WorkspaceState extends State<Workspace>{
             if(desktopCpu!=null)...[
               ListTile(leading:const _StudioIcon(Icons.memory),
                 title:Text(tr('Effective render thread limit')),
-                subtitle:Text(tr(_desktopCpuLabels[desktopCpu!.effective]!)),
+                subtitle:Text(_effectiveCpuLabel(desktopCpu!.effective)),
                 key:const ValueKey('desktop-cpu-effective')),
               for(final count in _desktopCpuChoices)RadioListTile<int>(
                 key:ValueKey('desktop-cpu-limit-$count'),

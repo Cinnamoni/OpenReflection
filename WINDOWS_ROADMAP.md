@@ -1,4 +1,4 @@
-# Windows development roadmap (188 improvements)
+# Windows development roadmap (189 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -249,6 +249,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 186 | 9 | Completion and recovery | Source implemented, physical checks pending | Successful local exports offer Reveal when a path is available. Export errors offer Retry. Transfer retains the proof for retry or resend, with transfer details, desktop diagnostics and return to editing available. See windows_notifications_test and phone_tap_dialog_test. |
 | 187 | 9 | Compact Windows header (#738) | Physical checks pending | Combine favourites and menu, move single-document controls into the toolbar and reserve the tab strip for multiple documents at standard desktop sizes. See windows_editor_workflow_test. |
 | 188 | 9 | Desktop Settings (#743) | Physical checks pending | Persistent category list, compact preferences, independent mouse scrolling, Ctrl+F search, F6 navigation and keyboard selection. See windows_settings_search_test and windows_preferences_motion_test. |
+| 189 | 9 | Windows x64 rendering (#746) | Source implemented, physical measurements pending | Automatic uses up to six threads for large independent stages. Parallel Skipper shadow passes and straight ARGB bulk copies retain pixel parity. See DesktopRender, DesktopHost self-test and windows_cpu_budget_test. |
 
 ## Phase 9 verification
 

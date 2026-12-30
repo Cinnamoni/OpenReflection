@@ -398,14 +398,31 @@ An unavailable configured workspace/cache fails startup rather than silently ope
 In Settings → Editor & rendering, choose Automatic or a limit of one to four
 render threads. The count includes the caller and is bounded by the processor
 count reported to the JVM; the current effective cap is shown in the setting.
-Power saving still limits independent stages to at most two threads. Automatic
-preserves the existing renderer default. These settings affect only independent
+Automatic uses up to four threads on small jobs. Large independent stages
+(at least 960,000 work units) can use five threads on six logical processors
+or six threads on seven or more. Power saving limits work to two threads.
+Manual caps remain valid across upgrades. These settings affect only independent
 parallel render stages (including batch and previews), not the serial dithering
 algorithm, entire JVM, operating-system scheduler, output quality or Android.
 The renderer serializes requests; changes apply to subsequent work and are
 stored locally outside portable workspace archives. Reducing the cap can lower
 peak render CPU use at the cost of throughput. Physical Windows measurements
 are still pending.
+
+To benchmark the desktop CPU path, build with `python scripts/build_desktop.py`.
+Compile `scripts/benchmarks/DesktopRender.java` with the desktop jar on the
+classpath, then run `org.openreflection.handoff.DesktopRender` with the benchmark
+classes and both desktop jars. For a comparable Windows PowerShell run use
+
+```powershell
+javac -cp build/desktop/openreflection-desktop.jar -d build/bench scripts/benchmarks/DesktopRender.java
+java -XX:ActiveProcessorCount=8 -Xms512m -Xmx1g -cp "build/bench;build/desktop/*" org.openreflection.handoff.DesktopRender
+```
+
+The benchmark checks each result against single-thread output. It reports
+medians for straight ARGB round trips, shadow masks and Skipper Balanced
+rasterization on a deterministic 1200 × 1600 input. These timings exclude
+file loading, PNG encoding, Flutter drawing and display latency.
 
 ### Desktop screen-reader acceptance
 

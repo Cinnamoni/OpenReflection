@@ -12,7 +12,13 @@ final class SkipperShadowLift {
         int h=source.length/w;
         float power=Math.max(0,Math.min(100,strength))/100f;
         if(power==0)return;
-        for(int y=REACH;y<h-REACH;y++){
+        if(h<=2*REACH)return;
+        RenderWorkers.desktopRanges(h-2*REACH,source.length,(first,last)->
+            liftRows(source,mapped,w,power,noWhite,roseGuard,first+REACH,last+REACH));
+    }
+    private static void liftRows(int[] source,int[] mapped,int w,float power,boolean[] noWhite,
+                                 boolean roseGuard,int first,int last){
+        for(int y=first;y<last;y++){
             FrameTools.checkpoint(y);
             for(int x=REACH;x<w-REACH;x++){
                 int i=y*w+x,c=source[i],light=Quality.luma(c);
