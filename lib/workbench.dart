@@ -756,7 +756,7 @@ extension _EditingTools on _StudioState {
     // Auto can finish while this sheet is open. Only return the display
     // settings, never an older copy of the whole image edit.
     final selected=<String,num>{'light':values['light']??0,'distanceSim':values['distanceSim']??0};
-    final choice=await showModalBottomSheet<_Edit>(context:context,showDragHandle:true,useSafeArea:true,
+    final choice=await _adaptiveTool<_Edit>(context:context,showDragHandle:true,useSafeArea:true,
       sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx)=>StatefulBuilder(builder:(_,update)=>SingleChildScrollView(
         padding:const EdgeInsets.fromLTRB(18,0,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -820,7 +820,7 @@ extension _EditingTools on _StudioState {
       labels.add('${tr("Bookmark")} ${bookmark(edit)+1} · ${describeStage(values,edit)}');
     }
     ModalRoute<dynamic>? stagesRoute;
-    final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,useSafeArea:true,
+    final choice=await _adaptiveTool<int>(context:context,isScrollControlled:true,useSafeArea:true,
       sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       showDragHandle:true,builder:(ctx){
         stagesRoute=ModalRoute.of(ctx);
@@ -834,7 +834,7 @@ extension _EditingTools on _StudioState {
     if(!isCurrent()||!foreground||!editing||returningHome||openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
     final marked=bookmark(all[choice]);
     ModalRoute<dynamic>? actionRoute;
-    final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+    final action=await _adaptiveTool<String>(context:context,showDragHandle:true,
       sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx){
       actionRoute=ModalRoute.of(ctx);
       return SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[

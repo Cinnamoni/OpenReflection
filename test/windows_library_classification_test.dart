@@ -84,15 +84,15 @@ void main(){
       }
       Finder record(String identity)=>find.byKey(ValueKey('record-$identity'));
       Future<void> tap(Finder finder)async{
-        if(finder.evaluate().isEmpty&&find.byType(BottomSheet).evaluate().isNotEmpty){
-          await tester.scrollUntilVisible(finder,160,scrollable:find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable)).last);
+        if(finder.evaluate().isEmpty&&find.byKey(const ValueKey('windows-tool-dialog')).evaluate().isNotEmpty){
+          await tester.scrollUntilVisible(finder,160,scrollable:find.descendant(of:find.byKey(const ValueKey('windows-tool-dialog')),matching:find.byType(Scrollable)).last);
         }
         await tester.ensureVisible(finder);await tester.pump();await tester.tap(finder);await tester.pumpAndSettle();
       }
       Future<void> chooseAction(String label)async{
         final action=find.text(label);
         if(action.evaluate().isEmpty){
-          final sheet=find.byType(BottomSheet);
+          final sheet=find.byKey(const ValueKey('windows-tool-dialog'));
           await tester.scrollUntilVisible(action,180,scrollable:find.descendant(of:sheet,matching:find.byType(Scrollable)).last);
         }
         await tap(action);

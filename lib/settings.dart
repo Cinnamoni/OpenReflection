@@ -2,7 +2,7 @@ part of 'main.dart';
 
 Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSettings=false,bool conserveMotion=false})async{
   ModalRoute<dynamic>? route;
-  final result=await showModalBottomSheet<bool>(context:context,showDragHandle:true,isScrollControlled:true,
+  final result=await _adaptiveTool<bool>(context:context,showDragHandle:true,isScrollControlled:true,
     sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
     builder:(ctx){
       route=ModalRoute.of(ctx);
@@ -138,7 +138,7 @@ class _WorkspaceState extends State<Workspace>{
   });
   Future<void> chooseTheme()async{
     ModalRoute<dynamic>? pickerRoute;
-    final next=await showModalBottomSheet<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
+    final next=await _adaptiveTool<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
       builder:(ctx){
         pickerRoute=ModalRoute.of(ctx);
         return SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
@@ -257,7 +257,7 @@ class _WorkspaceState extends State<Workspace>{
     final preferred=preferredOpeningProfile(settings);
     final selected=preferred.startsWith('look:')&&presets.containsKey(preferred.substring(5))
       ?preferred:effectiveOpeningProfile(profileCatalog??widget.catalog,preferred);
-    final next=await showModalBottomSheet<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
+    final next=await _adaptiveTool<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
       isScrollControlled:true,showDragHandle:true,backgroundColor:surface,
       builder:(ctx)=>FractionallySizedBox(heightFactor:.86,child:SafeArea(
         child:ListView(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
@@ -295,7 +295,7 @@ class _WorkspaceState extends State<Workspace>{
     final choices=derivativeChoices;
     final preferred=derivativePreference;
     final selected=choices.contains(preferred)?preferred:'Automatic';
-    final next=await showModalBottomSheet<String>(context:context,sheetAnimationStyle:_sheetMotion(context),
+    final next=await _adaptiveTool<String>(context:context,sheetAnimationStyle:_sheetMotion(context),
       useSafeArea:true,isScrollControlled:true,showDragHandle:true,backgroundColor:surface,
       builder:(ctx)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -324,7 +324,7 @@ class _WorkspaceState extends State<Workspace>{
     trFormat('Keep {count} projects + favourites',{'count':projectLimit});
 
   Future<void> chooseSentLimit()async{
-    final limit=await showModalBottomSheet<int>(context:context,showDragHandle:true,
+    final limit=await _adaptiveTool<int>(context:context,showDragHandle:true,
       builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
         for(final n in [12,24,48,100,0])RadioListTile<int>(value:n,groupValue:settings['sentLimit']??24,
           title:Text(n==0?tr('Unlimited'):'$n'),onChanged:(v)=>Navigator.pop(ctx,v))

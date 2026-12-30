@@ -39,3 +39,18 @@ Future<T?> _desktopToolDialog<T>(BuildContext context,WidgetBuilder content,
         height:fullHeight?math.max(0,math.min(available.height-24,box.maxHeight)):null,
         child:content(ctx));
     })),conserveMotion:conserveMotion);
+
+/// Keep the native mobile route and its animation options on touch devices.
+/// Desktop dialogs share the same result type and wait for dismissal.
+Future<T?> _adaptiveTool<T>({required BuildContext context,required WidgetBuilder builder,
+  bool useSafeArea=false,bool isScrollControlled=false,bool? showDragHandle,
+  AnimationStyle? sheetAnimationStyle,Color? backgroundColor,BoxConstraints? constraints,
+  bool enableDrag=true}){
+  if(!_desktop)return showModalBottomSheet<T>(context:context,builder:builder,
+    useSafeArea:useSafeArea,isScrollControlled:isScrollControlled,showDragHandle:showDragHandle,
+    sheetAnimationStyle:sheetAnimationStyle,backgroundColor:backgroundColor,
+    constraints:constraints,enableDrag:enableDrag);
+  return _desktopToolDialog<T>(context,builder,
+    width:constraints?.maxWidth??640,fullHeight:constraints!=null,
+    conserveMotion:sheetAnimationStyle==AnimationStyle.noAnimation);
+}

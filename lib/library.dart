@@ -994,7 +994,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   Future<void> batchProfile(List<_RowData> list)async{
     final profiles=studio.catalog['Profile'] as List;
-    final id=await showModalBottomSheet<int>(context:context,showDragHandle:true,
+    final id=await _adaptiveTool<int>(context:context,showDragHandle:true,
       builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
         ListTile(title:Text(tr('Prepare favourites')),subtitle:Text(tr('Keep each project’s framing and save new images to Favourites.'))),
         for(int i=1;i<profiles.length;i++)if(profiles[i]!='')ListTile(title:Text(optionName('Profile',profiles[i],studio.proEdit)),
@@ -1183,7 +1183,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     for(final row in rows.where(belongs)){
       for(final e in labels(row).entries)(options[e.key]??=<String>{}).add(e.value);
     }
-    await showModalBottomSheet<void>(context:context,showDragHandle:true,isScrollControlled:true,
+    await _adaptiveTool<void>(context:context,showDragHandle:true,isScrollControlled:true,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:FractionallySizedBox(heightFactor:.72,
         child:ListView(padding:const EdgeInsets.symmetric(horizontal:20),children:[
           // At large text or in a long translation, allow the clear
@@ -1444,7 +1444,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(tab!=1)'Delete':Icons.delete_outline
     };
     ModalRoute<dynamic>? actionRoute;
-    final choice=await showModalBottomSheet<String>(context:presenter,showDragHandle:true,isScrollControlled:true,
+    final choice=await _adaptiveTool<String>(context:presenter,showDragHandle:true,isScrollControlled:true,
       sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(presenter),
       builder:(ctx){
         actionRoute=ModalRoute.of(ctx);

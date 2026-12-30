@@ -85,8 +85,8 @@ void main(){
       final menu=find.byKey(const ValueKey('windows-smart-menu'));
       final active=find.byKey(const ValueKey('windows-smart-active'));
       Future<void> tap(Finder finder)async{
-        if(finder.evaluate().isEmpty&&find.byType(BottomSheet).evaluate().isNotEmpty)
-          await tester.scrollUntilVisible(finder,160,scrollable:find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable)).last);
+        if(finder.evaluate().isEmpty&&find.byKey(const ValueKey('windows-tool-dialog')).evaluate().isNotEmpty)
+          await tester.scrollUntilVisible(finder,160,scrollable:find.descendant(of:find.byKey(const ValueKey('windows-tool-dialog')),matching:find.byType(Scrollable)).last);
         await tester.ensureVisible(finder);await tester.pump();await tester.tap(finder);await tester.pumpAndSettle();
       }
       Future<void> selectRule(String key,String value)async{

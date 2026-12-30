@@ -1891,7 +1891,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final selected=List.generate(names.length,(i)=>i).indexWhere((i)=>
         candidate(i).entries.every((e)=>base[e.key]==e.value));
       ModalRoute<dynamic>? looksRoute;
-      final choice=await showModalBottomSheet<int>(context:context,
+      final choice=await _adaptiveTool<int>(context:context,
         sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
         builder:(ctx){
@@ -1950,7 +1950,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     int? choice;
     if(!audition){
       ModalRoute<dynamic>? route;
-      choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
+      choice=await _adaptiveTool<int>(context:context,sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return motionConserve?browser:_depthEntrance(route?.animation,browser,sheet:true);});
       if(choice==-2||choice==-3)await route?.completed;
     }
@@ -2417,7 +2417,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final selected=currentLanguage;
       final choices=[selected,...availableLanguages.where((p)=>p.code!=selected.code)];
       ModalRoute<dynamic>? languageRoute;
-      final next=await showModalBottomSheet<String>(context:context,
+      final next=await _adaptiveTool<String>(context:context,
         sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
         showDragHandle:true,backgroundColor:surface,builder:(ctx){
           languageRoute=ModalRoute.of(ctx);
@@ -2481,7 +2481,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       ):AppBar(
         leadingWidth:editVisible?96:null,
         leading:editVisible?Row(children:[
-          IconButton(tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
+          IconButton(key:const ValueKey('windows-editor-home'),tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
             onPressed:autoLocked||returningHome||openingTransfer||picking||finishingEditor?null:home),
           IconButton(tooltip:desktopCommandTooltip('Undo','undo'),icon:const _StudioIcon(Icons.undo_outlined),
             onPressed:autoLocked||history.isEmpty||returningHome||openingTransfer||finishingEditor?null:()=>step(false)),

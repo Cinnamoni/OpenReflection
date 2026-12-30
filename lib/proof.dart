@@ -307,7 +307,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
       PopupMenuButton<int>(tooltip:tr('Compare'),icon:const _StudioIcon(Icons.layers_outlined),
         initialValue:presentation,onSelected:(mode){
           if(mode==3){
-            showModalBottomSheet<void>(context:context,useSafeArea:true,
+            _adaptiveTool<void>(context:context,useSafeArea:true,
               sheetAnimationStyle:widget.conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
               builder:(_)=>_InkStages(widget.conserveMotion));
             return;

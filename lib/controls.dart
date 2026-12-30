@@ -324,7 +324,7 @@ extension _SendSummary on _StudioState {
   Future<String?> selectSendSetting({BuildContext? from}) async {
     final presentingContext=from??context;
     ModalRoute<dynamic>? route;
-    final key=await showModalBottomSheet<String>(
+    final key=await _adaptiveTool<String>(
     context: presentingContext, showDragHandle: true, useSafeArea: true,
     sheetAnimationStyle: motionConserve?AnimationStyle.noAnimation:_sheetMotion(presentingContext),
     builder: (ctx) {
@@ -508,13 +508,37 @@ class _DesktopInlineValueState extends State<_DesktopInlineValue>{
     if(next==null||next<widget.minimum||next>widget.maximum){setState(()=>invalid=true);return;}
     setState(()=>invalid=false);widget.onCommit(next);focus.unfocus();
   }
-  @override Widget build(BuildContext context)=>SizedBox(width:68,height:36,child:Tooltip(
+  @override Widget build(BuildContext context)=>Focus(canRequestFocus:false,onKeyEvent:(_,event){
+    if(event is! KeyDownEvent)return KeyEventResult.ignored;
+    if(event.logicalKey==LogicalKeyboardKey.escape){
+      focus.unfocus();
+      return KeyEventResult.handled;
+    }
+    if(event.logicalKey==LogicalKeyboardKey.arrowUp||event.logicalKey==LogicalKeyboardKey.arrowDown){
+      final value=_parseEditorWholeNumber(controller.text);
+      if(value==null||value<widget.minimum||value>widget.maximum){
+        setState(()=>invalid=true);
+      }else{
+        final delta=event.logicalKey==LogicalKeyboardKey.arrowUp?1:-1;
+        final next=(value+delta).clamp(widget.minimum,widget.maximum).toInt();
+        widget.onCommit(next);
+        controller.text='$next';
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  },child:Column(mainAxisSize:MainAxisSize.min,children:[
+    SizedBox(width:68,height:36,child:Tooltip(
     message:'${widget.label} · ${widget.minimum} – ${widget.maximum}',
     child:TextField(scrollController:fieldScroll,controller:controller,focusNode:focus,textAlign:TextAlign.center,
       keyboardType:const TextInputType.numberWithOptions(signed:true),
       style:Theme.of(context).textTheme.bodyMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]),
       decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:4,vertical:7),
         border:const OutlineInputBorder(),semanticCounterText:invalid?tr('Enter a whole number in range'):null,
+        focusedBorder:invalid?OutlineInputBorder(borderSide:BorderSide(color:Theme.of(context).colorScheme.error)):null,
         enabledBorder:invalid?OutlineInputBorder(borderSide:BorderSide(color:Theme.of(context).colorScheme.error)):null),
-      onSubmitted:submit,onEditingComplete:(){},onChanged:(_){if(invalid)setState(()=>invalid=false);} )));
+      onSubmitted:submit,onEditingComplete:(){},onChanged:(_){if(invalid)setState(()=>invalid=false);} ))),
+    if(invalid)Semantics(liveRegion:true,child:Text('${widget.minimum} … ${widget.maximum}',
+      style:Theme.of(context).textTheme.labelSmall?.copyWith(color:Theme.of(context).colorScheme.error))),
+  ]));
 }

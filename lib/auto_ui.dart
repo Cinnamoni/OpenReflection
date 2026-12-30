@@ -465,7 +465,7 @@ extension _AutoUI on _StudioState {
     }
     Future<void>? cleanup;
     try{
-      final choice=await showModalBottomSheet<int>(context:context,
+      final choice=await _adaptiveTool<int>(context:context,
         sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,
         isScrollControlled:true,backgroundColor:surface,
         constraints:_desktop?BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width):null,
@@ -545,7 +545,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   Future<void> explain()async{
     const labels=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
     final result=widget.results;
-    await showModalBottomSheet<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
+    await _adaptiveTool<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
       builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           if(result.confidence.isNotEmpty)Text(tr(result.confidence),style:Theme.of(context).textTheme.titleMedium),
@@ -607,7 +607,7 @@ const frameRatings=['Looks right','Too dark','Too bright','Too grainy','Lost det
 // compact, scrollable sheet and return only after it has actually exited.
 Future<String?> _chooseFrameRating(BuildContext context,{required bool conserveMotion})async{
   ModalRoute<dynamic>? route;
-  final rating=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+  final rating=await _adaptiveTool<String>(context:context,showDragHandle:true,
     isScrollControlled:true,
     sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
     builder:(ctx){

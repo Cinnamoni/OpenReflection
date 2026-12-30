@@ -54,7 +54,7 @@ extension _Sharing on _WorkspaceState{
     await load();
   }
   Future<void> exportLook()async{
-    final name=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>
+    final name=await _adaptiveTool<String>(context:context,showDragHandle:true,builder:(ctx)=>
       SafeArea(child:ListView(shrinkWrap:true,children:[for(final key in presets.keys)
         ListTile(title:Text(key),onTap:()=>Navigator.pop(ctx,key))])));
     if(name==null)return;

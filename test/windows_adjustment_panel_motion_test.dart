@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
@@ -202,6 +203,8 @@ void main(){
       await tester.enterText(field,"99999");
       await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pump();
       expect(lastRecipe,recipe);expect(renders,count);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller!.text,recipe['Brightness'].toString());
       await tester.enterText(field,"12");
       await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
       expect(lastRecipe!["Brightness"],12);

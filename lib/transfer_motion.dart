@@ -465,7 +465,7 @@ class _ReviewState extends State<Review>
       if(action=='log'){
         if(log.isEmpty)return;
         ModalRoute<dynamic>? route;
-        await showModalBottomSheet<void>(
+        await _adaptiveTool<void>(
           context:context,showDragHandle:true,
           sheetAnimationStyle:reduced?AnimationStyle.noAnimation:_sheetMotion(context),
           builder:(ctx){
