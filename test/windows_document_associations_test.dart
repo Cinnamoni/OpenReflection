@@ -19,6 +19,8 @@ void main(){
       [],[look,lut],['relative.orlook'],['https://example.com/a.orlut'],
       [r'C:\Styles\legacy.bin'],[r'C:\Styles\photo.png'],
       [r'\\.\C:\a.orlut'],[r'\\?\C:\a.orlook'],[look+'\u0000'],
+      [r'C:\Styles\host:stream.orlook'],[r'\\server\share\host:stream.orlut'],
+      [r'C:\Styles\bad?.orlut'],[r'C:\Styles\bad"name.orlook'],[r'C:\Styles\.orlook'],
     ])expect(WindowsFileActions.launchDocumentPath(args),isNull);
     final requests=<List>[];
     final actions=WindowsFileActions((method,args,{paths})async{
@@ -31,10 +33,12 @@ void main(){
     await expectLater(actions.invoke('importPlusPath',look),throwsArgumentError);
     await expectLater(actions.invoke('importLookPath',[look,lut]),throwsArgumentError);
     await expectLater(actions.invoke('importPlusPath',r'C:\Styles\legacy.bin'),throwsArgumentError);
+    await expectLater(actions.invoke('importLookPath',r'C:\Styles\host:stream.orlook'),throwsArgumentError);
+    await expectLater(actions.invoke('importPlusPath',r'\\server\share\host:stream.orlut'),throwsArgumentError);
     expect(requests.length,2);
   });
 
-  for(final mode in ['look-save','look-cancel','look-invalid','look-duplicate','lut-save','lut-cancel','lut-invalid','android','multiple']){
+  for(final mode in ['look-save','look-cancel','look-invalid','look-duplicate','lut-save','lut-cancel','lut-invalid','android','multiple','stream']){
     testWidgets('Document startup requires explicit consent and never opens an editor ($mode)',(tester)async{
       debugDefaultTargetPlatformOverride=mode=='android'?TargetPlatform.android:TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
@@ -72,7 +76,7 @@ void main(){
       addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
       final isLut=mode.startsWith('lut'),isLook=mode.startsWith('look');
       final hasDialog=(isLook&&mode!='look-invalid')||isLut;
-      final arguments=mode=='multiple'?[look,lut]:[isLut?lut:look];
+      final arguments=mode=='multiple'?[look,lut]:mode=='stream'?[r'C:\Styles\host:stream.orlook']:[isLut?lut:look];
       app.main(arguments);
       await tester.pump();await tester.pump(const Duration(milliseconds:120));
       expect(reads,1);
