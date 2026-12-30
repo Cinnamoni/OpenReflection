@@ -1457,8 +1457,54 @@ final class DesktopHost extends Context {
             finally{FrameTools.superseded.remove();if(batchRequestId!=null)batchRequests.remove(batchRequestId,batchCancelled);}
         });
     }
+    // Standalone developer benchmark: actual reply encoder, no real workspace
+    // or image access. Only synthetic six-ink PNGs, cached before timing.
+    private static void previewTransportBenchmark()throws Exception{
+        List<Map<String,Object>> fixtures=new ArrayList<>();
+        for(int size:new int[]{300,1200,1200}){
+            int height=size*4/3;
+            var image=new java.awt.image.BufferedImage(size,height,java.awt.image.BufferedImage.TYPE_INT_RGB);
+            var random=new Random(151+fixtures.size());
+            for(int y=0;y<height;y++)for(int x=0;x<size;x++){
+                int ink=(x/20+y/50)%6;
+                if(random.nextInt(3)==0||fixtures.size()==2&&random.nextBoolean())ink=random.nextInt(6);
+                image.setRGB(x,y,Photo.palette[ink]);
+            }
+            var buffer=new ByteArrayOutputStream();
+            if(!javax.imageio.ImageIO.write(image,"PNG",buffer))throw new IOException("PNG encoder unavailable");
+            fixtures.add(Map.of("bytes",buffer.toByteArray(),"width",size,"height",height,"label","雪"));
+        }
+        var management=java.lang.management.ManagementFactory.getThreadMXBean();
+        java.lang.reflect.Method allocated=null;
+        try{
+            Class<?> bean=Class.forName("com.sun.management.ThreadMXBean");
+            if(bean.isInstance(management)&&Boolean.TRUE.equals(bean.getMethod("isThreadAllocatedMemorySupported").invoke(management))){
+                bean.getMethod("setThreadAllocatedMemoryEnabled",boolean.class).invoke(management,true);
+                allocated=bean.getMethod("getThreadAllocatedBytes",long.class);
+            }
+        }catch(ReflectiveOperationException|RuntimeException unavailable){/* Optional measurement. */}
+        long thread=Thread.currentThread().getId();
+        try(var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){
+            String line;while((line=reader.readLine())!=null){
+                JSONObject request=new JSONObject(line);
+                if(request.optBoolean("quit"))break;
+                long id=request.getLong("id");
+                Map<String,Object> payload=fixtures.get(request.getInt("fixture"));
+                boolean binary=request.getBoolean("binary");
+                long before=allocated==null?-1:(Long)allocated.invoke(management,thread);
+                if(!binary||!DesktopPreviewReply.tryWriteBinary(System.out,id,payload,DesktopHost::encode))
+                    reply(id,payload,null);
+                long after=allocated==null?-1:(Long)allocated.invoke(management,thread);
+                // Metadata on separate drained diagnostic pipe, never protocol.
+                System.err.println("previewAllocation "+id+" "+(before<0?-1:after-before));
+            }
+        }
+    }
     public static void main(String[] args)throws Exception{
         System.setOut(new PrintStream(System.out,true,StandardCharsets.UTF_8));
+        if(args.length==1&&"--preview-transport-benchmark".equals(args[0])){
+            previewTransportBenchmark();return;
+        }
         if(args.length==2&&"--self-test".equals(args[0])){
             var host=new DesktopHost(new File(args[1]));
             try{host.selfTest();}finally{host.worker.shutdownNow();}
