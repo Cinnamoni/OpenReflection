@@ -402,11 +402,16 @@ class _ReaderState extends State<Reader> with SingleTickerProviderStateMixin{
   }
   Future<void> jump()async{
     int? at;
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final navigator=Navigator.of(context,rootNavigator:true);
+    final route=_motionDialogRoute<bool>(context,(ctx)=>AlertDialog(
       title:Text(trFormat('Page {first}–{last}',{'first':1,'last':data['count']})),
       content:TextField(keyboardType:TextInputType.number,autofocus:true,onChanged:(s)=>at=int.tryParse(s)),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Go')))]));
-    if(ok==true&&at!=null)await page(at!-1);
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Go')))]),
+      conserveMotion:_visualMotionConserve(context,widget.legacyEconomy));
+    final ok=await navigator.push<bool>(route);
+    // Begin fetching as soon as Go is confirmed; keep the old page and
+    // number together until the keyboard/dialog dismissal is complete.
+    if(ok==true&&at!=null&&mounted)await page(at!-1,const {},route.completed);
   }
   @override Widget build(BuildContext context){
     final int n=data['page'];
@@ -843,16 +848,21 @@ Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,
 
 // A menu successor must finish its exit before the underlying surface
 // is updated. Use the same Material dialog and focus traversal.
-Future<T?> _motionActionDialog<T>(BuildContext context,WidgetBuilder builder,{required bool conserveMotion,
-    bool barrierDismissible=true})async{
+DialogRoute<T> _motionDialogRoute<T>(BuildContext context,WidgetBuilder builder,{required bool conserveMotion,
+    bool barrierDismissible=true}){
   final navigator=Navigator.of(context,rootNavigator:true);
   final themes=InheritedTheme.capture(from:context,to:navigator.context);
   final barrier=Theme.of(context).dialogTheme.barrierColor??Colors.black54;
-  final route=conserveMotion||!_decorativeMotionEnabled(context)?
+  return conserveMotion||!_decorativeMotionEnabled(context)?
     _InstantDialogRoute<T>(context:context,builder:builder,themes:themes,barrierColor:barrier,
       barrierDismissible:barrierDismissible):
     DialogRoute<T>(context:context,builder:builder,themes:themes,barrierColor:barrier,
       barrierDismissible:barrierDismissible,traversalEdgeBehavior:TraversalEdgeBehavior.closedLoop);
+}
+Future<T?> _motionActionDialog<T>(BuildContext context,WidgetBuilder builder,{required bool conserveMotion,
+    bool barrierDismissible=true})async{
+  final navigator=Navigator.of(context,rootNavigator:true);
+  final route=_motionDialogRoute<T>(context,builder,conserveMotion:conserveMotion,barrierDismissible:barrierDismissible);
   final result=await navigator.push<T>(route);
   await route.completed;
   return result;
