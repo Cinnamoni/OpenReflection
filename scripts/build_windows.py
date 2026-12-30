@@ -108,7 +108,7 @@ def install_file_dialog(windows):
                     'target_compile_features(openreflection_ble PRIVATE cxx_std_17)\n'
                     'target_link_libraries(openreflection_ble PRIVATE windowsapp)\n'
                     'add_dependencies(${BINARY_NAME} openreflection_ble)\n'
-                    'install(TARGETS openreflection_ble RUNTIME DESTINATION "backend" COMPONENT Runtime)\n'
+                    'set_target_properties(openreflection_ble PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_CURRENT_BINARY_DIR}/Release/backend")\n'
                     'add_executable(openreflection_placement_test "openreflection_placement_test.cpp")\n'
                     'target_compile_features(openreflection_placement_test PRIVATE cxx_std_17)\n'
                     'set_target_properties(openreflection_placement_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
