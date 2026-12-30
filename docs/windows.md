@@ -526,3 +526,9 @@ claims of physical Windows visual or performance verification.
 Use the left pane to switch between Quick and Pro, compare colour tables or dithering methods, or detach a preview. Select a section to return from History or reopen a hidden inspector. Alt+1 through Alt+5 select Frame, Looks (Profile in Quick), Colour, Dither and Adjust in order. Existing shortcut assignments take priority.
 
 Outside crop mode, Ctrl+plus and Ctrl+minus step through the preview zoom levels. The numeric keypad and the buttons beside the zoom menu work too. Ctrl+0 returns to fit. Zoom keeps the centre of the preview in place and leaves the crop unchanged. Scroll the mouse wheel over the canvas toolbar to reach any tools that don't fit.
+
+### Library selection on Windows
+
+Ctrl+F focuses search. Escape returns focus to the collection. Use arrows, Home, End or Page Up/Down to select and scroll. Hold Shift to extend or shrink the range. Ctrl+arrows move the focus outline independently and Space toggles the focused image. Ctrl+A selects the visible collection and Ctrl+I inverts the selection. Search and filters limit the scope of both commands.
+
+Ctrl-click individual images, Shift-click a range, or draw a rectangle from a gap. Right-click a selected image or press Enter for group actions. Drag a selected image to an album in the sidebar to assign the group. The wide selection toolbar includes album assignment, comparison of two to four photos, export and available classification tools. Delete opens confirmation in Projects, Sent and Recently deleted. Escape clears the selection.
