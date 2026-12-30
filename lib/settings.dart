@@ -447,7 +447,7 @@ class _WorkspaceState extends State<Workspace>{
   void backupWorkspace(bool restore)=>task(()async{
     final groups=_workspaceArchiveLabels.keys.toSet();
     final selected={...groups};
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+    final ok=await _motionActionDialog<bool>(context,(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
       title:Text(tr(restore?'Restore workspace':'Back up workspace')),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text(tr(restore?'Only open your own backups. Existing files or conflicting settings stop the restore.':
@@ -455,8 +455,9 @@ class _WorkspaceState extends State<Workspace>{
         if(restore)for(final group in groups)CheckboxListTile(title:Text(tr(_workspaceArchiveLabels[group]!)),value:selected.contains(group),
           onChanged:(on)=>refresh((){if(on==true){selected.add(group);}else{selected.remove(group);}})),
       ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Continue')))])));
-    if(ok!=true)return;
+        FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Continue')))])),conserveMotion:conserveMotion);
+    // Native file selection must not open beneath a departing archive dialog.
+    if(ok!=true||!mounted||ModalRoute.isCurrentOf(context)!=true)return;
     if(await bridge.invokeMethod<bool>(restore?'workspaceRestore':'workspaceSave',selected.toList())!=true)return;
     await load();
     if(mounted)notice(context,tr(restore?'Workspace restored. Restart the app to refresh all views.':'Backup saved'));
