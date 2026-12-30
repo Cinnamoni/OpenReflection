@@ -89,4 +89,30 @@ void main(){
       expect(alpha('two'),255);
     });
   }
+  testWidgets('A remounted editor shows its selected tab immediately and settles', (tester)async{
+    var active='one',reduced=false;
+    late StateSetter update;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(ctx,set){
+      update=set;
+      return MediaQuery(data:MediaQuery.of(ctx).copyWith(disableAnimations:reduced),
+        child:SizedBox(width:700,height:40,child:app.DesktopProjectTabs(
+          key:ValueKey(active),ids:const ['one','two'],active:active,title:(id)=>id,
+          select:(id)=>set(()=>active=id),close:null,closeLabel:'Close tab',
+          revealSelectionOnMount:true)));
+    }))));
+    int alpha(String id)=>tester.widget<ColoredBox>(
+      find.byKey(ValueKey('windows-tab-indicator-$id'))).color.alpha;
+    await tester.pumpAndSettle();expect(alpha('one'),255);
+    await tester.tap(find.byKey(const ValueKey('windows-edit-tab-two')));
+    await tester.pump();
+    final initial=alpha('two');
+    expect(initial,inExclusiveRange(0,255));
+    expect(alpha('one'),0);
+    await tester.pump(const Duration(milliseconds:35));
+    expect(alpha('two'),greaterThan(initial));
+    update(()=>reduced=true);await tester.pump();
+    expect(alpha('two'),255);
+    await tester.tap(find.byKey(const ValueKey('windows-edit-tab-one')));await tester.pump();
+    expect(alpha('one'),255);expect(alpha('two'),0);
+  });
 }

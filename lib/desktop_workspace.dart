@@ -59,15 +59,25 @@ class DesktopWorkspaceLayout {
 /// Short, paint-only feedback for desktop chrome. All callers keep their
 /// controls mounted and supply the actual hit geometry independently.
 class _DesktopFeedback extends StatefulWidget {
-  final bool highlighted,animate;
+  final bool highlighted,animate,revealOnMount;
   final Widget? child;
   final Widget Function(BuildContext,double,Widget?) builder;
   const _DesktopFeedback({required this.highlighted,required this.animate,
-    required this.builder,this.child});
+    required this.builder,this.child,this.revealOnMount=false});
   @override State<_DesktopFeedback> createState()=>_DesktopFeedbackState();
 }
 class _DesktopFeedbackState extends State<_DesktopFeedback> with SingleTickerProviderStateMixin {
-  late final _progress=AnimationController(vsync:this,value:widget.highlighted?1:0);
+  late final _progress=AnimationController(vsync:this,
+    value:widget.highlighted?(widget.revealOnMount&&widget.animate ? .55 : 1):0);
+  @override void initState(){
+    super.initState();
+    // A project switch intentionally remounts the project-bound editor.
+    // Show the active marker in the first frame and settle its tint, without
+    // retaining the old editor, proof, or a second native image.
+    if(widget.highlighted&&widget.revealOnMount&&widget.animate){
+      _progress.animateTo(1,curve:_Motion.settle,duration:const Duration(milliseconds:_Motion.fast));
+    }
+  }
   @override void didUpdateWidget(covariant _DesktopFeedback old){
     super.didUpdateWidget(old);
     final target=widget.highlighted?1.0:0.0;
@@ -440,7 +450,8 @@ extension _DesktopStudioWorkspace on _StudioState{
     return SizedBox(height:40,child:Row(children:[
       Expanded(child:DesktopProjectTabs(ids:desktopTabs.keys.toList(),active:project,
         title:desktopTabTitle,select:usable?desktopSwitchTab:null,close:usable?desktopCloseTab:null,
-        closeLabel:desktopCommandTooltip('Close tab','closeTab',enabled:usable),continuousEdit:dragging)),
+        closeLabel:desktopCommandTooltip('Close tab','closeTab',enabled:usable),continuousEdit:dragging,
+        revealSelectionOnMount:desktopTabs.length>1)),
       IconButton(key:const ValueKey('windows-new-tab'),tooltip:desktopCommandTooltip('Open photo in new tab','newTab',enabled:usable),
         icon:const _StudioIcon(Icons.add),onPressed:usable?()=>pick():null),
     ]));
@@ -774,7 +785,7 @@ extension _DesktopStudioWorkspace on _StudioState{
             final selected=id==project,name=_projectTitle(row,tags);
             return Tooltip(key:ValueKey(id),message:name,child:Padding(padding:const EdgeInsetsDirectional.only(end:6),
               child:Semantics(selected:selected,label:name,button:true,
-                child:_DesktopFeedback(highlighted:selected,
+                child:_DesktopFeedback(highlighted:selected,revealOnMount:projects.length>1,
                   animate:!dragging&&!motionConserve&&_decorativeMotionEnabled(context),
                   child:InkWell(onTap:canOpen&&!selected?()=>resumeProject(id):null,
                     child:SizedBox(width:62,child:Padding(padding:const EdgeInsets.all(3),
@@ -824,10 +835,10 @@ class DesktopProjectTabs extends StatefulWidget {
   final String Function(String) title;
   final ValueChanged<String>? select,close;
   final String closeLabel;
-  final bool continuousEdit;
+  final bool continuousEdit,revealSelectionOnMount;
   const DesktopProjectTabs({super.key,required this.ids,required this.active,
     required this.title,required this.select,required this.close,required this.closeLabel,
-    this.continuousEdit=false});
+    this.continuousEdit=false,this.revealSelectionOnMount=false});
   @override State<DesktopProjectTabs> createState()=>_DesktopProjectTabsState();
 }
 
@@ -871,7 +882,8 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
           itemBuilder:(ctx,index){
             final id=ids[index],active=id==widget.active;
             return Semantics(key:ValueKey(id),selected:active,child:_DesktopFeedback(
-              highlighted:active,animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
+              highlighted:active,revealOnMount:widget.revealSelectionOnMount,
+              animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
               child:Row(children:[
                 Expanded(child:TextButton(key:ValueKey('windows-edit-tab-$id'),
                   // The selected tab is not a redundant action, but its

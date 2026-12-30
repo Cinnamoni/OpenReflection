@@ -425,7 +425,9 @@ is limited to the small chrome surface; it does not animate the artwork.
 Reduced motion, disabled decorative animations and continuous edits settle
 these feedback effects immediately. Project IDs key tab and filmstrip
 items so closing or reordering them does not reuse another project's
-highlight.
+highlight. When switching projects remounts the editor, the new active marker
+is visible on the first frame and settles without retaining the previous
+project's artwork.
 
 Verify on a physical Windows x64 system at 100%, 150% and 200% display
 scale in both shared and Windows-specific themes, including high contrast:
