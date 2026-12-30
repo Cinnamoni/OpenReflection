@@ -326,9 +326,7 @@ jobs:
           flutter-version: '3.24.5'
           architecture: x64
           cache: true
-          # On Windows unpacking the pub cache costs more than fetching
-          # this project's small dependency set. Keep the Flutter SDK cached.
-          pub-cache: false
+          pub-cache: true
       - id: windows_version
         run: python scripts/version.py --remote-tags
       - name: Verify Windows build orchestration
