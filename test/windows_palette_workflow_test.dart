@@ -29,6 +29,11 @@ void main(){
     final field=find.byType(TextField);
     expect(find.text('Reopen'),findsOneWidget);
     expect(find.byKey(const ValueKey('windows-recent-command-photo')),findsOneWidget);
+    final favourite=find.byKey(const ValueKey('windows-favourite-palette-other'));
+    expect(tester.getSize(favourite).height,inInclusiveRange(48,58));
+    expect(find.descendant(of:favourite,matching:find.byTooltip('Reopen')),findsOneWidget);
+    final list=find.byKey(const ValueKey('windows-palette-results'));
+    expect(tester.getRect(list).top,greaterThan(tester.getRect(field).bottom));
     final count=find.byType(ListTile).evaluate().length;
     debugPrint('Windows palette mounted $count of ${commands.length} commands');
     expect(count,lessThan(20));
@@ -40,6 +45,7 @@ void main(){
     }
     await search('ctrl+o');
     expect(find.text('Ctrl+O'),findsOneWidget);
+    expect(find.byTooltip('Ctrl+O'),findsOneWidget);
     expect(find.byType(ListTile),findsOneWidget);
     await search('absent query');
     expect(find.text('No matching options'),findsOneWidget);
@@ -85,6 +91,7 @@ void main(){
       expect(tester.takeException(),isNull);
       expect(find.byType(TextField).hitTestable(),findsOneWidget);
       expect(find.text('Open photo').hitTestable(),findsOneWidget);
+      expect(tester.getSize(find.byKey(const ValueKey('windows-palette-open'))).height,greaterThanOrEqualTo(90));
       expect(find.byTooltip('Cancel').hitTestable(),findsOneWidget);
       await tester.enterText(find.byType(TextField),'save');await tester.pumpAndSettle();
       expect(find.text('Save photo').hitTestable(),findsOneWidget);
