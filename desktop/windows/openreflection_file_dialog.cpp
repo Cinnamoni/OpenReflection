@@ -364,7 +364,7 @@ EncodableValue Path(IShellItem* item) {
   return EncodableValue(Utf8(path.get()));
 }
 
-EncodableValue ChooseFolder(HWND owner, bool importing) {
+EncodableValue ChooseFolder(HWND owner, bool importing, const std::wstring& title) {
   ComPtr<IFileOpenDialog> dialog;
   Check(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
                          IID_PPV_ARGS(dialog.GetAddressOf())));
@@ -379,7 +379,7 @@ EncodableValue ChooseFolder(HWND owner, bool importing) {
   constexpr GUID sourceHistory = {0x24bb7be2, 0xf488, 0x4bd9,
       {0x9e, 0x35, 0x89, 0x49, 0xa0, 0xe1, 0xf2, 0x7a}};
   Check(dialog->SetClientGuid(importing ? sourceHistory : folderHistory));
-  Check(dialog->SetTitle(L"Choose folder"));
+  Check(dialog->SetTitle(title.c_str()));
   const HRESULT result = dialog->Show(owner);
   if (result == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return EncodableValue();
   Check(result);
@@ -392,6 +392,8 @@ EncodableValue Choose(HWND owner, const EncodableMap& args) {
   const bool save = std::get<bool>(args.at(EncodableValue("save")));
   const bool multiple = std::get<bool>(args.at(EncodableValue("multiple")));
   if (save && multiple) throw std::runtime_error("Invalid dialog mode");
+  const auto title = Wide(std::get<std::string>(args.at(EncodableValue("title"))));
+  const auto allFiles = Wide(std::get<std::string>(args.at(EncodableValue("allFiles"))));
   const auto description = Wide(std::get<std::string>(
       args.at(EncodableValue("description"))));
   const auto name = Wide(std::get<std::string>(args.at(EncodableValue("name"))));
@@ -437,11 +439,11 @@ EncodableValue Choose(HWND owner, const EncodableMap& args) {
   Check(dialog->SetOptions(options));
   const COMDLG_FILTERSPEC filters[] = {
       {description.c_str(), pattern.c_str()},
-      {L"All files", L"*.*"},
+      {allFiles.c_str(), L"*.*"},
   };
   Check(dialog->SetFileTypes(save ? 1 : 2, filters));
   Check(dialog->SetFileTypeIndex(1));
-  Check(dialog->SetTitle(save ? L"Save to file" : L"Open file"));
+  Check(dialog->SetTitle(title.c_str()));
   if (save) {
     Check(dialog->SetDefaultExtension(extension.c_str()));
     Check(dialog->SetFileName(name.c_str()));
@@ -714,7 +716,13 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           EncodableValue paths;
           if (call.method_name() == "chooseFolder") {
             const auto* purpose = call.arguments() ? std::get_if<std::string>(call.arguments()) : nullptr;
-            paths = ChooseFolder(owner, purpose && *purpose == "import");
+            const auto* options = call.arguments() ? std::get_if<EncodableMap>(call.arguments()) : nullptr;
+            if (options) {
+              paths = ChooseFolder(owner, std::get<bool>(options->at(EncodableValue("importing"))),
+                  Wide(std::get<std::string>(options->at(EncodableValue("title")))));
+            } else {
+              paths = ChooseFolder(owner, purpose && *purpose == "import", L"Choose folder");
+            }
           } else {
             const auto* args = std::get_if<EncodableMap>(call.arguments());
             if (!args) throw std::runtime_error("Missing file dialog arguments");

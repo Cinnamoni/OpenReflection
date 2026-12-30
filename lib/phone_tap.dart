@@ -147,11 +147,11 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   }
   Future<void> forget() async {
     final confirm=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('Forget pairing?'),
-      content:const Text('You’ll need to scan the PC’s QR code again to use the remote.'),
+      title:Text(tr('Forget pairing?')),
+      content:Text(tr('You’ll need to scan the PC’s QR code again to use the remote.')),
       actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Forget')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Forget'))),
       ]));
     if(!mounted||confirm!=true)return;
     await bridge.invokeMethod<bool>('tapForget');
@@ -172,10 +172,10 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   Widget qr()=>panel([
     ClipRRect(borderRadius:BorderRadius.circular(12),child:QrImageView(
       data:tapPairingQr(selected,secret),size:200,padding:const EdgeInsets.all(20),
-      backgroundColor:Colors.white,semanticsLabel:'Private Wi-Fi pairing code')),
+      backgroundColor:Colors.white,semanticsLabel:tr('Private Wi-Fi pairing code'))),
     const SizedBox(height:8),
     Text(selected,style:Theme.of(context).textTheme.labelLarge),
-    ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('Enter manually'),
+    ExpansionTile(tilePadding:EdgeInsets.zero,title:Text(tr('Enter manually')),
       children:[SelectableText(secret,style:const TextStyle(fontFamily:'monospace'))]),
   ]);
 
@@ -185,7 +185,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     children:[
       if(_desktop)...[
         if(addresses.isNotEmpty)DropdownButton<String>(value:selected,isExpanded:true,
-          items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text('PC address · $ip'))],
+          items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text('${tr('PC address')} · $ip'))],
           onChanged:busy?null:(ip)=>setState(()=>selected=ip!)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Fast Bluetooth transfer')),
           subtitle:Text(tr('Turn off if sending stalls.')),value:fast,
@@ -194,11 +194,11 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
           onPressed:busy?null:()=>perform(()async{
             secret=await bridge.invokeMethod<String>('tapShowCode')??'';
             if(mounted)phase=TapPhase.setup;
-          }),label:const Text('Show QR code')),
-        TextButton(onPressed:busy?null:()=>perform(load),child:const Text('Refresh addresses')),
+          }),label:Text(tr('Show QR code'))),
+        TextButton(onPressed:busy?null:()=>perform(load),child:Text(tr('Refresh addresses'))),
       ] else if(paired)
         TextButton(onPressed:busy?null:()=>perform(scan),child:const Text('Scan another QR code')),
-      if(paired)TextButton(onPressed:busy?null:()=>perform(forget),child:const Text('Forget pairing')),
+      if(paired)TextButton(onPressed:busy?null:()=>perform(forget),child:Text(tr('Forget pairing'))),
     ]);
 
   Widget fields()=>panel([
@@ -253,7 +253,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     final action=!loaded||offline?load:needsScan?scan:start;
     final animate=_operationArtworkEnabled(context);
     final heading=Padding(padding:const EdgeInsets.fromLTRB(20,16,20,10),
-      child:Text(_desktop?'Send to Skipper':'Windows NFC remote',style:theme.titleMedium));
+      child:Text(tr(_desktop?'Send to Skipper':'Windows NFC remote'),style:theme.titleMedium));
     final contents=Padding(padding:const EdgeInsets.fromLTRB(20,8,20,12),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
             if(!showCode)...[
@@ -268,9 +268,9 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
                   ]))),
               const SizedBox(height:16),
             ],
-            Semantics(liveRegion:true,header:true,child:Text(title,textAlign:TextAlign.center,
+            Semantics(liveRegion:true,header:true,child:Text(tr(title),textAlign:TextAlign.center,
               style:theme.titleLarge?.copyWith(fontWeight:FontWeight.w600))),
-            if(detail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(detail,
+            if(detail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(tr(detail),
               textAlign:TextAlign.center,style:theme.bodyMedium?.copyWith(color:_secondaryText,height:1.4))),
             const SizedBox(height:16),
             if(_desktop&&loaded)Padding(padding:const EdgeInsets.only(bottom:10),child:Column(children:[
@@ -291,7 +291,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
             if(phase==TapPhase.waiting)Padding(padding:const EdgeInsets.only(bottom:12),
               child:Row(children:[
                 Expanded(child:LinearProgressIndicator(value:seconds/90,minHeight:4,
-                  semanticsLabel:'Time remaining',semanticsValue:'$seconds seconds')),
+                  semanticsLabel:tr('Time remaining'),semanticsValue:trFormat('{seconds} seconds',{'seconds':seconds}))),
                 const SizedBox(width:12),
                 Text('${seconds}s',style:theme.labelLarge),
               ])),
@@ -303,13 +303,13 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
               TweenAnimationBuilder<double>(tween:Tween(end:percent!/100),
                 duration:animate?const Duration(milliseconds:300):Duration.zero,
                 builder:(_,value,__)=>LinearProgressIndicator(value:value,minHeight:6,
-                  borderRadius:BorderRadius.circular(6),semanticsLabel:'Photo transfer')),
+                  borderRadius:BorderRadius.circular(6),semanticsLabel:tr('Photo transfer'))),
             ]),
             if(phase==TapPhase.accepted&&message.contains('\n'))
-              ExpansionTile(title:const Text('Transfer details'),children:[
+              ExpansionTile(title:Text(tr('Transfer details')),children:[
                 SelectableText(message.split('\n').skip(1).join('\n'))]),
             if(!running&&!done&&loaded)...[
-              if(!failed&&message.isNotEmpty)Text(message,style:TextStyle(color:Theme.of(context).colorScheme.error)),
+              if(!failed&&message.isNotEmpty)Text(tr(message),style:TextStyle(color:Theme.of(context).colorScheme.error)),
               if(!_desktop&&!paired)...[
                 if(manual)fields(),
                 TextButton(onPressed:busy?null:()=>setState((){
@@ -323,11 +323,11 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     final actions=Padding(padding:const EdgeInsets.all(14),child:Column(mainAxisSize:MainAxisSize.min,children:[
           if(!running)SizedBox(width:double.infinity,child:FilledButton(
             onPressed:busy?null:done?()=>Navigator.pop(context):()=>perform(action),
-            child:Text(label))),
+            child:Text(tr(label)))),
           if(_desktop&&phase==TapPhase.accepted)TextButton(
             onPressed:busy?null:()=>perform(start),child:Text(tr('Send again'))),
           if(!done)SizedBox(width:double.infinity,child:TextButton(
-            onPressed:()=>Navigator.pop(context),child:Text(running?'Stop and close':'Close'))),
+            onPressed:()=>Navigator.pop(context),child:Text(tr(running?'Stop and close':'Close')))),
     ]));
     final divider=Divider(height:1,color:_hairline);
     return Dialog(

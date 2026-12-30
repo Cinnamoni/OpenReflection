@@ -207,7 +207,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
   }
   Future<void> persist(List<DesktopBatchJob> rows,{List<DesktopBatchPreset>? saved})async{
     if(await bridge.invokeMethod<bool>('saveDesktopBatchQueue',encodeDesktopBatchQueue(rows,presets:saved??presets))!=true)
-      throw StateError('Could not save batch queue');
+      throw StateError(tr('Could not save batch queue'));
   }
   Future<void> add({List<String>? sources})async{
     if(working||loading||problem!=null)return;
@@ -215,7 +215,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     try{
       final paths=sources??await bridge.invokeListMethod<String>('chooseBatchPhotos');
       if(paths==null||paths.isEmpty||!mounted)return;
-      if(paths.length+jobs.length>256)throw StateError('Queue is limited to 256 images');
+      if(paths.length+jobs.length>256)throw StateError(tr('Queue is limited to 256 images'));
       final folder=await bridge.invokeMethod<String>('chooseFolder');
       if(folder==null||folder.isEmpty||!mounted)return;
       final next=[...jobs,for(final path in paths)DesktopBatchJob(path,folder,widget.identity,widget.recipe)];
@@ -353,7 +353,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final requestId=activeRequestId;
     if(mode=='cancel'&&requestId!=null){
       try{await bridge.invokeMethod<bool>('cancelBatchItem',requestId);}
-      catch(e){if(mounted)notice(context,'Could not interrupt current render; cancelling remaining images after it finishes.');}
+      catch(e){if(mounted)notice(context,tr('Could not interrupt current render; cancelling remaining images after it finishes.'));}
     }
   }
   Future<void> cancelPaused()async{
@@ -414,7 +414,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           }
         }catch(e){
           if(!mounted)return;
-          setState((){job.state='Failed';job.error=e.toString();});
+          setState((){job.state='Failed';job.error=e is StateError&&e.message=='Export not acknowledged'?e.message:e.toString();});
         }finally{activeRequestId=null;clock.stop();activeClock=null;}
         await persist(jobs);acknowledge(job);
       }
@@ -481,7 +481,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       final job=jobs[i],name=job.source.split(RegExp(r'[/\\]')).last;
       final detail=Text([profileLabel(job),job.output.isEmpty?job.folder:job.output,
         if(job.output.isEmpty&&job.outputStem!=null)'${job.outputStem}.png',
-        if(job.error.isNotEmpty)job.error].join('\n'));
+        if(job.error.isNotEmpty)tr(job.error)].join('\n'));
       final actions=<Widget>[
         Text(tr(job.state)),
         if(editable(job))PopupMenuButton<String>(

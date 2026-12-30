@@ -10,11 +10,12 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 /// Android retains its existing native MethodChannel. Windows talks to the
 /// persistent Java renderer shipped beside the Flutter executable.
 class StudioBridge extends MethodChannel {
-  const StudioBridge():super('org.openreflection/studio');
+  final String Function(String)? translate;
+  const StudioBridge({this.translate}):super('org.openreflection/studio');
   @override
   Future<T?> invokeMethod<T>(String method,[dynamic arguments]) {
     if(!Platform.isWindows)return super.invokeMethod<T>(method,arguments);
-    return WindowsFileActions(DesktopWorker.instance.call,recentFile:WindowsFileActions.submitRecentFile).invoke(method,arguments).then((value)=>value as T?);
+    return WindowsFileActions(DesktopWorker.instance.call,translate:translate,recentFile:WindowsFileActions.submitRecentFile).invoke(method,arguments).then((value)=>value as T?);
   }
 }
 
@@ -29,12 +30,20 @@ class WindowsPreviewWindow {
   static const channel=MethodChannel('org.openreflection/preview_window');
   static Future<DesktopPreviewPlacement> open({
     required Uint8List rendered,Uint8List? original,bool anotherDisplay=false,String? liveToken,
+    String Function(String)? translate,
   })async{
     if(rendered.isEmpty||original?.isEmpty==true)throw ArgumentError('Empty proof snapshot');
     final reply=await channel.invokeMapMethod<String,dynamic>('open',{
       'rendered':rendered,
       if(original!=null)'original':original,
       'anotherDisplay':anotherDisplay,
+      if(translate!=null)...{
+        'title':'OpenReflection — ${translate(original!=null?'Detached comparison (snapshot)':
+          liveToken==null?'Detached preview (snapshot)':'Live preview (last approved proof)')}',
+        'sourceLabel':translate('Original crop'),'proofLabel':translate('Rendered proof'),
+        'viewLabel':translate('View'),'fitLabel':'${translate('Fit')} (F)',
+        'moveLabel':'${translate('Move to next display')} (M)','closeLabel':'${translate('Close')} (Esc)',
+      },
       if(liveToken!=null)'liveToken':liveToken,
     });
     if(reply==null||reply['opened']!=true||reply['onOtherDisplay'] is! bool||
@@ -93,7 +102,8 @@ class DesktopFilePreferences {
 }
 
 class WindowsFileActions {
-  WindowsFileActions(this.request,{this.recentFile});
+  final String Function(String)? translate;
+  WindowsFileActions(this.request,{this.recentFile,this.translate});
   final DesktopRequest request;
   final Future<void> Function(String path)? recentFile;
   static Future<void> submitRecentFile(String path)async{
@@ -137,13 +147,18 @@ class WindowsFileActions {
     return await picker.invokeMethod<bool>('revealExport',path)==true;
   }
 
+  Future<String?> _folder({bool importing=false})=>picker.invokeMethod<String>('chooseFolder',
+    translate==null?(importing?'import':null):{'importing':importing,'title':translate!('Choose folder')});
+
   Future<List<String>?> _choose(List<String> extensions,String description,
       {bool multiple=false,String? saveName})async{
     final selected=await picker.invokeListMethod<String>('choose',{
       'save':saveName!=null,
       'multiple':multiple,
       'name':saveName??'',
-      'description':description,
+      'description':translate?.call(description)??description,
+      'title':translate?.call(saveName==null?'Open file':'Save to file')??(saveName==null?'Open file':'Save to file'),
+      'allFiles':translate?.call('All files')??'All files',
       'extensions':extensions,
     });
     if(selected==null||selected.isEmpty)return null;
@@ -236,9 +251,9 @@ class WindowsFileActions {
         if(result is String&&result.isNotEmpty)lastExportPath=result;
         return result;
       case 'chooseFolder':
-        return picker.invokeMethod<String>('chooseFolder');
+        return _folder();
       case 'chooseImageFolder':
-        final folder=await picker.invokeMethod<String>('chooseFolder','import');
+        final folder=await _folder(importing:true);
         return folder==null?null:folderImages(folder);
       case 'exportDefault':
         final preferences=filePreferences;

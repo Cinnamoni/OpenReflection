@@ -49,7 +49,7 @@ void main(){
     await press('Open');await tester.pumpAndSettle();
     final summary=find.byKey(const ValueKey('windows-connection-summary'));
     expect(tester.widget<Text>(summary).data,unpaired);
-    await press('Pair and wait for tap');await tester.pump(const Duration(milliseconds:250));
+    await press(app.tr('Pair and wait for tap'));await tester.pump(const Duration(milliseconds:250));
     expect(tester.widget<Text>(summary).data,paired);
     expect(calls.where((c)=>c.method=='tapStartFast').single.arguments,'192.168.0.10');
     for(final label in [tapLabel,connect,send,accepted])expect(find.text(label),findsOneWidget);
@@ -62,12 +62,12 @@ void main(){
     expect(find.text(app.tr('Transfer options')),findsOneWidget);
     expect(tester.takeException(),isNull);
     status='Waiting for phone tap';
-    await press('Try again');await tester.pump(const Duration(milliseconds:250));
+    await press(app.tr('Try again'));await tester.pump(const Duration(milliseconds:250));
     status='Frame accepted the photo. Check the display.';
     await tester.pump(const Duration(milliseconds:500));await tester.pumpAndSettle();
-    expect(find.text('Photo accepted'),findsOneWidget);
+    expect(find.text(app.tr('Photo accepted')),findsOneWidget);
     expect(find.text(app.tr('Send again')),findsOneWidget);
-    await press('Done');await tester.pumpAndSettle();
+    await press(app.tr('Done'));await tester.pumpAndSettle();
     expect(calls.last.method,'tapStop');expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });

@@ -667,16 +667,16 @@ extension _DesktopStudioWorkspace on _StudioState{
       if(!same()||!foreground)return;
       if(bytes==null){notice(context,tr('Preview unavailable'));return;}
       final session='$id/${DateTime.now().microsecondsSinceEpoch}';
-      final result=await WindowsPreviewWindow.open(rendered:bytes,anotherDisplay:anotherDisplay,liveToken:session);
+      final result=await WindowsPreviewWindow.open(translate:currentLanguage.code=='en'?null:tr,rendered:bytes,anotherDisplay:anotherDisplay,liveToken:session);
       if(!same()){
         await WindowsPreviewWindow.closeLive(session);
         return;
       }
       desktopLivePreviewToken=session;desktopLivePreviewProject=id;
       if(anotherDisplay&&!result.onOtherDisplay){
-        notice(context,result.displayCount<2?'No other display is connected':'Could not move the preview to another display');
+        notice(context,tr(result.displayCount<2?'No other display is connected':'Could not move the preview to another display'));
       }
-    }catch(_){if(same())notice(context,'Detached preview unavailable');}
+    }catch(_){if(same())notice(context,tr('Detached preview unavailable'));}
     finally{if(mounted)setState(()=>comparingReference=false);}
   }
 

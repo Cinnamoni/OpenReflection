@@ -40,6 +40,7 @@ void main(){
     expect(dialogs.single.arguments,{
       'save':false,'multiple':false,'name':'',
       'description':'Photos (PNG, JPEG, BMP, GIF)',
+      'title':'Open file','allFiles':'All files',
       'extensions':['png','jpg','jpeg','bmp','gif'],
     });
     expect(work,isEmpty);
