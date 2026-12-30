@@ -1219,6 +1219,13 @@ class _HelpUiExample extends StatelessWidget {
       case ('frameprefs',2):
         return settings(ctx,'Frame & transfer','Transfer',[toggle('Fast Bluetooth transfer',Icons.bluetooth,
           detail:'Use the faster transfer mode when available.')]);
+      case ('frameprefs',3):
+        return settings(ctx,'Frame & transfer','Transfer',[
+          tile('NFC tap vibration',Icons.vibration,detail:'Medium vibration'),
+          for(final level in ['Off','Gentle vibration','Medium vibration','Strong vibration'])
+            RadioListTile<String>(title:Text(tr(level)),value:level,groupValue:'Medium vibration',
+              contentPadding:EdgeInsets.zero,onChanged:(_){}),
+        ]);
       case ('updates',0):
         return screen(ctx,'Software updates',[button('Check for updates',glyph:Icons.system_update_outlined),
           toggle('Automatic update checks',Icons.update)]);

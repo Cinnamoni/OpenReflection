@@ -337,10 +337,12 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Frame hardware"),Icons.devices_outlined,"icon"),
         _HelpPanel(_HelpText("Confirm before sending"),Icons.check_circle_outline,"icon"),
         _HelpPanel(_HelpText("Fast Bluetooth"),Icons.bluetooth,"icon"),
+        _HelpPanel(_HelpText("NFC tap vibration"),Icons.vibration,"nfc-vibration"),
       ],[
         _HelpStep(_HelpText("Correct frame model"),_HelpText("Settings › Frame & transfer › Frame hardware selects your model. Choose Skipper for the 13.3-inch Reflection Frame. Ringlet is experimental, not verified on a physical Ringlet. Choose Other to share a prepared 1200 × 1600 PNG through Android instead. The receiving app handles its own device; OpenReflection does not confirm delivery there.")),
         _HelpStep(_HelpText("Confirm before sending"),_HelpText("Enable Confirm before sending if you want an extra review and confirmation. Otherwise direct transfers can proceed straight to the tap prompt. Other always waits for an explicit Share image tap, even if confirmation is disabled.")),
         _HelpStep(_HelpText("Bluetooth transfer mode"),_HelpText("For Skipper and Ringlet, Fast Bluetooth transfer uses a faster mode when available. If your transfer is unreliable, try the standard mode, keep the phone close and retry after the current attempt has stopped.")),
+        _HelpStep(_HelpText("NFC tap vibration"),_HelpText("Settings › Frame & transfer › NFC tap vibration offers Off, Gentle vibration, Medium vibration and Strong vibration. Feedback confirms a successful NFC tap in Transfer or Windows NFC remote, not photo delivery. Follow the app’s status even when vibration is off.")),
       ],_HelpText("Changing transfer mode affects sending, not the quality recipe used to render the picture."),warning:false),
     _HelpGuide("updates",_HelpText("Updates and protecting your work"),
       _HelpText("Install stable updates without clearing your app data."),Icons.system_update_outlined,[

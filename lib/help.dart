@@ -158,7 +158,7 @@ const _phoneTapHelp=_HelpGuide('phone-tap',_HelpText('Send from Windows with a p
   ],[
     _HelpStep(_HelpText('Pair Windows'),_HelpText('Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.')),
     _HelpStep(_HelpText('Pair and tap with Android'),_HelpText('On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.')),
-    _HelpStep(_HelpText('Follow Windows transfer progress'),_HelpText('A short vibration indicates frame detection, not delivery. Move the phone away and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.')),
+    _HelpStep(_HelpText('Follow Windows transfer progress'),_HelpText('If enabled, vibration confirms the NFC tap, not delivery. Move the phone away when the app confirms the tap and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.')),
     _HelpStep(_HelpText('Check Windows and the frame'),_HelpText('Wait for Photo accepted, then check the physical panel. Choose Done to finish or Send again to repeat the same photo with a new phone tap. To send a different photo, open it in the editor first.')),
   ],_HelpText('Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.'),warning:true);
 
@@ -351,7 +351,7 @@ const _exampleSteps = <String,List<int>>{
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
   'looks':[0,0,1,2], 'collage':[0,1,2,4,3], 'reading':[0,1,2], 'table_styles':[0,1,2,4],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1,1,4,5],
-  'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
+  'frameprefs':[0,1,2,3], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
 };
 
 // Reuse localized sentences: do not truncate a word, invent translations
@@ -364,6 +364,7 @@ int _captionSentence(String art)=>switch(art){
   'settings-animation'=>2,
   'library-recovery'=>2,
   'library-compare'=>2,
+  'nfc-vibration'=>1,
   _=>0,
 };
 String _helpCaption(String body,{int sentence=0}){
