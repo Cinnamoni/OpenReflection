@@ -1017,7 +1017,47 @@ final class DesktopHost extends Context {
             }
         }
     }
+    private static void damagedTrashManifestSelfTest(Path base)throws Exception{
+        Path root=Files.createTempDirectory(base,"damaged-trash-");
+        try{
+            var store=new LibraryStore(root.toFile(),new SharedPreferences(root.resolve("preferences.json").toFile()));
+            byte[] raw=Studio.chart();
+            String badId=store.record(false,raw,new JSONObject()),bad=store.trash("sent",badId);
+            String badOldId=store.record(false,raw,new JSONObject()),badOld=store.trash("sent",badOldId);
+            String validId=store.record(false,raw,new JSONObject()),valid=store.trash("sent",validId);
+            String expiredId=store.record(false,raw,new JSONObject()),expired=store.trash("sent",expiredId);
+            String active=store.record(false,raw,new JSONObject());
+            Path bin=root.resolve("recently-deleted"),badManifest=bin.resolve(bad).resolve("manifest"),
+                oldManifest=bin.resolve(badOld).resolve("manifest"),expiredManifest=bin.resolve(expired).resolve("manifest");
+            byte[] malformed="{broken manifest".getBytes(StandardCharsets.UTF_8);
+            Files.write(badManifest,malformed);
+            long old=System.currentTimeMillis()-8L*86400000;
+            // Syntactically valid but missing the record kind: its apparent
+            // age must never authorize automatic permanent deletion.
+            byte[] invalidOld=new JSONObject().put("id",badOldId).put("date",old).toString().getBytes(StandardCharsets.UTF_8);
+            Files.write(oldManifest,invalidOld);
+            LibraryStore.write(expiredManifest.toFile(),LibraryStore.read(expiredManifest.toFile()).put("date",old));
+            JSONObject indexed=new JSONObject(store.index());
+            JSONArray trash=indexed.getJSONArray("trash"),photos=indexed.getJSONArray("photos");
+            if(trash.length()!=1||!valid.equals(trash.getJSONObject(0).getString("token"))||
+                photos.length()!=1||!active.equals(photos.getJSONObject(0).getString("id"))||
+                Files.exists(bin.resolve(expired))||!Arrays.equals(malformed,Files.readAllBytes(badManifest))||
+                !Arrays.equals(invalidOld,Files.readAllBytes(oldManifest))||
+                !Arrays.equals(raw,Studio.read(bin.resolve(bad).resolve(badId).toFile()))||
+                !Arrays.equals(raw,Studio.read(bin.resolve(badOld).resolve(badOldId).toFile())))
+                throw new AssertionError("Damaged trash manifest blocked Library or lost recovery data");
+            store.restore(valid,false);
+            if(!Arrays.equals(raw,Studio.read(store.image(false,validId)))||store.deleted(false).length()!=0)
+                throw new AssertionError("Valid restore after damaged trash index");
+            System.out.println("Windows trash: malformed manifests retained, valid Library/restore and expiry preserved");
+        }finally{
+            try(var files=Files.walk(root)){
+                for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
+            }
+        }
+    }
     private void selfTest()throws Exception{
+        damagedTrashManifestSelfTest(home.toPath());
         damagedFavoriteRecoverySelfTest(home.toPath());
         damagedHistorySelfTest(home.toPath());
         android.util.WorkspaceJournal.selfTest(home.toPath());
