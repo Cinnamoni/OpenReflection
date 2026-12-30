@@ -10,6 +10,19 @@ void main(){
   setUpAll(() async {await app.loadLanguagePacks();});
   tearDown(()=>app.selectAppLanguage('en'));
   const languages=['en','nb','zh','hi','es','ar','fr','ja','vi'];
+  test('Windows Home actions and drop instructions are translated in every pack',(){
+    const labels=[
+      'Open folder','Paste from clipboard','Process multiple photos',
+      'Drop photos here','Click to browse or drag photos from File Explorer.',
+    ];
+    for(final pack in app.availableLanguages){
+      for(final label in labels){
+        final translated=pack.strings[label];
+        expect(translated,isNotNull,reason:'${pack.code}: $label');
+        if(pack.code!='en')expect(translated,isNot(label),reason:pack.code);
+      }
+    }
+  });
   test('Independent bundled language packs are discovered, with consistent keys and placeholders',(){
     final byCode={for(final p in app.availableLanguages)p.code:p};
     expect(byCode.keys,containsAll(languages));
