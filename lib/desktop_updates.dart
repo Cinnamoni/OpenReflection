@@ -30,7 +30,8 @@ class WindowsStableRelease {
   final List<String> assets;
   final String? digest;
   final int bytes;
-  const WindowsStableRelease(this.version,this.assets,{this.digest,this.bytes=0});
+  final int? installerId;
+  const WindowsStableRelease(this.version,this.assets,{this.digest,this.bytes=0,this.installerId});
   String get url=>'https://github.com/Cinnamoni/OpenReflection/releases/tag/v$version';
   String assetUrl(String name)=>
     'https://github.com/Cinnamoni/OpenReflection/releases/download/v$version/$name';
@@ -50,6 +51,7 @@ class WindowsStableRelease {
     final names=<String>{};
     String? digest;
     int bytes=0;
+    int? installerId;
     final release=WindowsStableRelease(version,const []);
     if(raw['html_url']!=release.url)throw const FormatException('release URL');
     for(final asset in raw['assets'] as List){
@@ -60,6 +62,8 @@ class WindowsStableRelease {
           asset['browser_download_url']!=release.assetUrl(name))throw const FormatException('asset URL or state');
       if(!names.add(name))throw const FormatException('duplicate asset');
       if(name.endsWith('-Setup.exe')){
+        final id=asset['id'];
+        if(id is int&&id>0)installerId=id;
         final hash=asset['digest'];
         if(hash is String&&RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(hash)&&
             hash.length==71&&(asset['size'] as int)<=256*1024*1024){
@@ -68,7 +72,7 @@ class WindowsStableRelease {
         }
       }
     }
-    return names.isEmpty?null:WindowsStableRelease(version,List.unmodifiable(names.toList()..sort()),digest:digest,bytes:bytes);
+    return names.isEmpty?null:WindowsStableRelease(version,List.unmodifiable(names.toList()..sort()),digest:digest,bytes:bytes,installerId:installerId);
   }
 }
 class WindowsUpdateResult {
@@ -80,6 +84,43 @@ class WindowsUpdateResponse {
   final int status;
   final String body;
   const WindowsUpdateResponse(this.status,this.body);
+}
+
+class WindowsReleaseAccess {
+  static const _channel=MethodChannel('org.openreflection/file_dialog');
+  static bool valid(String value)=>value.length>=30&&value.length<=255&&
+      RegExp(r'^github_pat_[a-zA-Z0-9_]+$').hasMatch(value);
+  static Future<bool> saved()async=>
+      await _channel.invokeMethod<bool>('hasWindowsReleaseAccess')==true;
+  static Future<bool> save(String value)async=>valid(value)&&
+      await _channel.invokeMethod<bool>('saveWindowsReleaseAccess',value)==true;
+  static Future<bool> remove()async=>
+      await _channel.invokeMethod<bool>('removeWindowsReleaseAccess')==true;
+
+  static Future<String?> _read()async{
+    if(!Platform.isWindows)return null;
+    try{
+      final value=await _channel.invokeMethod<String>('readWindowsReleaseAccess');
+      if(value!=null&&!valid(value))throw PlatformException(code:'credential');
+      return value;
+    }on MissingPluginException{return null;}
+  }
+
+  // Construct both URLs locally. Neither the metadata nor Location headers
+  // can choose where a bearer credential is sent.
+  static Uri asset(int? id){
+    if(id==null||id<=0)throw const FormatException('missing release asset id');
+    return Uri.https('api.github.com','/repos/Cinnamoni/OpenReflection/releases/assets/$id');
+  }
+  static Map<String,String> headers(Uri uri,String? token,{int? assetId}){
+    final api=assetId==null?Uri.parse(WindowsUpdateService.endpoint):asset(assetId);
+    if(uri!=api)throw const FormatException('unexpected update API URL');
+    if(token!=null&&!valid(token))throw const FormatException('invalid access');
+    return {
+      HttpHeaders.acceptHeader:assetId==null?'application/vnd.github+json':'application/octet-stream',
+      if(token!=null)HttpHeaders.authorizationHeader:'Bearer $token',
+    };
+  }
 }
 
 class WindowsUpdateService {
@@ -97,15 +138,16 @@ class WindowsUpdateService {
     assert((){service=debugOverride??service;return true;}());
     return service;
   }
-  // The production transport is unauthenticated and contains no image,
-  // project, device identifier, credentials or custom telemetry.
+  // A configured credential is used only for this fixed API request.
   static Future<WindowsUpdateResponse> _request() async {
     final client=HttpClient()..connectionTimeout=const Duration(seconds:12);
     try{
       return await (()async{
-        final request=await client.getUrl(Uri.parse(endpoint));
+        final token=await WindowsReleaseAccess._read();
+        final uri=Uri.parse(endpoint);
+        final request=await client.getUrl(uri);
         request.followRedirects=false;
-        request.headers.set(HttpHeaders.acceptHeader,'application/vnd.github+json');
+        WindowsReleaseAccess.headers(uri,token).forEach((key,value)=>request.headers.set(key,value));
         request.headers.set(HttpHeaders.userAgentHeader,'OpenReflection-Windows');
         final response=await request.close();
         if(response.statusCode!=200)return WindowsUpdateResponse(response.statusCode,'');
@@ -282,11 +324,18 @@ class WindowsAutomaticUpdates extends ChangeNotifier {
     final deadline=Timer(const Duration(minutes:10),()=>client.close(force:true));
     final partial=File('${target.path}.$pid.part');
     try{
-      var uri=Uri.parse(release.assetUrl(release.assets.singleWhere((s)=>s.endsWith('-Setup.exe'))));
+      final token=await WindowsReleaseAccess._read();
+      var uri=token==null
+          ?Uri.parse(release.assetUrl(release.assets.singleWhere((s)=>s.endsWith('-Setup.exe'))))
+          :WindowsReleaseAccess.asset(release.installerId);
       for(var hop=0;hop<=3;hop++){
         if(ticket!=_epoch)return;
         final request=await client.getUrl(uri);
         request.followRedirects=false;
+        if(hop==0&&token!=null){
+          WindowsReleaseAccess.headers(uri,token,assetId:release.installerId)
+              .forEach((key,value)=>request.headers.set(key,value));
+        }
         request.headers.set(HttpHeaders.userAgentHeader,'OpenReflection-Windows');
         final response=await request.close();
         if(response.isRedirect){

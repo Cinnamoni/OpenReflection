@@ -2,11 +2,63 @@
 #pragma once
 #include <windows.h>
 #include <wincrypt.h>
+#include <wincred.h>
+#include <memory>
 #include <shlobj.h>
 #include <string>
 #include <vector>
 
 namespace or_update {
+// One non-roaming credential per Windows user, independent of the workspace.
+// The Flutter channel never accepts a target name.
+inline constexpr wchar_t kReleaseTarget[] =
+    L"OpenReflection:GitHub:Cinnamoni/OpenReflection:releases";
+
+inline bool ValidReleaseToken(const std::string& value) {
+  return value.size() >= 30 && value.size() <= 255 &&
+      value.compare(0, 11, "github_pat_") == 0 &&
+      value.find_first_not_of(
+          "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") ==
+          std::string::npos;
+}
+
+inline bool SaveReleaseToken(const wchar_t* target, const std::string& token) {
+  if (!ValidReleaseToken(token)) return false;
+  CREDENTIALW item{};
+  item.Type = CRED_TYPE_GENERIC;
+  item.TargetName = const_cast<LPWSTR>(target);
+  item.UserName = const_cast<LPWSTR>(L"OpenReflection");
+  item.Persist = CRED_PERSIST_LOCAL_MACHINE;
+  item.CredentialBlobSize = static_cast<DWORD>(token.size());
+  item.CredentialBlob = reinterpret_cast<LPBYTE>(const_cast<char*>(token.data()));
+  return CredWriteW(&item, 0) != FALSE;
+}
+
+struct ReleaseCredentialDeleter {
+  void operator()(CREDENTIALW* item) const {
+    if (item->CredentialBlob)
+      SecureZeroMemory(item->CredentialBlob, item->CredentialBlobSize);
+    CredFree(item);
+  }
+};
+
+inline bool ReadReleaseToken(const wchar_t* target, std::string& token) {
+  token.clear();
+  PCREDENTIALW raw = nullptr;
+  if (!CredReadW(target, CRED_TYPE_GENERIC, 0, &raw))
+    return GetLastError() == ERROR_NOT_FOUND;
+  std::unique_ptr<CREDENTIALW, ReleaseCredentialDeleter> item(raw);
+  if (!item->CredentialBlob || item->CredentialBlobSize > 255) return false;
+  token.assign(reinterpret_cast<const char*>(item->CredentialBlob),
+               item->CredentialBlobSize);
+  return ValidReleaseToken(token);
+}
+
+inline bool DeleteReleaseToken(const wchar_t* target) {
+  return CredDeleteW(target, CRED_TYPE_GENERIC, 0) != FALSE ||
+      GetLastError() == ERROR_NOT_FOUND;
+}
+
 inline std::wstring InstalledVersion() {
   wchar_t path[MAX_PATH] = {}, exe[MAX_PATH] = {}, version[32] = {};
   DWORD size = sizeof(path);

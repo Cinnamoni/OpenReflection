@@ -16,6 +16,21 @@ int wmain(int argc, wchar_t** argv) {
     std::cout << pid << std::endl;
     return 0;
   }
+  // Never touch the user's saved release access, including on developer builds.
+  const std::wstring test_name = L"OpenReflection:CI:" +
+      std::to_wstring(GetCurrentProcessId()) + L":" + std::to_wstring(GetTickCount64());
+  const auto* target = test_name.c_str();
+  std::string found;
+  const std::string sample = std::string("github_pat_") + std::string(40, 'x');
+  const bool passed = or_update::ReadReleaseToken(target, found) && found.empty() &&
+      !or_update::SaveReleaseToken(target, sample + "\n") &&
+      or_update::SaveReleaseToken(target, sample) &&
+      or_update::ReadReleaseToken(target, found) && found == sample &&
+      or_update::SaveReleaseToken(target, sample + "a") &&
+      or_update::ReadReleaseToken(target, found) && found == sample + "a";
+  if (!or_update::DeleteReleaseToken(target) || !passed ||
+      !or_update::DeleteReleaseToken(target) ||
+      !or_update::ReadReleaseToken(target, found) || !found.empty()) return 12;
   wchar_t temp[MAX_PATH] = {}, name[MAX_PATH] = {};
   const DWORD length = GetTempPathW(MAX_PATH, temp);
   if (!length || length >= MAX_PATH || !GetTempFileNameW(temp, L"oru", 0, name))

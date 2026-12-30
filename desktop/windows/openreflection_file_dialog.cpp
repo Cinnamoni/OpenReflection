@@ -497,6 +497,33 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
               args ? std::get_if<EncodableMap>(args) : nullptr)));
           return;
         }
+        if (call.method_name() == "saveWindowsReleaseAccess") {
+          const auto* args = call.arguments();
+          const auto* value = args ? std::get_if<std::string>(args) : nullptr;
+          result->Success(EncodableValue(value &&
+              or_update::SaveReleaseToken(or_update::kReleaseTarget, *value)));
+          return;
+        }
+        if (call.method_name() == "removeWindowsReleaseAccess") {
+          result->Success(EncodableValue(
+              or_update::DeleteReleaseToken(or_update::kReleaseTarget)));
+          return;
+        }
+        if (call.method_name() == "readWindowsReleaseAccess" ||
+            call.method_name() == "hasWindowsReleaseAccess") {
+          std::string value;
+          if (!or_update::ReadReleaseToken(or_update::kReleaseTarget, value)) {
+            result->Error("credential", "Windows Credential Manager unavailable");
+          } else if (call.method_name() == "hasWindowsReleaseAccess") {
+            result->Success(EncodableValue(!value.empty()));
+          } else if (value.empty()) {
+            result->Success();
+          } else {
+            result->Success(EncodableValue(value));
+          }
+          if (!value.empty()) SecureZeroMemory(value.data(), value.size());
+          return;
+        }
         if (call.method_name() == "windowsUpdateInstall") {
           const auto version = or_update::InstalledVersion();
           const auto folder = or_update::Directory();
