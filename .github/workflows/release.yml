@@ -326,7 +326,9 @@ jobs:
           flutter-version: '3.24.5'
           architecture: x64
           cache: true
-          pub-cache: true
+          # On Windows unpacking the pub cache costs more than fetching
+          # this project's small dependency set. Keep the Flutter SDK cached.
+          pub-cache: false
       - id: windows_version
         run: python scripts/version.py --remote-tags
       - name: Verify Windows build orchestration
@@ -336,12 +338,10 @@ jobs:
           # The pinned Flutter tool invokes CMake without a parallel flag.
           # Bound native compilation to two jobs while the JVM stage overlaps.
           CMAKE_BUILD_PARALLEL_LEVEL: '2'
-        run: python scripts/build_windows.py --parallel --version "${{ steps.windows_version.outputs.name }}.0"
+        run: python scripts/build_windows.py --parallel --verify-installer --version "${{ steps.windows_version.outputs.name }}.0"
       - name: Benchmark actual desktop preview reply transport
         if: github.event_name == 'pull_request'
         run: dart scripts/benchmark_windows_preview_transport.dart "$env:JAVA_HOME\bin\java.exe" "build/desktop/openreflection-desktop.jar;build/desktop/json.jar"
-      - name: Build and verify optional Windows installer
-        run: python scripts/build_windows_installer.py --version "${{ steps.windows_version.outputs.name }}" --verify-install
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.repository == 'Cinnamoni/OpenReflection' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
         with:
