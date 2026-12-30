@@ -13,6 +13,23 @@ class DesktopFormDialog extends StatelessWidget {
 
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);
+    final scale=MediaQuery.textScalerOf(context).scale(16)/16;
+    final height=MediaQuery.sizeOf(context).height-MediaQuery.viewInsetsOf(context).vertical-24;
+    // A fixed action row can leave only a few pixels for the form at
+    // short heights or large text scales. Let the entire form scroll in
+    // those cases, keeping even wrapped actions reachable.
+    if(height<300||height<210*scale)return Dialog(
+      key:const ValueKey('windows-form-dialog'),
+      insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12),
+      child:SizedBox(width:width+40,child:SingleChildScrollView(
+        padding:const EdgeInsets.fromLTRB(20,16,20,12),
+        child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(title,style:theme.textTheme.titleLarge),
+          const SizedBox(height:12),content,const SizedBox(height:12),
+          for(final action in actions)Padding(padding:const EdgeInsets.only(top:8),child:action),
+        ]),
+      )),
+    );
     return AlertDialog(
       key:const ValueKey('windows-form-dialog'),scrollable:true,
       insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12),
