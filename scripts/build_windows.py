@@ -15,11 +15,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import windows_bundle as packaging
 
 ROOT = Path(__file__).resolve().parents[1]
 
-def run(*args):
-    subprocess.run([str(arg) for arg in args], cwd=ROOT, check=True)
+def run(*args, timeout=None):
+    subprocess.run([str(arg) for arg in args], cwd=ROOT, check=True, timeout=timeout)
 
 def flutter(*args):
     run('cmd.exe', '/d', '/c', 'flutter', *args)
@@ -143,7 +144,7 @@ def smoke_backend(java, bundle):
     cp = os.pathsep.join(str(bundle / f) for f in ('openreflection-desktop.jar', 'json.jar'))
     with tempfile.TemporaryDirectory() as scratch:
         run(java, '-Djava.awt.headless=true', '-cp', cp,
-            'org.openreflection.handoff.DesktopHost', '--self-test', scratch)
+            'org.openreflection.handoff.DesktopHost', '--self-test', scratch, timeout=120)
 
 
 def prepare_backend(java_home, runtime):
@@ -162,19 +163,16 @@ def prepare_backend(java_home, runtime):
     return backend
 
 
-def prepare_flutter(version):
-    windows=ROOT/'windows'
-    with phase('Generate and patch Windows runner'):
-        with tempfile.TemporaryDirectory() as scratch:
-            runner=Path(scratch)/'runner'
-            flutter('create','--platforms=windows','--no-pub','--project-name','openreflection_flutter',runner)
-            if windows.exists():
-                # Never overwrite a manually edited runner.
-                if not (windows/'.openreflection-generated').exists():
-                    raise SystemExit('Existing windows directory is not a generated OpenReflection runner.')
-                shutil.rmtree(windows)
-            shutil.copytree(runner/'windows',windows)
-            (windows/'.openreflection-generated').touch()
+def generate_runner(destination):
+    if destination.exists():
+        packaging.check_entry(destination)
+        if not (destination/'.openreflection-generated').is_file():
+            raise SystemExit('Existing windows directory is not a generated OpenReflection runner.')
+    with tempfile.TemporaryDirectory(dir=ROOT) as scratch:
+        runner = Path(scratch)/'runner'
+        flutter('create','--platforms=windows','--no-pub','--project-name','openreflection_flutter',runner)
+        windows = runner/'windows'
+        (windows/'.openreflection-generated').touch()
         for path in (windows/'CMakeLists.txt', windows/'runner/main.cpp',windows/'runner/Runner.rc'):
             text=path.read_text(encoding='utf-8')
             path.write_text(text.replace('openreflection_flutter','OpenReflection'),encoding='utf-8')
@@ -188,8 +186,25 @@ def prepare_flutter(version):
         icon = windows/'runner/resources/app_icon.ico'
         if not icon.is_file() or 'app_icon.ico' not in (windows/'runner/Runner.rc').read_text(encoding='utf-8'):
             raise SystemExit('Unexpected Flutter runner icon resource')
-        run('java', '-Djava.awt.headless=true', 'scripts/WindowsIcon.java',
-            'android/app/src/main/res', icon)
+        run(*packaging.icon_command(ROOT, icon), timeout=60)
+        previous = ROOT/('.previous-' + Path(scratch).name)
+        if destination.exists():
+            destination.rename(previous)
+        try:
+            windows.rename(destination)
+        except OSError:
+            if previous.exists():
+                previous.rename(destination)
+            raise
+        if previous.exists():
+            shutil.rmtree(previous)
+
+
+def prepare_flutter(version):
+    windows = ROOT/'windows'
+    with phase('Generate and patch Windows runner'):
+        generate_runner(windows)
+        icon = windows/'runner/resources/app_icon.ico'
     with phase('Resolve Flutter dependencies'):
         flutter('pub','get')
     with phase('Compile Flutter and native Windows runner (including native tests)'):
@@ -214,6 +229,9 @@ def prepare_flutter(version):
 
 def package_windows(backend, release, staged_runtime):
     with phase('Assemble portable Windows bundle'):
+        # Check existing outputs before copying into them or running the JVM.
+        list(packaging.files_under(release))
+        list(packaging.files_under(staged_runtime))
         bundle=release/'backend'
         bundle.mkdir(exist_ok=True)
         for name in ('openreflection-desktop.jar','json.jar'):
@@ -231,11 +249,12 @@ def package_windows(backend, release, staged_runtime):
     with phase('Bundled JVM backend smoke'):
         smoke_backend(runtime/'bin/java.exe', bundle)
     with phase('Create portable ZIP'):
-        shutil.make_archive(str(ROOT/'OpenReflection-Windows-x64'),'zip',release)
+        packaging.write_archive(release, ROOT/packaging.ARCHIVE)
     print('Portable archive: OpenReflection-Windows-x64.zip')
 
 
 def build_windows(version, java_home, *, parallel=False):
+    packaging.validate_version(version)
     build = ROOT / 'build'
     build.mkdir(exist_ok=True)
     # Stage the runtime on the same volume as the release; the Flutter tool
@@ -266,7 +285,8 @@ def main():
     if sys.platform!='win32' or platform.machine().upper() not in ('AMD64','X86_64'):
         raise SystemExit('Run on Windows x64 with Visual Studio C++ desktop tools.')
     with phase('Complete Windows build'):
-        build_windows(args.version, Path(os.environ['JAVA_HOME']), parallel=args.parallel)
+        packaging.validate_version(args.version)
+        build_windows(args.version, packaging.jdk_home(), parallel=args.parallel)
 
 
 if __name__=='__main__':
