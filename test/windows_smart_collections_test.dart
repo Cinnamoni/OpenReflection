@@ -156,7 +156,7 @@ void main(){
     });
   }
 
-  testWidgets('Compact Windows smart collection editor keeps save and settings reachable',(tester)async{
+  for(final lang in ['en','ar'])testWidgets('Windows smart collection form pairs and stacks in $lang, preserving Save',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     f.size(tester,const Size(1280,900));
@@ -166,8 +166,8 @@ void main(){
         case 'claimLaunchAnimation':return false;
         case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
           'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
-          'languageCode':'en','projectTags':jsonEncode({a:{'name':'Compact artwork'}})};
-        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+          'languageCode':lang,'projectTags':jsonEncode({a:{'name':'Compact artwork'}})};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off','languageCode':lang};
         case 'projects':return [[a,1700000000001,f.png,1048576,1]];
         case 'list':return [];
         case 'librarySummaries':return jsonEncode({a:{'Profile':0}});
@@ -187,11 +187,35 @@ void main(){
     app.main();await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('windows-home-library')));await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('windows-smart-menu')));await tester.pumpAndSettle();
-    await tester.tap(find.text('New smart collection'));await tester.pumpAndSettle();
+    await tester.tap(find.text(app.tr('New smart collection')));await tester.pumpAndSettle();
     final dialog=find.byType(AlertDialog);
     expect(dialog,findsOneWidget);
+    Finder field(String key)=>find.byKey(ValueKey(key));
+    final scope=field('windows-smart-scope'),sort=field('windows-smart-order');
+    final rating=field('windows-smart-rule:Star rating'),label=field('windows-smart-rule:Colour label');
+    void aligned(Finder first,Finder second){
+      final a=tester.getRect(first),b=tester.getRect(second);
+      expect(a.top,closeTo(b.top,1));
+      expect(a.width,closeTo(b.width,1));
+      if(lang=='ar')expect(a.left-b.right,closeTo(12,1));
+      else expect(b.left-a.right,closeTo(12,1));
+    }
+    aligned(scope,sort);aligned(rating,label);
+    aligned(field('windows-smart-rule:Favourites'),field('windows-smart-rule:Sent'));
+    aligned(field('windows-smart-rule:Album'),field('windows-smart-rule:Profile'));
+    expect(tester.getRect(field('windows-smart-name')).width,greaterThan(tester.getRect(scope).width*2));
     await tester.enterText(find.byKey(const ValueKey('windows-smart-name')),'Compact study');
+    tester.view.physicalSize=const Size(560,720);await tester.pumpAndSettle();
+    expect(tester.getRect(sort).top,greaterThan(tester.getRect(scope).bottom));
+    expect(tester.getRect(sort).width,closeTo(tester.getRect(scope).width,1));
+    expect(tester.getRect(label).top,greaterThan(tester.getRect(rating).bottom));
+    expect(tester.takeException(),isNull);
+    // Magnification forces one column even at a wide window.
+    tester.view.physicalSize=const Size(1280,900);
     tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(sort).top,greaterThan(tester.getRect(scope).bottom));
+    expect(tester.takeException(),isNull);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.physicalSize=const Size(480,320);await tester.pumpAndSettle();
     expect(tester.takeException(),isNull);

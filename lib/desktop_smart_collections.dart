@@ -77,33 +77,48 @@ class _DesktopSmartCollectionEditorState extends State<_DesktopSmartCollectionEd
     return null;
   }
   @override Widget build(BuildContext context){
+    final theme=Theme.of(context),media=MediaQuery.of(context);
+    final short=media.size.height<420+math.max(0.0,media.textScaler.scale(24)-24)*3;
+    final columns=!short&&media.size.width>=720&&media.textScaler.scale(16)<=20.8;
     final title=Text(tr(widget.creating?'New smart collection':'Edit smart collection'));
+    // Field pairs follow reading order, with equal widths and the same
+    // controls mounted in a single column when space or text needs it.
+    Widget pair(Widget first,Widget second)=>columns?Row(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:first),const SizedBox(width:12),Expanded(child:second),
+      ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        first,const SizedBox(height:8),second,
+      ]);
+    final source=DropdownButtonFormField<int>(key:const ValueKey('windows-smart-scope'),value:scope,isExpanded:true,
+      decoration:InputDecoration(labelText:tr('Source collection')),
+      items:[for(int i=0;i<DesktopSmartCollection.scopes.length;i++)
+        DropdownMenuItem(value:i,child:Text(tr(DesktopSmartCollection.scopes[i]),overflow:TextOverflow.ellipsis))],
+      onChanged:(value){if(value!=null)setState((){
+        scope=value;
+        for(final key in ['Album','Profile'])if(!(widget.options[scope]?[key]?.contains(rules[key])??false))rules.remove(key);
+      });});
+    final sort=DropdownButtonFormField<String>(key:const ValueKey('windows-smart-order'),value:order,isExpanded:true,
+      decoration:InputDecoration(labelText:tr('Sort order')),
+      items:[for(final value in DesktopSmartCollection.orders)
+        DropdownMenuItem(value:value,child:Text(tr(value),overflow:TextOverflow.ellipsis))],
+      onChanged:(value){if(value!=null)setState(()=>order=value);});
     final fields=Column(
-      mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(tr('Smart collections update automatically; they never move or copy your photos.')),
+      mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(tr('Smart collections update automatically; they never move or copy your photos.'),
+          style:theme.textTheme.bodyMedium?.copyWith(
+            color:highContrast?theme.colorScheme.onSurface:theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height:12),
         TextField(key:const ValueKey('windows-smart-name'),controller:name,maxLength:80,
           decoration:InputDecoration(labelText:tr('Collection name'),errorText:nameError),
           onChanged:(_)=>setState((){})),
         const SizedBox(height:8),
-        DropdownButtonFormField<int>(key:const ValueKey('windows-smart-scope'),value:scope,isExpanded:true,
-          decoration:InputDecoration(labelText:tr('Source collection')),
-          items:[for(int i=0;i<DesktopSmartCollection.scopes.length;i++)
-            DropdownMenuItem(value:i,child:Text(tr(DesktopSmartCollection.scopes[i]),overflow:TextOverflow.ellipsis))],
-          onChanged:(value){if(value!=null)setState((){
-            scope=value;
-            for(final key in ['Album','Profile'])if(!(widget.options[scope]?[key]?.contains(rules[key])??false))rules.remove(key);
-          });}),
-        const SizedBox(height:8),
-        DropdownButtonFormField<String>(key:const ValueKey('windows-smart-order'),value:order,isExpanded:true,
-          decoration:InputDecoration(labelText:tr('Sort order')),
-          items:[for(final value in DesktopSmartCollection.orders)
-            DropdownMenuItem(value:value,child:Text(tr(value),overflow:TextOverflow.ellipsis))],
-          onChanged:(value){if(value!=null)setState(()=>order=value);}),
-        const SizedBox(height:8),
-        for(final key in DesktopSmartCollection.keys)...[
-          rulePicker(key),
-          const SizedBox(height:8),
+        pair(source,sort),
+        const SizedBox(height:12),
+        const Divider(height:1),
+        const SizedBox(height:12),
+        for(int i=0;i<DesktopSmartCollection.keys.length;i+=2)...[
+          pair(rulePicker(DesktopSmartCollection.keys[i]),rulePicker(DesktopSmartCollection.keys[i+1])),
+          if(i+2<DesktopSmartCollection.keys.length)const SizedBox(height:8),
         ],
       ]);
     final actions=<Widget>[
@@ -112,8 +127,7 @@ class _DesktopSmartCollectionEditorState extends State<_DesktopSmartCollectionEd
         DesktopSmartCollection(id:widget.initial.id,name:name.text.trim(),scope:scope,order:order,rules:rules)),
         child:Text(tr('Save collection'))),
     ];
-    final media=MediaQuery.of(context);
-    if(media.size.height<420+math.max(0.0,media.textScaler.scale(24)-24)*3){
+    if(short){
       // At short heights and magnified text, fixed title/actions can use
       // the entire dialog. Scroll the whole form so Save stays reachable.
       return Dialog(insetPadding:const EdgeInsets.all(8),child:ConstrainedBox(
@@ -127,7 +141,10 @@ class _DesktopSmartCollectionEditorState extends State<_DesktopSmartCollectionEd
             ]))));
     }
     return AlertDialog(title:title,
-      content:SizedBox(width:420,child:SingleChildScrollView(child:fields)),actions:actions);
+      titlePadding:const EdgeInsetsDirectional.fromSTEB(20,16,20,0),
+      contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,12),
+      actionsPadding:const EdgeInsetsDirectional.fromSTEB(16,0,16,12),
+      content:SizedBox(width:columns?520:420,child:SingleChildScrollView(child:fields)),actions:actions);
   }
   Widget rulePicker(String key){
     final available=<String>{...(widget.options[scope]?[key]??const <String>{}),if(rules[key]!=null)rules[key]!};
