@@ -76,6 +76,15 @@ void main(){
         (w.key as ValueKey<String>).value.startsWith('auto-result-card-')));
       expect(cards.evaluate().length,greaterThan(1));
       final before=Map.of(last),count=renders,scored=scoreCalls;
+      final divider=find.byKey(const ValueKey('windows-auto-divider'));
+      final width=tester.getSize(grid).width;
+      await tester.drag(divider,const Offset(80,0));await tester.pumpAndSettle();
+      expect(tester.getSize(grid).width,lessThan(width));
+      final details=find.byKey(const ValueKey('windows-auto-details-toggle'));
+      await tap(details);
+      expect(find.textContaining('Neutral accuracy'),findsWidgets);
+      await tap(details);
+      expect(renders,count);expect(scoreCalls,scored);
       final sort=find.byKey(const ValueKey('windows-auto-sort'));
       tester.widget<DropdownButton<String>>(sort).onChanged!('Detail');
       await tester.pumpAndSettle();

@@ -424,6 +424,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool analysing=false,autoPresentPending=false,autoRetryPending=false,openingAutoResults=false;
   bool get autoLocked=>analysing||autoPresentPending;
   double progress=0;
+  final desktopAutoClock=Stopwatch();
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
   Timer? autoProgressTimer;
   Duration? autoExpectedInterval;
@@ -456,6 +457,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final ticket=generation;
     cancelIdeas();
     final run=++autoRun;
+    if(_desktop)desktopAutoClock..reset()..start();
     final fast=autoSpeed=='Fast',balanced=autoSpeed=='Balanced';
     final limited=fast||balanced&&economy;
     final preference=autoPreference,locks={...autoLocks},originalSettings={...values};

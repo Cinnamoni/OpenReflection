@@ -305,13 +305,17 @@ extension _AutoUI on _StudioState {
     bridge.invokeMethod<void>('closeOptions',true);
   }
 
-  Widget desktopAutoButton()=>Row(mainAxisSize:MainAxisSize.min,children:[
+  Widget desktopAutoButton()=>LayoutBuilder(builder:(ctx,box){
+    final summary='${tr(autoPreference)} · ${tr(autoSpeed)} · ${autoLocks.length} ${tr("locks")} · ${tr(reviewAuto?"Review":"Apply")}';
+    return Row(mainAxisSize:MainAxisSize.min,children:[
     Flexible(child:Tooltip(message:'${tr("Optimise for")}: ${tr(autoPreference)} · ${tr("Search depth")}: ${tr(autoSpeed)}',
       child:autoButton())),
+    if(box.maxWidth>=340)Flexible(flex:3,child:Text(summary,key:const ValueKey('windows-auto-summary'),
+      style:Theme.of(ctx).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis)),
     IconButton(key:const ValueKey('windows-auto-preferences'),tooltip:tr('Auto preferences'),
       onPressed:autoLocked||savingAutoPreferences||openingTransfer?null:configureAuto,
       icon:const _StudioIcon(Icons.arrow_drop_down,size:19)),
-  ]);
+  ]);});
 
   Widget autoButton()=>LayoutBuilder(builder:(ctx,box){
     final labelWidth=MediaQuery.textScalerOf(ctx).scale(42)+8;
@@ -350,7 +354,9 @@ extension _AutoUI on _StudioState {
           Flexible(child:Semantics(key:ValueKey('auto-stage-$autoRun'),liveRegion:true,
             child:Text(stage,maxLines:2,overflow:TextOverflow.ellipsis,
               style:const TextStyle(fontSize:15,height:1.2,fontWeight:FontWeight.w700)))),
-          if(autoWidth!=0)Text('$autoStep / $autoCount',maxLines:1,
+          if(_desktop)_DesktopAutoElapsed(key:ValueKey(autoRun),clock:desktopAutoClock,
+            count:autoWidth==0?'':'$autoStep / $autoCount · ')
+          else if(autoWidth!=0)Text('$autoStep / $autoCount',maxLines:1,
             overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall?.copyWith(height:1.2)),
         ])),
       const SizedBox(width:8),
@@ -660,4 +666,21 @@ List<int> autoNativeCandidates(List<int> ordered,List<int> specialists,int budge
   if(ordered.isEmpty||budget<=0)return [];
   return {ordered.first,if(ordered.contains(0))0,...ordered.take(2),
     ...specialists.where(ordered.contains),...ordered}.take(budget).toList();
+}
+
+class _DesktopAutoElapsed extends StatefulWidget{
+  final Stopwatch clock;
+  final String count;
+  const _DesktopAutoElapsed({super.key,required this.clock,required this.count});
+  @override State<_DesktopAutoElapsed> createState()=>_DesktopAutoElapsedState();
+}
+class _DesktopAutoElapsedState extends State<_DesktopAutoElapsed>{
+  late final Timer timer;
+  @override void initState(){
+    super.initState();
+    timer=Timer.periodic(const Duration(seconds:1),(_)=>setState((){}));
+  }
+  @override void dispose(){timer.cancel();super.dispose();}
+  @override Widget build(BuildContext context)=>Text('${widget.count}${widget.clock.elapsed.inSeconds} s',
+    maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall?.copyWith(height:1.2));
 }

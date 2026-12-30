@@ -175,6 +175,24 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   final duplicates=<int>{};
   final saturation=<int,double>{};
   String desktopSort='Quality';
+  double gridFraction=.55;
+  bool showDetails=false;
+
+  Widget desktopDetails(){
+    const names=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
+    final scores=batch.criteria[index],before=studio.values;
+    final changes=[for(final key in edit.keys)if(before[key]!=edit[key])
+      '${tr(key)} ${before[key]} → ${edit[key]}'];
+    return SingleChildScrollView(key:ValueKey('windows-auto-details-$index'),
+      padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text('${_recipeTitle(batch.labels[index])} · ${batch.score(index)}'),
+        if(scores.length==6)Wrap(spacing:14,runSpacing:4,children:[
+          for(int i=0;i<6;i++)Text('${tr(names[i])} ${(scores[i]*100).round()}/100'),
+        ])else Text(tr('Detailed scores unavailable')),
+        const Divider(),
+        Text(changes.isEmpty?tr('Current edit'):changes.join(' · ')),
+      ]));
+  }
   final pinned=<String>{};
   final refinementStages=<String>[];
   bool applying=false;
@@ -714,6 +732,10 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
             value:desktopSort,items:[for(final mode in ['Quality','Saturation','Detail','Smoothness'])
               DropdownMenuItem(value:mode,child:Text(tr(mode)))],
             onChanged:(v){if(v!=null)setState(()=>desktopSort=v);})),
+          IconButton(key:const ValueKey('windows-auto-details-toggle'),tooltip:tr('Inspect scores'),
+            isSelected:showDetails,onPressed:()=>setState(()=>showDetails=!showDetails),
+            icon:const _StudioIcon(Icons.info_outline)),
+
         ]),
         if(desktopGrid&&refinementStages.isNotEmpty)SizedBox(height:34,
           child:ListView(scrollDirection:Axis.horizontal,children:[
@@ -721,7 +743,8 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
               child:Chip(label:Text('${i+1}: ${tr(refinementStages[i])}'))),
           ])),
         if(desktopGrid&&applying)Text(tr('Applying result')),
-        Flexible(child:strip),
+        if(desktopGrid&&showDetails)Flexible(flex:2,child:desktopDetails()),
+        Flexible(flex:3,child:strip),
         SizedBox(height:6,child:working?const Center(child:LinearProgressIndicator()):null),
         SizedBox(height:50,child:dock),
       ]);
@@ -729,8 +752,20 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         direction:wide?Axis.horizontal:Axis.vertical,children:[
           if(!wide)SizedBox(height:48,child:heading),
           Expanded(child:preview),
-          if(wide)const SizedBox(width:12),
-          SizedBox(width:wide?box.maxWidth*.55:null,
+          if(wide&&desktopGrid)Semantics(label:tr('Results width'),value:'${(gridFraction*100).round()}%',
+            increasedValue:'${math.min(65,(gridFraction*100).round()+5)}%',
+            decreasedValue:'${math.max(45,(gridFraction*100).round()-5)}%',
+            onIncrease:()=>setState(()=>gridFraction=math.min(.65,gridFraction+.05)),
+            onDecrease:()=>setState(()=>gridFraction=math.max(.45,gridFraction-.05)),
+            child:MouseRegion(cursor:SystemMouseCursors.resizeColumn,child:GestureDetector(
+              key:const ValueKey('windows-auto-divider'),behavior:HitTestBehavior.opaque,
+              onDoubleTap:()=>setState(()=>gridFraction=.55),
+              onHorizontalDragUpdate:(d)=>setState((){
+                final direction=Directionality.of(ctx)==TextDirection.rtl?-1:1;
+                gridFraction=(gridFraction-direction*d.delta.dx/box.maxWidth).clamp(.45,.65).toDouble();
+              }),child:const VerticalDivider(width:12))))
+          else if(wide)const SizedBox(width:12),
+          SizedBox(width:wide?box.maxWidth*(desktopGrid?gridFraction:.55):null,
             height:wide?null:math.min(box.maxHeight*.57,MediaQuery.textScalerOf(ctx).scale(14)>18?460.0:392.0),
             child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[
               if(wide)SizedBox(height:48,child:heading),
