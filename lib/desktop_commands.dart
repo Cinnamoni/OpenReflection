@@ -447,27 +447,49 @@ extension _DesktopCommands on _StudioState{
     ModalRoute<dynamic>? route;
     final applied=await showDialog<List<String>>(context:context,builder:(ctx){
       route=ModalRoute.of(ctx);
-      return StatefulBuilder(builder:(ctx,update)=>AlertDialog(
-        title:Text(tr('Favourite commands')),
-        content:SizedBox(width:440,height:360,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Text('${tr('Choose up to six favourite commands')} · ${selected.length}/${DesktopFavouriteCommands.limit}'),
-          const SizedBox(height:8),
-          Expanded(child:ListView(children:[
-            for(final command in commands)CheckboxListTile(
-              key:ValueKey('windows-favourite-choice-${command.id}'),
-              title:Text(tr(command.label)),subtitle:Text(tr(command.menu)),
-              value:selected.contains(command.id),
-              onChanged:selected.contains(command.id)||selected.length<DesktopFavouriteCommands.limit?
-                (value)=>update((){
-                  if(value==true&&!selected.contains(command.id))selected.add(command.id);
-                  if(value==false)selected.remove(command.id);
-                }):null),
-          ])),
-        ])),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-          FilledButton(key:const ValueKey('windows-favourite-save'),onPressed:()=>Navigator.pop(ctx,List<String>.of(selected)),
-            child:Text(tr('Save')))],
-      ));
+      return StatefulBuilder(builder:(ctx,update){
+        final theme=Theme.of(ctx),media=MediaQuery.of(ctx);
+        final compact=media.size.width>=640&&media.size.height>=600&&media.textScaler.scale(16)<=20.8;
+        final header=Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(child:Text(tr('Choose up to six favourite commands'),style:theme.textTheme.bodyMedium)),
+          const SizedBox(width:12),
+          Semantics(liveRegion:true,child:Text('${selected.length}/${DesktopFavouriteCommands.limit}',
+            key:const ValueKey('windows-favourite-count'),textDirection:TextDirection.ltr,
+            style:theme.textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600,
+              fontFeatures:const [ui.FontFeature.tabularFigures()]))),
+        ]);
+        final rows=<Widget>[
+          for(final command in commands)CheckboxListTile(
+            key:ValueKey('windows-favourite-choice-${command.id}'),
+            contentPadding:const EdgeInsets.symmetric(horizontal:4),dense:compact,
+            controlAffinity:ListTileControlAffinity.leading,
+            title:Text(tr(command.label),style:const TextStyle(fontWeight:FontWeight.w500)),
+            subtitle:Text(tr(command.menu),style:TextStyle(fontSize:theme.textTheme.bodySmall?.fontSize)),
+            value:selected.contains(command.id),
+            onChanged:selected.contains(command.id)||selected.length<DesktopFavouriteCommands.limit?
+              (value)=>update((){
+                if(value==true&&!selected.contains(command.id))selected.add(command.id);
+                if(value==false)selected.remove(command.id);
+              }):null),
+        ];
+        return AlertDialog(
+          title:Text(tr('Favourite commands')),scrollable:!compact,
+          titlePadding:const EdgeInsetsDirectional.fromSTEB(20,16,20,0),
+          contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,8),
+          actionsPadding:const EdgeInsetsDirectional.fromSTEB(16,0,16,12),
+          // Retain a compact, scrolling command list at ordinary Windows
+          // sizes. At larger text or smaller windows the entire form scrolls
+          // so the selection count, labels and all controls remain reachable.
+          content:SizedBox(width:460,child:compact?SizedBox(height:360,child:Column(
+            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              header,const SizedBox(height:8),const Divider(height:1),Expanded(child:ListView(children:rows)),
+            ])):Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
+              children:[header,const SizedBox(height:8),const Divider(height:1),...rows])),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(key:const ValueKey('windows-favourite-save'),onPressed:()=>Navigator.pop(ctx,List<String>.of(selected)),
+              child:Text(tr('Save')))],
+        );
+      });
     });
     await route?.completed;
     if(applied==null||!mounted||!desktopCommandsAvailable||desktopFavouritesSaving)return;
