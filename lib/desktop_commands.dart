@@ -833,8 +833,22 @@ extension _DesktopCommands on _StudioState{
         onSecondaryTapUp:(event)=>desktopPreviewMenu(event.globalPosition,workspace:true),child:child)));
   }
 
-  Widget desktopDestinations(bool showHome,List<DesktopCommand> commands){
-    final active=showHome?'Home':editing?'Editor':'Transfer';
+  void desktopNavigate(String id){
+    if(!desktopCommandsAvailable)return;
+    if(id=='editor'){
+      if(values.isEmpty){pick();}else if(ready&&!editing)returnToEditor();
+      return;
+    }
+    if(id=='library'){
+      libraryManager(restoreDesktopTab:true);
+      return;
+    }
+    desktopExecuteCommand(desktopCommands().firstWhere((c)=>c.id==id));
+  }
+
+  Widget desktopDestinations(bool showHome,List<DesktopCommand> commands,
+      {String? page,ValueChanged<String>? leave}){
+    final active=page??(showHome?'Home':editing?'Editor':'Transfer');
     final byId={for(final command in commands)command.id:command};
     final destinations=<(String,IconData,String)>[
       ('Home',Icons.home_outlined,'home'),('Library',Icons.photo_library_outlined,'library'),
@@ -843,17 +857,11 @@ extension _DesktopCommands on _StudioState{
     ];
     return PopupMenuButton<String>(key:const ValueKey('windows-destinations'),
       tooltip:tr('Navigate'),padding:EdgeInsets.zero,
-      onSelected:(id){
-        if(!desktopCommandsAvailable)return;
-        if(id=='editor'){
-          if(values.isEmpty){pick();}else if(ready&&!editing)returnToEditor();
-          return;
-        }
-        desktopExecuteCommand(desktopCommands().firstWhere((c)=>c.id==id));
-      },
+      onSelected:leave??desktopNavigate,
       itemBuilder:(_)=>[for(final destination in destinations)
         PopupMenuItem(value:destination.$3,enabled:active!=destination.$1&&
-          (destination.$3=='editor'?(showHome?byId['open']!.enabled:ready):byId[destination.$3]!.enabled),
+          (page!=null?(destination.$3!='finish'||values.isNotEmpty&&ready):
+            destination.$3=='editor'?(showHome?byId['open']!.enabled:ready):byId[destination.$3]!.enabled),
           child:Row(children:[_StudioIcon(destination.$2,size:17),const SizedBox(width:10),
             Expanded(child:Text(tr(destination.$1))),if(active==destination.$1)const _StudioIcon(Icons.check,size:16)]))],
       child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:Row(children:[

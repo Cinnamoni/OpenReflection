@@ -131,11 +131,14 @@ extension _DesktopBatch on _StudioState {
       ..removeWhere((k,v)=>k.startsWith('@'));
     final identity=jsonEncode([catalog['Profile'],catalog['Color'],catalog['Dither'],
       catalog['Mono'],catalog['autoIdentity'],catalog['derivativeBaseIdentity']]);
+    String? destination;
     setState(()=>openingTransfer=true);
     try{
-      await openPage<void>(context,_DesktopBatchWorkspace(recipe,identity,sources,Map.unmodifiable(catalog)),
+      destination=await openPage<String>(context,PageStorage(bucket:desktopBatchStorage,
+        child:_DesktopBatchWorkspace(recipe,identity,sources,Map.unmodifiable(catalog),this)),
         conserveMotion:motionConserve,waitForExit:true);
     }finally{if(mounted)setState(()=>openingTransfer=false);}
+    if(mounted&&destination!=null)desktopNavigate(destination);
   }
 }
 
@@ -144,7 +147,8 @@ class _DesktopBatchWorkspace extends StatefulWidget{
   final String identity;
   final List<String>? sources;
   final Map catalog;
-  const _DesktopBatchWorkspace(this.recipe,this.identity,this.sources,this.catalog);
+  final _StudioState studio;
+  const _DesktopBatchWorkspace(this.recipe,this.identity,this.sources,this.catalog,this.studio);
   @override State<_DesktopBatchWorkspace> createState()=>_DesktopBatchWorkspaceState();
 }
 class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
@@ -509,21 +513,26 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         trailing:compact?null:Row(mainAxisSize:MainAxisSize.min,children:actions));
     }
     return PopScope(canPop:!working,child:Scaffold(
-      appBar:AppBar(title:Text(tr('Batch processing'))),
+      appBar:AppBar(title:Text(tr('Batch processing')),actions:[
+        if(!working&&!loading&&MediaQuery.sizeOf(context).width>=760)
+          widget.studio.desktopDestinations(false,const [],page:'Batch',leave:(id){
+            if(mounted&&!working)Navigator.pop(context,id);
+          }),
+      ]),
       body:SafeArea(child:LayoutBuilder(builder:(ctx,box){
         final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
         // When magnified controls would fill the window, allow the toolbar
         // and virtualized jobs to scroll together. Stack each job's status
         // and actions beneath its details rather than squeezing the filename.
         final compact=box.maxHeight<360||box.maxHeight<250*scale||box.maxWidth<400*scale;
-        if(compact)return CustomScrollView(slivers:[
+        if(compact)return CustomScrollView(key:const PageStorageKey('batch-compact'),slivers:[
           SliverToBoxAdapter(child:Column(children:header)),
           if(jobs.isEmpty)SliverFillRemaining(hasScrollBody:false,child:Center(child:Text(tr('Choose photos'))))
           else SliverList(delegate:SliverChildBuilderDelegate((ctx,i)=>jobTile(i,compact:true),childCount:jobs.length)),
         ]);
         return Column(children:[...header,
           Expanded(child:jobs.isEmpty?Center(child:Text(tr('Choose photos'))):ListView.builder(
-            itemCount:jobs.length,itemBuilder:(ctx,i)=>jobTile(i,compact:false))),
+            key:const PageStorageKey('batch-list'),itemCount:jobs.length,itemBuilder:(ctx,i)=>jobTile(i,compact:false))),
         ]);
       }))));
   }

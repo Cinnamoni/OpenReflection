@@ -387,6 +387,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   // Home and the destination coexist during the artwork handoff.
   late final homeMenus=_DesktopMenus();
   late final editorMenus=_DesktopMenus();
+  final desktopBatchStorage=PageStorageBucket();
+  final desktopLibraryOffsets=<int,double>{};
+  int? desktopLibraryTab;
   final desktopTabs=<String,int>{};
   int desktopTabSequence=0;
   ({int generation,Offset corner,Offset origin,double zoom,double factor,Offset delta})? desktopCropDrag;
