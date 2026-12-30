@@ -828,14 +828,14 @@ extension _DesktopCommands on _StudioState{
         return KeyEventResult.handled;
       }
       if(key==LogicalKeyboardKey.escape&&editing&&desktopHistoryVisible&&
-          !desktopFocusMode&&desktopLayout.inspectorVisible&&!menus.bar.isOpen){
+          !desktopFocusMode&&desktopLayout.inspectorVisible&&(menus.fileKey.currentContext==null||!menus.bar.isOpen)){
         setState(()=>desktopHistoryVisible=false);
         return KeyEventResult.handled;
       }
-      if(event.logicalKey==LogicalKeyboardKey.escape&&desktopFullscreen&&!desktopFullscreenChanging&&!menus.bar.isOpen){
+      if(event.logicalKey==LogicalKeyboardKey.escape&&desktopFullscreen&&!desktopFullscreenChanging&&(menus.fileKey.currentContext==null||!menus.bar.isOpen)){
         unawaited(desktopSetFullscreen(false));return KeyEventResult.handled;
       }
-      if(editing&&!framing&&ready&&!busy&&!dragging&&!menus.bar.isOpen&&
+      if(editing&&!framing&&ready&&!busy&&!dragging&&(menus.fileKey.currentContext==null||!menus.bar.isOpen)&&
           keyboard.isControlPressed&&!keyboard.isAltPressed&&!keyboard.isMetaPressed){
         final plus=key==LogicalKeyboardKey.equal||key.keyLabel=='+'||key==LogicalKeyboardKey.numpadAdd;
         if(plus||key==LogicalKeyboardKey.minus||key==LogicalKeyboardKey.numpadSubtract){
