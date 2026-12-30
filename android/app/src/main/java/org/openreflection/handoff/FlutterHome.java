@@ -115,6 +115,10 @@ public class FlutterHome extends TransferHost {
 
     @Override public void configureFlutterEngine(FlutterEngine engine) {
         super.configureFlutterEngine(engine);
+        worker.execute(()->{
+            try{new LibrarySyncStore(getFilesDir(),prefs()).recover();}
+            catch(Exception e){android.util.Log.w("OpenReflection","Library sync recovery deferred",e);}
+        });
         try{
             textureRegistry=engine.getRenderer();
             for(int i=0;i<surfaces.length;i++)surfaces[i]=new PreviewSurface(textureRegistry);
@@ -1063,12 +1067,32 @@ public class FlutterHome extends TransferHost {
         });
     }
     private PhoneTap phoneTap;
+    private LibrarySyncSession librarySync;
+    private LibrarySyncSession librarySync(){
+        if(librarySync==null)librarySync=new LibrarySyncSession(worker,new LibrarySyncStore(getFilesDir(),prefs()));
+        return librarySync;
+    }
     @Override protected void onPause() {
         if (phoneTap != null) phoneTap.stop();
+        if (librarySync != null) librarySync.stop();
         super.onPause();
     }
     private void call(MethodCall call,MethodChannel.Result result) {
         switch(call.method) {
+            case "librarySyncStatus": result.success(librarySync().status());break;
+            case "librarySyncHistory": submit(result,()->new LibrarySyncStore(getFilesDir(),prefs()).history());break;
+            case "librarySyncStop": librarySync().stop();result.success(true);break;
+            case "librarySyncStart":{
+                try{
+                    if(sending())throw new java.io.IOException();
+                    SharedPreferences pair=getSharedPreferences("phoneTap",0);
+                    String address=pair.getString("address",""), key=pair.getString("key","");
+                    if(!address.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}"))throw new java.io.IOException();
+                    librarySync().start(false,java.net.InetAddress.getByName(address),key);
+                    result.success(true);
+                }catch(Exception e){result.error("sync","Check pairing and private Wi-Fi",null);}
+                break;
+            }
             case "tapScan": {
                 if (pairingScan != null || sending()) {
                     result.error("busy", "Scanner unavailable", null);
@@ -1095,7 +1119,7 @@ public class FlutterHome extends TransferHost {
                     switch (call.method) {
                         case "tapPaired": result.success(phoneTap.paired()); break;
                         case "tapStatus": result.success(phoneTap.status()); break;
-                        case "tapForget": phoneTap.forget(); result.success(true); break;
+                        case "tapForget": librarySync().stop();phoneTap.forget(); result.success(true); break;
                         case "tapStop": phoneTap.stop(); result.success(true); break;
                         default:
                             if (sending()) throw new IllegalStateException();
@@ -2012,6 +2036,7 @@ public class FlutterHome extends TransferHost {
         });
     }
     @Override protected void onDestroy(){
+        if(librarySync!=null)librarySync.stop();
         savedThumbnails.close();
         revision++;displayEpoch++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
         optionWorker.maintain(()->releaseOptionBuffers(true));

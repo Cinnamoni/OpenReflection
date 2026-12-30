@@ -131,6 +131,7 @@ final class LibraryStore {
         try{
             RecoveryFiles.stage(files,dst);
             write(new File(dst,"manifest"),rec);
+            LibrarySyncStore.suppress(root,kind,id);
         }catch(Exception e){erase(dst);throw e;}
         for(int i=files.length-1;i>=0;i--)Files.deleteIfExists(files[i].toPath());
         if(kind.equals("project")){
@@ -166,6 +167,7 @@ final class LibraryStore {
             String project=favoriteProject(meta(files[1]));
             if(project!=null)mark(project,true);
         }
+        LibrarySyncStore.unsuppress(root,kind,id);
         erase(dir);
     }
     JSONArray deleted(boolean clean)throws Exception{

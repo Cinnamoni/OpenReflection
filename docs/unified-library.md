@@ -14,3 +14,5 @@ Base: `b471297b`. The native library index already distinguishes editable projec
 8. Existing regression assertions are retained, with new indexed-route coverage for identity, preferences, proof, storage and thumbnail reuse.
 
 Old independent photos stay independent; a shared raster hash is not a project ID. Retention still behaves as before and existing seven-day recovery expiry is not extended. No physical-frame behavior has changed.
+
+For opt-in Android/Windows synchronization, see [Paired Library sync](library-sync.md).
