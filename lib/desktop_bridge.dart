@@ -159,10 +159,16 @@ class WindowsFileActions {
   static String? _launchPath(List<String> arguments){
     if(arguments.length!=1)return null;
     final path=arguments.single;
-    final absolute=RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)||
-      (RegExp(r'^\\\\[^\\/]+\\[^\\/]+\\').hasMatch(path)&&
-       !path.startsWith(r'\\.\')&&!path.startsWith(r'\\?\'));
-    return absolute&&path.length<=32767&&!path.contains('\u0000')?path:null;
+    final drive=RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
+    final unc=RegExp(r'^\\\\[^\\/]+\\[^\\/]+\\').hasMatch(path)&&
+      !path.startsWith(r'\\.\')&&!path.startsWith(r'\\?\');
+    if((!drive&&!unc)||path.length>32767)return null;
+    // Match the native Recent-file guard: Windows launch arguments are
+    // normal filenames, not alternate data streams or invalid path syntax.
+    if(path.codeUnits.any((c)=>c<32||const [34,42,60,62,63,124].contains(c))||
+      path.indexOf(':',drive?2:0)>=0)return null;
+    final slash=path.lastIndexOf(RegExp(r'[\\/]')),dot=path.lastIndexOf('.');
+    return dot>slash+1?path:null;
   }
   static String? launchPhotoPath(List<String> arguments){
     final path=_launchPath(arguments);
