@@ -819,7 +819,12 @@ extension _DesktopCommands on _StudioState{
         unawaited(desktopPreviewMenu(FocusManager.instance.primaryFocus!.rect.center,workspace:true));
         return KeyEventResult.handled;
       }
-      if(event.logicalKey==LogicalKeyboardKey.escape&&desktopFullscreen&&!desktopFullscreenChanging){
+      if(key==LogicalKeyboardKey.escape&&editing&&desktopHistoryVisible&&
+          !desktopFocusMode&&desktopLayout.inspectorVisible&&!menus.bar.isOpen){
+        setState(()=>desktopHistoryVisible=false);
+        return KeyEventResult.handled;
+      }
+      if(event.logicalKey==LogicalKeyboardKey.escape&&desktopFullscreen&&!desktopFullscreenChanging&&!menus.bar.isOpen){
         unawaited(desktopSetFullscreen(false));return KeyEventResult.handled;
       }
       for(final command in desktopCommands()){
