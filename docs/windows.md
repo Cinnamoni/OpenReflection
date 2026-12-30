@@ -73,6 +73,11 @@ and use manual checks. Portable ZIP copies and earlier installations without
 the update registration remain manual. Install this release once using Setup
 to enable unattended upgrades.
 
+ZIP copies normally share a workspace. Check Settings → Photo library →
+Desktop storage locations before replacing a portable copy. If Portable mode
+is active, keep the old app folder until the new copy shows your projects and
+Favourites.
+
 Downloads require the versioned x64 installer and a SHA-256 digest from
 GitHub's release API. OpenReflection checks the size and digest, then checks
 the digest again with the file locked on normal exit. Setup waits for other

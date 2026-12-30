@@ -3,6 +3,8 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Portable mode active": "Modo portátil activo",
+    "ZIP copies normally share a workspace. Check Settings › Photo library › Desktop storage locations. If Portable mode active is shown, keep the old app folder until the new copy shows your projects and Favourites.": "Las copias ZIP suelen compartir un espacio de trabajo. Consulta Ajustes › Biblioteca de fotos › Ubicaciones de almacenamiento de escritorio. Si aparece Modo portátil activo, conserva la carpeta de la aplicación anterior hasta que la nueva copia muestre tus proyectos y favoritos.",
     "Software updates on Windows": "Actualizaciones de software en Windows",
     "Keep the installed or portable edition up to date.": "Mantén al día la edición instalada o portátil.",
     "Automatic updates": "Actualizaciones automáticas",

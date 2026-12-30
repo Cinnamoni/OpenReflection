@@ -3,6 +3,8 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Portable mode active": "便携模式已启用",
+    "ZIP copies normally share a workspace. Check Settings › Photo library › Desktop storage locations. If Portable mode active is shown, keep the old app folder until the new copy shows your projects and Favourites.": "ZIP 版本通常共享同一个工作区。请查看设置 › 照片图库 › 桌面存储位置。如果显示“便携模式已启用”，请保留旧的应用文件夹，直到新版本显示您的项目和收藏。",
     "Software updates on Windows": "Windows 软件更新",
     "Keep the installed or portable edition up to date.": "让安装版或便携版保持最新。",
     "Automatic updates": "自动更新",

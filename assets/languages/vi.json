@@ -3,6 +3,8 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Portable mode active": "Chế độ di động đang bật",
+    "ZIP copies normally share a workspace. Check Settings › Photo library › Desktop storage locations. If Portable mode active is shown, keep the old app folder until the new copy shows your projects and Favourites.": "Các bản ZIP thường dùng chung một không gian làm việc. Kiểm tra Cài đặt › Thư viện ảnh › Vị trí lưu trữ trên máy tính. Nếu thấy Chế độ di động đang bật, hãy giữ thư mục ứng dụng cũ cho tới khi bản mới hiển thị các dự án và mục yêu thích của bạn.",
     "Software updates on Windows": "Cập nhật phần mềm trên Windows",
     "Keep the installed or portable edition up to date.": "Giữ phiên bản cài đặt hoặc di động luôn cập nhật.",
     "Automatic updates": "Cập nhật tự động",

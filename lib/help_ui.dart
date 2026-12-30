@@ -489,6 +489,16 @@ class _HelpUiExample extends StatelessWidget {
           ]),
           button('Open official stable release',glyph:Icons.open_in_new,primary:false),
         ]);
+      case ('windows-updates',3):
+        return screen(ctx,'Desktop storage locations',[
+          Text(tr('Workspace location')),const SelectableText(r'C:\OpenReflection-old\OpenReflection-data'),
+          const SizedBox(height:8),Text(tr('Cache location')),
+          const SelectableText(r'C:\OpenReflection-old\OpenReflection-data\cache'),
+          const SizedBox(height:8),
+          Row(children:[const _StudioIcon(Icons.folder_outlined),const SizedBox(width:8),
+            Expanded(child:Text(tr('Portable mode active')))]),
+          button('Close',primary:false),
+        ]);
       // These guided states use the actual English labels shown by the
       // phone remote. The QR icon is illustrative, never a pairing secret.
       case ('phone-tap',0):

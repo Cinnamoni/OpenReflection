@@ -181,10 +181,12 @@ const _windowsUpdatesHelp=_HelpGuide('windows-updates',_HelpText('Software updat
     _HelpPanel(_HelpText('Automatic updates'),Icons.system_update_outlined,'windows-updates-auto'),
     _HelpPanel(_HelpText('Ready to install on exit'),Icons.restart_alt,'windows-updates-ready'),
     _HelpPanel(_HelpText('Open official stable release'),Icons.open_in_new,'windows-updates-manual'),
+    _HelpPanel(_HelpText('Portable mode active'),Icons.folder_outlined,'windows-updates-portable'),
   ],[
     _HelpStep(_HelpText('Automatic updates'),_HelpText('Open Tools › Settings › Software updates. Installer copies with automatic updates enabled check for stable releases on startup and daily. Check for updates also starts a manual check.')),
     _HelpStep(_HelpText('Ready to install on exit'),_HelpText('When the download is ready, finish your edits and close OpenReflection normally. Setup installs the update after installed copies close. Turn off Automatic updates to cancel the pending installation.')),
     _HelpStep(_HelpText('Open official stable release'),_HelpText('Portable ZIP copies update manually. Open the official stable release, verify SHA256SUMS, close OpenReflection and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer.')),
+    _HelpStep(_HelpText('Portable mode active'),_HelpText('ZIP copies normally share a workspace. Check Settings › Photo library › Desktop storage locations. If Portable mode active is shown, keep the old app folder until the new copy shows your projects and Favourites.')),
   ],_HelpText('If the update fails, reopen the app and check Software updates again.'),warning:true);
 
 // Exclude Android-only instructions from the Windows help catalogue.
@@ -328,7 +330,7 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'windows-save':[0,1,2,3], 'windows-storage':[0,1,2], 'windows-backup':[0,1], 'windows-updates':[0,1,2], 'phone-tap':[0,1,2], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
+  'windows-save':[0,1,2,3], 'windows-storage':[0,1,2], 'windows-backup':[0,1], 'windows-updates':[0,1,2,3], 'phone-tap':[0,1,2], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
   'auto':[0,1,4,5,6,8,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3,4],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
