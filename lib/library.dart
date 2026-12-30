@@ -204,10 +204,10 @@ enum DesktopLibraryThumbnailSize {
 int androidLibraryColumns(double width,double scale,double gap,DesktopLibraryThumbnailSize size){
   final target=switch(size){
     DesktopLibraryThumbnailSize.compact=>64.0,
-    DesktopLibraryThumbnailSize.standard=>80.0,
+    DesktopLibraryThumbnailSize.standard=>64.0,
     DesktopLibraryThumbnailSize.large=>128.0,
   };
-  return ((width+gap)/(target*math.max(1.0,scale)+gap)).floor().clamp(1,size==DesktopLibraryThumbnailSize.standard&&width<600?4:12).toInt();
+  return ((width+gap)/(target*math.max(1.0,scale)+gap)).floor().clamp(1,size==DesktopLibraryThumbnailSize.standard?4:12).toInt();
 }
 final _desktopLibraryThumbnailSizes=Expando<Map<int,DesktopLibraryThumbnailSize>>();
 
@@ -2030,7 +2030,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                 suffixIcon:(activeSmartId!=null||temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr(activeSmartId!=null?'Clear search':'Clear filters'),icon:const _StudioIcon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid));
         final searchActions=<Widget>[
-            if(!_desktop&&!showingGallery&&tab!=3)desktopThumbnailSizeMenu(),
+            if(!_desktop)SizedBox(width:48,child:showingGallery||tab==3?null:desktopThumbnailSizeMenu()),
             if(desktopGridSized&&!showingGallery)...[
               if(!picking&&box.maxWidth>=1050)IconButton(
                 tooltip:'${tr("Select all")} (Ctrl+A)',icon:const _StudioIcon(Icons.select_all),
