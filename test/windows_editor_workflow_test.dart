@@ -141,7 +141,13 @@ void main(){
     await tap(find.byKey(ValueKey('windows-edit-tab-$second')));
     expect(last,pasted);
     expect(nativeCalls.length,count,reason:'An acknowledged closed window must receive no further updates');
-    await tap(find.byKey(ValueKey('windows-close-tab-$first')));
+    await shortcut(LogicalKeyboardKey.tab);
+    expect(last['zoom'],cropped['zoom']);
+    await shortcut(LogicalKeyboardKey.tab,shift:true);
+    expect(last,pasted);
+    final middle=await tester.startGesture(tester.getCenter(find.byKey(ValueKey('windows-edit-tab-$first'))),
+      kind:PointerDeviceKind.mouse,buttons:kMiddleMouseButton);
+    await middle.up();await settle();
     expect(find.byKey(ValueKey('windows-edit-tab-$first')),findsNothing);
     expect(saved,hasLength(2),reason:'Closing a tab never deletes the saved project');
     expect(tester.takeException(),isNull);

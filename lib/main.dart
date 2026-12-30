@@ -9,7 +9,7 @@ import 'desktop_updates.dart';
 import 'desktop_proof_analysis.dart';
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/gestures.dart' show GestureBinding,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
+import 'package:flutter/gestures.dart' show GestureBinding,DragStartBehavior,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
 import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:flutter/foundation.dart' show listEquals,mapEquals,defaultTargetPlatform;
 import 'package:flutter/services.dart';
@@ -379,6 +379,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool desktopFocusMode=false;
   bool desktopHistoryVisible=false;
   _Edit? desktopAdjustmentClipboard;
+  // Home and the destination coexist during the artwork handoff.
+  late final homeMenus=_DesktopMenus();
+  late final editorMenus=_DesktopMenus();
   final desktopTabs=<String,int>{};
   int desktopTabSequence=0;
   ({int generation,Offset corner,Offset origin,double zoom,double factor,Offset delta})? desktopCropDrag;
@@ -2438,7 +2441,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Widget editorBody(BuildContext context){
     final homeArrival=editing&&homeOpenedProject==project;
     final showHome=(!editing&&values.isEmpty)||(homeArrival&&homeAwaitingProof);
-    return desktopCommandScope(PopScope(
+    return desktopCommandScope(showHome,PopScope(
     canPop:!editing&&!openingTransfer&&!returningHome&&!finishingEditor,
     onPopInvokedWithResult:(didPop,_){
       if(didPop||!editing||homeAwaitingProof||openingTransfer||returningHome||finishingEditor)return;
@@ -2515,7 +2518,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         ]),
       // Absorbing touches alone does not stop a focused keyboard control.
       // Match the existing navigation lock for keyboard/switch traversal too.
-      body:SafeArea(child:desktopMenuLayer(!editVisible&&hasProject?ExcludeFocus(excluding:returningHome,
+      body:SafeArea(child:desktopMenuLayer(showHome,!editVisible&&hasProject?ExcludeFocus(excluding:returningHome,
         child:AbsorbPointer(absorbing:returningHome,child:_ReadyControlsArrival(
           key:ValueKey(project),animate:!motionConserve&&!highContrast,
           builder:(reveal)=>readyToSend(context,reveal:reveal)))):

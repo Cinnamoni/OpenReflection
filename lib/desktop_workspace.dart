@@ -268,6 +268,13 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       final larger=resize(8),smaller=resize(-8);
       final increase=actual(larger)>width+.01,decrease=actual(smaller)<width-.01;
       void settle(DesktopWorkspaceLayout next){widget.onLayoutChanged(next);widget.onLayoutSettled();}
+      void resetWidth(){
+        const defaults=DesktopWorkspaceLayout();
+        if(leading?layout.navigationWidth==defaults.navigationWidth:
+            layout.inspectorWidth==defaults.inspectorWidth)return;
+        settle(leading?layout.copyWith(navigationWidth:defaults.navigationWidth):
+          layout.copyWith(inspectorWidth:defaults.inspectorWidth));
+      }
       String text(double value)=>value.round().toString();
       return SizedBox(width:8,child:Semantics(container:true,slider:true,
         label:tr(leading?'Navigation width':'Inspector width'),value:text(width),
@@ -284,6 +291,10 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           },onKeyEvent:(_,event){
             if(event is! KeyDownEvent&&event is! KeyRepeatEvent)return KeyEventResult.ignored;
             final key=event.logicalKey;
+            if(key==LogicalKeyboardKey.home){
+              resetWidth();
+              return KeyEventResult.handled;
+            }
             if(key!=LogicalKeyboardKey.arrowLeft&&key!=LogicalKeyboardKey.arrowRight)return KeyEventResult.ignored;
             final delta=(key==LogicalKeyboardKey.arrowLeft?-8.0:8.0)*(rtl?-1:1);
             widget.onLayoutChanged(leading?layout.copyWith(navigationWidth:left+delta):
@@ -294,6 +305,8 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           child:GestureDetector(
         key:ValueKey(leading?'windows-navigation-divider':'windows-inspector-divider'),
         behavior:HitTestBehavior.opaque,excludeFromSemantics:true,
+        onDoubleTap:resetWidth,
+        dragStartBehavior:DragStartBehavior.down,
         onHorizontalDragUpdate:(d){
           final delta=d.delta.dx*(rtl?-1:1);
           // Drag the visible width, not a larger preference clamped by the
@@ -301,7 +314,8 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           widget.onLayoutChanged(leading?layout.copyWith(navigationWidth:left+delta):
             layout.copyWith(inspectorWidth:right-delta));
         },
-        onHorizontalDragEnd:(_)=>widget.onLayoutSettled(),onHorizontalDragCancel:widget.onLayoutSettled,
+        // A tap also cancels the pending drag recognizer. Persist only accepted drags.
+        onHorizontalDragEnd:(_)=>widget.onLayoutSettled(),
         child:Center(child:_DesktopFeedback(
           highlighted:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading),
           animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
@@ -881,16 +895,25 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
           },
           itemBuilder:(ctx,index){
             final id=ids[index],active=id==widget.active;
-            return Semantics(key:ValueKey(id),selected:active,child:DesktopStripWheel(child:_DesktopFeedback(
+            final title=widget.title(id);
+            return Semantics(key:ValueKey(id),selected:active,child:GestureDetector(
+              behavior:HitTestBehavior.opaque,excludeFromSemantics:true,
+              onTertiaryTapUp:widget.close==null?null:(_)=>widget.close?.call(id),
+              child:DesktopStripWheel(child:_DesktopFeedback(
               highlighted:active,revealOnMount:widget.revealSelectionOnMount,
               animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
               child:Row(children:[
-                Expanded(child:TextButton(key:ValueKey('windows-edit-tab-$id'),
+                Expanded(child:Tooltip(message:title,excludeFromSemantics:true,
+                  child:TextButton(key:ValueKey('windows-edit-tab-$id'),
                   // The selected tab is not a redundant action, but its
                   // title must remain readable even while a project loads.
-                  style:active?TextButton.styleFrom(disabledForegroundColor:colors.onSurface):null,
+                  style:TextButton.styleFrom(
+                    foregroundColor:colors.onSurfaceVariant,
+                    disabledForegroundColor:active?colors.onSurface:null,
+                    shape:const RoundedRectangleBorder(),
+                    textStyle:TextStyle(fontSize:13,fontWeight:active?FontWeight.w600:FontWeight.w400)),
                   onPressed:active||widget.select==null?null:()=>widget.select?.call(id),
-                  child:Text(widget.title(id),maxLines:1,overflow:TextOverflow.ellipsis))),
+                  child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis)))),
                 IconButton(key:ValueKey('windows-close-tab-$id'),
                   tooltip:active?widget.closeLabel:tr('Close tab'),
                   icon:const _StudioIcon(Icons.close,size:18),
@@ -901,13 +924,15 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
                 animationDuration:Duration.zero,
                 color:Color.alphaBlend(colors.primary.withOpacity(progress*(contrast ? .24 : .12)),colors.surface),
                 child:Stack(fit:StackFit.expand,children:[
+                  PositionedDirectional(end:0,top:9,bottom:9,child:VerticalDivider(
+                    width:1,color:colors.outlineVariant)),
                   child!,
                   // A persistent accent rule identifies selection without
                   // requiring a stronger fill or an animated layout shift.
                   PositionedDirectional(start:8,end:8,bottom:0,child:IgnorePointer(
                     child:ColoredBox(key:ValueKey('windows-tab-indicator-$id'),
                       color:colors.primary.withOpacity(progress),child:const SizedBox(height:3)))),
-                ])))));
+                ]))))));
           });
       })),
       if(overflow)PopupMenuButton<String>(key:const ValueKey('windows-tab-list'),
