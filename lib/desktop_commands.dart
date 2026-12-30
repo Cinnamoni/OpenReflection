@@ -598,25 +598,40 @@ extension _DesktopCommands on _StudioState{
             staged=next;error=null;
           });
         }
+        final theme=Theme.of(ctx),media=MediaQuery.of(ctx);
+        // The normal alert has 40px outer and 20px content insets on
+        // either side. Keep both fields stacked for narrow or large text.
+        final wide=media.size.width>=540&&media.textScaler.scale(16)<=20.8;
+        final modifierField=DropdownButtonFormField<String>(key:ValueKey('windows-shortcut-modifier-$selected-$modifier'),
+          value:modifier,decoration:InputDecoration(labelText:tr('Modifiers')),isExpanded:true,
+          items:[for(final m in DesktopShortcutBindings.modifiers)DropdownMenuItem(value:m,child:Text(m.isEmpty?tr('Off'):m))],
+          onChanged:(m){if(m!=null)stage(m,key);});
+        final keyField=DropdownButtonFormField<String>(key:ValueKey('windows-shortcut-key-$selected-$key'),value:key,
+          decoration:InputDecoration(labelText:tr('Key')),isExpanded:true,
+          items:[for(final k in [DesktopShortcutBindings.off,...DesktopShortcutBindings.keys.keys])DropdownMenuItem(value:k,child:Text(tr(k)))],
+          onChanged:(k){if(k!=null)stage(modifier,k);});
         return AlertDialog(scrollable:true,title:Text(tr('Keyboard shortcuts')),
-          content:SizedBox(width:460,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          titlePadding:const EdgeInsetsDirectional.fromSTEB(20,18,20,8),
+          contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,8),
+          actionsPadding:const EdgeInsetsDirectional.fromSTEB(12,0,16,8),
+          content:Align(alignment:AlignmentDirectional.centerStart,widthFactor:1,
+            child:SizedBox(width:460,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             DropdownButtonFormField<String>(key:const ValueKey('windows-shortcut-command'),value:selected,
               decoration:InputDecoration(labelText:tr('Command')),isExpanded:true,
               items:[for(final c in defaults.where((c)=>c.id!='palette'))DropdownMenuItem(value:c.id,child:Text(tr(c.label),overflow:TextOverflow.ellipsis))],
               onChanged:(id){if(id!=null)update((){selected=id;sync();});}),
-            const SizedBox(height:16),
-            DropdownButtonFormField<String>(key:ValueKey('windows-shortcut-modifier-$selected-$modifier'),value:modifier,
-              decoration:InputDecoration(labelText:tr('Modifiers')),isExpanded:true,
-              items:[for(final m in DesktopShortcutBindings.modifiers)DropdownMenuItem(value:m,child:Text(m.isEmpty?tr('Off'):m))],
-              onChanged:(m){if(m!=null)stage(m,key);}),
             const SizedBox(height:12),
-            DropdownButtonFormField<String>(key:ValueKey('windows-shortcut-key-$selected-$key'),value:key,
-              decoration:InputDecoration(labelText:tr('Key')),isExpanded:true,
-              items:[for(final k in [DesktopShortcutBindings.off,...DesktopShortcutBindings.keys.keys])DropdownMenuItem(value:k,child:Text(tr(k)))],
-              onChanged:(k){if(k!=null)stage(modifier,k);}),
-            if(error!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text(error!,style:TextStyle(color:Theme.of(ctx).colorScheme.error))),
+            if(wide)Row(children:[Expanded(flex:3,child:modifierField),const SizedBox(width:12),
+              Expanded(flex:2,child:keyField)])
+            else ...[modifierField,const SizedBox(height:10),keyField],
+            if(error!=null)Padding(padding:const EdgeInsets.only(top:8),child:Semantics(liveRegion:true,
+              child:Text(error!,style:TextStyle(color:theme.colorScheme.error)))),
             const SizedBox(height:12),
-            Text('${tr('Default')}: ${tr(DesktopShortcutBindings.token(command().shortcut))}'),
+            DecoratedBox(decoration:BoxDecoration(color:theme.colorScheme.surfaceContainerLow,
+              borderRadius:BorderRadius.circular(6),border:Border.all(color:theme.colorScheme.outlineVariant)),
+              child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
+                child:Text('${tr('Default')}: ${tr(DesktopShortcutBindings.token(command().shortcut))}',
+                  style:(highContrast?theme.textTheme.bodyMedium:theme.textTheme.bodySmall)?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])))),
             Wrap(spacing:8,children:[
               TextButton(onPressed:()=>update((){
                 final next=Map<String,String>.of(staged)..remove(selected);
@@ -625,7 +640,7 @@ extension _DesktopCommands on _StudioState{
               }),child:Text(tr('Reset'))),
               TextButton(onPressed:()=>update((){staged={};sync();}),child:Text(tr('Reset all'))),
             ]),
-          ])),
+          ]))),
           actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
             FilledButton(key:const ValueKey('windows-shortcut-save'),onPressed:error!=null?null:()=>Navigator.pop(ctx,staged),child:Text(tr('Save')))],
         );
