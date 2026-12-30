@@ -108,6 +108,27 @@ void main(){
       await tester.tap(find.widgetWithText(TextButton,'Adjust'));await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('value-Contrast')),findsOneWidget);
       expect(tester.getSize(panel).height,lessThanOrEqualTo(216));
+      for(final size in const [Size(320,780),Size(360,740),Size(390,844)]){
+        tester.view.physicalSize=size;
+        await tester.pumpAndSettle();
+        final viewport=find.byKey(const ValueKey('auto-preview-pane'));
+        final compact=tester.getRect(panel);
+        final proof=tester.getRect(art);
+        final available=tester.getRect(viewport);
+        expect(compact.height,lessThanOrEqualTo(216));
+        expect(available.bottom,lessThanOrEqualTo(compact.top+1));
+        expect(proof.height,greaterThan(0));
+        final home=tester.getRect(find.byKey(const ValueKey('windows-editor-home')));
+        await tester.tap(find.byTooltip('Hide controls'));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(panel).height,closeTo(48,.1));
+        expect(tester.getSize(viewport).height,greaterThan(available.height));
+        await tester.tap(find.byTooltip('Show controls'));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(art),proof);
+        expect(tester.getRect(find.byKey(const ValueKey('windows-editor-home'))),home);
+        expect(find.byKey(const ValueKey('value-Contrast')),findsOneWidget);
+      }
       expect(renders,rendering);expect(drafts,drafting);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());

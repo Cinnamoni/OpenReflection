@@ -65,10 +65,10 @@ Four Phase 1 items are partial. The remaining items are planned improvements to 
 
 | ID | Phase | Improvement | Priority | Status | Dependencies |
 |---|---:|---|---|---|---|
-| AUI-01 | 1 | Compact editing drawer and canvas | Critical | In progress (#787) | — |
-| AUI-02 | 1 | Persistent non-modal adjustment panels | Critical | In progress (#787) | AUI-01 |
-| AUI-08 | 1 | Stable toolbar geometry | High | In progress (#787) | — |
-| AUI-09 | 1 | Remember category adjustments | High | In progress (#787) | AUI-02 |
+| AUI-01 | 1 | Compact editing drawer and canvas | Critical | Implemented #784, #788 · geometry checks #790 · device evidence deferred | — |
+| AUI-02 | 1 | Persistent non-modal adjustment panels | Critical | Implemented #784, #788 · geometry checks #790 · device evidence deferred | AUI-01 |
+| AUI-08 | 1 | Stable toolbar geometry | High | Implemented #784, #788 · geometry checks #790 · device evidence deferred | — |
+| AUI-09 | 1 | Remember category adjustments | High | Implemented #784, #788 · geometry checks #790 · device evidence deferred | AUI-02 |
 | AUI-03 | 2 | Touch-first Quick Edit workspace | Critical | Planned | AUI-01, AUI-02, AUI-08, AUI-09 |
 | AUI-07 | 2 | Discoverable Quick/Pro entry | High | Planned | AUI-08, AUI-03 |
 | AUI-10 | 2 | Faster profile/preset access | High | Planned | AUI-03 |
