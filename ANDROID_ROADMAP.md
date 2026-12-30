@@ -72,9 +72,9 @@ Four Phase 1 items are partial. The remaining items are planned improvements to 
 | AUI-03 | 2 | Touch-first Quick Edit workspace | Critical | Quick access and mode entry (#793) | AUI-01, AUI-02, AUI-08, AUI-09 |
 | AUI-07 | 2 | Discoverable Quick/Pro entry | High | Quick access and mode entry (#793) | AUI-08, AUI-03 |
 | AUI-10 | 2 | Faster profile/preset access | High | Quick access and mode entry (#793) | AUI-03 |
-| AUI-04 | 3 | Purpose-built Pro Edit workspace | Critical | Planned | AUI-02, AUI-07 |
-| AUI-11 | 3 | Dithering-method comparisons | High | Planned | AUI-04 |
-| AUI-12 | 3 | Consistent proof gestures and loupe | High | Planned | AUI-04 |
+| AUI-04 | 3 | Purpose-built Pro Edit workspace | Critical | Pro tools and proof shortcuts (#796) | AUI-02, AUI-07 |
+| AUI-11 | 3 | Dithering-method comparisons | High | Pro tools and proof shortcuts (#796) | AUI-04 |
+| AUI-12 | 3 | Consistent proof gestures and loupe | High | Pro tools and proof shortcuts (#796) | AUI-04 |
 | AUI-05 | 4 | Safe landscape and resizing | Critical | Planned | AUI-12; enablement gate AUI-13, AUI-20 |
 | AUI-06 | 4 | Tablet/foldable adaptive layouts | Critical | Planned | AUI-05 layout preparation |
 | AUI-13 | 4 | Restore editor presentation state | High | Planned | AUI-05 layout preparation, AUI-06 |

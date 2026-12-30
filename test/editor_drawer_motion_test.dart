@@ -84,6 +84,10 @@ void main(){
       await tester.drag(find.byKey(const ValueKey('drawerHandle')),const Offset(0,-110));
       await tester.pumpAndSettle();
       final expanded=find.descendant(of:panel,matching:find.text('Reset section'));
+      for(final name in ['Mixer','Selective','Lab','Simulation','History']){
+        expect(find.byKey(ValueKey('pro-tool-$name')),findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('pro-dither-preview')),findsOneWidget);
       expect(expanded,findsOneWidget);
       expect(tester.getSize(panel).height,greaterThan(stablePanel.height));
       await tester.tap(find.byTooltip('Hide controls'));await tester.pump();
