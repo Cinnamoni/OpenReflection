@@ -160,6 +160,11 @@ extension _Station on _StudioState {
     setState((){stationView=name;stationRaster=data;stationRevision=ticket;});
   }
 
+  void stationToggleSimulation(){
+    if(stationLabel=='Simulation'){change({'paper':0});}
+    else{stationSwitchView('Simulation');}
+  }
+
   bool get stationInspecting=>stationRaster!=null&&stationRevision==generation&&
       !dragging&&!framing&&reference==null&&ready;
   String get stationLabel=>stationInspecting?stationView:values['paper']==1?'Simulation':'Rendered';

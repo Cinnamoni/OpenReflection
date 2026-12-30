@@ -13,7 +13,7 @@ Use **Tools → Settings** for application settings.
 
 ## Check an image
 
-Leave Frame to inspect the proof. Use the canvas view menu to switch stages.
+Leave Frame to inspect the proof. Use **View → Preview** to switch between Original, Adjusted and Rendered. Use **View → E Ink simulation** to toggle the frame estimate, or **View → Frame simulation** to change viewing distance and lighting. The status bar identifies the current stage.
 
 | Stage | What you see |
 | --- | --- |
@@ -22,8 +22,12 @@ Leave Frame to inspect the proof. Use the canvas view menu to switch stages.
 | Rendered | The output pixels without lighting simulation |
 | Simulation | The frame estimate with the selected lighting and distance |
 
-Hold the backslash key to glance at the source while editing. Use Compare
-for linked side-by-side and split inspection. An edit invalidates a previous
+Hold the backslash key to glance at the source while editing. Use **View → Compare original and rendered**
+for linked inspection, **View → Split comparison** to pin or clear an A/B reference,
+and **View → Loupe** to enable the magnifier on hold. The preview tools are also
+available by right-clicking the canvas, including when the menu bar is hidden.
+Use **Image → Frame** to crop and **Image → Composition grid** to toggle the grid.
+In Pro Edit, **Tools → Options** opens the active section’s options. An edit invalidates a previous
 inspection image. Check the view label again after changing the recipe.
 
 The zoom multiplier is relative to the fitted image. The percentage presets

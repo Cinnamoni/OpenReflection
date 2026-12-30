@@ -90,16 +90,20 @@ void main(){
     app.main();await settle();
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     final first=saved.keys.single,original=Map.of(last);
-    expect(find.byKey(const ValueKey('windows-canvas-tools')),findsOneWidget);
+    expect(find.byKey(const ValueKey('windows-canvas-tools')),findsNothing);
     final backdrop=tester.widget<ColoredBox>(find.byKey(const ValueKey('windows-neutral-canvas'))).color;
     expect(backdrop.red,backdrop.green);expect(backdrop.green,backdrop.blue);
     final initialRenders=renders;
-    for(final label in ['Grid','Loupe']){
-      final control=find.byKey(ValueKey('windows-canvas-$label'));
+    for(final action in [('Image','Composition grid'),('View','Loupe')]){
+      final menu=find.widgetWithText(SubmenuButton,action.$1);
+      final control=find.widgetWithText(MenuItemButton,action.$2);
+      bool selected()=>(tester.widget<MenuItemButton>(control).leadingIcon as SizedBox).child is Icon;
+      await tap(menu);expect(selected(),false);
       await tap(control);
-      expect(tester.widget<IconButton>(control).isSelected,true);
+      await tap(menu);expect(selected(),true);
       await tap(control);
-      expect(tester.widget<IconButton>(control).isSelected,false);
+      await tap(menu);expect(selected(),false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);await settle();
     }
     expect(renders,initialRenders);
     await tap(find.byKey(const ValueKey('windows-destinations')));
@@ -190,4 +194,116 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });
+
+  for(final pro in [false,true]){
+    testWidgets('Windows preview menu replaces the toolbar without losing tools (Pro=$pro)',(tester)async{
+      debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+      addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      tester.view.physicalSize=Size(pro?1600:1280,900);tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+      final png=onePixelPng();
+      final calls=<String>[],refreshes=<Map>[];
+      var renders=0;
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'claimLaunchAnimation':return false;
+          case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],
+            'defaultColor':1,'Dither':['Profile default'],'Mono':['Profile default'],
+            'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+          case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off','proEdit':pro};
+          case 'projects':case 'list':return [];
+          case 'pick':case 'saveProject':return true;
+          case 'source':return [77,800,1000,1];
+          case 'snapshot':return png;
+          case 'desktopOriginalCrop':case 'desktopAdjustedCrop':case 'desktopOutputProof':
+            calls.add(call.method);return png;
+          case 'draft':return {'texture':300};
+          case 'render':renders++;return {'texture':1200,'thumb':png};
+          case 'refreshProof':refreshes.add(Map.of(call.arguments as Map));return {'texture':1200,'thumb':png};
+        }
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      Future<void> tap(Finder finder)async{
+        await tester.ensureVisible(finder);
+        await tester.tap(finder);await tester.pumpAndSettle();
+      }
+      Future<void> menu(String name)=>tap(find.widgetWithText(SubmenuButton,name));
+      Finder item(String label)=>find.widgetWithText(MenuItemButton,label);
+      bool checked(String label)=>(tester.widget<MenuItemButton>(item(label)).leadingIcon as SizedBox).child is Icon;
+      Future<void> view(String label)async{await menu('View');await tap(item(label));}
+      Future<void> stageMenu()async{
+        await menu('View');await tap(find.byKey(const ValueKey('windows-preview-stage-menu')));
+      }
+      Future<void> dismiss()async{
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
+      }
+      app.main();await tester.pumpAndSettle();
+      await tap(find.byKey(const ValueKey('home-choose-photo')));
+      expect(find.byKey(const ValueKey('windows-canvas-tools')),findsNothing);
+      expect(find.byKey(const ValueKey('windows-pro-tool-options')),findsNothing);
+      final pane=find.byKey(const ValueKey('auto-preview-pane'));
+      final canvas=find.byKey(const ValueKey('windows-canvas-pane'));
+      expect(tester.getTopLeft(pane).dy,tester.getTopLeft(canvas).dy,
+        reason:'No empty toolbar gutter');
+      final count=renders;
+      await tap(find.byKey(const ValueKey('windows-section-Adjust')));
+      await stageMenu();
+      expect(checked('Rendered'),true);
+      await tap(item('Original'));
+      expect(calls,['desktopOriginalCrop']);
+      await stageMenu();expect(checked('Original'),true);await tap(item('Adjusted'));
+      expect(calls,['desktopOriginalCrop','desktopAdjustedCrop']);
+      await stageMenu();expect(checked('Adjusted'),true);await tap(item('Rendered'));
+      expect(renders,count);
+
+      await view('Split comparison');
+      final semantics=tester.ensureSemantics();
+      try{expect(find.bySemanticsLabel('Split view'),findsOneWidget);}finally{semantics.dispose();}
+      await menu('View');expect(checked('Split comparison'),true);
+      await tap(item('Split comparison'));
+      expect(find.text('A/B'),findsNothing);
+      expect(renders,count);
+
+      await view('E Ink simulation');
+      expect(refreshes.last['paper'],1);
+      expect(find.byTooltip('Turn off E Ink simulation'),findsOneWidget);
+      await menu('View');expect(checked('E Ink simulation'),true);
+      await tap(item('E Ink simulation'));
+      expect(refreshes.last['paper'],0);
+      expect(find.byTooltip('Turn off E Ink simulation'),findsNothing);
+      expect(renders,count,reason:'Simulation refreshes only the display');
+      if(pro){
+        await menu('Tools');expect(tester.widget<MenuItemButton>(item('Options')).onPressed,isNotNull);
+        await tap(item('Options'));expect(find.byKey(const ValueKey('windows-tool-dialog')),findsOneWidget);
+        await dismiss();
+      }
+
+      await menu('Image');await tap(item('Frame'));
+      expect(find.byKey(const ValueKey('windows-crop-handle-1-1')),findsOneWidget);
+      await tap(find.byKey(const ValueKey('windows-section-Adjust')));
+      await view('Loupe');
+
+      // In a snapped window the normal menu bar is hidden. Right-click still
+      // reaches the same commands and reports the current checked state.
+      tester.view.physicalSize=const Size(740,900);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('windows-command-menu')),findsNothing);
+      await tester.tap(pane,buttons:kSecondaryMouseButton);await tester.pumpAndSettle();
+      final loupe=find.widgetWithText(CheckedPopupMenuItem<String>,'Loupe');
+      expect(tester.widget<CheckedPopupMenuItem<String>>(loupe).checked,true);
+      expect(find.text('Compare original and rendered'),findsOneWidget);
+      expect(find.text('Full screen preview'),findsOneWidget);
+      await tap(loupe);
+      await tester.tap(pane,buttons:kSecondaryMouseButton);await tester.pumpAndSettle();
+      expect(tester.widget<CheckedPopupMenuItem<String>>(loupe).checked,false);
+      await dismiss();
+      expect(renders,count);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;
+    });
+  }
+
 }

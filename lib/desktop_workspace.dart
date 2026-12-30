@@ -933,43 +933,6 @@ extension _DesktopStudioWorkspace on _StudioState{
       // Auto and the renderer keep their authoritative progress and
       // cancellation logic. Only their placement is different on desktop.
       final canvas=Column(children:[
-        if(!protect&&!desktopFocusMode)SizedBox(height:MediaQuery.sizeOf(ctx).width>=1500?42:36,child:Material(
-          color:Theme.of(ctx).colorScheme.surfaceContainerLow,
-          child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DesktopStripWheel(child:Row(
-            key:const ValueKey('windows-canvas-tools'),children:[
-              if(hasTexture&&!framing&&reference==null)
-                PopupMenuButton<String>(enabled:canOpen&&!dragging,
-                  onSelected:stationSwitchView,
-                  itemBuilder:(_)=>[for(final name in ['Original','Adjusted','Rendered','Simulation'])
-                    CheckedPopupMenuItem(value:name,checked:name==stationLabel,child:Text(tr(name)))],
-                  child:Padding(padding:const EdgeInsets.all(8),child:Text('${tr(stationLabel)} ▾'))),
-              if(proEdit)...[
-                Padding(key:const ValueKey('windows-pro-tool-options'),
-                  padding:const EdgeInsets.symmetric(horizontal:8),child:Text(railName(section),
-                    style:Theme.of(ctx).textTheme.labelMedium)),
-                IconButton(tooltip:tr('Options'),padding:EdgeInsets.zero,
-                  icon:const _StudioIcon(Icons.tune,size:17),
-                  onPressed:canOpen&&!dragging?()=>editorMenu(section):null),
-                const SizedBox(height:24,child:VerticalDivider(width:8)),
-              ],
-              for(final action in <(String,IconData,bool,VoidCallback)>[
-                ('Original and proof',Icons.compare_outlined,false,desktopCompareOriginal),
-                ('Proof',Icons.fullscreen_outlined,false,()=>fullPreview(immersive:true)),
-                ('Split comparison',Icons.vertical_split,referenceSettings!=null,pin),
-                ('Crop',Icons.crop,framing,()=>desktopSelectSection('Frame')),
-                ('Grid',Icons.grid_3x3,showGrid,toggleCompositionGrid),
-                ('Loupe',Icons.zoom_in,inspectMode,toggleInspectionMode),
-                ('E Ink simulation',Icons.tonality,stationLabel=='Simulation',(){if(stationLabel=='Simulation'){change({'paper':0});}else{stationSwitchView('Simulation');}}),
-              ])if(MediaQuery.sizeOf(ctx).width>=1500)
-                TextButton.icon(key:ValueKey('windows-canvas-${action.$1}'),
-                  style:TextButton.styleFrom(backgroundColor:action.$3?_lilacWash:null),
-                  onPressed:canOpen&&!dragging&&!comparingReference?action.$4:null,
-                  icon:Icon(action.$2,size:18),label:Text(tr(action.$1)))
-              else IconButton(key:ValueKey('windows-canvas-${action.$1}'),tooltip:tr(action.$1),
-                padding:EdgeInsets.zero,isSelected:action.$3,icon:_StudioIcon(action.$2,size:17),
-                onPressed:canOpen&&!dragging&&!comparingReference?action.$4:null),
-            ]))))),
-
         if(stationLabel=='Simulation'&&!protect)
           Material(color:Theme.of(ctx).colorScheme.secondaryContainer,
             child:Row(children:[const SizedBox(width:8),Expanded(child:Text([
@@ -1153,7 +1116,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                       side:BorderSide(color:Color.lerp(_hairline,_accentInk,progress)!,width:1+progress)),
                     clipBehavior:Clip.antiAlias,child:child))))));
           }));
-      final statusText='1200 × 1600 · ${currentName("Profile")} · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}';
+      final statusText='1200 × 1600 · ${currentName("Profile")} · ${tr(stationLabel)} · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}';
       final status=Material(color:surface,child:Stack(children:[
         IconButtonTheme(data:IconButtonThemeData(style:IconButton.styleFrom(
           minimumSize:const Size.square(34),padding:const EdgeInsets.all(6),iconSize:18,
