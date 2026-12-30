@@ -246,7 +246,7 @@ extension _AutoUI on _StudioState {
     var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
     Widget preferences(BuildContext ctx)=>StatefulBuilder(builder:(ctx,update){
-      final fields=<Widget>[
+      final searchFields=<Widget>[
           const SizedBox(height:12),
           DropdownButtonFormField<String>(value:preference,isExpanded:true,
             decoration:InputDecoration(labelText:tr('Optimise for'),border:const OutlineInputBorder()),
@@ -268,6 +268,8 @@ extension _AutoUI on _StudioState {
             onChanged:(v)=>update(()=>learn=v)),
           if(autoBias.any((v)=>v!=0)&&!reset)
             TextButton(onPressed:()=>update(()=>reset=true),child:Text(tr('Reset learned preferences'))),
+      ];
+      final lockFields=<Widget>[
           Text(tr('Keep these settings'),style:Theme.of(ctx).textTheme.titleMedium),
           for(final key in autoLockKeys)CheckboxListTile(
             title:Text(tr(key=='Color'?'Colour table':key=='Dither'?'Dithering and profile':key)),
@@ -275,11 +277,24 @@ extension _AutoUI on _StudioState {
       ];
       final save=FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save preferences')));
       final cancel=OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel')));
-      return _desktop?DesktopFormDialog(title:tr('Auto preferences'),
-        content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:fields),
+      // Use the actual desktop dialog's available width, not a fixed
+      // two-column layout that clips narrow windows or large accessible text.
+      final columns=_desktop&&MediaQuery.sizeOf(ctx).width>=800&&
+        MediaQuery.textScalerOf(ctx).scale(16)<=20;
+      Widget section(Key key,List<Widget> fields)=>Column(key:key,
+        crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:fields);
+      return _desktop?DesktopFormDialog(title:tr('Auto preferences'),width:780,
+        content:columns?Row(key:const ValueKey('windows-auto-preference-columns'),
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Expanded(child:section(const ValueKey('windows-auto-preference-general'),searchFields)),
+            const SizedBox(width:32),
+            Expanded(child:Padding(padding:const EdgeInsets.only(top:12),
+              child:section(const ValueKey('windows-auto-preference-locks'),lockFields))),
+          ]):section(const ValueKey('windows-auto-preference-stacked'),[
+            ...searchFields,const SizedBox(height:16),...lockFields]),
         actions:[cancel,save]):SafeArea(child:SingleChildScrollView(
           padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),...fields,save,cancel])));
+            Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),...searchFields,...lockFields,save,cancel])));
     });
     final accepted=await (_desktop?_motionActionDialog<bool>(context,preferences,conserveMotion:motionConserve):
       showModalBottomSheet<bool>(context:context,
@@ -310,11 +325,12 @@ extension _AutoUI on _StudioState {
     return Row(mainAxisSize:MainAxisSize.min,children:[
     Flexible(child:Tooltip(message:'${tr("Optimise for")}: ${tr(autoPreference)} · ${tr("Search depth")}: ${tr(autoSpeed)}',
       child:autoButton())),
-    if(box.maxWidth>=340)Flexible(flex:3,child:Text(summary,key:const ValueKey('windows-auto-summary'),
-      style:Theme.of(ctx).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis)),
+    if(box.maxWidth>=400)...[const SizedBox(width:12),Flexible(flex:3,child:Text(summary,key:const ValueKey('windows-auto-summary'),
+      style:Theme.of(ctx).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis))],
+    if(box.maxWidth>=120)const SizedBox(width:8),
     IconButton(key:const ValueKey('windows-auto-preferences'),tooltip:tr('Auto preferences'),
       onPressed:autoLocked||savingAutoPreferences||openingTransfer?null:configureAuto,
-      icon:const _StudioIcon(Icons.arrow_drop_down,size:19)),
+      icon:const _StudioIcon(Icons.tune_rounded,size:19)),
   ]);});
 
   Widget autoButton()=>LayoutBuilder(builder:(ctx,box){

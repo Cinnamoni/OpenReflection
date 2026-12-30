@@ -175,7 +175,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   final duplicates=<int>{};
   final saturation=<int,double>{};
   String desktopSort='Quality';
-  double gridFraction=.55;
+  double gridFraction=.60;
   bool showDetails=false;
 
   final candidateKeys=<int,GlobalKey>{};
@@ -275,9 +275,10 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     final changes=[for(final key in edit.keys)if(before[key]!=edit[key])
       '${tr(key)} ${before[key]} → ${edit[key]}'];
     return SingleChildScrollView(key:ValueKey('windows-auto-details-$index'),
-      padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text('${_recipeTitle(batch.labels[index])} · ${batch.score(index)}'),
-        if(scores.length==6)Wrap(spacing:14,runSpacing:4,children:[
+        const SizedBox(height:12),
+        if(scores.length==6)Wrap(spacing:16,runSpacing:8,children:[
           for(int i=0;i<6;i++)Text('${tr(names[i])} ${(scores[i]*100).round()}/100'),
         ])else Text(tr('Detailed scores unavailable')),
         const Divider(),
@@ -796,34 +797,62 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         textAlign:TextAlign.end,style:Theme.of(context).textTheme.bodySmall)),
       for(int i=0;i<regions.length;i++)action('#${i+1}',()=>setState(()=>focusRegion(regions[i]))),
     ]);
+    Widget variationMenu({bool roomy=false})=>PopupMenuButton<String>(enabled:!working,itemBuilder:(_)=>[
+        for(final goal in _directions.keys)PopupMenuItem(value:goal,child:Text(tr(goal)))],
+      onSelected:(goal)=>evaluate(autoVariations(edit,goal,s.autoLocks),goal),
+      child:Container(height:roomy?null:48,constraints:const BoxConstraints(minHeight:48),
+        padding:roomy?const EdgeInsets.symmetric(horizontal:12,vertical:8):EdgeInsets.zero,
+        alignment:Alignment.center,decoration:BoxDecoration(color:_interactive,
+          borderRadius:BorderRadius.circular(24)),child:Text('${tr(_desktop?"Generate variations":"Refine")} ▾',
+          textAlign:TextAlign.center,maxLines:roomy?2:1,overflow:TextOverflow.ellipsis)));
+    Widget applyButton({bool roomy=false})=>FilledButton(style:FilledButton.styleFrom(minimumSize:const Size(0,48)),
+      onPressed:working?null:()=>applyHere(index),child:Text(tr('Apply'),
+        textAlign:TextAlign.center,maxLines:roomy?2:1,overflow:TextOverflow.ellipsis));
     final dock=Row(children:[
       if(s.reviewAuto)action('Keep current edit',working?null:()=>Navigator.pop(context)),
-      Expanded(child:PopupMenuButton<String>(enabled:!working,itemBuilder:(_)=>[
-        for(final goal in _directions.keys)PopupMenuItem(value:goal,child:Text(tr(goal)))],
-        onSelected:(goal)=>evaluate(autoVariations(edit,goal,s.autoLocks),goal),
-        child:Container(height:48,alignment:Alignment.center,decoration:BoxDecoration(color:_interactive,
-          borderRadius:BorderRadius.circular(24)),child:Text('${tr(_desktop?"Generate variations":"Refine")} ▾',maxLines:1,overflow:TextOverflow.ellipsis)))),
+      Expanded(child:variationMenu()),
       const SizedBox(width:10),
-      Expanded(child:FilledButton(style:FilledButton.styleFrom(minimumSize:const Size(0,48)),
-        onPressed:working?null:()=>applyHere(index),child:Text(tr('Apply'),maxLines:1,overflow:TextOverflow.ellipsis))),
+      Expanded(child:applyButton()),
     ]);
+    Widget desktopDock()=>LayoutBuilder(builder:(ctx,bar){
+      final minAction=MediaQuery.textScalerOf(ctx).scale(16)*11;
+      final actions=<Widget>[
+        if(s.reviewAuto)TextButton(style:TextButton.styleFrom(minimumSize:const Size(0,48)),
+          onPressed:working?null:()=>Navigator.pop(context),
+          child:Text(tr('Keep current edit'),textAlign:TextAlign.center)),
+        variationMenu(roomy:true),applyButton(roomy:true),
+      ];
+      final columns=math.min(actions.length,math.max(1,((bar.maxWidth+12)/(minAction+12)).floor()));
+      final width=(bar.maxWidth-12*(columns-1))/columns;
+      return Wrap(key:const ValueKey('windows-auto-actions'),alignment:WrapAlignment.end,
+        spacing:12,runSpacing:8,children:[
+          for(final action in actions)SizedBox(width:width,child:action),
+        ]);
+    });
     final content=PopScope(canPop:!comparing&&!menuActionPending&&!applying,child:ExcludeFocus(excluding:menuActionPending,child:AbsorbPointer(absorbing:comparing||menuActionPending,child:LayoutBuilder(builder:(ctx,box){
       final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight;
       final desktopGrid=_desktop&&box.maxWidth>=800;
       final spacious=desktopGrid&&wide&&box.maxWidth>=1080&&box.maxHeight>=520;
-      final sideDetails=spacious&&showDetails&&box.maxWidth*gridFraction>=660;
+      final splitWidth=math.max(0.0,box.maxWidth-36);
+      final resultWidth=desktopGrid?math.min(splitWidth*gridFraction,
+        math.max(0.0,splitWidth-(spacious?300:240))):box.maxWidth*.55;
+      final sideDetails=spacious&&showDetails&&resultWidth>=748;
       gridActive=desktopGrid;
       if(!desktopGrid)gridColumns=1;
       final strip=desktopGrid?LayoutBuilder(builder:(ctx,grid){
         final ids=desktopIds;
-        final columns=math.min(ids.length,math.max(1,(grid.maxWidth/160).floor()));
+        final gap=spacious?12.0:8.0;
+        final minimum=math.max(204.0,MediaQuery.textScalerOf(ctx).scale(16)*12.75);
+        final available=math.max(1.0,grid.maxWidth-16);
+        final columns=math.min(ids.length,math.max(1,((available+gap)/(minimum+gap)).floor()));
         if(gridColumns!=columns){gridColumns=columns;revealCandidate();}
-        final width=math.min(260.0,grid.maxWidth/columns);
+        final width=math.min(320.0,(available-gap*(columns-1))/columns);
         final height=_autoCardTitleHeight(context,ids.map((i)=>_recipeTitle(category(i))),width:width-18);
         final rows=(ids.length/columns).ceil();
         final artwork=(grid.maxHeight/rows-height-144).clamp(120.0,math.max(120.0,width*1.25)).toDouble();
-        return SingleChildScrollView(key:const ValueKey('windows-auto-grid'),child:Wrap(
-          alignment:WrapAlignment.center,children:[for(final i in ids)desktopCandidate(i,height,width,artwork)]));
+        return SingleChildScrollView(key:const ValueKey('windows-auto-grid'),
+          padding:const EdgeInsets.fromLTRB(8,8,8,12),child:Wrap(
+          spacing:gap,runSpacing:gap,alignment:WrapAlignment.center,children:[for(final i in ids)desktopCandidate(i,height,width,artwork)]));
       }):SingleChildScrollView(key:const ValueKey('auto-result-strip'),controller:roll,
         scrollDirection:Axis.horizontal,child:IntrinsicHeight(child:Row(
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final i in batch.rankedIds)card(i,titleHeight)])));
@@ -832,18 +861,24 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
           SizedBox(height:48,child:tools),
           SizedBox(height:48,child:utilities),
         ],
-        if(desktopGrid)Row(children:[
-          Text('${tr('Sort')}: '),
-          Expanded(child:DropdownButton<String>(key:const ValueKey('windows-auto-sort'),isExpanded:true,
-            value:desktopSort,items:[for(final mode in ['Quality','Saturation','Detail','Smoothness'])
-              DropdownMenuItem(value:mode,child:Text(tr(mode)))],
-            onChanged:(v){if(v!=null){setState(()=>desktopSort=v);revealCandidate();}})),
-          if(spacious)candidateNavigation(),
-          IconButton(key:const ValueKey('windows-auto-details-toggle'),tooltip:tr('Inspect scores'),
+        if(desktopGrid)LayoutBuilder(builder:(ctx,bar){
+          final sort=Row(children:[
+            Text('${tr('Sort')}: '),
+            Expanded(child:DropdownButton<String>(key:const ValueKey('windows-auto-sort'),isExpanded:true,
+              value:desktopSort,items:[for(final mode in ['Quality','Saturation','Detail','Smoothness'])
+                DropdownMenuItem(value:mode,child:Text(tr(mode),overflow:TextOverflow.ellipsis))],
+              onChanged:(v){if(v!=null){setState(()=>desktopSort=v);revealCandidate();}})),
+          ]);
+          final details=IconButton(key:const ValueKey('windows-auto-details-toggle'),tooltip:tr('Inspect scores'),
             isSelected:showDetails,onPressed:(){setState(()=>showDetails=!showDetails);revealCandidate();},
-            icon:const _StudioIcon(Icons.info_outline)),
-
-        ]),
+            icon:const _StudioIcon(Icons.info_outline));
+          if(!spacious)return Row(children:[Expanded(child:sort),details]);
+          return Padding(padding:const EdgeInsets.fromLTRB(8,0,8,8),child:Wrap(
+            spacing:16,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
+              SizedBox(width:math.min(260.0,bar.maxWidth-16),child:sort),
+              if(spacious)candidateNavigation(),details,
+            ]));
+        }),
         if(desktopGrid&&refinementStages.isNotEmpty)SizedBox(height:34,
           child:ListView(scrollDirection:Axis.horizontal,children:[
             for(int i=0;i<refinementStages.length;i++)Padding(padding:const EdgeInsets.symmetric(horizontal:4),
@@ -854,10 +889,11 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         Flexible(flex:3,fit:spacious?FlexFit.tight:FlexFit.loose,child:sideDetails?
           Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:strip),const VerticalDivider(width:12),
-            SizedBox(width:248,child:desktopDetails()),
+            SizedBox(width:280,child:desktopDetails()),
           ]):strip),
         SizedBox(height:6,child:working?const Center(child:LinearProgressIndicator()):null),
-        SizedBox(height:50,child:dock),
+        if(spacious)Padding(padding:const EdgeInsets.fromLTRB(8,8,8,0),child:desktopDock())
+        else SizedBox(height:50,child:dock),
       ]);
       return Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Flex(
         direction:wide?Axis.horizontal:Axis.vertical,children:[
@@ -867,24 +903,24 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
             SizedBox(height:48,child:tools),
             SizedBox(height:48,child:utilities),
           ]):preview),
-          if(wide&&desktopGrid)Semantics(label:tr('Results width'),value:'${(gridFraction*100).round()}%',
-            increasedValue:'${math.min(65,(gridFraction*100).round()+5)}%',
+          if(wide&&desktopGrid)Semantics(label:tr('Results width'),value:'${(resultWidth/splitWidth*100).round()}%',
+            increasedValue:'${math.min(70,(gridFraction*100).round()+5)}%',
             decreasedValue:'${math.max(45,(gridFraction*100).round()-5)}%',
-            onIncrease:()=>setState(()=>gridFraction=math.min(.65,gridFraction+.05)),
+            onIncrease:()=>setState(()=>gridFraction=math.min(.70,gridFraction+.05)),
             onDecrease:()=>setState(()=>gridFraction=math.max(.45,gridFraction-.05)),
             child:MouseRegion(cursor:SystemMouseCursors.resizeColumn,child:GestureDetector(
               key:const ValueKey('windows-auto-divider'),behavior:HitTestBehavior.opaque,
-              onDoubleTap:()=>setState(()=>gridFraction=.55),
+              onDoubleTap:()=>setState(()=>gridFraction=.60),
               onHorizontalDragUpdate:(d)=>setState((){
                 final direction=Directionality.of(ctx)==TextDirection.rtl?-1:1;
-                gridFraction=(gridFraction-direction*d.delta.dx/box.maxWidth).clamp(.45,.65).toDouble();
+                gridFraction=(gridFraction-direction*d.delta.dx/splitWidth).clamp(.45,.70).toDouble();
               }),child:const VerticalDivider(width:12))))
           else if(wide)const SizedBox(width:12),
-          SizedBox(width:wide?box.maxWidth*(desktopGrid?gridFraction:.55):null,
+          SizedBox(width:wide?resultWidth:null,
             height:wide?null:math.min(box.maxHeight*.57,MediaQuery.textScalerOf(ctx).scale(14)>18?460.0:392.0),
             child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[
               if(wide)SizedBox(height:48,child:heading),
-              Flexible(child:panel),
+              Flexible(child:spacious?Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:panel):panel),
             ])),
         ]));
     }))));
