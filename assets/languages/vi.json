@@ -1968,6 +1968,9 @@
     "Navigator": "Bộ điều hướng",
     "Navigator thumbnail. Select a region to pan both previews.": "Ảnh thu nhỏ điều hướng. Chọn một vùng để di chuyển cả hai bản xem trước.",
     "Navigation width": "Chiều rộng điều hướng",
-    "Inspector width": "Chiều rộng bảng điều chỉnh"
+    "Inspector width": "Chiều rộng bảng điều chỉnh",
+    "Recovered interrupted workspace writes.": "Đã khôi phục các lần ghi bị gián đoạn trong không gian làm việc.",
+    "Interrupted workspace writes need review. Existing files and recovery data were retained.": "Cần xem lại các lần ghi bị gián đoạn trong không gian làm việc. Tệp hiện có và dữ liệu khôi phục đã được giữ lại.",
+    "Storage change paused until interrupted writes are reviewed.": "Tạm dừng thay đổi vị trí lưu trữ cho đến khi kiểm tra các lần ghi bị gián đoạn."
   }
 }

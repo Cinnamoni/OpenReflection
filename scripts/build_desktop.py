@@ -82,6 +82,7 @@ final class Main {
     if shared.count(budget_read)!=1:
         raise ValueError('Expected one shared budget settings read')
     shared=shared.replace(budget_read,budget_read+'\n            opts.put("desktopCpuBudget",desktopCpuStatus());',1)
+    shared=shared.replace(budget_read,budget_read+'\n            opts.put("desktopRecoveryStatus",storage==null?"":storage.recoveryStatus);',1)
     # These Android values affect caches/diagnostics only.
     shared=shared.replace('getApplicationInfo().sourceDir','DesktopHost.class.getProtectionDomain().getCodeSource().getLocation().toString()')
     template=(DESKTOP / PACKAGE / 'DesktopHost.java').read_text(encoding='utf-8')

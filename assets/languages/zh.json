@@ -1968,6 +1968,9 @@
     "Navigator": "导航器",
     "Navigator thumbnail. Select a region to pan both previews.": "导航器缩略图。选择一个区域可同步平移两个预览。",
     "Navigation width": "导航栏宽度",
-    "Inspector width": "检查器宽度"
+    "Inspector width": "检查器宽度",
+    "Recovered interrupted workspace writes.": "已恢复中断的工作区写入操作。",
+    "Interrupted workspace writes need review. Existing files and recovery data were retained.": "中断的工作区写入操作需要检查。现有文件和恢复数据已保留。",
+    "Storage change paused until interrupted writes are reviewed.": "存储位置更改已暂停，直到检查中断的写入操作。"
   }
 }

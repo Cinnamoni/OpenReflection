@@ -641,6 +641,7 @@ class _WorkspaceState extends State<Workspace>{
           Text(tr('Cache location')),SelectableText(data['cache']?.toString()??''),
           Text(tr(portable?'Portable mode active':'Standard mode')),
           if(data['status'] is String&&data['status']!='')Text(tr(data['status'])),
+          if(data['recoveryStatus'] is String&&data['recoveryStatus']!='')Text(tr(data['recoveryStatus'])),
           if(pending)...[
             Text(tr('Pending restart')),SelectableText(data['destination']?.toString()??''),
             TextButton(onPressed:()=>Navigator.pop(ctx,'cancel'),child:Text(tr('Cancel pending change'))),

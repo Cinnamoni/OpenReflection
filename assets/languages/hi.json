@@ -1968,6 +1968,9 @@
     "Navigator": "नेविगेटर",
     "Navigator thumbnail. Select a region to pan both previews.": "नेविगेटर थंबनेल। दोनों पूर्वावलोकनों को खिसकाने के लिए एक क्षेत्र चुनें।",
     "Navigation width": "नेविगेशन की चौड़ाई",
-    "Inspector width": "इंस्पेक्टर की चौड़ाई"
+    "Inspector width": "इंस्पेक्टर की चौड़ाई",
+    "Recovered interrupted workspace writes.": "कार्यस्थान में बाधित लेखन पुनर्प्राप्त कर लिया गया।",
+    "Interrupted workspace writes need review. Existing files and recovery data were retained.": "कार्यस्थान में बाधित लेखन की समीक्षा आवश्यक है। मौजूदा फ़ाइलें और पुनर्प्राप्ति डेटा सुरक्षित रखे गए हैं।",
+    "Storage change paused until interrupted writes are reviewed.": "बाधित लेखन की समीक्षा होने तक संग्रहण परिवर्तन रोक दिया गया है।"
   }
 }

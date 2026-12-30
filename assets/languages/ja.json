@@ -1968,6 +1968,9 @@
     "Navigator": "ナビゲーター",
     "Navigator thumbnail. Select a region to pan both previews.": "ナビゲーターのサムネイル。領域を選んで両方のプレビューを移動します。",
     "Navigation width": "ナビゲーションの幅",
-    "Inspector width": "インスペクターの幅"
+    "Inspector width": "インスペクターの幅",
+    "Recovered interrupted workspace writes.": "中断された作業領域への書き込みを復元しました。",
+    "Interrupted workspace writes need review. Existing files and recovery data were retained.": "中断された作業領域への書き込みを確認してください。既存のファイルと復元データは保持されています。",
+    "Storage change paused until interrupted writes are reviewed.": "中断された書き込みを確認するまで、保存先の変更を保留しました。"
   }
 }

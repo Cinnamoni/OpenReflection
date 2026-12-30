@@ -1968,6 +1968,9 @@
     "Navigator": "المستكشف",
     "Navigator thumbnail. Select a region to pan both previews.": "صورة مصغّرة للمستكشف. اختر منطقة لتحريك المعاينتين معًا.",
     "Navigation width": "عرض التنقل",
-    "Inspector width": "عرض لوحة الضبط"
+    "Inspector width": "عرض لوحة الضبط",
+    "Recovered interrupted workspace writes.": "تمت استعادة عمليات الكتابة المتقطعة في مساحة العمل.",
+    "Interrupted workspace writes need review. Existing files and recovery data were retained.": "تحتاج عمليات الكتابة المتقطعة في مساحة العمل إلى المراجعة. تم الاحتفاظ بالملفات الحالية وبيانات الاستعادة.",
+    "Storage change paused until interrupted writes are reviewed.": "تم إيقاف تغيير موقع التخزين مؤقتًا إلى حين مراجعة عمليات الكتابة المتقطعة."
   }
 }

@@ -1968,6 +1968,9 @@
     "Navigator": "Navegador",
     "Navigator thumbnail. Select a region to pan both previews.": "Miniatura del navegador. Selecciona una región para desplazar ambas vistas previas.",
     "Navigation width": "Ancho de navegación",
-    "Inspector width": "Ancho del inspector"
+    "Inspector width": "Ancho del inspector",
+    "Recovered interrupted workspace writes.": "Se recuperaron las escrituras interrumpidas del espacio de trabajo.",
+    "Interrupted workspace writes need review. Existing files and recovery data were retained.": "Las escrituras interrumpidas del espacio de trabajo requieren revisión. Se conservaron los archivos existentes y los datos de recuperación.",
+    "Storage change paused until interrupted writes are reviewed.": "El cambio de almacenamiento se ha pausado hasta que se revisen las escrituras interrumpidas."
   }
 }
