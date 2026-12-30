@@ -852,7 +852,7 @@ class _ReviewState extends State<Review>
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) => _toolKeys(PopScope(
       canPop: !locked && !fileActionPending,
       child: Scaffold(
           backgroundColor: locked && !done && !_light && !highContrast
@@ -914,7 +914,11 @@ class _ReviewState extends State<Review>
                         if (mounted && celebrating) setState(() => celebrating = false);
                       }),
                   content: dockContent(),
-                  action: transferAction()))));
+                  action: transferAction())))),{
+        const SingleActivator(LogicalKeyboardKey.keyS,control:true):(){
+          if(!locked&&foreground&&ModalRoute.isCurrentOf(context)==true)saveDesktop();
+        },
+      });
 }
 
 String _sendToFrame(String? hardware) =>

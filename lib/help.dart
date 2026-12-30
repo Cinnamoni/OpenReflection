@@ -250,7 +250,7 @@ class _HelpDocumentPageState extends State<_HelpDocumentPage> {
   @override Widget build(BuildContext context){
     final guide=widget.group.guides[position];
     final hasNext=position+1<widget.group.guides.length;
-    return Scaffold(
+    return _toolKeys(Scaffold(
       appBar:AppBar(title:Text(tr('Help'),maxLines:1,overflow:TextOverflow.ellipsis)),
       body:SafeArea(child:_HelpVisual(
         key:ValueKey(guide.id),guide:guide,chapterDirection:direction,
@@ -259,7 +259,10 @@ class _HelpDocumentPageState extends State<_HelpDocumentPage> {
         finish:hasNext?()=>go(position+1):()=>Navigator.pop(context),
         read:()=>openPage<void>(context,_HelpDetailsPage(guide)),
       )),
-    );
+    ),{
+      const SingleActivator(LogicalKeyboardKey.pageUp):()=>go(position-1),
+      const SingleActivator(LogicalKeyboardKey.pageDown):()=>go(position+1),
+    });
   }
 }
 

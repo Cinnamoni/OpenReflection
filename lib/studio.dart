@@ -10,7 +10,7 @@ Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false
   final direction=sideTransition?Directionality.of(context):null;
   // Home has no editor proof to preserve. Retire its menus on entry.
   final owner=context is StatefulElement?context.state:null;
-  final panel=owner is _StudioState&&!owner.editing&&child is LayoutEditor
+  final panel=owner is _StudioState&&!owner.editing&&(child is LayoutEditor||child is Workspace||child is Review)
       ?null:_desktopToolWidth(child);
   final route=PageRouteBuilder<T>(
     opaque:panel==null,
@@ -929,6 +929,9 @@ class _PanelReport extends StatelessWidget{
 // Keep the original proof visible while a draft owns input and its own undo boundary.
 double? _desktopToolWidth(Widget page){
   if(!_desktop)return null;
+  if(page is Workspace)return 940;
+  if(page is _HelpDocumentPage||page is _HelpDetailsPage||page is WelcomeTour)return 590;
+  if(page is Review||page is _ProofPair||page is _CompareSaved)return 980;
   if(page is _FramePicker)return 520;
   if(page is CropSheet)return 620;
   if(page is LayoutEditor||page is DesktopLutInspector)return 960;
@@ -950,8 +953,8 @@ class _ToolDock extends StatefulWidget {
 class _ToolDockState extends State<_ToolDock>{
   double? width;
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
-    final maxWidth=box.maxWidth>=780?box.maxWidth-160:box.maxWidth;
-    final w=box.maxWidth<780?maxWidth:(width??widget.initial).clamp(420.0,maxWidth).toDouble();
+    final maxWidth=box.maxWidth>=860?box.maxWidth-140:box.maxWidth;
+    final w=box.maxWidth<860?maxWidth:(width??widget.initial).clamp(420.0,maxWidth).toDouble();
     return Align(alignment:Alignment.centerRight,child:Material(elevation:14,
       child:SizedBox(width:w,height:box.maxHeight,child:Row(textDirection:TextDirection.ltr,children:[
         MouseRegion(cursor:SystemMouseCursors.resizeColumn,child:GestureDetector(
