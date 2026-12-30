@@ -85,13 +85,14 @@ final class LibrarySyncSession {
         if(running==null)return;
         generation++;
         close(socket);close(listener);
-        // Keep the worker reservation until all in-flight storage commits
-        // finish. An already-started item is allowed to finish atomically.
-        if(!phase.equals("success")&&!phase.equals("error"))phase="cancelled";
+        // Keep the worker reservation and busy phase until all in-flight
+        // storage commits and terminal logging finish. An already-started
+        // item is allowed to finish atomically.
     }
     private static void close(Closeable value){if(value!=null)try{value.close();}catch(IOException ignored){}}
     private void run(long ticket,boolean server,InetAddress address,String key,int port,ServerSocket acceptor){
         Socket peer=null;
+        String outcome="error";
         try{
 
             if(server){
@@ -115,16 +116,20 @@ final class LibrarySyncSession {
             else{send(ticket,link);receive(ticket,link);}
             // Both receivers have acknowledged their final batch before success.
             local(ticket,()->{store.log("success","","","");return null;});
-            synchronized(this){
-                if(active(ticket)){lastSuccess=System.currentTimeMillis();phase="success";}
-            }
+            outcome="success";
         }catch(Exception failure){
-            synchronized(this){if(active(ticket))phase="error";}
             try{worker.submit(()->{store.log("failed","","","");return null;}).get();}
             catch(Exception ignored){}
         }finally{
             close(peer);close(acceptor);
-            synchronized(this){socket=null;listener=null;running=null;automatic=false;binding=null;}
+            synchronized(this){
+                // Publish a terminal result only when the reservation,
+                // sockets and storage/log operations have been released.
+                if(ticket!=generation)outcome="cancelled";
+                if(outcome.equals("success"))lastSuccess=System.currentTimeMillis();
+                socket=null;listener=null;running=null;automatic=false;binding=null;
+                phase=outcome;
+            }
         }
     }
     private static void json(LibrarySyncLink link,JSONObject message)throws Exception{
