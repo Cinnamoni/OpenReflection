@@ -795,7 +795,7 @@ public class FlutterHome extends TransferHost {
         }
         case "setAppearance":{
             String theme=(String)m.arguments;
-            if(!Arrays.asList("Dark","Light","OLED","System").contains(theme))throw new IllegalArgumentException();
+            if(!Arrays.asList("Dark","Light","OLED").contains(theme))throw new IllegalArgumentException();
             prefs().edit().putString("appearance",theme).apply();
             return true;
         }
@@ -876,11 +876,6 @@ public class FlutterHome extends TransferHost {
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
             opts.put("animationMode",prefs().getString("animationMode","Adaptive"));
-            for(String option:Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker"))opts.put(option,prefs().getBoolean(option,false));
-            if(android.os.Build.VERSION.SDK_INT>=31){
-                opts.put("androidAccentLight",getColor(android.R.color.system_accent1_700));
-                opts.put("androidAccentDark",getColor(android.R.color.system_accent1_200));
-            }
             opts.put("startupAnimation",prefs().getBoolean("startupAnimation",true));
             opts.put("motionConstrained",motionConstrained);
             opts.put("reviewAuto",prefs().getBoolean("reviewAuto",false));
@@ -927,7 +922,6 @@ public class FlutterHome extends TransferHost {
         case "setting":
             String key=m.argument("key");
             if("autoLibrarySync".equals(key))return automaticSync(Boolean.TRUE.equals(m.argument("value")));
-            if(Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker").contains(key))return prefs().edit().putBoolean(key,m.argument("value")).commit();
             if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen","startupAnimation").contains(key))throw new IllegalArgumentException();
             if("norwegian".equals(key))return prefs().edit().putBoolean(key,m.argument("value"))
                 .putString("languageCode",Boolean.TRUE.equals(m.argument("value"))?"nb":"en").commit();
@@ -1406,6 +1400,27 @@ public class FlutterHome extends TransferHost {
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
             case "workspaceSave":case "workspaceRestore":case "libraryExport":case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "settings":submit(result,()->{
+                Map<String,Object> opts=(Map<String,Object>)action(call);
+                for(String option:Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker"))opts.put(option,prefs().getBoolean(option,false));
+                if(android.os.Build.VERSION.SDK_INT>=31){
+                    opts.put("androidAccentLight",getColor(android.R.color.system_accent1_700));
+                    opts.put("androidAccentDark",getColor(android.R.color.system_accent1_200));
+                }
+                return opts;
+            });break;
+            case "setting":
+                String uiKey=call.argument("key");
+                if(Arrays.asList("androidLeft","androidQuiet","androidDynamic","androidPicker").contains(uiKey)){
+                    submit(result,()->prefs().edit().putBoolean(uiKey,call.argument("value")).commit());
+                }else submit(result,()->action(call));
+                break;
+            case "setAppearance":
+                if("System".equals(call.arguments)){
+                    prefs().edit().putString("appearance","System").apply();
+                    result.success(true);
+                }else submit(result,()->action(call));
+                break;
             default:submit(result,()->action(call));
         }
     }
