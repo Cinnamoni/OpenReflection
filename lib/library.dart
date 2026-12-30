@@ -3195,7 +3195,7 @@ class _CompareSavedState extends State<_CompareSaved>{
     final actions=Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:4,children:[
       if(widget.rows[current]['edit']!=null)TextButton(onPressed:()=>choose('Save as Profile'),child:Text(tr('Save as Profile'))),
       FilledButton(onPressed:()=>choose('Send'),child:Text('${tr("Send")} ${String.fromCharCode(65+current)}'))]);
-    return Scaffold(appBar:AppBar(title:Text(tr('Compare')),actions:[
+    return _toolKeys(Scaffold(appBar:AppBar(title:Text(tr('Compare')),actions:[
       if(n==2)IconButton(icon:_StudioIcon(slider?Icons.grid_view:Icons.compare),tooltip:tr('Compare'),
         onPressed:()=>setState((){slider=!slider;transform.value=Matrix4.identity();})),
       IconButton(icon:const _StudioIcon(Icons.zoom_out_map),onPressed:()=>transform.value=Matrix4.identity())
@@ -3214,7 +3214,12 @@ class _CompareSavedState extends State<_CompareSaved>{
         Expanded(child:differences),
         actions,
       ]);
-    })));
+    }))),{
+      const SingleActivator(LogicalKeyboardKey.digit0,control:true):()=>transform.value=Matrix4.identity(),
+      if(n==2)const SingleActivator(LogicalKeyboardKey.keyS):()=>setState((){
+        slider=!slider;transform.value=Matrix4.identity();
+      }),
+    });
   }
 }
 class _SplitClip extends CustomClipper<Rect>{

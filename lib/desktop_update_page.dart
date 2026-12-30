@@ -190,8 +190,9 @@ class _WindowsAccessDialogState extends State<_WindowsAccessDialog>{
     titlePadding:const EdgeInsetsDirectional.fromSTEB(20,18,20,8),
     contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,12),
     actionsPadding:const EdgeInsetsDirectional.fromSTEB(12,0,16,8),
-    content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),
-      child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    content:Align(alignment:AlignmentDirectional.centerStart,widthFactor:1,
+      child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),
+        child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text(tr('Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.'),
           style:Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height:12),
@@ -202,7 +203,7 @@ class _WindowsAccessDialogState extends State<_WindowsAccessDialog>{
             prefixIcon:const _StudioIcon(Icons.lock_outline,size:18),
             labelText:tr('GitHub access token'),
             errorText:invalid?tr('Enter a fine-grained GitHub token.'):null)),
-      ])),
+      ]))),
     actions:[
       TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel'))),
       FilledButton(onPressed:save,child:Text(tr('Save'))),

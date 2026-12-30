@@ -404,7 +404,7 @@ extension _SendSummary on _StudioState {
           target=key;Navigator.of(reviewContext).pop(false);
         }
       })));
-    if(seamless){
+    if(seamless&&!_desktop){
       // Ready and transfer share the same artwork rectangle. No route slide
       // or artificial delay before calling the native send method.
       final route=PageRouteBuilder<bool>(

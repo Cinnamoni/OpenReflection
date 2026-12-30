@@ -10,7 +10,13 @@ Widget _desktopProofControl(Widget child,{required String label,VoidCallback? fl
   String percent(double value)=>'${(value*100).round()}%';
   final canIncrease=adjustable&&position<maximum;
   final canDecrease=adjustable&&position>minimum;
-  return Semantics(label:tr(label),container:adjustable,slider:adjustable?true:null,
+  // A transparent tool route leaves the editor painted. Only its topmost
+  // comparison may expose a slider or take keyboard input.
+  return Builder(builder:(context){
+    if(ModalRoute.isCurrentOf(context)==false){
+      return ExcludeFocus(child:ExcludeSemantics(child:IgnorePointer(child:child)));
+    }
+    return Semantics(label:tr(label),container:adjustable,slider:adjustable?true:null,
     value:adjustable?percent(position):null,
     increasedValue:canIncrease?percent(math.min(maximum,position+.05)):null,
     decreasedValue:canDecrease?percent(math.max(minimum,position-.05)):null,
@@ -32,6 +38,7 @@ Widget _desktopProofControl(Widget child,{required String label,VoidCallback? fl
     },child:Builder(builder:(ctx)=>DecoratedBox(position:DecorationPosition.foreground,
       decoration:BoxDecoration(border:Focus.of(ctx).hasPrimaryFocus?Border.all(color:accent,width:2):null),
       child:adjustable?ExcludeSemantics(child:child):child)))));
+  });
 }
 
 
