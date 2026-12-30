@@ -263,7 +263,7 @@ extension _Workbench on _StudioState {
         if(!mounted)return;
         final presentation=_desktop?null:await readAndroidPresentation(id);
         if(!mounted)return;
-        optionCache.clear();resetInspection();original=loaded.input;project=id;homeOpenedProject=fromHome?id:null;
+        optionCache.clear();resetInspection();original=loaded.input;project=id;resetAndroidPanelMemory();homeOpenedProject=fromHome?id:null;
         homeAwaitingProof=fromHome&&!hasTexture;homeDecodeTicket++;values=loaded.edit;
         checkpoints..clear()..addAll(loaded.bookmarks);
         history..clear()..addAll(loaded.past);

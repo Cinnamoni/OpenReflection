@@ -143,6 +143,9 @@ void main(){
       expect(ui['adjust'],'Contrast');
       expect(ui['version'],1);
       expect(ui['tab'],'Adjust');
+      expect(ui['section'],'Adjust');
+      expect(ui['pro'],isTrue);
+      expect(ui['id'],isNotEmpty);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(tester.takeException(),isNull);
