@@ -191,9 +191,12 @@ class WindowsAutomaticUpdates extends ChangeNotifier {
     try{
       final flag=_file('disabled');
       if(!value){
-        if(await _channel.invokeMethod<bool>('scheduleWindowsUpdate','')!=true)throw StateError('cancel');
-        pending=null;
+        // Persist the opt-out before clearing this session's queue: another
+        // installed session may be closing with its own pending digest.
         await flag.writeAsString('off',flush:true);
+        enabled=false;
+        pending=null;
+        if(await _channel.invokeMethod<bool>('scheduleWindowsUpdate','')!=true)throw StateError('cancel');
       }else if(await flag.exists()){
         await flag.delete();
       }

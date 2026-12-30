@@ -112,6 +112,7 @@ for name in tracked:
                              'desktop/windows/openreflection_export_drag.h',
                              'desktop/windows/openreflection_export_drag_test.cpp',
                              'desktop/windows/openreflection_update.h',
+                             'desktop/windows/openreflection_update_test.cpp',
                              'desktop/windows/openreflection_notifications.h',
                              'desktop/windows/openreflection_notifications_test.cpp'}
     require(p.suffix in {'.java','.xml','.dart','.gradle','.sh','.py','.properties','.md','.yaml',
