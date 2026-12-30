@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,7 @@ void main(){
       final png=onePixelPng();
       final comparisons=<Map>[];
       bool failProof=false;
+      Completer<Object?>? delayedProof;
       int renders=0,drafts=0;
       String? presentation;
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -37,6 +39,7 @@ void main(){
             if(args['proofSlot']=='audition'){
               comparisons.add(args);
               if(failProof)return null;
+              if(delayedProof!=null)return delayedProof!.future;
             }
             return png;
           case 'optionPreview':
@@ -176,6 +179,9 @@ void main(){
       expect(ui['adjust'],'Contrast');
       expect(ui['version'],1);
       expect(ui['tab'],'Adjust');
+      expect(ui['section'],'Adjust');
+      expect(ui['pro'],isTrue);
+      expect(ui['id'],isNotEmpty);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(tester.takeException(),isNull);
@@ -190,7 +196,23 @@ void main(){
       final zoom=Matrix4.identity()..translate(-24.0,-36.0)..scale(2.0);
       inspection().value=zoom.clone();
       await tester.pump();
-      await tester.tap(swap);await tester.pumpAndSettle();
+      final viewportBounds=tester.getRect(find.byType(InteractiveViewer).last);
+      delayedProof=Completer<Object?>();
+      await tester.tap(swap);await tester.pump();
+      await tester.pump(const Duration(milliseconds:100));
+      final pendingArtwork=find.byKey(const ValueKey('audition-pending-art'));
+      expect(pendingArtwork,findsOneWidget);
+      final pendingViewport=find.ancestor(of:pendingArtwork,matching:find.byType(InteractiveViewer));
+      expect(pendingViewport,findsOneWidget,reason:'The pending selected artwork should preserve the same inspected area rather than briefly zooming out.');
+      expect(tester.widget<InteractiveViewer>(pendingViewport).transformationController!.value,zoom);
+      expect(tester.getRect(pendingViewport),viewportBounds);
+      final paintedArtwork=tester.getRect(pendingArtwork);
+      expect(paintedArtwork.width,closeTo(viewportBounds.width*2,.1));
+      expect(paintedArtwork.topLeft,viewportBounds.topLeft+const Offset(-24,-36));
+      expect(find.ancestor(of:find.text('Preparing…'),matching:find.byType(InteractiveViewer)),findsNothing);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Apply')).onPressed,isNull);
+      delayedProof!.complete(png);delayedProof=null;
+      await tester.pumpAndSettle();
       expect(inspection().value,zoom);
       await tester.tap(swap);await tester.pumpAndSettle();
       expect(inspection().value,zoom);
