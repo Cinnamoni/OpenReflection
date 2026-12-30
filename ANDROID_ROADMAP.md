@@ -1,6 +1,6 @@
 # Android development roadmap (20 primary improvements, six phases)
 
-**Status:** Proposed for review; no implementation is authorized by this document alone.
+**Status:** Implementation underway. The maintainer approved deferring physical device checks for this series. Keep outstanding device and performance evidence open.
 
 **Source audit baseline:** [`ec5dedbb17ae0cc69960edb9d63f62e74f47c92a`](https://github.com/Cinnamoni/OpenReflection/commit/ec5dedbb17ae0cc69960edb9d63f62e74f47c92a), 2026-12-30. The detailed UI audit was made at `91d11db`; a final main comparison verified that the intervening merge changed only Windows update presentation and its regression test. This is a source-level audit, not a device benchmark or a claim of physical Android acceptance. The six phases and AUI IDs preserve the preceding Android UI audit. This document is independent of, and complements, [WINDOWS_ROADMAP.md](WINDOWS_ROADMAP.md).
 
@@ -65,10 +65,10 @@ Four Phase 1 items are partial. The remaining items are planned improvements to 
 
 | ID | Phase | Improvement | Priority | Status | Dependencies |
 |---|---:|---|---|---|---|
-| AUI-01 | 1 | Compact editing drawer and canvas | Critical | Partial (#783, device checks pending) | — |
-| AUI-02 | 1 | Persistent non-modal adjustment panels | Critical | Partial (#783, device checks pending) | AUI-01 |
-| AUI-08 | 1 | Stable toolbar geometry | High | Partial (#783, device checks pending) | — |
-| AUI-09 | 1 | Remember category adjustments | High | Partial (#783, device checks pending) | AUI-02 |
+| AUI-01 | 1 | Compact editing drawer and canvas | Critical | In progress (#787) | — |
+| AUI-02 | 1 | Persistent non-modal adjustment panels | Critical | In progress (#787) | AUI-01 |
+| AUI-08 | 1 | Stable toolbar geometry | High | In progress (#787) | — |
+| AUI-09 | 1 | Remember category adjustments | High | In progress (#787) | AUI-02 |
 | AUI-03 | 2 | Touch-first Quick Edit workspace | Critical | Planned | AUI-01, AUI-02, AUI-08, AUI-09 |
 | AUI-07 | 2 | Discoverable Quick/Pro entry | High | Planned | AUI-08, AUI-03 |
 | AUI-10 | 2 | Faster profile/preset access | High | Planned | AUI-03 |

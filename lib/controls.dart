@@ -263,6 +263,8 @@ extension _Precision on _StudioState {
             Flexible(child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:16,height:1.1))),
             _StudioIcon(Icons.expand_more,size:20,color:_accentInk),
           ]))),
+        if(!finish&&inlineAdjustments&&const ['Brightness','Contrast','Saturation'].contains(key))
+          adjustmentShortcuts(omitActive:true),
         _desktopActions(Tooltip(message:'$label · ${tr("Enter value")}',child:GestureDetector(onDoubleTap:reset,
           child:TextButton(onPressed:()=>exactValue(key),style:TextButton.styleFrom(
             foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,

@@ -102,10 +102,12 @@ void main(){
       await tester.tap(find.widgetWithText(TextButton,'Adjust'));await tester.pumpAndSettle();
       final shortcut=find.byKey(const ValueKey('adjust-shortcut-Contrast'));
       await tester.tap(shortcut);await tester.pumpAndSettle();
-      expect(tester.widget<IconButton>(shortcut).isSelected,isTrue);
+      expect(find.byKey(const ValueKey('value-Contrast')),findsOneWidget);
+      expect(tester.getSize(panel).height,lessThanOrEqualTo(216));
       await tester.tap(find.widgetWithText(TextButton,'Frame'));await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton,'Adjust'));await tester.pumpAndSettle();
-      expect(tester.widget<IconButton>(shortcut).isSelected,isTrue);
+      expect(find.byKey(const ValueKey('value-Contrast')),findsOneWidget);
+      expect(tester.getSize(panel).height,lessThanOrEqualTo(216));
       expect(renders,rendering);expect(drafts,drafting);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());

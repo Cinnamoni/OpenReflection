@@ -124,7 +124,7 @@ extension _EditorDrawer on _StudioState {
     final available=box.maxHeight;
     final status=autoPanelHeight(ctx);
     final header=_desktop?70.0:48.0;
-    final shortcuts=!_desktop&&section=='Adjust'&&tab=='Adjust';
+    final shortcuts=!inlineAdjustments&&!_desktop&&section=='Adjust'&&tab=='Adjust';
     final protectPreview=analysing||autoVisualFinishing;
     final hasStatus=analysing||autoResults!=null;
     final body=(hasStatus?status:0.0)+controlHeight(ctx)+railHeight(ctx)+4+(shortcuts?48.0:0.0);
