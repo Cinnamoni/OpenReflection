@@ -134,7 +134,14 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
   ],[
     // Removing the physical step leaves the existing Refresh scores step
     // at index 8, so its illustration retains its caption mapping.
-    for(final step in guide.steps)if(step.title.en!='Rate frame result')step,
+    for(final step in guide.steps)
+      if(step.title.en=='Compare alternatives')
+        const _HelpStep(_HelpText('Compare alternatives'),_HelpText('Auto suggestions recommends a result or the current edit. In a wide window, sort the grid by Quality, Saturation, Detail or Smoothness. Pin candidate keeps a suggestion at the top; Inspect scores shows its scores and changed settings. Select Apply to use a result or Compare any two. Scores are estimates. Use Previous and Next or the arrow keys to browse.'))
+      else if(step.title.en=='Inspect changes')
+        const _HelpStep(_HelpText('Inspect changes'),_HelpText('Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.'))
+      else if(step.title.en=='Refine')
+        const _HelpStep(_HelpText('Refine'),_HelpText('Use Generate variations and choose Refine to explore a goal. Open More options for Combine or Save as Profile. Auto respects locks. Select Apply to use a result or Previous suggestions to revisit an earlier set.'))
+      else if(step.title.en!='Rate frame result')step,
   ],guide.tip,warning:guide.warning);
 }
 
