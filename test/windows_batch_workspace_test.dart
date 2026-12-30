@@ -117,6 +117,65 @@ void main(){
     }),throwsArgumentError);
     WindowsFileActions.lastExportPath=null;
   });
+  for(final motion in ['Full','Off'])testWidgets('Folder import waits for confirmation exit before native destination ($motion)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final sources=List.generate(13,(i)=>'C:/photos/photo-$i.png');
+    String? saved,picked;
+    int folders=0,writes=0,renders=0;
+    bool exited=false,overlap=false;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':motion};
+        case 'projects':case 'list':return [];
+        case 'chooseImageFolder':return sources;
+        case 'desktopBatchQueue':return saved;
+        case 'chooseFolder':folders++;overlap=overlap||!exited;return picked;
+        case 'saveDesktopBatchQueue':saved=call.arguments as String;writes++;return true;
+        case 'renderBatchItem':renders++;return null;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    final dialog=find.widgetWithText(AlertDialog,'Import image folder');
+    Future<void> enter()async{
+      exited=false;
+      await tester.tap(find.widgetWithText(SubmenuButton,'File'));await tester.pumpAndSettle();
+      await tester.tap(find.text('Import image folder'));await tester.pumpAndSettle();
+      expect(dialog,findsOneWidget);
+      final route=ModalRoute.of(tester.element(dialog))!;
+      route.completed.then((_)=>exited=true);
+      if(motion=='Full')expect(route.transitionDuration,greaterThan(Duration.zero));
+    }
+    Future<void> leave()async{await tester.pageBack();await tester.pumpAndSettle();}
+    await enter();
+    await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    expect(exited,isTrue);expect(folders,0);expect(writes,0);
+    await leave();
+    await enter();
+    await tester.tap(find.widgetWithText(FilledButton,'Choose folder'));await tester.pump();
+    if(motion=='Full')expect(folders,0,reason:'Destination picker must wait for exit animation');
+    await tester.pumpAndSettle();
+    expect(exited,isTrue);expect(folders,1);expect(overlap,isFalse);expect(writes,0);
+    await leave();
+    picked='D:/exports';
+    await enter();
+    await tester.tap(find.widgetWithText(FilledButton,'Choose folder'));await tester.pumpAndSettle();
+    expect(exited,isTrue);expect(folders,2);expect(overlap,isFalse);expect(writes,1);
+    final rows=app.readDesktopBatchQueue(saved);
+    expect(rows.map((job)=>job.source),sources);
+    expect(rows.every((job)=>job.folder==picked&&job.state=='Queued'),isTrue);
+    expect(renders,0);expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+  });
   testWidgets('Windows batch pauses, restores, retries and cancels without losing committed output',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
