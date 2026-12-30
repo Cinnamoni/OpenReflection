@@ -723,13 +723,27 @@ extension _DesktopCommands on _StudioState{
         route=ModalRoute.of(ctx);
         return StatefulBuilder(builder:(ctx,update){
           final valid=DesktopFilePreferences.validTemplate(template.text);
+          final theme=Theme.of(ctx),colors=theme.colorScheme;
+          final caption=theme.textTheme.labelMedium?.copyWith(
+            color:highContrast?colors.onSurface:colors.onSurfaceVariant,fontWeight:FontWeight.w600);
+          Widget panel(String id,Widget child)=>Container(
+            key:ValueKey('windows-export-$id-panel'),padding:const EdgeInsetsDirectional.fromSTEB(12,10,12,10),
+            decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),
+              borderRadius:BorderRadius.circular(6)),child:child);
           return AlertDialog(scrollable:true,title:Text(tr('Export settings')),
-            content:SizedBox(width:440,child:Column(crossAxisAlignment:CrossAxisAlignment.start,
+            titlePadding:const EdgeInsetsDirectional.fromSTEB(20,16,20,0),
+            contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,12),
+            actionsPadding:const EdgeInsetsDirectional.fromSTEB(16,0,16,12),
+            content:SizedBox(width:460,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,
               mainAxisSize:MainAxisSize.min,children:[
-              Text(tr('Default export folder'),style:Theme.of(ctx).textTheme.titleSmall),
-              const SizedBox(height:8),
-              SelectableText(folder.isEmpty?tr('Not selected'):folder),
-              Wrap(spacing:8,children:[
+              Text(tr('Default export folder'),style:theme.textTheme.titleSmall),
+              const SizedBox(height:6),
+              panel('folder',SelectableText(folder.isEmpty?tr('Not selected'):folder,
+                key:const ValueKey('windows-export-folder-path'),textDirection:folder.isEmpty?null:TextDirection.ltr,
+                style:theme.textTheme.bodyMedium?.copyWith(
+                  color:folder.isEmpty&&!highContrast?colors.onSurfaceVariant:colors.onSurface))),
+              const SizedBox(height:6),
+              Wrap(spacing:8,runSpacing:4,children:[
                 OutlinedButton(onPressed:choosing?null:()async{
                   update(()=>choosing=true);
                   try{
@@ -741,11 +755,20 @@ extension _DesktopCommands on _StudioState{
                 TextButton(onPressed:choosing||folder.isEmpty?null:()=>update(()=>folder=''),
                   child:Text(tr('Clear'))),
               ]),
+              const SizedBox(height:10),
+              const Divider(height:1),
               const SizedBox(height:12),
-              TextField(controller:template,maxLength:100,onChanged:(_)=>update((){}),
+              TextField(key:const ValueKey('windows-export-template'),controller:template,maxLength:100,
+                textDirection:TextDirection.ltr,onChanged:(_)=>update((){}),
                 decoration:InputDecoration(labelText:tr('Filename template'),
                   helperText:'[date] · [time]',errorText:valid?null:tr('Invalid filename'))),
-              if(valid)Text(DesktopFilePreferences(template:template.text).fileName(DateTime.now())),
+              if(valid)panel('preview',Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Text(tr('Preview'),style:caption),
+                const SizedBox(height:4),
+                SelectableText(DesktopFilePreferences(template:template.text).fileName(DateTime.now()),
+                  key:const ValueKey('windows-export-filename-preview'),textDirection:TextDirection.ltr,
+                  style:theme.textTheme.bodyMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])),
+              ])),
             ])),
             actions:[
               TextButton(onPressed:choosing?null:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
