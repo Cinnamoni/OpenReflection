@@ -56,6 +56,45 @@ class DesktopWorkspaceLayout {
   }
 }
 
+/// Short, paint-only feedback for desktop chrome. All callers keep their
+/// controls mounted and supply the actual hit geometry independently.
+class _DesktopFeedback extends StatefulWidget {
+  final bool highlighted,animate,revealOnMount;
+  final Widget? child;
+  final Widget Function(BuildContext,double,Widget?) builder;
+  const _DesktopFeedback({required this.highlighted,required this.animate,
+    required this.builder,this.child,this.revealOnMount=false});
+  @override State<_DesktopFeedback> createState()=>_DesktopFeedbackState();
+}
+class _DesktopFeedbackState extends State<_DesktopFeedback> with SingleTickerProviderStateMixin {
+  late final _progress=AnimationController(vsync:this,
+    value:widget.highlighted?(widget.revealOnMount&&widget.animate ? .55 : 1):0);
+  @override void initState(){
+    super.initState();
+    // A project switch intentionally remounts the project-bound editor.
+    // Show the active marker in the first frame and settle its tint, without
+    // retaining the old editor, proof, or a second native image.
+    if(widget.highlighted&&widget.revealOnMount&&widget.animate){
+      _progress.animateTo(1,curve:_Motion.settle,duration:const Duration(milliseconds:_Motion.fast));
+    }
+  }
+  @override void didUpdateWidget(covariant _DesktopFeedback old){
+    super.didUpdateWidget(old);
+    final target=widget.highlighted?1.0:0.0;
+    // An in-flight highlight must settle even if only the policy changed.
+    if(!widget.animate){
+      if(_progress.isAnimating||_progress.value!=target)_progress.value=target;
+    }else if(old.highlighted!=widget.highlighted){
+      _progress.animateTo(target,curve:_Motion.settle,duration:Duration(
+        milliseconds:math.max(1,(_Motion.fast*(target-_progress.value).abs()).round())));
+    }
+  }
+  @override void dispose(){_progress.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AnimatedBuilder(
+    animation:_progress,child:widget.child,
+    builder:(ctx,child)=>widget.builder(ctx,_progress.value,child));
+}
+
 /// Keep interactive geometry and focus owned by the original control.
 class DesktopHoverSurface extends StatefulWidget {
   final Widget child;
@@ -65,15 +104,20 @@ class DesktopHoverSurface extends StatefulWidget {
 }
 class _DesktopHoverSurfaceState extends State<DesktopHoverSurface>{
   bool hovered=false;
-  @override Widget build(BuildContext context)=>MouseRegion(
-    onEnter:(_)=>setState(()=>hovered=true),onExit:(_)=>setState(()=>hovered=false),
-    child:AnimatedContainer(
-      duration:widget.continuousEdit||!_decorativeMotionEnabled(context)?Duration.zero:const Duration(milliseconds:120),
-      curve:Curves.easeOut,
-      decoration:BoxDecoration(borderRadius:BorderRadius.circular(6),
-        color:hovered&&widget.enabled&&!widget.continuousEdit?
-          Theme.of(context).colorScheme.primary.withOpacity(.055):Colors.transparent),
-      child:widget.child));
+  @override Widget build(BuildContext context){
+    final interactive=widget.enabled&&!widget.continuousEdit;
+    final colors=Theme.of(context).colorScheme;
+    final contrast=MediaQuery.highContrastOf(context)||highContrast;
+    return MouseRegion(
+      onEnter:(_)=>setState(()=>hovered=true),onExit:(_)=>setState(()=>hovered=false),
+      child:_DesktopFeedback(highlighted:hovered&&interactive,
+        animate:interactive&&_decorativeMotionEnabled(context),
+        child:widget.child,builder:(ctx,progress,child)=>DecoratedBox(
+          key:const ValueKey('windows-command-hover-surface'),
+          decoration:BoxDecoration(borderRadius:BorderRadius.circular(6),
+            color:colors.primary.withOpacity(progress*(contrast ? .24 : .09))),
+          child:child)));
+  }
 }
 
 /// Slots deliberately contain the same controls and callbacks used on Android.
@@ -168,15 +212,22 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       });
     Widget label(String value)=>Padding(padding:const EdgeInsetsDirectional.only(start:12),
       child:Text(tr(value),style:Theme.of(ctx).textTheme.titleSmall,overflow:TextOverflow.ellipsis));
+    // A fixed hairline separates chrome from the scrollable controls.
+    // It consumes no layout space and never fades or moves the artwork.
+    Widget panelHeader(Widget child)=>Stack(children:[
+      child,
+      PositionedDirectional(start:0,end:0,bottom:0,child:IgnorePointer(
+        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:const SizedBox(height:1)))),
+    ]);
     Widget navigation()=>SizedBox(width:left,child:Material(
       key:const ValueKey('windows-navigation-pane'),
       color:Theme.of(ctx).colorScheme.surface,clipBehavior:Clip.hardEdge,
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Row(children:[
+        panelHeader(Row(children:[
           Expanded(child:ClipRect(child:Opacity(opacity:progress,
             child:ExcludeSemantics(excluding:!expandedNow,child:label('Navigation'))))),
           toggle(leading:true,visible:layout.navigationVisible),
-        ]),
+        ])),
         Expanded(child:Offstage(offstage:progress==0,child:ClipRect(
           // The existing rail keeps its own scroll position and full width;
           // reveal the content rather than wrapping/squeezing it on each frame.
@@ -190,11 +241,11 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       key:const ValueKey('windows-inspector-pane'),
       color:Theme.of(ctx).colorScheme.surface,clipBehavior:Clip.hardEdge,
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Row(children:[
+        panelHeader(Row(children:[
           Expanded(child:ClipRect(child:Opacity(opacity:adjustmentProgress,
             child:ExcludeSemantics(excluding:!inspectorExpandedNow,child:label('Adjustments'))))),
           toggle(leading:false,visible:layout.inspectorVisible),
-        ]),
+        ])),
         // Retain the actual scrollable inspector and its controls. Do not
         // squeeze the content into the collapsed rail or recreate it on
         // opening. Disable pointer, keyboard and semantic actions immediately.
@@ -251,13 +302,13 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
             layout.copyWith(inspectorWidth:right-delta));
         },
         onHorizontalDragEnd:(_)=>widget.onLayoutSettled(),onHorizontalDragCancel:widget.onLayoutSettled,
-        child:Center(child:AnimatedContainer(
-          key:ValueKey('windows-divider-highlight-$leading'),
-          duration:widget.continuousEdit||!_decorativeMotionEnabled(ctx)?Duration.zero:const Duration(milliseconds:120),
-          curve:Curves.easeOut,
-          width:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading)?3:1,
-          color:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading)?
-            Theme.of(ctx).colorScheme.primary:Theme.of(ctx).dividerColor)))))));
+        child:Center(child:_DesktopFeedback(
+          highlighted:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading),
+          animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
+          builder:(ctx,progress,_)=>Container(
+            key:ValueKey('windows-divider-highlight-$leading'),
+            width:1+2*progress,
+            color:Color.lerp(Theme.of(ctx).dividerColor,Theme.of(ctx).colorScheme.primary,progress)))))))));
     }
     return Row(key:const ValueKey('windows-editor-workspace'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       navigation(),
@@ -399,7 +450,8 @@ extension _DesktopStudioWorkspace on _StudioState{
     return SizedBox(height:40,child:Row(children:[
       Expanded(child:DesktopProjectTabs(ids:desktopTabs.keys.toList(),active:project,
         title:desktopTabTitle,select:usable?desktopSwitchTab:null,close:usable?desktopCloseTab:null,
-        closeLabel:desktopCommandTooltip('Close tab','closeTab',enabled:usable))),
+        closeLabel:desktopCommandTooltip('Close tab','closeTab',enabled:usable),continuousEdit:dragging,
+        revealSelectionOnMount:desktopTabs.length>1)),
       IconButton(key:const ValueKey('windows-new-tab'),tooltip:desktopCommandTooltip('Open photo in new tab','newTab',enabled:usable),
         icon:const _StudioIcon(Icons.add),onPressed:usable?()=>pick():null),
     ]));
@@ -651,7 +703,9 @@ extension _DesktopStudioWorkspace on _StudioState{
           label:tr('Auto progress'),value:autoWidth==0?tr('Analysing colours'):'$autoProgressPercent%'):
           busy||picking?_windowsRenderProgress(ctx,motionConserve):null),
       ]);
-      Widget navigation=ListView(primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
+      Widget navigation=ListTileTheme(
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
+        child:ListView(primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
         desktopCommandHint('Home','home',ListTile(leading:const _StudioIcon(Icons.home_outlined),title:Text(tr('Home')),
           enabled:!locked,onTap:!locked?home:null),enabled:!locked),
         const Divider(),
@@ -666,7 +720,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           onTap:locked?null:()=>editorMenu('Tools')),enabled:!locked),
         desktopCommandHint('Settings','settings',ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
           onTap:locked?null:()=>studio()),enabled:!locked),
-      ]);
+      ]));
       Widget inspector=ExcludeFocus(excluding:locked,child:AbsorbPointer(absorbing:locked,
         child:ListView(primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
           summary(),
@@ -722,20 +776,28 @@ extension _DesktopStudioWorkspace on _StudioState{
         child:ListView.builder(
           key:const ValueKey('windows-editor-filmstrip'),primary:false,scrollDirection:Axis.horizontal,
           padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemCount:projects.length,
+          findChildIndexCallback:(key){
+            final index=key is ValueKey<String>?projects.indexWhere((row)=>row[0]==key.value):-1;
+            return index<0?null:index;
+          },
           itemBuilder:(context,i){
             final row=projects[i] as List,id=row[0] as String;
             final selected=id==project,name=_projectTitle(row,tags);
-            return Tooltip(message:name,child:Padding(padding:const EdgeInsetsDirectional.only(end:6),
+            return Tooltip(key:ValueKey(id),message:name,child:Padding(padding:const EdgeInsetsDirectional.only(end:6),
               child:Semantics(selected:selected,label:name,button:true,
-                child:Material(color:selected?_lilacWash:surface,
-                  shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),
-                    side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
-                  clipBehavior:Clip.antiAlias,
+                child:_DesktopFeedback(highlighted:selected,revealOnMount:projects.length>1,
+                  animate:!dragging&&!motionConserve&&_decorativeMotionEnabled(context),
                   child:InkWell(onTap:canOpen&&!selected?()=>resumeProject(id):null,
                     child:SizedBox(width:62,child:Padding(padding:const EdgeInsets.all(3),
-                      child:projectPreviews.image(row,120,enabled:true))))))));
+                      child:projectPreviews.image(row,120,enabled:true)))),
+                  builder:(ctx,progress,child)=>Material(
+                    key:ValueKey('windows-filmstrip-card-$id'),
+                    animationDuration:Duration.zero,color:Color.lerp(surface,_lilacWash,progress),
+                    shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),
+                      side:BorderSide(color:Color.lerp(_hairline,_accentInk,progress)!,width:1+progress)),
+                    clipBehavior:Clip.antiAlias,child:child)))));
           }));
-      final status=Material(color:surface,child:Row(children:[
+      final status=Material(color:surface,child:Stack(children:[Row(children:[
         IconButton(key:const ValueKey('windows-filmstrip-toggle'),
           tooltip:tr(desktopLayout.filmstripVisible?'Hide filmstrip':'Show filmstrip'),
           icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:(){
@@ -752,7 +814,9 @@ extension _DesktopStudioWorkspace on _StudioState{
           tooltip:desktopCommandTooltip('Full-screen editing','fullscreen',enabled:!locked&&!desktopFullscreenChanging),icon:const _StudioIcon(Icons.fullscreen),
           onPressed:locked||desktopFullscreenChanging?null:desktopToggleFullscreen),
         IconButton(key:const ValueKey('windows-full-preview'),tooltip:desktopCommandTooltip('Full screen preview','preview',enabled:canOpen),
-          icon:const _StudioIcon(Icons.fullscreen),onPressed:canOpen?()=>fullPreview(immersive:true):null),
+          icon:const _StudioIcon(Icons.open_in_full),onPressed:canOpen?()=>fullPreview(immersive:true):null),
+      ]),PositionedDirectional(start:0,end:0,top:0,child:IgnorePointer(
+        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:const SizedBox(height:1)))),
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
@@ -771,8 +835,10 @@ class DesktopProjectTabs extends StatefulWidget {
   final String Function(String) title;
   final ValueChanged<String>? select,close;
   final String closeLabel;
+  final bool continuousEdit,revealSelectionOnMount;
   const DesktopProjectTabs({super.key,required this.ids,required this.active,
-    required this.title,required this.select,required this.close,required this.closeLabel});
+    required this.title,required this.select,required this.close,required this.closeLabel,
+    this.continuousEdit=false,this.revealSelectionOnMount=false});
   @override State<DesktopProjectTabs> createState()=>_DesktopProjectTabsState();
 }
 
@@ -805,19 +871,43 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
     return Row(children:[
       Expanded(child:LayoutBuilder(builder:(context,area){
         reveal(ids.indexOf(widget.active),area.maxWidth);
+        final colors=Theme.of(context).colorScheme;
+        final contrast=MediaQuery.highContrastOf(context)||highContrast;
         return ListView.builder(controller:scroll,scrollDirection:Axis.horizontal,
-          primary:false,itemExtent:extent,itemCount:ids.length,itemBuilder:(ctx,index){
+          primary:false,itemExtent:extent,itemCount:ids.length,
+          findChildIndexCallback:(key){
+            final index=key is ValueKey<String>?ids.indexOf(key.value):-1;
+            return index<0?null:index;
+          },
+          itemBuilder:(ctx,index){
             final id=ids[index],active=id==widget.active;
-            return Semantics(selected:active,child:Material(color:active?_lilacWash:surface,
+            return Semantics(key:ValueKey(id),selected:active,child:_DesktopFeedback(
+              highlighted:active,revealOnMount:widget.revealSelectionOnMount,
+              animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
               child:Row(children:[
                 Expanded(child:TextButton(key:ValueKey('windows-edit-tab-$id'),
+                  // The selected tab is not a redundant action, but its
+                  // title must remain readable even while a project loads.
+                  style:active?TextButton.styleFrom(disabledForegroundColor:colors.onSurface):null,
                   onPressed:active||widget.select==null?null:()=>widget.select?.call(id),
                   child:Text(widget.title(id),maxLines:1,overflow:TextOverflow.ellipsis))),
                 IconButton(key:ValueKey('windows-close-tab-$id'),
                   tooltip:active?widget.closeLabel:tr('Close tab'),
                   icon:const _StudioIcon(Icons.close,size:18),
                   onPressed:widget.close==null?null:()=>widget.close?.call(id)),
-              ])));
+              ]),
+              builder:(ctx,progress,child)=>Material(
+                key:ValueKey('windows-tab-surface-$id'),
+                animationDuration:Duration.zero,
+                color:Color.alphaBlend(colors.primary.withOpacity(progress*(contrast ? .24 : .12)),colors.surface),
+                child:Stack(fit:StackFit.expand,children:[
+                  child!,
+                  // A persistent accent rule identifies selection without
+                  // requiring a stronger fill or an animated layout shift.
+                  PositionedDirectional(start:8,end:8,bottom:0,child:IgnorePointer(
+                    child:ColoredBox(key:ValueKey('windows-tab-indicator-$id'),
+                      color:colors.primary.withOpacity(progress),child:const SizedBox(height:3)))),
+                ]))));
           });
       })),
       if(overflow)PopupMenuButton<String>(key:const ValueKey('windows-tab-list'),
