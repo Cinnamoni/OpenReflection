@@ -129,6 +129,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
   final decoded=List<bool>.filled(4,false);
   int active=0;
   bool makingSheet=false;
+  bool singleRow=false;
   double zoom=1,start=1;
   Offset pan=Offset.zero,anchor=Offset.zero;
   double resetFromZoom=1;
@@ -284,7 +285,10 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     // labels as tooltips instead of overflowing or clipping the toolbar.
     final compact=width<340||width<440*scale&&scale>1.25||
       currentLanguage.code!='en'&&width<440;
-    return Scaffold(appBar:AppBar(title:Text(tr(widget.colourOnly?'Compare colour tables':widget.ditherOnly?'Compare dithering methods':'Lab')),actions:[
+    final across=_desktop&&singleRow;
+    return _toolKeys(Scaffold(appBar:AppBar(title:Text(tr(widget.colourOnly?'Compare colour tables':widget.ditherOnly?'Compare dithering methods':'Lab')),actions:[
+      if(_desktop)IconButton(tooltip:across?'2 × 2':'1 × 4',icon:Icon(across?Icons.grid_view:Icons.view_column),
+        onPressed:()=>setState(()=>singleRow=!singleRow)),
       IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:resetZoom,icon:const _StudioIcon(Icons.zoom_out_map)),
       if(compact)...[
         if(!widget.fixedOnly)IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
@@ -298,16 +302,28 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
           onPressed:canApply?()=>applyPanel(panel,revision):null,child:Text(useLabel)),
       ],
     ]),body:SafeArea(child:AbsorbPointer(absorbing:makingSheet,child:Column(children:[
-      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
-        final w=box.maxWidth/2,h=box.maxHeight/2;
+      Expanded(child:Center(child:AspectRatio(aspectRatio:across?3.0:.75,child:LayoutBuilder(builder:(_,box){
+        final w=box.maxWidth/(across?4:2),h=box.maxHeight/(across?1:2);
         Offset norm(Offset p)=>Offset(p.dx/w-.5,p.dy/h-.5);
-        return GridView.count(crossAxisCount:2,childAspectRatio:.75,physics:const NeverScrollableScrollPhysics(),
+        return GridView.count(crossAxisCount:across?4:2,childAspectRatio:.75,physics:const NeverScrollableScrollPhysics(),
           padding:EdgeInsets.zero,children:[for(int i=0;i<configs.length;i++)Semantics(
             key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-panel-$i'):null,
             container:true,explicitChildNodes:true,button:true,selected:active==i,
             label:widget.fixedOnly?'${"ABCD"[i]} · ${methodLabel(i)}':'ABCD'[i],
             enabled:!makingSheet,onTap:makingSheet?null:()=>selectPanel(i),
-            child:Listener(onPointerDown:(_)=>stopReset(),child:GestureDetector(excludeFromSemantics:true,
+            child:Listener(onPointerDown:(_)=>stopReset(),onPointerSignal:_desktop?(event){
+              if(event is! PointerScrollEvent||event.scrollDelta.dy==0)return;
+              GestureBinding.instance.pointerSignalResolver.register(event,(_){
+                stopReset();
+                setState((){
+                  final point=norm(event.localPosition);
+                  final next=(zoom*(event.scrollDelta.dy<0?1.2:1/1.2)).clamp(1.0,20.0).toDouble();
+                  final p=point-(point-pan)*(next/zoom),edge=(next-1)/2;
+                  zoom=next;
+                  pan=Offset(p.dx.clamp(-edge,edge),p.dy.clamp(-edge,edge));
+                });
+              });
+            }:null,child:GestureDetector(excludeFromSemantics:true,
             behavior:widget.fixedOnly?HitTestBehavior.opaque:HitTestBehavior.deferToChild,
             onTap:()=>selectPanel(i),
             onDoubleTap:()=>setState((){
@@ -339,7 +355,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
             label:Text('ABCD'[i]),selected:active==i,
             onSelected:makingSheet?null:(_)=>selectPanel(i))),
       ]),
-      Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
+      Text(_desktop?'A–D · Wheel to zoom · Drag to pan · Enter to apply':tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
       for(final key in widget.fixedOnly?[widget.comparisonKey]:['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
         child:DropdownButton<int>(key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-choices'):null,
           isExpanded:true,value:choices(key,panel).contains(config[key])?config[key]!.toInt():null,
@@ -366,7 +382,12 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
             });
             refresh(active);
           })),
-    ]))));
+    ])))),{
+      for(int i=0;i<4;i++)SingleActivator([LogicalKeyboardKey.keyA,LogicalKeyboardKey.keyB,
+        LogicalKeyboardKey.keyC,LogicalKeyboardKey.keyD][i]):(){if(!makingSheet&&i<configs.length)selectPanel(i);},
+      const SingleActivator(LogicalKeyboardKey.digit0,control:true):resetZoom,
+      const SingleActivator(LogicalKeyboardKey.enter):(){if(canApply)applyPanel(panel,revision);},
+    });
   }
 }
 
