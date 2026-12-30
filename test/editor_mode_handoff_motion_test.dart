@@ -22,7 +22,7 @@ void main(){
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     }
-    tester.view.physicalSize=desktop?const Size(980,660):large?const Size(360,740):const Size(390,844);
+    tester.view.physicalSize=desktop?const Size(840,660):large?const Size(360,740):const Size(390,844);
     tester.view.devicePixelRatio=1;
     tester.platformDispatcher.textScaleFactorTestValue=large?2:1;
     tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
@@ -96,7 +96,7 @@ void main(){
     Future<void> switchMode(bool next,{required bool changedOptions})async{
       final previous=next?quick:proAccent,destination=next?proAccent:quick;
       await tap(tool);
-      final outgoing=find.byType(BottomSheet,skipOffstage:false);
+      final outgoing=desktop?find.byKey(const ValueKey('windows-tool-dialog'),skipOffstage:false):find.byType(BottomSheet,skipOffstage:false);
       final choice=find.text(next?'Switch to Pro Edit':'Switch to Quick Edit');
       await tester.ensureVisible(choice);await tester.pumpAndSettle();
       expect(palette(),previous);expect(outgoing,findsOneWidget);

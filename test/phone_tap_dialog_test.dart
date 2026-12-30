@@ -50,6 +50,13 @@ void main(){
           expect(find.text('54%'),findsOneWidget);
           expect(find.textContaining('2048 bytes written · 1.0 KiB/s · ~2 s left'),findsOneWidget);
           expect(find.text('Send again'),findsNothing);
+          status='Transfer stopped. Check Bluetooth, frame access and range.';
+          await tester.pump(const Duration(milliseconds:500));await tester.pumpAndSettle();
+          expect(find.text('Transfer interrupted'),findsOneWidget);
+          expect(find.textContaining('bytes written'),findsNothing);
+          status='Waiting for phone tap';
+          await tester.tap(find.text('Try again'));await tester.pump();
+          expect(calls.where((name)=>name=='tapStartFast'),hasLength(2));
         }
         status=windows?'Frame accepted the photo. Check the display.':'Tap sent. Check Windows for progress.';
         await tester.pump(const Duration(milliseconds:500));

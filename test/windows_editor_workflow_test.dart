@@ -50,7 +50,7 @@ void main(){
           'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
           'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
         case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
-        case 'projects':return [for(final id in saved.keys)[id,1700000000000,png]];
+        case 'projects':return [if(saved.isEmpty)['existing',1699999999999,png],for(final id in saved.keys)[id,1700000000000,png]];
         case 'list':case 'smartImage':return [];
         case 'pick':epoch++;return true;
         case 'source':return [77,800,1000,epoch];
@@ -94,6 +94,20 @@ void main(){
     await tap(find.byKey(const ValueKey('windows-destinations')));
     expect(find.text('Transfer'),findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);await settle();
+    final autoOptions=find.byKey(const ValueKey('windows-auto-preferences'));
+    final focus=Focus.of(tester.element(find.byWidget(tester.widget<IconButton>(autoOptions).icon)));
+    focus.requestFocus();await settle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);await settle();
+    expect(find.byKey(const ValueKey('windows-form-dialog')),findsOneWidget);
+    expect(find.text('Save preferences').hitTestable(),findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);await settle();
+    expect(find.byKey(const ValueKey('windows-form-dialog')),findsNothing);
+    expect(focus.hasFocus,true);
+    final stripSize=find.byKey(const ValueKey('windows-filmstrip-size'));
+    await tap(stripSize);await tap(find.widgetWithText(CheckedPopupMenuItem<int>,'Large'));
+    expect(tester.getSize(find.byKey(const ValueKey('windows-editor-filmstrip'))).height,116);
+    await tap(stripSize);await tap(find.widgetWithText(CheckedPopupMenuItem<int>,'Medium'));
+    expect(last,original);
     await tap(find.text('View').first);
     await tap(find.text('Detach live preview'));
     final session=(nativeCalls.single.arguments as Map)['liveToken'];

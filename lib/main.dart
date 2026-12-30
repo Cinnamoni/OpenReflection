@@ -1501,7 +1501,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       Row(children:[
         sendShortcut('Replace',Icons.image_outlined,ready&&!openingTransfer?pick:null,command:'open'),
         const SizedBox(width:6),
-        sendShortcut('Edit',Icons.tune_outlined,openingTransfer||picking?null:()=>setState(()=>editing=true)),
+        sendShortcut('Edit',Icons.tune_outlined,openingTransfer||picking?null:returnToEditor),
         const SizedBox(width:6),
         sendShortcut('Settings',Icons.settings_outlined,busy||picking||catalog.isEmpty||openingTransfer||openingSettings?null:studio,command:'settings'),
       ]),
@@ -2041,6 +2041,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   double inspectionZoom=1,inspectionStart=1;
   Offset inspectionPan=Offset.zero,inspectionAnchor=Offset.zero,inspectionTap=Offset.zero;
   bool showGrid=false;
+  void toggleCompositionGrid()=>setState(()=>showGrid=!showGrid);
+  void toggleInspectionMode()=>setState(()=>inspectMode=!inspectMode);
+  void returnToEditor()=>setState(()=>editing=true);
   int? desktopPanPointer,desktopPanGeneration;
   Offset inspectionOffset(Size size)=>Offset(inspectionPan.dx*size.width,inspectionPan.dy*size.height);
   Offset inspectionPoint(Offset point,Size size)=>Offset(point.dx/size.width-.5,point.dy/size.height-.5);
@@ -2297,7 +2300,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       IconButton(tooltip:tr('Rotate'),icon:const _StudioIcon(Icons.rotate_right_outlined),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
       IconButton(tooltip:desktopCommandTooltip('Composition grid','grid'),isSelected:showGrid,icon:const _StudioIcon(Icons.grid_3x3),
-        onPressed:()=>setState(()=>showGrid=!showGrid)),
+        onPressed:toggleCompositionGrid),
       IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const _StudioIcon(Icons.flip_outlined),
         onPressed:()=>change({'flip':1-values['flip']!})),
     ]);

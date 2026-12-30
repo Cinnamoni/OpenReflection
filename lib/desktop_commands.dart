@@ -354,7 +354,7 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('preview','View','Full screen preview',run:settled&&hasPhoto?()=>fullPreview(immersive:true):null),
       DesktopCommand('resetZoom','View','Reset inspection zoom',shortcut:const SingleActivator(LogicalKeyboardKey.digit0,control:true),
         run:edit&&!framing?()=>updatePreview(resetInspection):null),
-      DesktopCommand('grid','Image','Composition grid',run:edit?()=>setState(()=>showGrid=!showGrid):null),
+      DesktopCommand('grid','Image','Composition grid',run:edit?toggleCompositionGrid:null),
       for(final key in _sections)DesktopCommand('section-$key','Image',railName(key),
         run:edit?()=>selectSection(key):null),
       DesktopCommand('auto','Tools','Auto',shortcut:const SingleActivator(LogicalKeyboardKey.keyA,control:true,shift:true),
@@ -846,7 +846,7 @@ extension _DesktopCommands on _StudioState{
       onSelected:(id){
         if(!desktopCommandsAvailable)return;
         if(id=='editor'){
-          if(values.isEmpty){pick();}else if(ready&&!editing)setState(()=>editing=true);
+          if(values.isEmpty){pick();}else if(ready&&!editing)returnToEditor();
           return;
         }
         desktopExecuteCommand(desktopCommands().firstWhere((c)=>c.id==id));

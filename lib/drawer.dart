@@ -68,7 +68,7 @@ extension _EditorDrawer on _StudioState {
     // sizes a two-line paper caption would exceed the fixed 48px header,
     // so prefer the icon/labelled switch instead of clipping either action.
     final large=scaler.scale(15)>22;
-    final compact=pinWidth+205+(large?paperWidth:24)>box.maxWidth;
+    final compact=pinWidth+(allowFold?205:157)+(large?paperWidth:24)>box.maxWidth;
     final paperSwitch=Tooltip(message:paperLabel,excludeFromSemantics:true,
       child:Semantics(label:paperLabel,child:Switch(
         key:const ValueKey('drawer-paper-preview'),value:values['paper']==1,

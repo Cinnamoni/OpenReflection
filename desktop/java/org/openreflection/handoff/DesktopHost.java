@@ -923,6 +923,22 @@ final class DesktopHost extends Context {
         WindowsTap.selfTest();
         DesktopStorage.selfTest(home.toPath());
         archiveLinkSelfTest(home.toPath());
+        Path seed=Files.createTempDirectory(home.toPath(),"appearance-");
+        Path root=seed.resolve("OpenReflection");
+        for(int pass=0;pass<3;pass++){
+            try(var store=DesktopStorage.open(root,seed)){
+                var host=new DesktopHost(store.home.toFile(),store.cache.toFile(),store);
+                try{
+                    String data=(String)host.action(new MethodCall("desktopVisual",null));
+                    if(pass==2){
+                        if(data!=null)throw new AssertionError("Existing workspace must retain shared appearance");
+                    }else if(!"Fluent System".equals(new JSONObject(data).getString("style"))){
+                        throw new AssertionError("New workspace must persist Fluent System");
+                    }
+                }finally{host.shutdownWorker();}
+            }
+            if(pass==1)Files.delete(root.resolve("desktop-visual.json"));
+        }
         testDesktopCpuPreferences();
         DesktopPreviewReply.selfTest(DesktopHost::encode);
         verifyPreviewReplyWire();
@@ -972,6 +988,14 @@ final class DesktopHost extends Context {
             throw new AssertionError("Invalid desktop layout accepted");
         }catch(IllegalArgumentException expected){/* Preserve last valid layout. */}
         if(!saved.equals(action(new MethodCall("desktopLayout",null))))throw new AssertionError("Invalid layout replaced preferences");
+        layout.put("navigationWidth",220).put("filmstripHeight",116);
+        action(new MethodCall("saveDesktopLayout",layout.toString()));
+        try{
+            action(new MethodCall("saveDesktopLayout",layout.put("filmstripHeight",999).toString()));
+            throw new AssertionError("Invalid strip height accepted");
+        }catch(IllegalArgumentException expected){}
+        if(new JSONObject((String)action(new MethodCall("desktopLayout",null))).getInt("filmstripHeight")!=116)
+            throw new AssertionError("Invalid strip height replaced the saved size");
         var toolbar=new JSONObject().put("visible",false).put("order",new JSONArray(List.of("grid","open")));
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopToolbar",toolbar.toString()))))
             throw new AssertionError("Toolbar preferences save");
