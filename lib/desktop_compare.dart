@@ -447,11 +447,17 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
       Expanded(child:pane(original:false,overlay:false)),
     ]));
 
+  Widget analysisNote(String label){
+    final theme=Theme.of(context);
+    return Text(tr(label),style:highContrast?theme.textTheme.bodyMedium:
+      theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant));
+  }
+
   Widget pigmentControls()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Text(tr('Pigment visibility'),style:Theme.of(context).textTheme.titleSmall),
     if(widget.indices==null)Text(tr('Pigment visibility unavailable'))
     else ...[
-      Text(tr('Hidden ink pixels appear gray; inspection only.')),
+      analysisNote('Hidden ink pixels appear gray; inspection only.'),
       Wrap(spacing:6,runSpacing:4,children:[
         for(int i=0;i<6;i++)FilterChip(
           key:ValueKey('compare-pigment-$i'),
@@ -476,8 +482,9 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     final result=distribution;
     return Column(key:const ValueKey('compare-distribution-section'),
       crossAxisAlignment:CrossAxisAlignment.start,children:[
-        ListTile(contentPadding:EdgeInsets.zero,
-          title:Text(tr('Pigment distribution')),
+        ListTile(contentPadding:EdgeInsets.zero,dense:!highContrast,
+          minVerticalPadding:highContrast?null:8,
+          title:Text(tr('Pigment distribution'),style:Theme.of(context).textTheme.titleSmall),
           trailing:_StudioIcon(distributionExpanded?Icons.expand_less:Icons.expand_more),
           onTap:(){
             setState(()=>distributionExpanded=!distributionExpanded);
@@ -490,7 +497,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
         else if(result!=null)...[
           // This uses the full physical pigment raster, even when WR-054
           // hides selected ink pixels or the RGB display simulation changes.
-          Text(tr('Select an ink and a region to inspect actual pigment coverage.')),
+          analysisNote('Select an ink and a region to inspect actual pigment coverage.'),
           const SizedBox(height:8),
           DropdownButtonFormField<int>(
             key:const ValueKey('compare-distribution-ink'),
@@ -566,8 +573,10 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
 
   Widget statisticLine(String label,String value,String key)=>Padding(
     padding:const EdgeInsets.symmetric(vertical:3),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Expanded(child:Text(tr(label))),const SizedBox(width:8),
-      Expanded(child:Text(value,key:ValueKey(key),textAlign:TextAlign.end)),
+      Expanded(child:Text(tr(label),style:Theme.of(context).textTheme.bodySmall)),const SizedBox(width:8),
+      Expanded(child:Text(value,key:ValueKey(key),textAlign:TextAlign.end,
+        style:Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontWeight:FontWeight.w600,fontFeatures:const [ui.FontFeature.tabularFigures()]))),
     ]));
 
   Widget statisticsControls(){
@@ -577,7 +586,9 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     final unavailable=tr('Unavailable');
     return Column(key:const ValueKey('compare-statistics-section'),
       crossAxisAlignment:CrossAxisAlignment.start,children:[
-        ListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Render statistics')),
+        ListTile(contentPadding:EdgeInsets.zero,dense:!highContrast,
+          minVerticalPadding:highContrast?null:8,
+          title:Text(tr('Render statistics'),style:Theme.of(context).textTheme.titleSmall),
           trailing:_StudioIcon(statisticsExpanded?Icons.expand_less:Icons.expand_more),
           onTap:(){
             setState(()=>statisticsExpanded=!statisticsExpanded);
@@ -585,7 +596,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           }),
         if(statisticsExpanded)...[
           Text(tr('Objective proof differences'),style:Theme.of(context).textTheme.titleSmall),
-          Text(tr('Aligned displayed sRGB, including borders. Lower error is closer; not a perceptual or physical panel score.')),
+          analysisNote('Aligned displayed sRGB, including borders. Lower error is closer; not a perceptual or physical panel score.'),
           if(statisticsLoading||loadingAnalysis)const LinearProgressIndicator()
           else if(statisticsFailed||analysisFailed)TextButton(onPressed:loadStatistics,child:Text(tr('Retry')))
           else if(quality!=null)...[
@@ -594,7 +605,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
             statisticLine('8×8 block luma error',percent(quality.blockLumaMaePercent),'compare-stat-block-error'),
             statisticLine('8×8 block luma contrast relative to source',
               quality.blockContrastPercent==null?unavailable:percent(quality.blockContrastPercent!),'compare-stat-contrast'),
-            Text(tr('Block metrics average 8×8 pixels. Contrast 100% equals source; uniform source has no contrast ratio.')),
+            analysisNote('Block metrics average 8×8 pixels. Contrast 100% equals source; uniform source has no contrast ratio.'),
           ],
           const Divider(height:20),
           Text(tr('Measured performance'),style:Theme.of(context).textTheme.titleSmall),
@@ -610,7 +621,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
               timing.megapixelsPerSecond==null?unavailable:'${timing.megapixelsPerSecond!.toStringAsFixed(2)} MP/s',
               'compare-stat-throughput'),
             if(timing.prepared&&!timing.displayOnly&&!timing.cached)Text(tr('Reused prepared adjustments.')),
-            Text(tr('Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.')),
+            analysisNote('Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.'),
           ],
           const SizedBox(height:8),
         ],
@@ -622,19 +633,20 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     final sample=samplePoint;
     return Material(color:Theme.of(context).colorScheme.surfaceContainerLow,
       child:SingleChildScrollView(key:const ValueKey('compare-inspector'),
-        padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        padding:EdgeInsets.symmetric(horizontal:highContrast?14:12,vertical:highContrast?14:10),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(tr('Preview analysis'),style:Theme.of(context).textTheme.titleMedium),
           const SizedBox(height:4),
-          Text(tr('Displayed sRGB pixels, including borders.')),
-          const SizedBox(height:10),
+          analysisNote('Displayed sRGB pixels, including borders.'),
+          const SizedBox(height:8),
           pigmentControls(),
-          const Divider(height:24),
+          Divider(height:highContrast?24:18),
           statisticsControls(),
-          const Divider(height:24),
+          Divider(height:highContrast?24:18),
           distributionControls(),
           if(widget.pigments!=null)_DesktopPigmentCoverage(widget.pigments!)
           else Text(tr('Pigment coverage unavailable')),
-          const Divider(height:24),
+          Divider(height:highContrast?24:18),
           if(loadingAnalysis)const LinearProgressIndicator()
           else if(analysisFailed)TextButton.icon(onPressed:loadAnalysis,
             icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry image analysis')))
@@ -660,19 +672,19 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
               const Text('0'),Expanded(child:Text(tr(luminanceOnly?'Linear Y · log counts':'RGB · log counts'),
                 textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),const Text('255'),
             ]),
-            const Divider(height:24),
+            Divider(height:highContrast?24:18),
             Text(tr('Clipping endpoints'),style:Theme.of(context).textTheme.titleSmall),
             const SizedBox(height:6),
             _EndpointCount('Full black',data.shadows,data.count,const Color(0xff00a8e5)),
             _EndpointCount('Full white',data.highlights,data.count,const Color(0xffe000a0)),
-            Text(tr('Intentional black, white and mat pixels are included.')),
+            analysisNote('Intentional black, white and mat pixels are included.'),
             FilterChip(label:Text(tr(loadingClipping?'Preparing overlay…':'Clipping overlay')),
               selected:showClipping,onSelected:loadingClipping?null:(_)=>toggleClipping()),
             if(clippingFailed)Text(tr('Overlay unavailable. Try again.')),
           ],
-          const Divider(height:24),
+          Divider(height:highContrast?24:18),
           Text(tr('Colour sampler'),style:Theme.of(context).textTheme.titleSmall),
-          if(sample==null)Text(tr('Click either image to sample the same pixel in both.'))
+          if(sample==null)analysisNote('Click either image to sample the same pixel in both.')
           else...[
             Text('x: ${sample.$1}   y: ${sample.$2}',key:const ValueKey('compare-sample-coordinate')),
             if(originalRaster!=null&&renderedRaster!=null)...[
@@ -705,9 +717,11 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
         ]),
     ]),
     body:SafeArea(child:Column(children:[
-      Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
-        child:Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,
-          spacing:8,runSpacing:4,children:[
+      SizedBox(width:double.infinity,child:Material(
+        key:const ValueKey('compare-toolbar'),color:Theme.of(context).colorScheme.surfaceContainerLow,
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:4),
+          child:Wrap(alignment:WrapAlignment.start,crossAxisAlignment:WrapCrossAlignment.center,
+            spacing:6,runSpacing:4,children:[
           PopupMenuButton<_DesktopCompareMode>(key:const ValueKey('compare-mode'),
             tooltip:tr('Comparison layout'),initialValue:mode,
             onSelected:(value)=>setState((){mode=value;divider=.5;}),
@@ -739,7 +753,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
             TextButton(onPressed:()=>setPigmentVisibility(allPigments),child:Text(tr('Show all pigments'))),
           FilterChip(key:const ValueKey('compare-navigator-toggle'),label:Text(tr('Navigator')),
             selected:showNavigator,onSelected:(value)=>setState(()=>showNavigator=value)),
-        ])),
+        ])))),
       if(physicalChanged)
         Text(tr('Monitor or display scaling changed. Calibrate again.'),
           key:const ValueKey('compare-physical-invalidated'),textAlign:TextAlign.center)
@@ -814,7 +828,9 @@ class _DesktopPigmentCoverage extends StatelessWidget{
     ]))),
     const SizedBox(height:6),
     for(int i=0;i<6;i++)_EndpointCount(names[i],counts[i],1200*1600,colours[i]),
-    Text(tr('From the approved wire raster, not the simulated colours.')),
+    Text(tr('From the approved wire raster, not the simulated colours.'),
+      style:highContrast?Theme.of(context).textTheme.bodyMedium:
+        Theme.of(context).textTheme.bodySmall?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant)),
   ]);
 }
 
@@ -828,7 +844,8 @@ class _EndpointCount extends StatelessWidget{
       Container(width:12,height:12,decoration:BoxDecoration(color:colour,
         border:Border.all(color:Theme.of(context).colorScheme.outline),borderRadius:BorderRadius.circular(2))),
       const SizedBox(width:7),Expanded(child:Text(tr(label))),
-      Text('${(count*100/total).toStringAsFixed(1)}%'),
+      Text('${(count*100/total).toStringAsFixed(1)}%',style:Theme.of(context).textTheme.bodyMedium?.copyWith(
+        fontWeight:FontWeight.w600,fontFeatures:const [ui.FontFeature.tabularFigures()])),
     ]));
 }
 

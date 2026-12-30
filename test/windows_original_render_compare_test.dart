@@ -35,6 +35,8 @@ void main(){
   testWidgets('Windows Phase 4 comparison opens without changing the shared recipe',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    addTearDown(()=>app.selectAppLanguage('en'));
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.physicalSize=const Size(1280,800);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -96,6 +98,9 @@ void main(){
     expect(snapshots,greaterThan(0));
     expect(tester.getRect(originalImage).size,tester.getRect(renderedImage).size);
     expect(tester.getRect(originalPane).right,lessThan(tester.getRect(renderedPane).left));
+    final toolbar=find.byKey(const ValueKey('compare-toolbar'));
+    final modeControl=find.byKey(const ValueKey('compare-mode'));
+    expect(tester.getRect(modeControl).left-tester.getRect(toolbar).left,closeTo(10,1));
 
     await tester.tap(find.byKey(const ValueKey('compare-detach')));
     await tester.pumpAndSettle();
@@ -197,12 +202,34 @@ void main(){
     // the proof in the background. Avoid settling a live progress indicator.
     await tester.tap(find.byKey(const ValueKey('compare-analysis-toggle')));
     await tester.pump();
-    expect(find.byKey(const ValueKey('compare-inspector')),findsOneWidget);
+    final inspector=find.byKey(const ValueKey('compare-inspector'));
+    expect(inspector,findsOneWidget);
     expect(find.byKey(const ValueKey('compare-pigment-coverage')),findsOneWidget);
+    final note=find.text('Displayed sRGB pixels, including borders.');
+    expect(tester.widget<Text>(note).style!.fontSize,
+      Theme.of(tester.element(note)).textTheme.bodySmall!.fontSize);
+    expect(tester.getRect(inspector).left,greaterThan(tester.getRect(originalPane).right));
     final art=tester.getRect(originalImage);
     await tester.tapAt(Offset(art.left+art.width*.25,art.top+art.height*.25));
     await tester.pump(const Duration(milliseconds:400));
     expect(find.byKey(const ValueKey('compare-sample-coordinate')),findsOneWidget);
+    // Compact comparison keeps both proofs and the analysis panel reachable
+    // at magnified RTL text; the display change never requests a new render.
+    app.selectAppLanguage('ar');
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    tester.view.physicalSize=const Size(900,760);
+    await tester.pump();await tester.pump(const Duration(milliseconds:400));
+    expect(Directionality.of(tester.element(toolbar)),TextDirection.rtl);
+    expect(find.byKey(const ValueKey('compare-analysis-toggle')).hitTestable(),findsOneWidget);
+    expect(tester.getRect(inspector).top,greaterThanOrEqualTo(tester.getRect(originalPane).bottom));
+    expect(tester.getSize(originalImage),tester.getSize(renderedImage));
+    expect(tester.getSize(inspector).height,greaterThan(0));
+    expect(tester.takeException(),isNull);
+    expect(lastRecipe,before);expect(renders,count);
+    app.selectAppLanguage('en');
+    tester.platformDispatcher.textScaleFactorTestValue=1;
+    tester.view.physicalSize=const Size(1280,800);
+    await tester.pump();await tester.pump(const Duration(milliseconds:400));
     await tester.tap(find.byKey(const ValueKey('compare-analysis-toggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('compare-inspector')),findsNothing);
