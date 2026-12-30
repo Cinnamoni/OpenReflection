@@ -238,11 +238,11 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
               AnimatedSwitcher(duration:animate?const Duration(milliseconds:180):Duration.zero,
                 child:Container(key:ValueKey(icon),width:72,height:72,
                   decoration:BoxDecoration(color:_lilacWash,borderRadius:_panelRadius),
-                  child:Stack(alignment:Alignment.center,children:[
+                  child:Stack(clipBehavior:Clip.none,alignment:Alignment.center,children:[
                     _StudioIcon(icon,size:34,color:_accentInk),
-                    if(running)Positioned.fill(child:IgnorePointer(child:NeonFrame(
+                    if(running)NeonFrame(
                       complete:false,animate:animate,lightweight:true,
-                      waitingForTap:phase==TapPhase.waiting||phase==TapPhase.reading,onFinish:(){}))),
+                      waitingForTap:phase==TapPhase.waiting||phase==TapPhase.reading,onFinish:(){}),
                   ]))),
               const SizedBox(height:16),
             ],

@@ -2511,7 +2511,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(_desktop)DesktopExportDragHandle(enabled:desktopCommandsAvailable&&!busy),
           if(!_desktop)IconButton(key:const ValueKey('home-windows-nfc'),
             tooltip:'Windows NFC remote',icon:const _StudioIcon(Icons.nfc),
-            onPressed:busy||picking||openingTransfer||returningHome?null:()=>showPhoneTap(context)),
+            onPressed:(!homeVisualReady&&(busy||picking))||(returningHome&&!homeReturnPrepared)||openingTransfer?null:()=>showPhoneTap(context)),
           IconButton(key:const ValueKey('home-language'),
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const _StudioIcon(Icons.language_rounded),
