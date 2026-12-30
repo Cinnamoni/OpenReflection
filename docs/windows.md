@@ -359,3 +359,57 @@ keys and the reader's activation/adjustment commands:
   native proof window's title/menu/focus. Verify no duplicated/hidden actions
   or lost focus. Artwork remains visual; no automatic image description is
   generated. Physical screen-reader and native shell behavior are pending.
+
+### Interrupted workspace writes
+
+On Windows startup, before loading the project index or copying a workspace,
+the host holds the existing exclusive workspace lock and examines its private
+`.openreflection-write-journal` directory. A write is eligible only after the
+new data and its recovery descriptor were flushed. The descriptor references a
+known internal file and same-directory temporary, with SHA-256 fingerprints of
+the previous destination (or its absence), the previous modification timestamp, and prepared bytes. Recovery uses an
+atomic replacement only when the previous content and timestamp and the staged bytes still match. A previously
+committed replacement is recognized without replay. Changed destinations,
+malformed or ambiguous descriptors, missing source artwork, and damaged or
+missing staged data remain untouched. Anonymous incomplete temporary files are
+not guessed or deleted. Recovery never follows links or writes external exports.
+
+If any committed recovery records need review, a notice on startup and in
+Settings → Photo library → Desktop storage locations reports it; scheduled
+storage migration remains paused. Back up the current workspace and the
+recovery directory before investigating it. Do not delete the original or
+apply a recovery file manually over a newer edit. The old workspace and
+migration intent remain available. Completed normal writes remove their
+descriptor; an unsuccessful explicit write attempts to remove its descriptor and temporary. If volume access prevents abort cleanup, a durable prepared write may still be eligible on restart; the recovery notice makes that visible and a changed destination is never replaced. A filesystem
+that cannot atomically replace an app-owned file reports failure rather than
+falling back to an unsafe replacement.
+
+This is conservative file-level recovery for the desktop AtomicFile adapter:
+project PNG/thumbnail/state, library metadata, preferences and Windows local
+settings. Existing staged workspace archive and recently-deleted flows retain
+their existing validation/rollback behavior. It is not a guarantee of an
+entire multi-file transaction or recovery of unsaved in-memory edits. Physical
+Windows verification is still required on NTFS and supported removable volumes:
+force-close at each prepare/replace stage, restart, check exact last eligible
+project/source/preferences, test a newer destination and permission failure,
+then confirm a pending workspace/portable migration preserves the original.
+Test abrupt power loss separately; filesystem/directory-metadata durability
+depends on the actual volume and operating system.
+
+Durability has a measured cost. The optional synthetic benchmark builds the
+unchanged desktop backend and compares 40 alternating paired writes of the
+same roughly 4 KiB JSON payload, after five warm-up pairs. Both writers flush
+the file and replace it; the candidate also validates, fingerprints and flushes
+the recovery record. Every written byte is checked. On a local Linux x86-64
+OpenJDK 21 host, an initial run gave median 0.190 → 1.761 ms and p95
+0.717 → 4.916 ms. The final timestamp-aware candidate rerun while other automated tests were active measured median 0.229 → 2.426 ms, p95 0.707 → 11.526 ms, with exact bytes. These are isolated local filesystem operations, not total
+editor latency or Windows measurements. Reproduce after building the backend:
+
+```
+python scripts/build_desktop.py
+java --class-path "build/desktop/openreflection-desktop.jar:build/desktop/json.jar" scripts/benchmarks/WorkspaceWrite.java
+```
+
+On Windows use a semicolon instead of a colon in the classpath. The benchmark
+uses disposable synthetic files, not the active workspace. Repeat on Windows
+and on a slow supported removable drive before drawing performance conclusions.

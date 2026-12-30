@@ -144,8 +144,10 @@ final class DesktopHost extends Context {
         if(!b.compress(Bitmap.CompressFormat.PNG,100,stream))throw new IOException("Could not encode PNG");
         return stream.toByteArray();
     }
-    private static void write(File dest,byte[] bytes)throws IOException{
-        android.util.AtomicFile file=new android.util.AtomicFile(dest);
+    private static void write(File dest,byte[] bytes)throws IOException{writeFile(dest,bytes,false);}
+    private static void writeWorkspace(File dest,byte[] bytes)throws IOException{writeFile(dest,bytes,true);}
+    private static void writeFile(File dest,byte[] bytes,boolean recovery)throws IOException{
+        android.util.AtomicFile file=new android.util.AtomicFile(dest,recovery);
         var out=file.startWrite();
         try{out.write(bytes);file.finishWrite(out);}catch(IOException|RuntimeException e){file.failWrite(out);throw e;}
     }
@@ -262,7 +264,7 @@ final class DesktopHost extends Context {
         byte[] bytes=data.toString().getBytes(StandardCharsets.UTF_8);
         if(data.length()>CLASSIFICATION_LIMIT||bytes.length>CLASSIFICATION_BYTES)
             throw new IOException("Library rating limit reached");
-        write(classificationFile(),bytes);
+        writeWorkspace(classificationFile(),bytes);
         return data.toString();
     }
 
@@ -332,7 +334,7 @@ final class DesktopHost extends Context {
                 if(folder.length()>32767||(!folder.isEmpty()&&!new File(folder).isAbsolute())||
                     !validExportName(template.replace("[date]","2026-01-01").replace("[time]","12-00-00")+".png"))
                     throw new IllegalArgumentException("Invalid desktop file preferences");
-                write(new File(home,"desktop-files.json"),new JSONObject().put("folder",folder)
+                writeWorkspace(new File(home,"desktop-files.json"),new JSONObject().put("folder",folder)
                     .put("template",template).toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
@@ -360,14 +362,14 @@ final class DesktopHost extends Context {
             case "saveDesktopNotifications":{
                 if(!(m.arguments instanceof Boolean enabled))
                     throw new IllegalArgumentException("Invalid notification preference");
-                write(new File(home,"desktop-notifications.json"),enabled.toString().getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(new File(home,"desktop-notifications.json"),enabled.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
             case "saveDesktopCpuBudget":{
                 if(!(m.arguments instanceof Integer value)||value<0||value>4)
                     throw new IllegalArgumentException("Invalid desktop CPU limit");
                 // Commit before applying; a failed write retains the old cap.
-                write(desktopCpuFile(),Integer.toString(value).getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(desktopCpuFile(),Integer.toString(value).getBytes(StandardCharsets.UTF_8));
                 desktopCpuLimit=value;refreshBudget();return desktopCpuStatus();
             }
             case "desktopCacheMiB":{
@@ -381,7 +383,7 @@ final class DesktopHost extends Context {
             case "saveDesktopCacheMiB":{
                 if(!(m.arguments instanceof Integer value)||!List.of(16,32,64,128).contains(value))
                     throw new IllegalArgumentException("Invalid desktop cache budget");
-                write(new File(home,"desktop-cache-budget.txt"),Integer.toString(value).getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(new File(home,"desktop-cache-budget.txt"),Integer.toString(value).getBytes(StandardCharsets.UTF_8));
                 return true;
             }
             case "desktopVisual":{
@@ -405,7 +407,7 @@ final class DesktopHost extends Context {
                         throw new IllegalArgumentException("Invalid desktop Mica preference");
                     checked.put("mica",mica);
                 }
-                write(new File(home,"desktop-visual.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(new File(home,"desktop-visual.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
             case "desktopToolbar":{
@@ -428,7 +430,7 @@ final class DesktopHost extends Context {
                         throw new IllegalArgumentException("Invalid toolbar command ID");
                 }
                 JSONObject checked=new JSONObject().put("visible",input.getBoolean("visible")).put("order",order);
-                write(new File(home,"desktop-toolbar.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(new File(home,"desktop-toolbar.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
             case "desktopFavouriteCommands":{
@@ -447,7 +449,7 @@ final class DesktopHost extends Context {
                         ||id.equals("palette")||id.equals("favouriteCommands")||!unique.add(id))
                         throw new IllegalArgumentException("Invalid favourite command ID");
                 }
-                write(new File(home,"desktop-favourite-commands.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(new File(home,"desktop-favourite-commands.json"),input.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
             case "desktopShortcuts":{
@@ -465,7 +467,7 @@ final class DesktopHost extends Context {
                         ||!(value instanceof String binding)||!binding.matches("Off|(?:(?:Ctrl|Alt)(?:[+]Shift)?[+])?(?:[A-Z0-9]|F(?:[1-9]|1[012])|Enter|Comma)"))
                         throw new IllegalArgumentException("Invalid desktop shortcut binding");
                 }
-                write(new File(home,"desktop-shortcuts.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(new File(home,"desktop-shortcuts.json"),input.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
             case "desktopRecentCommands":{
@@ -484,7 +486,7 @@ final class DesktopHost extends Context {
                         ||id.equals("palette")||!unique.add(id))
                         throw new IllegalArgumentException("Invalid recent command ID");
                 }
-                write(new File(home,"desktop-recent-commands.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(new File(home,"desktop-recent-commands.json"),input.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
             case "desktopLayout":{
@@ -503,7 +505,7 @@ final class DesktopHost extends Context {
                 }
                 for(String key:List.of("navigationVisible","inspectorVisible","filmstripVisible"))
                     checked.put(key,input.getBoolean(key));
-                write(new File(home,"desktop-layout.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(new File(home,"desktop-layout.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
             case "pick":{
@@ -615,7 +617,7 @@ final class DesktopHost extends Context {
                 if(input.getInt("version")!=1||input.getJSONArray("jobs").length()>256||
                     input.has("presets")&&input.getJSONArray("presets").length()>16)
                     throw new IllegalArgumentException("Invalid batch queue");
-                write(new File(home,"desktop-batch-queue.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                writeWorkspace(new File(home,"desktop-batch-queue.json"),input.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
             case "renderBatchItem":{
@@ -839,6 +841,7 @@ final class DesktopHost extends Context {
     }
 
     private void selfTest()throws Exception{
+        android.util.WorkspaceJournal.selfTest(home.toPath());
         DesktopStorage.selfTest(home.toPath());
         testDesktopCpuPreferences();
         DesktopPreviewReply.selfTest(DesktopHost::encode);
@@ -1600,6 +1603,7 @@ final class DesktopHost extends Context {
             locations=DesktopStorage.open(Path.of(args[1]),Path.of(args[2]));
         else if(args.length!=1)throw new IllegalArgumentException("Expected data directory");
         try(DesktopStorage opened=locations){
+            if(opened!=null)android.util.AtomicFile.setWorkspace(opened.home);
             var host=opened==null?new DesktopHost(new File(args[0])):
                 new DesktopHost(opened.home.toFile(),opened.cache.toFile(),opened);
             try(var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){

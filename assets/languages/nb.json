@@ -1968,6 +1968,9 @@
     "Navigator": "Navigator",
     "Navigator thumbnail. Select a region to pan both previews.": "Miniatyrbilde for navigasjon. Velg et område for å flytte begge forhåndsvisningene.",
     "Navigation width": "Navigasjonsbredde",
-    "Inspector width": "Inspektørbredde"
+    "Inspector width": "Inspektørbredde",
+    "Recovered interrupted workspace writes.": "Avbrutte skrivinger i arbeidsområdet ble gjenopprettet.",
+    "Interrupted workspace writes need review. Existing files and recovery data were retained.": "Avbrutte skrivinger i arbeidsområdet må kontrolleres. Eksisterende filer og gjenopprettingsdata er beholdt.",
+    "Storage change paused until interrupted writes are reviewed.": "Endring av lagringsplass er satt på pause til de avbrutte skrivingene er kontrollert."
   }
 }

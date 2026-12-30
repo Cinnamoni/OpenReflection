@@ -2,6 +2,7 @@
 package org.openreflection.handoff;
 
 import java.io.*;
+import android.util.WorkspaceJournal;
 import java.nio.channels.*;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -22,7 +23,7 @@ final class DesktopStorage implements AutoCloseable {
     private FileLock workspaceLock;
     Path home,cache;
     boolean portable;
-    String migrationStatus="";
+    String migrationStatus="",recoveryStatus="";
 
     private DesktopStorage(Path defaultHome,Path appRoot)throws IOException{
         Path requested=defaultHome.toAbsolutePath().normalize();
@@ -45,7 +46,14 @@ final class DesktopStorage implements AutoCloseable {
         var storage=new DesktopStorage(defaultHome,appRoot);
         try{
             storage.resolve();storage.lockWorkspace();
-            storage.applyPending();
+            var recovery=WorkspaceJournal.recover(storage.home);
+            if(recovery.retained()>0){
+                storage.recoveryStatus="Interrupted workspace writes need review. Existing files and recovery data were retained.";
+                if(present(storage.pending))storage.migrationStatus="Storage change paused until interrupted writes are reviewed.";
+            }else{
+                if(recovery.recovered()>0)storage.recoveryStatus="Recovered interrupted workspace writes.";
+                storage.applyPending();
+            }
             return storage;
         }catch(IOException|RuntimeException e){storage.close();throw e;}
     }
@@ -168,7 +176,7 @@ final class DesktopStorage implements AutoCloseable {
     synchronized Map<String,Object> info()throws IOException{
         var out=new HashMap<String,Object>();
         out.put("workspace",home.toString());out.put("cache",cache.toString());
-        out.put("portable",portable);out.put("status",migrationStatus);
+        out.put("portable",portable);out.put("status",migrationStatus);out.put("recoveryStatus",recoveryStatus);
         if(present(pending)){
             try{
                 var p=read(pending);out.put("pending",p.getProperty("mode",""));
@@ -266,12 +274,22 @@ final class DesktopStorage implements AutoCloseable {
     Files.writeString(s.cache.resolve("discard"),"cache");
     s.schedule("workspace",destination.toString());
     Files.writeString(s.home.resolve("projects/photo"),"last edit");
+    Path prefs=s.home.resolve("preferences.json");
+    Files.writeString(prefs,"{\"saved\":false}");
+    Path prepared=Files.createTempFile(s.home,".openreflection-",".tmp");
+    try(var out=new FileOutputStream(prepared.toFile())){
+        out.write("{\"saved\":true}".getBytes(java.nio.charset.StandardCharsets.UTF_8));out.getFD().sync();
+    }
+    WorkspaceJournal.prepare(s.home,prefs,prepared);
     try{var second=DesktopStorage.open(original,app);second.close();throw new AssertionError("Lock not enforced");}catch(IOException expected){}
   }
   Path copied=destination.resolve("OpenReflection-data");
   try(var s=DesktopStorage.open(original,app)){
     if(!s.home.equals(copied.toRealPath())||!Files.readString(s.home.resolve("projects/photo")).equals("last edit")||
-       !Files.readString(original.resolve("projects/photo")).equals("last edit")||Files.exists(s.cache.resolve("discard")))
+       !Files.readString(original.resolve("projects/photo")).equals("last edit")||Files.exists(s.cache.resolve("discard"))||
+       !Files.readString(s.home.resolve("preferences.json")).equals("{\"saved\":true}")||
+       !Files.readString(original.resolve("preferences.json")).equals("{\"saved\":true}")||
+       !s.recoveryStatus.equals("Recovered interrupted workspace writes."))
      throw new AssertionError("Migration");
     s.schedule("cache",cacheParent.toString());
   }
@@ -294,6 +312,30 @@ final class DesktopStorage implements AutoCloseable {
             catch(IOException expected){}
             try{s.schedule("cache",cacheParent.toString());throw new AssertionError("Portable external cache accepted");}
             catch(IOException expected){}
+        }
+        // Recovery conflicts must leave the active workspace and pending
+        // migration untouched rather than copying over a newer preference.
+        Path conflictLocal=Files.createDirectory(base.resolve("conflict-local")),
+            conflictApp=Files.createDirectory(base.resolve("conflict-app")),
+            conflictDest=Files.createDirectory(base.resolve("conflict-dest")),
+            conflictHome=conflictLocal.resolve("OpenReflection");
+        Path ready;
+        try(var s=DesktopStorage.open(conflictHome,conflictApp)){
+            Path prefs=s.home.resolve("preferences.json");Files.writeString(prefs,"{}");
+            Path temp=Files.createTempFile(s.home,".openreflection-",".tmp");
+            try(var out=new FileOutputStream(temp.toFile())){
+                out.write("{\"pending\":true}".getBytes(java.nio.charset.StandardCharsets.UTF_8));out.getFD().sync();
+            }
+            ready=WorkspaceJournal.prepare(s.home,prefs,temp);
+            Files.writeString(prefs,"{\"newer\":true}");
+            s.schedule("workspace",conflictDest.toString());
+        }
+        try(var s=DesktopStorage.open(conflictHome,conflictApp)){
+            if(!s.home.equals(conflictHome.toRealPath())||!s.info().containsKey("pending")||
+               !Files.readString(s.home.resolve("preferences.json")).equals("{\"newer\":true}")||
+               !Files.exists(ready)||Files.exists(conflictDest.resolve(DATA))||
+               !s.recoveryStatus.startsWith("Interrupted workspace writes")||
+               !s.migrationStatus.startsWith("Storage change paused"))throw new AssertionError("Recovery conflict lost original or migrated");
         }
         // Reject a linked parent even when the link leads to a legitimate
         // directory and the user selected a nested ordinary directory.

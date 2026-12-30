@@ -1968,6 +1968,9 @@
     "Navigator": "Navigator",
     "Navigator thumbnail. Select a region to pan both previews.": "Navigator thumbnail. Select a region to pan both previews.",
     "Navigation width": "Navigation width",
-    "Inspector width": "Inspector width"
+    "Inspector width": "Inspector width",
+    "Recovered interrupted workspace writes.": "Recovered interrupted workspace writes.",
+    "Interrupted workspace writes need review. Existing files and recovery data were retained.": "Interrupted workspace writes need review. Existing files and recovery data were retained.",
+    "Storage change paused until interrupted writes are reviewed.": "Storage change paused until interrupted writes are reviewed."
   }
 }

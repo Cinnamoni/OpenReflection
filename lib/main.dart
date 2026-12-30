@@ -986,6 +986,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(!mounted)return;
     ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(content:Text(e.toString())));
   }
+  bool desktopRecoveryNotified=false;
   Future<void> load()async{
     try{
       final languageLoad=_languagePacksLoaded?null:loadLanguagePacks();
@@ -1048,6 +1049,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         refreshProjects();
       }
       await maybeTour();
+      final recovery=prefs?['desktopRecoveryStatus'];
+      if(_desktop&&mounted&&!desktopRecoveryNotified&&recovery is String&&recovery.isNotEmpty){
+        desktopRecoveryNotified=true;
+        notice(context,tr(recovery));
+      }
     } catch(e){
       if(mounted&&(!sharedImportChecked||hardware==null||hardware=='')){
         motionSettingsKnown=true;finishLaunch();setState(()=>startupFailed=true);
