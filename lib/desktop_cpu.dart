@@ -9,6 +9,9 @@ const _desktopCpuLabels={
   0:'Automatic',1:'1 render thread',2:'2 render threads',
   3:'3 render threads',4:'4 render threads',
 };
+String _effectiveCpuLabel(int count)=>count<=4?tr(_desktopCpuLabels[count]!):
+    trFormat('{count} render threads',{'count':count});
+
 class _DesktopCpuStatus{
   final int limit,effective,maximum;
   const _DesktopCpuStatus(this.limit,this.effective,this.maximum);
@@ -16,7 +19,7 @@ class _DesktopCpuStatus{
     if(raw is! Map)return null;
     final limit=raw['limit'],effective=raw['effective'],maximum=raw['maximum'];
     if(limit is! int||!_desktopCpuChoices.contains(limit)||effective is! int||
-        maximum is! int||maximum<1||maximum>4||effective<1||effective>maximum||
+        maximum is! int||maximum<1||maximum>6||effective<1||effective>maximum||
         (limit!=0&&effective>limit))return null;
     return _DesktopCpuStatus(limit,effective,maximum);
   }

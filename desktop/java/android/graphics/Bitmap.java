@@ -32,8 +32,20 @@ public final class Bitmap {
             g.drawImage(source.image,0,0,w,h,null);}finally{g.dispose();}
         return b;
     }
-    public void getPixels(int[] p,int offset,int stride,int x,int y,int w,int h){image.getRGB(x,y,w,h,p,offset,stride);}
-    public void setPixels(int[] p,int offset,int stride,int x,int y,int w,int h){image.setRGB(x,y,w,h,p,offset,stride);}
+    // The editor surfaces already contain straight ARGB words. Raster bulk
+    // transfers preserve hidden RGB at alpha zero and avoid per-pixel conversion.
+    private boolean packed(int[] p,int offset,int stride,int w,int h){
+        return image.getType()==BufferedImage.TYPE_INT_ARGB&&offset==0&&stride==w&&
+            w>0&&h>0&&p!=null&&(long)w*h<=p.length;
+    }
+    public void getPixels(int[] p,int offset,int stride,int x,int y,int w,int h){
+        if(packed(p,offset,stride,w,h))image.getRaster().getDataElements(x,y,w,h,p);
+        else image.getRGB(x,y,w,h,p,offset,stride);
+    }
+    public void setPixels(int[] p,int offset,int stride,int x,int y,int w,int h){
+        if(packed(p,offset,stride,w,h))image.getRaster().setDataElements(x,y,w,h,p);
+        else image.setRGB(x,y,w,h,p,offset,stride);
+    }
     public boolean compress(CompressFormat format,int quality,OutputStream stream){
         try{return ImageIO.write(image,"png",stream);}catch(IOException e){return false;}
     }

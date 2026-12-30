@@ -479,10 +479,18 @@ final class SkipperHybrid {
         int h=source.length/w;
         boolean[] mask=new boolean[source.length];
         if(w<=2*RADIUS||h<=2*RADIUS)return mask;
+        RenderWorkers.desktopRanges(h-2*RADIUS,source.length,(first,last)->
+            shadowBand(source,w,mask,first,last));
+        return mask;
+    }
+
+    // Each band seeds its own rolling window from the overlapping source
+    // rows. Only the output rows of the band are written.
+    private static void shadowBand(int[] source,int w,boolean[] mask,int first,int last){
         int[] columns=new int[w];
-        for(int yy=0;yy<2*RADIUS;yy++)for(int x=0;x<w;x++)
+        for(int yy=first;yy<first+2*RADIUS;yy++)for(int x=0;x<w;x++)
             columns[x]+=shadowSample(source[yy*w+x]);
-        for(int y=RADIUS;y<h-RADIUS;y++){
+        for(int y=first+RADIUS;y<last+RADIUS;y++){
             FrameTools.checkpoint(y);
             int entering=(y+RADIUS)*w, leaving=(y-RADIUS)*w, start=y*w;
             for(int x=0;x<w;x++)columns[x]+=shadowSample(source[entering+x]);
@@ -499,7 +507,6 @@ final class SkipperHybrid {
             }
             for(int x=0;x<w;x++)columns[x]-=shadowSample(source[leaving+x]);
         }
-        return mask;
     }
 
     private static int shadowSample(int c){

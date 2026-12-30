@@ -2038,6 +2038,7 @@
     "2 render threads": "خيطا تصيير",
     "3 render threads": "3 خيوط تصيير",
     "4 render threads": "4 خيوط تصيير",
+    "{count} render threads": "{count} خيوط تصيير",
     "Split view": "عرض مقسّم",
     "Navigator": "المستكشف",
     "Navigator thumbnail. Select a region to pan both previews.": "صورة مصغّرة للمستكشف. اختر منطقة لتحريك المعاينتين معًا.",

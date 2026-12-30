@@ -96,6 +96,12 @@ void main(){
     expect(cap(),'2 render threads');
     await tester.pageBack();await tester.pumpAndSettle();
     await tester.pageBack();await tester.pumpAndSettle();
+    max=6;cpu=0;budget='Balanced';
+    await openSettings();await show(choice(1));
+    expect(cap(),'6 render threads');
+    expect(tester.widget<RadioListTile<int>>(choice(1)).groupValue,0);
+    await tester.pageBack();await tester.pumpAndSettle();
+    await tester.pageBack();await tester.pumpAndSettle();
     malformed=true;await openSettings();
     final unavailable=find.text('CPU control unavailable');
     await show(unavailable);expect(unavailable,findsOneWidget);

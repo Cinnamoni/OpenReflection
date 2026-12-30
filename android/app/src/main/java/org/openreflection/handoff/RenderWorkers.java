@@ -11,19 +11,27 @@ final class RenderWorkers {
     private static final int WORKERS=Math.min(3,Math.max(0,Runtime.getRuntime().availableProcessors()-1));
     private static volatile int allowed=WORKERS;
     static void budget(boolean low){allowed=low?Math.min(1,WORKERS):WORKERS;}
-    // Desktop-only preference. The pre-existing Android budget entrypoint
-    // remains untouched; never resize this pool or alter the algorithm.
-    // Counts include the caller. Auto (0) preserves the original default.
-    static int desktopMaximumThreads(){return WORKERS+1;}
+    // Only the desktop host activates this pool. Leave one logical processor
+    // available for the UI on larger machines. Counts include the caller.
+    private static final class Desktop {
+        static final int THREADS=Math.max(WORKERS+1,Math.min(6,Runtime.getRuntime().availableProcessors()-1));
+        static final ExecutorService POOL=pool(THREADS-1);
+    }
+    private static volatile ExecutorService desktopPool;
+    static int desktopMaximumThreads(){return Desktop.THREADS;}
     static int desktopBudget(boolean low,int requested){
         if(requested<0||requested>4)throw new IllegalArgumentException("Invalid desktop CPU limit");
-        int ceiling=requested==0?WORKERS:Math.min(WORKERS,requested-1);
+        desktopPool=Desktop.POOL;
+        int ceiling=requested==0?Desktop.THREADS-1:Math.min(WORKERS,requested-1);
         allowed=low?Math.min(1,ceiling):ceiling;
         return allowed+1;
     }
-    private static final ExecutorService POOL=Executors.newFixedThreadPool(Math.max(1,WORKERS),job->{
-        Thread thread=new Thread(job,"openreflection-render");thread.setDaemon(true);return thread;
-    });
+    private static final ExecutorService POOL=pool(WORKERS);
+    private static ExecutorService pool(int workers){
+        return Executors.newFixedThreadPool(Math.max(1,workers),job->{
+            Thread thread=new Thread(job,"openreflection-render");thread.setDaemon(true);return thread;
+        });
+    }
     private static final ThreadLocal<Boolean> INSIDE=new ThreadLocal<>();
     interface Range {void run(int start,int end);}
     static void rows(int width,int height,IntConsumer row){
@@ -31,17 +39,24 @@ final class RenderWorkers {
             for(int y=start;y<end;y++){FrameTools.checkpoint(y);row.accept(y);}
         });
     }
+    // Keep the original serial shadow passes on Android.
+    static void desktopRanges(int count,long work,Range range){
+        if(desktopPool==null)range.run(0,count);
+        else ranges(count,work,range);
+    }
     static void ranges(int count,long work,Range range){
         int parts=work>=240000&&INSIDE.get()==null?Math.min(count,allowed+1):1;
+        if(work<960000)parts=Math.min(parts,4);
         if(parts<=1){FrameTools.checkpoint(0);range.run(0,count);return;}
         BooleanSupplier parent=FrameTools.superseded.get();
         AtomicBoolean abort=new AtomicBoolean();
         BooleanSupplier stop=()->abort.get()||(parent!=null&&parent.getAsBoolean());
         ArrayList<Future<?>> futures=new ArrayList<>(parts-1);
         Throwable failure=null;
+        ExecutorService executor=desktopPool==null?POOL:desktopPool;
         for(int i=1;i<parts;i++){
             int start=(int)((long)count*i/parts),end=(int)((long)count*(i+1)/parts);
-            futures.add(POOL.submit(()->{
+            futures.add(executor.submit(()->{
                 INSIDE.set(true);FrameTools.superseded.set(stop);
                 try{FrameTools.checkpoint(0);range.run(start,end);}
                 catch(RuntimeException|Error e){abort.set(true);throw e;}

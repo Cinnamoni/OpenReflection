@@ -801,10 +801,14 @@ final class DesktopHost extends Context {
     // Rendezvous verifies the actual independent range partition count, not
     // merely the settings readback. Nested work is serial and joins normally.
     private static void verifyCpuRanges(int threads)throws Exception{
+        verifyCpuRanges(threads,1920000);
+        verifyCpuRanges(Math.min(threads,4),480000);
+    }
+    private static void verifyCpuRanges(int threads,long work)throws Exception{
         var entered=new CountDownLatch(threads);
         var seen=ConcurrentHashMap.<Thread>newKeySet();
         int[] visited=new int[16];
-        RenderWorkers.ranges(16,240000,(start,end)->{
+        RenderWorkers.ranges(16,work,(start,end)->{
             seen.add(Thread.currentThread());
             entered.countDown();
             try{
@@ -819,6 +823,35 @@ final class DesktopHost extends Context {
         });
         if(seen.size()!=threads||Arrays.stream(visited).anyMatch(n->n!=1))
             throw new AssertionError("CPU range concurrency or partition coverage");
+    }
+
+    private static void testDesktopRenderStages(){
+        // Odd band heights and dark coloured areas crossing every seam.
+        int w=1200,h=811;
+        int[] source=new int[w*h];
+        Random random=new Random(189);
+        for(int i=0;i<source.length;i++)source[i]=0xff281418+(random.nextInt()&0x1f1f1f);
+        RenderWorkers.desktopBudget(false,1);
+        boolean[] expected=SkipperHybrid.shadowInterior(source,w);
+        int[] lifted=source.clone();
+        SkipperShadowLift.apply(source,lifted,w,100,expected);
+        RenderWorkers.desktopBudget(false,0);
+        boolean[] actual=SkipperHybrid.shadowInterior(source,w);
+        int[] parallel=source.clone();
+        SkipperShadowLift.apply(source,parallel,w,100,actual);
+        if(!Arrays.equals(actual,expected)||!Arrays.equals(lifted,parallel))
+            throw new AssertionError("Desktop shadow band seam");
+
+        int[] pixels={0x00123456,0x7faabbcc,0xff001122,0xffffffff,0x01ff007f,0};
+        Bitmap bitmap=Bitmap.createBitmap(pixels,3,2,Bitmap.Config.ARGB_8888);
+        int[] copy=new int[6];
+        bitmap.getPixels(copy,0,3,0,0,3,2);
+        if(!Arrays.equals(copy,pixels))throw new AssertionError("Straight ARGB transfer");
+        bitmap.setPixels(pixels,1,3,0,0,2,2);
+        bitmap.getPixels(copy,0,2,0,0,2,2);
+        if(copy[0]!=pixels[1]||copy[1]!=pixels[2]||copy[2]!=pixels[4]||copy[3]!=pixels[5])
+            throw new AssertionError("Strided ARGB transfer");
+        bitmap.recycle();
     }
 
     private void testDesktopCpuPreferences()throws Exception{
@@ -1081,6 +1114,7 @@ final class DesktopHost extends Context {
             if(pass==1)Files.delete(root.resolve("desktop-visual.json"));
         }
         testDesktopCpuPreferences();
+        testDesktopRenderStages();
         DesktopPreviewReply.selfTest(DesktopHost::encode);
         verifyPreviewReplyWire();
         if(!Integer.valueOf(32).equals(action(new MethodCall("desktopCacheMiB",null))))
