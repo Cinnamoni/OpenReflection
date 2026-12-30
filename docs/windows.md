@@ -19,7 +19,10 @@ Bluetooth LE adapter on the PC.
    For later photos choose **Wait for tap** on Windows, then **Start NFC**
    on Android. Use **Show QR code** to reconnect after an address change.
 4. Expect one short vibration at frame detection. Move the phone away. Check Windows for progress, final acceptance and
-   disconnection. Check the physical panel separately against the preview.
+   disconnection. The written-byte and speed estimates show transfer activity,
+   not panel refresh. After **Photo accepted**, choose **Done** to finish or
+   **Send again** to repeat the same photo with a new phone tap. Check the
+   physical panel separately against the preview.
    Only the NFC selection goes over Wi-Fi. Windows sends the image over BLE
    with the existing open-mode checks. **Fast Bluetooth transfer** uses
    writes without response for interior image fragments on supported frames.

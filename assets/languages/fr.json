@@ -3,6 +3,9 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Follow Windows transfer progress": "Suivre le transfert sur Windows",
+    "A short vibration indicates frame detection, not delivery. Move the phone away and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "Une brève vibration indique que le cadre a été détecté, pas que la photo a été livrée. Éloignez le téléphone et suivez Sending photo sur Windows. Les octets écrits et le débit indiquent une activité de transfert, pas l’actualisation de l’écran. Si l’envoi se bloque, désactivez Transfert Bluetooth rapide dans Options de transfert, puis choisissez Try again.",
+    "Wait for Photo accepted, then check the physical panel. Choose Done to finish or Send again to repeat the same photo with a new phone tap. To send a different photo, open it in the editor first.": "Attendez Photo accepted, puis vérifiez l’écran physique. Choisissez Done pour terminer ou Renvoyer pour réenvoyer la même photo avec un nouveau contact du téléphone. Pour envoyer une autre photo, ouvrez-la d’abord dans l’éditeur.",
     "Pairing configured": "Appairage configuré",
     "Pairing needed": "Appairage requis",
     "Offline": "Hors ligne",
@@ -65,7 +68,6 @@
     "Check Windows and the frame": "Vérifier Windows et le cadre",
     "Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.": "Utilisez des versions compatibles, un Wi-Fi privé de confiance, le NFC du téléphone et le Bluetooth du PC. Terminez la retouche sous Windows, puis choisissez Fichier › Send to Skipper via phone NFC › Pair and wait for tap.",
     "On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.": "Sur l’accueil Android, touchez l’icône NFC (Windows NFC remote), puis Scan QR code. Autorisez la caméra, vérifiez l’adresse du PC, choisissez Start NFC et approchez le téléphone du coin NFC de Skipper. Pour une association manuelle, choisissez Enter manually.",
-    "A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.": "Une petite vibration indique la détection du cadre, pas la livraison. Éloignez le téléphone et suivez la progression confirmée sous Windows. Attendez Photo accepted puis le rafraîchissement de l’écran réel. Pour une autre photo, choisissez Wait for tap.",
     "Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.": "Gardez le QR code et la clé d’association privés ; s’ils sont divulgués, utilisez Forget pairing sur les deux appareils. Des tests sur le matériel réel restent nécessaires.",
     "Image metadata": "Métadonnées de l’image",
     "Collection": "Collection",

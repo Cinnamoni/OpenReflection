@@ -525,21 +525,39 @@ class _HelpUiExample extends StatelessWidget {
           button('Start NFC'),
           const SizedBox(height:8),
           photo(ctx,'tap',height:90,width:140),
+          const Text('Tap sent to Windows',textAlign:TextAlign.center),
         ]);
       case ('phone-tap',2):
-        return screen(ctx,'Windows NFC remote',[
+        return screen(ctx,'Send to Skipper',[
+          Center(child:_StudioIcon(Icons.bluetooth,size:34,color:_accentInk)),
+          const Text('Sending photo',textAlign:TextAlign.center),
+          Text(trFormat('{pairing} · {address} · {speed} Bluetooth',{
+            'pairing':tr('Pairing configured'),'address':'192.168.1.10','speed':tr('Fast')}),
+            textAlign:TextAlign.center),
+          Wrap(alignment:WrapAlignment.center,spacing:8,children:[
+            for(final stage in ['Tap','Connect','Send to frame','Accepted'])
+              Text(tr(stage),style:Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                color:stage=='Send to frame'?_accentInk:_secondaryText, fontWeight:stage=='Send to frame'?FontWeight.bold:FontWeight.normal)),
+          ]),
+          const SizedBox(height:8),const Text('54%',textAlign:TextAlign.center),
+          Text(trFormat('{bytes} bytes written · {rate} KiB/s · ~{seconds} s left',
+            {'bytes':2048,'rate':'1.0','seconds':2}),textAlign:TextAlign.center),
+          const SizedBox(height:8),const LinearProgressIndicator(value:.54),
+          const SizedBox(height:8),
+          TextButton(onPressed:_noop,child:const Text('Stop and close')),
+        ]);
+      case ('phone-tap',3):
+        return screen(ctx,'Send to Skipper',[
           const Center(child:_StudioIcon(Icons.check_circle_outline,size:32)),
-          const Text('Tap sent to Windows',textAlign:TextAlign.center),
-          const Divider(),
-          const Text('Send to Skipper',textAlign:TextAlign.center),
+          const Text('Photo accepted',textAlign:TextAlign.center),
           Row(mainAxisAlignment:MainAxisAlignment.center,children:[
             const _StudioIcon(Icons.computer,size:38),
             const Padding(padding:EdgeInsets.symmetric(horizontal:8),child:_StudioIcon(Icons.bluetooth,size:22)),
             artwork(ctx,height:70),
           ]),
           const SizedBox(height:8),
-          const Text('Photo accepted',textAlign:TextAlign.center),
-          button('Done'),
+          FilledButton(onPressed:_noop,child:const Text('Done')),
+          TextButton(onPressed:_noop,child:Text(tr('Send again'))),
         ]);
       case ('first',0):
       case ('home',0):

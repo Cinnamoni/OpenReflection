@@ -3,6 +3,9 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Follow Windows transfer progress": "Følg overføringen på Windows",
+    "A short vibration indicates frame detection, not delivery. Move the phone away and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "En kort vibrasjon betyr at rammen er funnet, ikke at bildet er levert. Flytt telefonen bort og følg Sending photo på Windows. Skrevne byte og hastighet viser overføringsaktivitet, ikke at skjermen er oppdatert. Hvis sendingen stopper opp, slå av Rask Bluetooth-overføring i Overføringsvalg og velg Try again.",
+    "Wait for Photo accepted, then check the physical panel. Choose Done to finish or Send again to repeat the same photo with a new phone tap. To send a different photo, open it in the editor first.": "Vent på Photo accepted, og sjekk deretter den fysiske skjermen. Velg Done for å avslutte eller Send igjen for å sende samme bilde på nytt med et nytt telefontrykk. Åpne et annet bilde i redigereren først for å sende det.",
     "Pairing configured": "Sammenkobling konfigurert",
     "Pairing needed": "Sammenkobling kreves",
     "Offline": "Frakoblet",
@@ -65,7 +68,6 @@
     "Check Windows and the frame": "Kontroller Windows og rammen",
     "Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.": "Bruk samsvarende versjoner, privat og pålitelig Wi-Fi, NFC på telefonen og Bluetooth på PC-en. Fullfør redigeringen i Windows og velg Fil › Send to Skipper via phone NFC › Pair and wait for tap.",
     "On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.": "På Android-startskjermen trykker du på NFC-ikonet (Windows NFC remote), deretter Scan QR code. Tillat kameratilgang, kontroller PC-adressen, velg Start NFC og hold telefonen mot NFC-hjørnet på Skipper. For manuell paring velger du Enter manually.",
-    "A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.": "En kort vibrasjon betyr at rammen er funnet, ikke at bildet er levert. Flytt telefonen unna og følg bekreftet fremdrift i Windows. Vent på Photo accepted og at den fysiske skjermen oppdateres. For et nytt bilde velger du Wait for tap.",
     "Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.": "Hold QR-koden og paringsnøkkelen privat; bruk Forget pairing på begge enhetene hvis de blir avslørt. Fysisk maskinvare må fortsatt testes.",
     "Image metadata": "Bildemetadata",
     "Collection": "Samling",

@@ -3,6 +3,9 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Follow Windows transfer progress": "Windows पर ट्रांसफ़र की प्रगति देखें",
+    "A short vibration indicates frame detection, not delivery. Move the phone away and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "हल्का कंपन बताता है कि फ़्रेम मिल गया है, न कि फ़ोटो पहुँच गई है। फ़ोन हटाएँ और Windows पर Sending photo देखें। लिखे गए बाइट और गति ट्रांसफ़र की गतिविधि दर्शाते हैं, पैनल का रिफ़्रेश नहीं। अगर भेजना रुक जाए, तो ट्रांसफ़र के विकल्प में तेज़ Bluetooth ट्रांसफ़र बंद करें और Try again चुनें।",
+    "Wait for Photo accepted, then check the physical panel. Choose Done to finish or Send again to repeat the same photo with a new phone tap. To send a different photo, open it in the editor first.": "Photo accepted की प्रतीक्षा करें, फिर वास्तविक पैनल देखें। समाप्त करने के लिए Done चुनें या नया फ़ोन टैप करके वही फ़ोटो फिर भेजने के लिए फिर भेजें चुनें। दूसरी फ़ोटो भेजने के लिए पहले उसे एडिटर में खोलें।",
     "Pairing configured": "पेयरिंग कॉन्फ़िगर है",
     "Pairing needed": "पेयरिंग आवश्यक है",
     "Offline": "ऑफ़लाइन",
@@ -65,7 +68,6 @@
     "Check Windows and the frame": "Windows और फ़्रेम की जाँच करें",
     "Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.": "मिलते हुए बिल्ड, विश्वसनीय निजी Wi-Fi, फ़ोन NFC और PC Bluetooth उपयोग करें। Windows में संपादन पूरा करें, फिर File › Send to Skipper via phone NFC › Pair and wait for tap चुनें।",
     "On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.": "Android होम पर NFC आइकन (Windows NFC remote) टैप करें, फिर Scan QR code चुनें। कैमरा अनुमति दें, PC पता जाँचें, Start NFC चुनें और Skipper के NFC कोने पर टैप करें। मैन्युअल पेयरिंग के लिए Enter manually चुनें।",
-    "A short vibration indicates frame detection, not delivery. Move your phone away and follow confirmed progress on Windows. Wait for Photo accepted and the physical panel refresh. For another photo choose Wait for tap.": "छोटा कंपन फ़्रेम मिलने की सूचना है, डिलीवरी की नहीं। फ़ोन दूर हटाएँ और Windows में पुष्टि की गई प्रगति देखें। Photo accepted और वास्तविक पैनल रीफ़्रेश का इंतज़ार करें। अगली फ़ोटो के लिए Wait for tap चुनें।",
     "Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.": "QR कोड और पेयरिंग कुंजी निजी रखें; उजागर हों तो दोनों उपकरणों पर Forget pairing चुनें। वास्तविक हार्डवेयर का परीक्षण अभी आवश्यक है।",
     "Image metadata": "इमेज मेटाडेटा",
     "Collection": "संग्रह",
