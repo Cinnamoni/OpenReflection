@@ -168,7 +168,15 @@ void main(){
     await tap('mode-pro');
     expect(pro,isTrue);
     expect(by('quick-selectors'),findsNothing);
-    expect(by('pro-tool-options'),findsOneWidget);
+    expect(by('pro-tool-options'),findsNothing);
+    await tester.tap(find.widgetWithText(SubmenuButton,'Tools'));await tester.pumpAndSettle();
+    final options=find.widgetWithText(MenuItemButton,'Options');
+    expect(options,findsOneWidget);
+    expect(tester.widget<MenuItemButton>(options).onPressed,isNotNull);
+    await tester.tap(options);await tester.pumpAndSettle();
+    expect(by('tool-dialog'),findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
+    expect(by('tool-dialog'),findsNothing);
     expect(by('pro-selective'),findsOneWidget);
     await tap('toggle-inspector');
     await tap('section-Looks');
