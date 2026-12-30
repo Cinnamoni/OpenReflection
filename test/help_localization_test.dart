@@ -119,12 +119,12 @@ void main(){
       await visibleTap(tester,find.byKey(const ValueKey('help-read-steps')));
       final step=find.text(heading);
       final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
-      if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,200,scrollable:scroll,maxScrolls:100);
+      await fixture.findArticleText(tester,step,scroll);
       await tester.ensureVisible(step);await tester.pumpAndSettle();
       expect(step,findsOneWidget);
       expect(Directionality.of(tester.element(step)),direction);
       final text=find.text(detail);
-      if(text.evaluate().isEmpty)await tester.scrollUntilVisible(text,200,scrollable:scroll,maxScrolls:100);
+      await fixture.findArticleText(tester,text,scroll);
       await tester.ensureVisible(text);await tester.pumpAndSettle();
       expect(text,findsOneWidget);
       expect(tester.takeException(),isNull,reason:language.code);
@@ -162,11 +162,11 @@ void main(){
         await visibleTap(tester,find.byKey(const ValueKey('help-read-steps')));
         final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
         final step=find.text(heading);
-        if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,180,scrollable:scroll,maxScrolls:100);
+        await fixture.findArticleText(tester,step,scroll);
         await tester.ensureVisible(step);await tester.pumpAndSettle();
         expect(Directionality.of(tester.element(step)),direction);
         final text=find.text(detail);
-        if(text.evaluate().isEmpty)await tester.scrollUntilVisible(text,180,scrollable:scroll,maxScrolls:100);
+        await fixture.findArticleText(tester,text,scroll);
         await tester.ensureVisible(text);await tester.pumpAndSettle();
         expect(text,findsOneWidget);
         expect(tester.takeException(),isNull);

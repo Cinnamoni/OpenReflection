@@ -34,9 +34,18 @@ class HelpFixture {
     await tester.pumpWidget(MaterialApp(theme:app.studioTheme(brightness),home:const app.Workspace(null,null)));
     await tester.pumpAndSettle();
   }
+  // These checks need the requested article text, not a particular drag
+  // distance. Leave a quarter of the viewport overlapping between drags
+  // so even a short heading can be built before it scrolls out of view.
+  Future<void> findArticleText(WidgetTester tester,Finder target,Finder scroll)async{
+    if(target.evaluate().isNotEmpty)return;
+    final viewport=tester.state<ScrollableState>(scroll).position.viewportDimension;
+    await tester.scrollUntilVisible(target,viewport*.75,scrollable:scroll,maxScrolls:100);
+  }
   Future<void> visibleTap(WidgetTester tester,Finder item,{Finder? scrollable})async{
     if(item.evaluate().isEmpty)await tester.scrollUntilVisible(item,300,maxScrolls:100,scrollable:scrollable??find.byType(Scrollable).first);
-    await tester.ensureVisible(item);await tester.pumpAndSettle();
+    await tester.ensureVisible(item);
+    if(tester.binding.hasScheduledFrame)await tester.pumpAndSettle();
     await tester.tap(item.hitTestable());await tester.pumpAndSettle(const Duration(milliseconds:250));
   }
   // Full instructions are intentionally no longer part of the slide.
@@ -48,11 +57,11 @@ class HelpFixture {
     final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
     if(title!=null){
       final heading=find.text(title);
-      if(heading.evaluate().isEmpty)await tester.scrollUntilVisible(heading,180,scrollable:scroll,maxScrolls:100);
+      await findArticleText(tester,heading,scroll);
       expect(heading,findsOneWidget);
     }
     final detail=find.text(body);
-    if(detail.evaluate().isEmpty)await tester.scrollUntilVisible(detail,180,scrollable:scroll,maxScrolls:100);
+    await findArticleText(tester,detail,scroll);
     await tester.ensureVisible(detail);await tester.pumpAndSettle();
     expect(detail,findsOneWidget);
     expect(tester.takeException(),isNull);
