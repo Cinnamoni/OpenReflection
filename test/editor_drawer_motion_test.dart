@@ -133,6 +133,14 @@ void main(){
         expect(tester.getRect(find.byKey(const ValueKey('windows-editor-home'))),home);
         expect(find.byKey(const ValueKey('value-Contrast')),findsOneWidget);
       }
+      for(final size in const [Size(844,390),Size(1024,700),Size(1200,800)]){
+        tester.view.physicalSize=size;
+        await tester.pumpAndSettle();
+        final viewport=tester.getRect(find.byKey(const ValueKey('auto-preview-pane')));
+        expect(viewport.right,lessThanOrEqualTo(tester.getRect(panel).left+1));
+        expect(viewport.width,greaterThan(300));
+        expect(find.byKey(const ValueKey('value-Contrast')),findsOneWidget);
+      }
       expect(renders,rendering);expect(drafts,drafting);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());

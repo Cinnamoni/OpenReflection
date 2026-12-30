@@ -142,6 +142,9 @@ extension _EditorDrawer on _StudioState {
     expectedInterval:autoExpectedInterval,stage:autoWidth,
     builder:(ctx,motion)=>LayoutBuilder(builder:(ctx,box){
     final available=box.maxHeight;
+    final side=!_desktop&&box.maxWidth>=760&&box.maxWidth>available&&available>=260;
+    final inspector=side?(box.maxWidth*.42).clamp(352.0,480.0).toDouble():0.0;
+    final left=Directionality.of(ctx)==TextDirection.rtl;
     final status=autoPanelHeight(ctx);
     final header=_desktop?70.0:48.0;
     final shortcuts=!inlineAdjustments&&!_desktop&&section=='Adjust'&&tab=='Adjust';
@@ -151,9 +154,9 @@ extension _EditorDrawer on _StudioState {
     // During Auto give the frame and the drawer disjoint space, even at
     // the expanded snap or halfway through a drag. Controls still scroll.
     final previewReserve=(available*.38).clamp(108.0,240.0).toDouble();
-    final drawerLimit=protectPreview?math.max(header,available-previewReserve):available;
-    final compact=math.min(drawerLimit,math.min(header+body,math.max(header,available*.64)));
-    final expanded=math.min(drawerLimit,compact+math.min(200.0,available*.29));
+    final drawerLimit=protectPreview&&!side?math.max(header,available-previewReserve):available;
+    final compact=side?math.min(available,header+body):math.min(drawerLimit,math.min(header+body,math.max(header,available*.64)));
+    final expanded=side?available:math.min(drawerLimit,compact+math.min(200.0,available*.29));
     final stops=[header,compact,expanded];
     final focused=autoLocked;
     final extent=focused?math.min(drawerLimit,math.max(header,status+12)):
@@ -169,7 +172,7 @@ extension _EditorDrawer on _StudioState {
     final travel=moving||(protectPreview&&focused)||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal);
     return Stack(children:[
       AnimatedPositioned(duration:travel,
-        curve:_Motion.settle,left:0,right:0,top:0,bottom:inset,child:Column(children:[
+        curve:_Motion.settle,left:left?inspector:0,right:left?0:inspector,top:0,bottom:side?0:inset,child:Column(children:[
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
           // The shared glow can spill outside the artwork, never outside
           // its reserved preview pane or over the expanded editor controls.
@@ -191,7 +194,8 @@ extension _EditorDrawer on _StudioState {
           busy||picking?(_desktop?_windowsRenderProgress(ctx,motionConserve):
             LinearProgressIndicator(value:_motionEnabled(ctx)&&!motionConserve?null:0.0,semanticsLabel:tr('Rendering preview'))):null),
       ])),
-      Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(
+      Align(alignment:side?(left?Alignment.bottomLeft:Alignment.bottomRight):Alignment.bottomCenter,child:AnimatedContainer(
+        width:side?inspector:box.maxWidth,
         key:const ValueKey('editor-controls-panel'),
         duration:travel,curve:_Motion.settle,
         height:extent,clipBehavior:Clip.antiAlias,
