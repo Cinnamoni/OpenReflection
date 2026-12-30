@@ -136,6 +136,15 @@ void main(){
         tester.view.physicalSize=size;
         await tester.pumpAndSettle();
         final viewport=find.byKey(const ValueKey('auto-preview-pane'));
+        void trace(String state){
+          final pane=tester.getRect(viewport);
+          final artwork=tester.getRect(art);
+          debugPrint('Android geometry $size $state reduced=$reduced '
+            'panel=${tester.getRect(panel)} viewport=$pane proof=$artwork');
+          expect(artwork.width/artwork.height,closeTo(.75,.01));
+          expect(pane.inflate(1).contains(artwork.center),isTrue);
+        }
+        trace('compact');
         final compact=tester.getRect(panel);
         final proof=tester.getRect(art);
         final available=tester.getRect(viewport);
@@ -146,9 +155,16 @@ void main(){
         await tester.tap(find.byTooltip('Hide controls'));
         await tester.pumpAndSettle();
         expect(tester.getSize(panel).height,closeTo(48,.1));
+        trace('collapsed');
         expect(tester.getSize(viewport).height,greaterThan(available.height));
         await tester.tap(find.byTooltip('Show controls'));
         await tester.pumpAndSettle();
+        await tester.drag(find.byKey(const ValueKey('drawerHandle')),const Offset(0,-110));
+        await tester.pumpAndSettle();
+        trace('expanded');
+        expect(tester.getSize(panel).height,greaterThan(compact.height));
+        await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
         expect(tester.getRect(art),proof);
         expect(tester.getRect(find.byKey(const ValueKey('windows-editor-home'))),home);
         expect(find.byKey(const ValueKey('value-Contrast')),findsOneWidget);

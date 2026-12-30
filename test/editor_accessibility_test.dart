@@ -42,6 +42,11 @@ void main(){
     await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pumpAndSettle();
     expect(renders,isNotEmpty);
     expect(tester.takeException(),isNull);
+    final largePane=tester.getRect(find.byKey(const ValueKey('auto-preview-pane')));
+    final largeControls=tester.getRect(find.byKey(const ValueKey('editor-controls-panel')));
+    debugPrint('Android geometry 320x780 200% panel=$largeControls viewport=$largePane');
+    expect(largePane.height,greaterThan(0));
+    expect(largePane.bottom,lessThanOrEqualTo(largeControls.top+1));
     final pin=find.byTooltip('Pin A');
     final paper=find.byKey(const ValueKey('drawer-paper-preview'));
     final loupe=find.byWidgetPredicate((w)=>w is PopupMenuButton<int>&&w.tooltip=='Loupe magnification');

@@ -127,6 +127,7 @@ void main(){
     final pane=find.byKey(const ValueKey('auto-preview-pane'));
     final panel=find.byKey(const ValueKey('editor-controls-panel'));
     final focusedPane=tester.getRect(pane);
+    debugPrint('Android geometry 360x740 Auto reduced=$reduced panel=${tester.getRect(panel)} viewport=$focusedPane');
     void disjoint(){expect(tester.getRect(pane).bottom,lessThanOrEqualTo(tester.getRect(panel).top+.01));}
     render.complete({'texture':33});
     await tester.pump();await tester.pump();
