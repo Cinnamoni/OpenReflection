@@ -94,22 +94,29 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
     final release=result?.release;
     final waiting=automatic.busy||automatic.saving||checking||opening||accessBusy;
     final version=WindowsReleaseVersion.parse(service.installed);
+    final theme=Theme.of(context);
+    final versionStyle=theme.textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600,
+      fontFeatures:const [ui.FontFeature.tabularFigures()]);
+    final detailStyle=highContrast?theme.textTheme.bodyMedium:
+      theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant);
     final pane=widget is _WindowsUpdatePane?widget as _WindowsUpdatePane:null;
     Widget group(String title,List<Widget> rows)=>_SettingsGroup(title,rows,
       target:pane?.target?.group==title?pane?.target:null,anchor:pane?.anchor);
     final groups=[
       group('Status',[
         ListTile(leading:const _StudioIcon(Icons.info_outline),
-          title:Text(tr('Installed version')),subtitle:Text(version?.toString()??tr('Version unavailable'))),
+          title:Text(tr('Installed version')),
+          subtitle:Text(version?.toString()??tr('Version unavailable'),style:versionStyle)),
         ListTile(key:const ValueKey('windows-updates-check'),
           leading:const _StudioIcon(Icons.refresh),
           title:Text(tr('Check for updates')),
           subtitle:Semantics(liveRegion:true,child:Column(
             crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text(status),
+              Text(status,style:theme.textTheme.bodyMedium?.copyWith(
+                fontWeight:FontWeight.w600)),
               if(checking||automatic.busy||automatic.progress!=null)
-                Padding(padding:const EdgeInsets.only(top:8),
-                  child:LinearProgressIndicator(value:automatic.progress)),
+                Padding(padding:const EdgeInsets.only(top:6),
+                  child:LinearProgressIndicator(value:automatic.progress,minHeight:4)),
             ])),
           enabled:!waiting&&automatic.pending==null,
           onTap:waiting||automatic.pending!=null?null:check),
@@ -148,11 +155,11 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
       ]),
       if(release!=null)_SettingsGroup('Latest stable Windows release',[
         ListTile(leading:const _StudioIcon(Icons.system_update_outlined),
-          title:Text('OpenReflection ${release.version}')),
+          title:Text('OpenReflection ${release.version}',style:versionStyle)),
         for(final asset in release.assets)ListTile(
           leading:_StudioIcon(asset.endsWith('.zip')?Icons.archive_outlined:Icons.install_desktop),
           title:Text(tr(asset.endsWith('.zip')?'Portable ZIP':'Windows x64 installer')),
-          subtitle:SelectableText(asset)),
+          subtitle:SelectableText(asset,style:detailStyle)),
       ]),
     ];
     if(pane!=null)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:groups);
@@ -178,17 +185,25 @@ class _WindowsAccessDialogState extends State<_WindowsAccessDialog>{
     Navigator.pop(context,value);
   }
   @override Widget build(BuildContext context)=>AlertDialog(
+    key:const ValueKey('windows-release-access-dialog'),
     scrollable:true,title:Text(tr('Read-only GitHub access')),
-    content:Column(mainAxisSize:MainAxisSize.min,children:[
-      Text(tr('Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.')),
-      const SizedBox(height:12),
-      TextField(key:const ValueKey('windows-release-token'),controller:input,
-        autofocus:true,obscureText:true,enableSuggestions:false,autocorrect:false,
-        enableIMEPersonalizedLearning:false,autofillHints:null,
-        onSubmitted:(_)=>save(),decoration:InputDecoration(
-          labelText:tr('GitHub access token'),
-          errorText:invalid?tr('Enter a fine-grained GitHub token.'):null)),
-    ]),
+    titlePadding:const EdgeInsetsDirectional.fromSTEB(20,18,20,8),
+    contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,12),
+    actionsPadding:const EdgeInsetsDirectional.fromSTEB(12,0,16,8),
+    content:Align(alignment:AlignmentDirectional.centerStart,widthFactor:1,
+      child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),
+        child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(tr('Create a fine-grained GitHub token for Cinnamoni/OpenReflection only. Grant read-only Contents permission. Windows Credential Manager stores the token on this PC.'),
+          style:Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height:12),
+        TextField(key:const ValueKey('windows-release-token'),controller:input,
+          autofocus:true,obscureText:true,enableSuggestions:false,autocorrect:false,
+          enableIMEPersonalizedLearning:false,autofillHints:null,
+          onSubmitted:(_)=>save(),decoration:InputDecoration(
+            prefixIcon:const _StudioIcon(Icons.lock_outline,size:18),
+            labelText:tr('GitHub access token'),
+            errorText:invalid?tr('Enter a fine-grained GitHub token.'):null)),
+      ]))),
     actions:[
       TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel'))),
       FilledButton(onPressed:save,child:Text(tr('Save'))),
