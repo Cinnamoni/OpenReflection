@@ -459,6 +459,36 @@ class _HelpUiExample extends StatelessWidget {
               title:Text(tr(_workspaceArchiveLabels[group]!)),value:const {'projects','favourites','sent'}.contains(group),onChanged:(_){}),
           Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:4,children:[action('Cancel'),button('Continue')]),
         ],back:false));
+      case ('windows-updates',0):
+        return screen(ctx,'Software updates',[
+          _SettingsGroup('Automatic updates',[
+            SwitchListTile(title:Text(tr('Automatic updates')),value:true,onChanged:(_){}),
+          ]),
+          _SettingsGroup('Status',[
+            ListTile(leading:const _StudioIcon(Icons.info_outline),title:Text(tr('Installed version'))),
+            Padding(padding:const EdgeInsets.all(12),child:Text(tr('No update check yet'))),
+          ]),
+          button('Check for updates',glyph:Icons.refresh),
+        ]);
+      case ('windows-updates',1):
+        return screen(ctx,'Software updates',[
+          _SettingsGroup('Automatic updates',[
+            SwitchListTile(title:Text(tr('Automatic updates')),value:true,onChanged:(_){}),
+          ]),
+          _SettingsGroup('Status',[
+            ListTile(leading:_StudioIcon(Icons.check_circle_outline,color:_accentInk),
+              title:Text(tr('Ready to install on exit'))),
+          ]),
+          button('Open official stable release',glyph:Icons.open_in_new,primary:false),
+        ]);
+      case ('windows-updates',2):
+        return screen(ctx,'Software updates',[
+          _SettingsGroup('Latest stable Windows release',[
+            ListTile(leading:const _StudioIcon(Icons.install_desktop),title:Text(tr('Windows x64 installer'))),
+            ListTile(leading:const _StudioIcon(Icons.archive_outlined),title:Text(tr('Portable ZIP'))),
+          ]),
+          button('Open official stable release',glyph:Icons.open_in_new,primary:false),
+        ]);
       // These guided states use the actual English labels shown by the
       // phone remote. The QR icon is illustrative, never a pairing secret.
       case ('phone-tap',0):
