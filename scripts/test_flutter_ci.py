@@ -13,6 +13,16 @@ class FlutterCiTests(unittest.TestCase):
         self.assertCountEqual([f for shard in first for f in shard], files)
         self.assertTrue(all(first))
 
+    def test_expensive_parameterized_suites_start_early_on_separate_slots(self):
+        heavy = ['test/help_projects_workflow_test.dart', 'test/help_localization_test.dart',
+                 'test/help_windows_saved_photos_test.dart']
+        paths = heavy + [f'test/extra_{i}_test.dart' for i in range(24)]
+        weights = {p: estimate_weight(p, 'testWidgets("single declaration", body);') for p in paths}
+        shards = partition(paths, 3, weights)
+        self.assertCountEqual([s[0] for s in shards], heavy)
+        self.assertCountEqual([p for s in shards for p in s], paths)
+        self.assertGreater(estimate_weight(heavy[0], 'testWidgets(' * 120), weights[heavy[0]])
+
     def test_matrix_scales_to_a_thousand_tests(self):
         # 100 independent suites with 10 substantial widget tests apiece.
         source = ('testWidgets("example", (tester) async { await tester.pumpAndSettle(); });\n' * 10)

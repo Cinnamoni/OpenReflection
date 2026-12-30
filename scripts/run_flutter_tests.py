@@ -78,11 +78,75 @@ BASELINE_SIZES = {
     'test/transfer_motion_test.dart': 22123,
     'test/updates_test.dart': 7254,
 }
+# Expensive suites often loop over locales, render snapshots or perform
+# multiple navigations in a single testWidgets body. Static call counts miss
+# those costs. Median summed test seconds, rounded, from four-worker runs
+# 52663795272, 52661825185 and 52660905389. Use floors, never a file list
+# for discovery. One planning unit approximates three worker-seconds.
+SLOW_SUITE_SECONDS = {
+    'test/editor_auto_saved_score_identity_test.dart': 13,
+    'test/editor_auto_suggestion_resize_test.dart': 13,
+    'test/editor_catalogue_view_motion_test.dart': 14,
+    'test/editor_mode_handoff_motion_test.dart': 15,
+    'test/editor_preview_test.dart': 24,
+    'test/editor_test.dart': 22,
+    'test/editor_tool_handoff_motion_test.dart': 15,
+    'test/editor_tools_successor_motion_test.dart': 14,
+    'test/frame_rating_handoff_motion_test.dart': 13,
+    'test/help_auto_workflow_test.dart': 27,
+    'test/help_calibration_motion_test.dart': 22,
+    'test/help_collage_workflow_test.dart': 22,
+    'test/help_compare_workflow_test.dart': 19,
+    'test/help_favourites_gallery_test.dart': 32,
+    'test/help_home_shelf_test.dart': 16,
+    'test/help_ideal_softening_test.dart': 55,
+    'test/help_lab_workflow_test.dart': 22,
+    'test/help_library_comparison_test.dart': 23,
+    'test/help_local_workflow_test.dart': 25,
+    'test/help_localization_test.dart': 71,
+    'test/help_new_editor_tools_test.dart': 37,
+    'test/help_pattern_comparison_test.dart': 26,
+    'test/help_precision_workflow_test.dart': 34,
+    'test/help_projects_workflow_test.dart': 71,
+    'test/help_reading_workflow_test.dart': 17,
+    'test/help_refined_profile_test.dart': 33,
+    'test/help_saved_looks_workflow_test.dart': 21,
+    'test/help_search_test.dart': 15,
+    'test/help_settings_motion_modes_test.dart': 23,
+    'test/help_test.dart': 14,
+    'test/help_windows_auto_test.dart': 36,
+    'test/help_windows_collage_test.dart': 23,
+    'test/help_windows_first_save_test.dart': 17,
+    'test/help_windows_lab_test.dart': 22,
+    'test/help_windows_library_navigation_test.dart': 40,
+    'test/help_windows_saved_photos_test.dart': 53,
+    'test/home_failures_test.dart': 14,
+    'test/home_gallery_test.dart': 19,
+    'test/home_grid_state_test.dart': 19,
+    'test/home_language_test.dart': 18,
+    'test/home_library_test.dart': 19,
+    'test/home_return_continuity_test.dart': 15,
+    'test/library_collection_motion_test.dart': 14,
+    'test/library_comparison_selection_motion_test.dart': 15,
+    'test/library_gallery_presentation_motion_test.dart': 13,
+    'test/library_museum_gallery_test.dart': 19,
+    'test/library_storage_handoff_motion_test.dart': 13,
+    'test/windows_adjustment_panel_motion_test.dart': 17,
+    'test/windows_desktop_commands_test.dart': 19,
+    'test/windows_library_thumbnail_size_test.dart': 18,
+    'test/windows_library_views_test.dart': 13,
+    'test/windows_preview_crossfade_test.dart': 16,
+}
 TARGET_SHARD_WEIGHT = 14
 MAX_SHARDS = 24
 
 
 def estimate_weight(path, source):
+    measured = math.ceil(SLOW_SUITE_SECONDS.get(path, 0) / 3)
+    return max(measured, source_weight(path, source))
+
+
+def source_weight(path, source):
     name = Path(path).name
     if path in BASELINE_SIZES:
         original = WEIGHTS.get(name, 2)
@@ -253,6 +317,10 @@ def main():
     ]
     for path, seconds in sorted(results.durations.items(), key=lambda item: -item[1]):
         summary.append(f'  - {path}: {seconds:.2f}s')
+    # Keep per-file timings available through normal job logs, including
+    # suites with repeated names. Job summaries alone are hard to aggregate.
+    print('Flutter suite seconds: ' + json.dumps(
+        {path: round(value, 2) for path, value in results.durations.items()}, sort_keys=True))
     print(f'Flutter shard completed: {passed} passed, {skipped} skipped, {elapsed:.2f}s', flush=True)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as output:
