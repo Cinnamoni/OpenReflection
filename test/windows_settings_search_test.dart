@@ -24,7 +24,7 @@ void main(){
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('settings-search')),'Startup animation');
     await tester.pumpAndSettle();
-    final result=find.text('Startup animation');
+    final result=find.widgetWithText(ListTile,'Startup animation');
     expect(result,findsOneWidget);
     await tester.tap(result);await tester.pumpAndSettle();
     final toggle=find.byKey(const ValueKey('settings-startup-animation'));
