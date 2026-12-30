@@ -2066,11 +2066,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(choice==-3&&key=='Profile'){await looks();return;}
     if(audition||choice==-2){
       if(browser.quickProfile&&browser.availableIds.isEmpty)return;
+      if(!_desktop&&proEdit&&key=='Dither'&&
+          desktopDitherComparisonIds(catalog,baseline).length<2)return;
       if(ticket!=generation){retryChoice();return;}
       audition=true;
       choice=await openPage<int>(context,_Audition(browser),waitForExit:true,conserveMotion:motionConserve);
     }
     if(choice==null||choice<0||choice>=list.length||!samePhoto())return;
+    if(audition&&!_desktop&&proEdit&&key=='Dither'&&
+        !desktopDitherComparisonIds(catalog,baseline).contains(choice))return;
     final name=list[choice] as String;
     if(ticket!=generation){
       // Never apply a preview of a superseded edit. A plain catalogue tap
