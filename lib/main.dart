@@ -403,6 +403,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool desktopToolbarRestored=false,desktopToolbarSaving=false;
   bool switchingEditorMode=false;
   bool desktopFocusMode=false;
+  final desktopToolFocus=FocusScopeNode(debugLabel:'Editor tools');
+  final desktopCanvasFocus=FocusScopeNode(debugLabel:'Editor canvas');
+  final desktopPropertyFocus=FocusScopeNode(debugLabel:'Editor properties');
   bool desktopHistoryVisible=false,desktopSnapNavigation=false;
   _Edit? desktopAdjustmentClipboard;
   // Home and the destination coexist during the artwork handoff.
@@ -1018,6 +1021,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     SchedulerBinding.instance.removeTimingsCallback(trackPreviewFrames);
     _motionLevel.removeListener(motionChanged);
     desktopSaveNotice.dispose();
+    desktopToolFocus.dispose();desktopCanvasFocus.dispose();desktopPropertyFocus.dispose();
     previewMotion.dispose();sliderMotion.dispose();settledEditRevision.dispose();
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();
     _inspectionWheelClock?.dispose();super.dispose();

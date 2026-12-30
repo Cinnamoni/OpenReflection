@@ -110,7 +110,7 @@ void main(){
     Future<void> openStats()async{
       final count=renders,recipe=Map.of(lastRecipe!),draftCount=drafts;
       await ctrl(LogicalKeyboardKey.keyK);
-      await tester.enterText(find.byType(TextField),'Compare original and rendered');
+      await tester.enterText(find.descendant(of:find.byType(app.DesktopCommandPalette),matching:find.byType(TextField)),'Compare original and rendered');
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ListTile,'Compare original and rendered'));await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('compare-100')));await tester.pumpAndSettle();

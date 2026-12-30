@@ -67,7 +67,7 @@ void main(){
     expect(saved,isNotEmpty);
     await shortcut(LogicalKeyboardKey.enter);
     await shortcut(LogicalKeyboardKey.keyK);
-    await tester.enterText(find.byType(TextField),'Send to Skipper via phone NFC');
+    await tester.enterText(find.descendant(of:find.byType(app.DesktopCommandPalette),matching:find.byType(TextField)),'Send to Skipper via phone NFC');
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);await settle();
     expect(find.text('Wait for tap'),findsOneWidget);
