@@ -227,13 +227,14 @@ extension _Precision on _StudioState {
             icon:const _StudioIcon(Icons.restart_alt_outlined,size:17),onPressed:value==range.last?null:reset),
         ]),
         Row(children:[
-          IconButton(tooltip:'$label -1',constraints:const BoxConstraints.tightFor(width:32,height:34),
+          IconButton(tooltip:'$label -1',constraints:const BoxConstraints.tightFor(width:28,height:30),
             padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.remove,size:16),
             onPressed:value>range.first?()=>set(value-1):null),
-          Expanded(child:SizedBox(height:34,child:Listener(onPointerDown:(_)=>sliderPointer=true,
+          Expanded(child:SizedBox(height:30,child:Listener(onPointerDown:(_)=>sliderPointer=true,
           onPointerUp:(_)=>sliderPointer=false,onPointerCancel:(_)=>sliderPointer=false,
           onPointerSignal:(event){
-            if(event is! PointerScrollEvent||event.scrollDelta.dy==0||!desktopCommandsAvailable)return;
+            if(event is! PointerScrollEvent||event.scrollDelta.dy==0||!desktopCommandsAvailable||
+                !(HardwareKeyboard.instance.isControlPressed||HardwareKeyboard.instance.isShiftPressed))return;
             GestureBinding.instance.pointerSignalResolver.register(event,(_){
               final fine=HardwareKeyboard.instance.isShiftPressed;
               final delta=event.scrollDelta.dy<0?1:-1;
@@ -245,8 +246,8 @@ extension _Precision on _StudioState {
               child:Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
                 min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
                 semanticFormatterCallback:(v)=>'$label ${format(v.round())}',
-                onChangeEnd:(_){if(dragging&&!returningHome&&!finishingEditor)render();},onChanged:(v)=>set(v.round(),drag:true))))))),
-          IconButton(tooltip:'$label +1',constraints:const BoxConstraints.tightFor(width:32,height:34),
+                onChangeEnd:(_){if(dragging&&!returningHome&&!finishingEditor)render();},onChanged:(v)=>set(v.round(),drag:sliderPointer))))))),
+          IconButton(tooltip:'$label +1',constraints:const BoxConstraints.tightFor(width:28,height:30),
             padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.add,size:16),
             onPressed:value<range[1]?()=>set(value+1):null),
         ]),

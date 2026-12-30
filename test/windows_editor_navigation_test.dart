@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +55,24 @@ void main(){
       await tester.sendKeyUpEvent(modifier);
       await tester.pumpAndSettle();
     }
+    expect(by('quick-selectors'),findsOneWidget);
+    expect(by('pro-tool-options'),findsNothing);
+    for(final key in ['Profile','Color','Dither'])expect(by('editor-choice-$key'),findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<FocusScope>()!.focusNode!.debugLabel,
+      'Editor tools');
+    await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<FocusScope>()!.focusNode!.debugLabel,
+      'Editor canvas');
+    await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<FocusScope>()!.focusNode!.debugLabel,
+      'Editor properties');
+    await chord(LogicalKeyboardKey.shiftLeft,LogicalKeyboardKey.f6);
+    expect(FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<FocusScope>()!.focusNode!.debugLabel,
+      'Editor canvas');
     await tap('history-toggle');
     await chord(LogicalKeyboardKey.altLeft,LogicalKeyboardKey.digit5);
     expect(tester.widget<ListTile>(by('section-Adjust')).selected,isTrue);
@@ -64,14 +83,39 @@ void main(){
     await tap('zoom-out');
     expect(find.descendant(of:by('canvas-zoom'),matching:find.text('1×')),findsOneWidget);
     expect((renders,drafts,snapshots),before);
+    final slider=find.byKey(const ValueKey('value-Brightness'));
+    await tester.ensureVisible(slider);await tester.pumpAndSettle();
+    final value=tester.widget<Slider>(slider).value;
+    await tester.sendEventToBinding(PointerScrollEvent(position:tester.getCenter(slider),
+      scrollDelta:const Offset(0,40)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).value,value);
+    expect((renders,drafts,snapshots),before);
+    await tester.ensureVisible(slider);await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendEventToBinding(PointerScrollEvent(position:tester.getCenter(slider),
+      scrollDelta:const Offset(0,-40)));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).value,value+1);
+    final edited=(renders,drafts,snapshots);
     await tap('mode-pro');
     expect(pro,isTrue);
+    expect(by('quick-selectors'),findsNothing);
+    expect(by('pro-tool-options'),findsOneWidget);
+    expect(by('pro-selective'),findsOneWidget);
     await tap('toggle-inspector');
     await tap('section-Looks');
     expect(by('history-toggle').hitTestable(),findsOneWidget);
     expect(tester.widget<ListTile>(by('section-Looks')).selected,isTrue);
+    expect(by('editor-choice-Filter'),findsOneWidget);
+    expect(by('editor-choice-Texture'),findsOneWidget);
+    await tap('section-Color');
+    expect(by('pro-mixer'),findsOneWidget);
     await tap('mode-quick');
     expect(pro,isFalse);
+    expect(by('quick-selectors'),findsOneWidget);
+    expect((renders,drafts,snapshots),edited);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
 

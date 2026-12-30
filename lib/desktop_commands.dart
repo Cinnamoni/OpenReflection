@@ -798,11 +798,18 @@ extension _DesktopCommands on _StudioState{
     return Focus(autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
       // A text field owns its editing keys, and no shortcut can bypass a
       // modal route, the Auto lock or a pending save/transfer.
-      if(event is! KeyDownEvent||desktopTextInputFocused()||!desktopCommandsAvailable)
+      if(event is! KeyDownEvent||!desktopCommandsAvailable)
         return KeyEventResult.ignored;
       final keyboard=HardwareKeyboard.instance;
       final key=event.logicalKey;
       final menus=showHome?homeMenus:editorMenus;
+      if(key==LogicalKeyboardKey.f6&&!keyboard.isControlPressed&&!keyboard.isAltPressed&&
+          !keyboard.isMetaPressed&&!desktopShortcutOverrides.containsValue('F6')&&
+          !desktopShortcutOverrides.containsValue('Shift+F6')&&!menus.bar.isOpen&&
+          desktopCycleEditorFocus(keyboard.isShiftPressed)){
+        return KeyEventResult.handled;
+      }
+      if(desktopTextInputFocused())return KeyEventResult.ignored;
       // A closed Flutter menu cannot take focus until its controller opens it.
       // Leave Escape and arrow navigation to the menu's own focus scope.
       if(key==LogicalKeyboardKey.f10&&!keyboard.isControlPressed&&!keyboard.isShiftPressed&&

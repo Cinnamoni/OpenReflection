@@ -87,7 +87,7 @@ void main(){
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField),'Compare original and rendered');
+      await tester.enterText(find.descendant(of:find.byType(app.DesktopCommandPalette),matching:find.byType(TextField)),'Compare original and rendered');
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ListTile,'Compare original and rendered'));
       await tester.pumpAndSettle();

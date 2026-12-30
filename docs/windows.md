@@ -542,6 +542,21 @@ claims of physical Windows visual or performance verification.
 
 Use the left pane to switch between Quick and Pro, compare colour tables or dithering methods, or detach a preview. Select a section to return from History or reopen a hidden inspector. Alt+1 through Alt+5 select Frame, Looks (Profile in Quick), Colour, Dither and Adjust in order. Existing shortcut assignments take priority.
 
+Quick keeps the current image type, colour table and finish visible in the
+inspector, with direct selection controls and compact adjustments. Pro uses
+a labelled Tools pane, a contextual options strip above the canvas and a
+Properties pane. Filter, texture, Selective, Mixer and Lab remain backed by
+the same editor commands and recipe IDs. Frame exposes border and Lanczos
+resampling directly, and Dither exposes automatic/on/off edge damping.
+
+F6 and Shift+F6 move focus among the visible tool, canvas and property panes
+unless that shortcut is already assigned. Tab and Shift+Tab move between
+controls. Inline numeric fields accept Enter, Escape and up/down arrow keys.
+The mouse wheel scrolls the inspector normally. Ctrl+wheel changes the hovered
+slider by five and Shift+wheel changes it by one, using the numeric range.
+Both modes retain the compact layout at small window sizes or large text
+scales. Android uses the existing touch editor.
+
 Outside crop mode, Ctrl+plus and Ctrl+minus step through the preview zoom levels. The numeric keypad and the buttons beside the zoom menu work too. Ctrl+0 returns to fit. Zoom keeps the centre of the preview in place and leaves the crop unchanged. Scroll the mouse wheel over the canvas toolbar to reach any tools that don't fit.
 
 ### Library selection on Windows
