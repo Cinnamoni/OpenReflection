@@ -3,6 +3,12 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Make the app comfortable to use on your computer.": "Haz que la aplicación sea cómoda de usar en tu ordenador.",
+    "Open Tools › Settings (Ctrl+Comma). Appearance › Theme offers Light, Dark and OLED. Windows appearance controls window style and density; High contrast increases text and control separation.": "Abre Herramientas › Ajustes (Ctrl+coma). Apariencia › Tema ofrece Claro, Oscuro y OLED. Apariencia de Windows controla el estilo y la densidad de las ventanas; Contraste alto separa mejor el texto de los controles.",
+    "A smaller interactive preview does not reduce the final image resolution. Windows system motion settings still apply.": "Una vista previa interactiva más pequeña no reduce la resolución de la imagen final. Los ajustes de movimiento de Windows siguen aplicándose.",
+    "Windows appearance": "Apariencia de Windows",
+    "Image cache budget": "Presupuesto de caché de imágenes",
+    "Limit cached decoded images; visible previews and rendering quality are unchanged.": "Limita las imágenes decodificadas en caché; las vistas previas visibles y la calidad de renderizado no cambian.",
     "Send from Windows with a phone tap": "Enviar desde Windows con un toque del teléfono",
     "Use Android for NFC; Windows sends the photo to Skipper.": "Usa Android para NFC; Windows envía la foto a Skipper.",
     "Pair Windows": "Vincular Windows",

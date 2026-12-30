@@ -3,6 +3,12 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Make the app comfortable to use on your computer.": "اجعل استخدام التطبيق مريحًا على حاسوبك.",
+    "Open Tools › Settings (Ctrl+Comma). Appearance › Theme offers Light, Dark and OLED. Windows appearance controls window style and density; High contrast increases text and control separation.": "افتح الأدوات › الإعدادات (Ctrl+الفاصلة). يتيح المظهر › السمة خيارات فاتح وداكن وOLED. يتحكم مظهر Windows في نمط النافذة وكثافتها؛ ويسهّل التباين العالي تمييز النص وعناصر التحكم.",
+    "A smaller interactive preview does not reduce the final image resolution. Windows system motion settings still apply.": "لا تقلل المعاينة التفاعلية الأصغر دقة الصورة النهائية. تظل إعدادات الحركة في Windows مطبقة.",
+    "Windows appearance": "مظهر Windows",
+    "Image cache budget": "ميزانية ذاكرة الصور المؤقتة",
+    "Limit cached decoded images; visible previews and rendering quality are unchanged.": "حدّد حجم الصور المفكوكة الترميز في ذاكرة التخزين المؤقت؛ لا تتغير المعاينات الظاهرة أو جودة العرض.",
     "Send from Windows with a phone tap": "الإرسال من Windows بلمسة الهاتف",
     "Use Android for NFC; Windows sends the photo to Skipper.": "استخدم Android لمهام NFC؛ يرسل Windows الصورة إلى Skipper.",
     "Pair Windows": "إقران Windows",

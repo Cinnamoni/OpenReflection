@@ -3,6 +3,12 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Make the app comfortable to use on your computer.": "Make the app comfortable to use on your computer.",
+    "Open Tools › Settings (Ctrl+Comma). Appearance › Theme offers Light, Dark and OLED. Windows appearance controls window style and density; High contrast increases text and control separation.": "Open Tools › Settings (Ctrl+Comma). Appearance › Theme offers Light, Dark and OLED. Windows appearance controls window style and density; High contrast increases text and control separation.",
+    "A smaller interactive preview does not reduce the final image resolution. Windows system motion settings still apply.": "A smaller interactive preview does not reduce the final image resolution. Windows system motion settings still apply.",
+    "Windows appearance": "Windows appearance",
+    "Image cache budget": "Image cache budget",
+    "Limit cached decoded images; visible previews and rendering quality are unchanged.": "Limit cached decoded images; visible previews and rendering quality are unchanged.",
     "Send from Windows with a phone tap": "Send from Windows with a phone tap",
     "Use Android for NFC; Windows sends the photo to Skipper.": "Use Android for NFC; Windows sends the photo to Skipper.",
     "Pair Windows": "Pair Windows",

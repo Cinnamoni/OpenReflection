@@ -3,6 +3,12 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Make the app comfortable to use on your computer.": "让应用在电脑上更舒适易用。",
+    "Open Tools › Settings (Ctrl+Comma). Appearance › Theme offers Light, Dark and OLED. Windows appearance controls window style and density; High contrast increases text and control separation.": "打开工具 › 设置（Ctrl+逗号）。外观 › 主题提供浅色、深色和 OLED。Windows 外观控制窗口样式和密度；高对比度使文字和控件更易区分。",
+    "A smaller interactive preview does not reduce the final image resolution. Windows system motion settings still apply.": "缩小交互预览不会降低最终图像的分辨率。Windows 系统动画设置仍然有效。",
+    "Windows appearance": "Windows 外观",
+    "Image cache budget": "图像缓存预算",
+    "Limit cached decoded images; visible previews and rendering quality are unchanged.": "限制缓存的已解码图像；可见的预览和渲染质量不变。",
     "Send from Windows with a phone tap": "通过手机触碰从 Windows 发送",
     "Use Android for NFC; Windows sends the photo to Skipper.": "Android 用于 NFC；Windows 将照片发送到 Skipper。",
     "Pair Windows": "配对 Windows",
