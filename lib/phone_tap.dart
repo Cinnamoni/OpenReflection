@@ -25,7 +25,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   final address=TextEditingController(),code=TextEditingController();
   List<String> addresses=[];
   String selected='',secret='',message='';
-  bool fast=true,paired=false,busy=false,manual=false,loaded=false;
+  bool fast=false,paired=false,busy=false,manual=false,loaded=false;
   TapPhase phase=TapPhase.setup;
   int? percent;
   Timer? poll;

@@ -9,12 +9,12 @@ void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
   for(final (language,unpaired,paired,tapLabel,connect,send,accepted,stats,recovery) in [
-    ('nb','Sammenkobling kreves · 192.168.0.10 · Rask Bluetooth',
-      'Sammenkobling konfigurert · 192.168.0.10 · Rask Bluetooth','Berør','Koble til','Send til rammen','Godkjent',
+    ('nb','Sammenkobling kreves · 192.168.0.10 · Standard Bluetooth',
+      'Sammenkobling konfigurert · 192.168.0.10 · Standard Bluetooth','Berør','Koble til','Send til rammen','Godkjent',
       '2048 byte skrevet · 1.0 KiB/s · ca. 2 s igjen',
       'Kontroller Wi-Fi og Bluetooth. Hvis sendingen stopper opp, slå av Rask Bluetooth-overføring i Overføringsvalg.'),
-    ('ar','يلزم الاقتران · 192.168.0.10 · Bluetooth سريع',
-      'تم إعداد الاقتران · 192.168.0.10 · Bluetooth سريع','المس','اتصل','إرسال إلى الإطار','تم القبول',
+    ('ar','يلزم الاقتران · 192.168.0.10 · Bluetooth قياسي',
+      'تم إعداد الاقتران · 192.168.0.10 · Bluetooth قياسي','المس','اتصل','إرسال إلى الإطار','تم القبول',
       '2048 بايت مكتوبة · 1.0 KiB/s · نحو 2 ث متبقية',
       'تحقّق من Wi-Fi وBluetooth. إذا توقف الإرسال، أوقف نقل Bluetooth السريع في خيارات النقل.'),
   ])testWidgets('Windows NFC summary and stages are localized at large text ($language)',(tester)async{
@@ -51,7 +51,7 @@ void main(){
     expect(tester.widget<Text>(summary).data,unpaired);
     await press(app.tr('Pair and wait for tap'));await tester.pump(const Duration(milliseconds:250));
     expect(tester.widget<Text>(summary).data,paired);
-    expect(calls.where((c)=>c.method=='tapStartFast').single.arguments,'192.168.0.10');
+    expect(calls.where((c)=>c.method=='tapStart').single.arguments,'192.168.0.10');
     for(final label in [tapLabel,connect,send,accepted])expect(find.text(label),findsOneWidget);
     status='Sending photo · 54%\n2048 2000';
     await tester.pump(const Duration(milliseconds:500));await tester.pump();

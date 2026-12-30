@@ -44,7 +44,7 @@ void main(){
     final start=find.text(desktop?'Wait for tap':'Start NFC');
     await tester.ensureVisible(start);await tester.pump();await tester.tap(start);await tester.pump();
     await tester.pump(const Duration(milliseconds:250));
-    expect(calls,contains(desktop?'tapStartFast':'tapStart'));
+    expect(calls,contains('tapStart'));
     bool exited=false;route.completed.then((_)=>exited=true);
     final stop=find.text('Stop and close');await tester.ensureVisible(stop);await tester.pump();await tester.tap(stop);await tester.pump();
     expect(calls.where((c)=>c=='tapStop'),hasLength(1),reason:'Native cancellation must not wait for a visual exit');

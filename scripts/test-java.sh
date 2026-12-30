@@ -35,6 +35,9 @@ python3 scripts/run_java_tests.py "$out:android/app/src/main/resources" "$pkg" "
 # Independent Android transfer protocol tests run outside the legacy test package.
 frame_out=$(mktemp -d)
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$frame_out" \
-  "$src"/org/openreflection/{Wire,Transfer,Remote}.java tests/frame/Checks.java
+  "$src"/org/openreflection/{Wire,Transfer,Remote}.java tests/frame/Checks.java \
+  desktop/java/org/openreflection/WindowsRadio.java tests/frame/WindowsRadioChecks.java
 java -cp "$frame_out" org.openreflection.Checks
+java -cp "$frame_out" org.openreflection.WindowsRadioChecks
 rm -rf -- "$frame_out"
+

@@ -68,3 +68,30 @@ exceeds R by more than 10 codes. Warm includes the remaining neutrals.
 Hue error uses circular Lab angles at target chroma ≥ 15. Step size is
 Euclidean distance across all adjacent RGB grid nodes. Neighbour differences
 are a grain proxy. Both experiments increased that proxy over Skipper.
+
+## Independent Windows BLE replacement
+
+The native Windows adapter was written from the revision 1
+OpenReflection-NFC-BLE-Replacement.txt behavioral brief and Microsoft's
+public WinRT BLE API documentation. The independent codec and state machine
+from PR #765 (Wire and Transfer) are reused directly, not translated from the
+previous Windows UploadSession. The prior native BLE source was not consulted
+during the rewrite. Integration inspected WindowsTap host and build interfaces
+to preserve pairing, UI and library behavior. No manufacturer application,
+extracted data or vendor SDK was used.
+
+The brief itself derives from earlier interoperability work. This is an
+independent replacement with a documented evidence boundary, not legal
+certification of a strict clean-room process or historical project code.
+Existing encrypted phone handoff is retained as a separate boundary.
+Rendering and colour tables are unchanged. New code and tests are GPL-3.0-only;
+there are no new runtime dependencies.
+
+Platform references:
+- [Advertisement connectability](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.advertisement.bluetoothleadvertisementreceivedeventargs.isconnectable)
+- [Advertisement address type](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.advertisement.bluetoothleadvertisementreceivedeventargs.bluetoothaddresstype)
+- [GATT session lifetime](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.genericattributeprofile.gattsession.maintainconnection)
+
+Local Java pipe simulator checks do not establish physical BLE interoperability;
+Windows native compilation is checked in CI. See docs/transfer.md for hardware
+checks and rollback.

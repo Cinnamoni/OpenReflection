@@ -152,7 +152,6 @@ BATCH_CHECKS = {
     "ReplyCheck": "643c747d93ec53878d0f5487678d29091e78b40d7ffa24614416ae5c4dc6ecbc",
     "SceneFixtureCheck": "f0a134c3a2acd64329c47205bda661b4e4b03522e5f227ec61ef5fecadc18477",
     "UpdatePolicyCheck": "bfacd679eb715e73b382f63bf77dd9ae9058dca1dab6075f2e665c5e4f563107",
-    "UploadSessionCheck": "3442d7494af7d847c008059fe2d02b6f1666059dbdd33ee4cd58c3eaa9b33a5f",
     "VisionCheck": "d1e6634d9a51df091dd58c3cac35677be1826e547f47c1e9dc03e4c2273e7cb7",
     "WireCheck": "0c6b5418889b66a5ee757c20c642101decce40007de24fd92c6567fb7b674ba3"
 }
