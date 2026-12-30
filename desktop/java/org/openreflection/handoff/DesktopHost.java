@@ -44,6 +44,14 @@ final class DesktopHost extends Context {
     private DesktopHost(File home,File cache,DesktopStorage storage)throws IOException{
         this.home=home;this.cache=cache;this.storage=storage;
         Files.createDirectories(cache.toPath());
+        if(storage!=null&&storage.freshDefaultHome){
+            File visual=new File(home,"desktop-visual.json");
+            if(Files.notExists(visual.toPath(),LinkOption.NOFOLLOW_LINKS)){
+                JSONObject defaults=new JSONObject().put("style","Fluent System")
+                    .put("density","Comfortable").put("systemAccent",false).put("mica",false);
+                writeWorkspace(visual,defaults.toString().getBytes(StandardCharsets.UTF_8));
+            }
+        }
         preferences=new SharedPreferences(new File(home,"preferences.json"));
         desktopCpuLimit=readDesktopCpuLimit();
         refreshBudget();
@@ -516,6 +524,11 @@ final class DesktopHost extends Context {
                 }
                 for(String key:List.of("navigationVisible","inspectorVisible","filmstripVisible"))
                     checked.put(key,input.getBoolean(key));
+                if(input.has("filmstripHeight")){
+                    Object height=input.get("filmstripHeight");
+                    if(!List.of(68,92,116).contains(height))throw new IllegalArgumentException("Invalid filmstrip size");
+                    checked.put("filmstripHeight",height);
+                }
                 writeWorkspace(new File(home,"desktop-layout.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }

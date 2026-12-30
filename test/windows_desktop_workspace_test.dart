@@ -21,6 +21,12 @@ void main(){
     expect(layout.navigationVisible,false);
     expect(layout.inspectorVisible,true);
     expect(layout.filmstripVisible,false);
+    for(final height in [68,92,116]){
+      final sized=layout.copyWith(filmstripHeight:height);
+      expect(app.DesktopWorkspaceLayout.fromJson(sized.toJson()).filmstripHeight,height);
+      expect(sized.copyWith(filmstripHeight:92).filmstripHeight,92);
+    }
+    expect(layout.copyWith(filmstripHeight:999).filmstripHeight,92);
     expect(app.DesktopWorkspaceLayout.fromJson(layout.toJson()).toJson(),layout.toJson());
     expect(app.DesktopWorkspaceLayout.fromJson(null).toJson(),
       const app.DesktopWorkspaceLayout().toJson());

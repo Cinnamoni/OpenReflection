@@ -22,7 +22,7 @@ final class DesktopStorage implements AutoCloseable {
     private FileChannel workspaceChannel;
     private FileLock workspaceLock;
     Path home,cache;
-    boolean portable;
+    boolean portable, freshDefaultHome;
     String migrationStatus="",recoveryStatus="";
 
     private DesktopStorage(Path defaultHome,Path appRoot)throws IOException{
@@ -125,6 +125,7 @@ final class DesktopStorage implements AutoCloseable {
             Properties options=read(config);
             String workspace=options.getProperty("workspace");
             if(workspace==null){
+                freshDefaultHome=Files.notExists(defaultHome,LinkOption.NOFOLLOW_LINKS);
                 Files.createDirectories(defaultHome);
                 home=existingDirectory(defaultHome);
             }else home=existingDirectory(path(workspace));

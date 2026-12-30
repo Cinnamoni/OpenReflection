@@ -13,9 +13,10 @@ Widget _windowsRenderProgress(BuildContext context,bool conserve)=>Semantics(
 /// Presentation-only preferences. No photo state or renderer keys live here.
 /// Persisted on Windows separately from the portable workspace archive.
 class DesktopWorkspaceLayout {
+  final int filmstripHeight;
   final double navigationWidth,inspectorWidth;
   final bool navigationVisible,inspectorVisible,filmstripVisible;
-  const DesktopWorkspaceLayout({this.navigationWidth=190,this.inspectorWidth=350,
+  const DesktopWorkspaceLayout({this.filmstripHeight=92,this.navigationWidth=190,this.inspectorWidth=350,
     this.navigationVisible=true,this.inspectorVisible=true,this.filmstripVisible=true});
   factory DesktopWorkspaceLayout.fromJson(Object? raw){
     if(raw is! Map)return const DesktopWorkspaceLayout();
@@ -25,16 +26,17 @@ class DesktopWorkspaceLayout {
     }
     bool visible(String key)=>raw[key] is bool?raw[key] as bool:true;
     return DesktopWorkspaceLayout(
+      filmstripHeight:const [68,92,116].contains(raw['filmstripHeight'])?(raw['filmstripHeight'] as num).toInt():92,
       navigationWidth:width('navigationWidth',190,160,260),
       inspectorWidth:width('inspectorWidth',350,320,480),
       navigationVisible:visible('navigationVisible'),inspectorVisible:visible('inspectorVisible'),
       filmstripVisible:visible('filmstripVisible'));
   }
-  Map<String,Object> toJson()=>{'navigationWidth':navigationWidth,'inspectorWidth':inspectorWidth,
+  Map<String,Object> toJson()=>{if(filmstripHeight!=92)'filmstripHeight':filmstripHeight,'navigationWidth':navigationWidth,'inspectorWidth':inspectorWidth,
     'navigationVisible':navigationVisible,'inspectorVisible':inspectorVisible,'filmstripVisible':filmstripVisible};
-  DesktopWorkspaceLayout copyWith({double? navigationWidth,double? inspectorWidth,
+  DesktopWorkspaceLayout copyWith({int? filmstripHeight,double? navigationWidth,double? inspectorWidth,
     bool? navigationVisible,bool? inspectorVisible,bool? filmstripVisible})=>DesktopWorkspaceLayout.fromJson({
-      ...toJson(),if(navigationWidth!=null)'navigationWidth':navigationWidth,
+      ...toJson(),if(filmstripHeight!=null)'filmstripHeight':filmstripHeight,if(navigationWidth!=null)'navigationWidth':navigationWidth,
       if(inspectorWidth!=null)'inspectorWidth':inspectorWidth,
       if(navigationVisible!=null)'navigationVisible':navigationVisible,
       if(inspectorVisible!=null)'inspectorVisible':inspectorVisible,
@@ -830,10 +832,11 @@ extension _DesktopStudioWorkspace on _StudioState{
                     ])),
               ],
             ]))));
-      final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:92,
+      final stripHeight=desktopLayout.filmstripHeight.toDouble();
+      final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:stripHeight,
         child:ListView.builder(
           key:const ValueKey('windows-editor-filmstrip'),primary:false,scrollDirection:Axis.horizontal,
-          padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemExtent:68,itemCount:projects.length,
+          padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),itemExtent:stripHeight*.75-1,itemCount:projects.length,
           findChildIndexCallback:(key){
             final index=key is ValueKey<String>?projects.indexWhere((row)=>row[0]==key.value):-1;
             return index<0?null:index;
@@ -846,7 +849,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                 child:_DesktopFeedback(highlighted:selected,revealOnMount:projects.length>1,
                   animate:!dragging&&!motionConserve&&_decorativeMotionEnabled(context),
                   child:InkWell(onTap:canOpen&&!selected?()=>resumeProject(id):null,
-                    child:SizedBox(width:62,child:Padding(padding:const EdgeInsets.all(3),
+                    child:SizedBox(width:stripHeight*.75-7,child:Padding(padding:const EdgeInsets.all(3),
                       child:projectPreviews.image(row,120,enabled:true)))),
                   builder:(ctx,progress,child)=>Material(
                     key:ValueKey('windows-filmstrip-card-$id'),
@@ -868,6 +871,15 @@ extension _DesktopStudioWorkspace on _StudioState{
             changeDesktopLayout(desktopLayout.copyWith(filmstripVisible:!desktopLayout.filmstripVisible));
             saveDesktopLayout();
           }),
+        if(desktopLayout.filmstripVisible)PopupMenuButton<int>(
+          key:const ValueKey('windows-filmstrip-size'),tooltip:tr('Filmstrip size'),
+          icon:const _StudioIcon(Icons.arrow_drop_down,size:16),padding:EdgeInsets.zero,
+          onSelected:(height){
+            changeDesktopLayout(desktopLayout.copyWith(filmstripHeight:height));
+            saveDesktopLayout();
+          },itemBuilder:(_)=>[for(final height in const [68,92,116])
+            CheckedPopupMenuItem(value:height,checked:height==desktopLayout.filmstripHeight,
+              child:Text(tr(height==68?'Small':height==92?'Medium':'Large')))]),
         if(!framing&&!protect)desktopZoomMenu(canOpen&&!dragging),
         const SizedBox(width:6),
         Expanded(child:Tooltip(message:statusText,excludeFromSemantics:true,
