@@ -10,6 +10,7 @@ import 'desktop_notifications.dart';
 import 'desktop_updates.dart';
 import 'desktop_proof_analysis.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' as semantics show CustomSemanticsAction;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart' show GestureBinding,DragStartBehavior,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
 import 'package:flutter/physics.dart' show SpringDescription;
@@ -407,6 +408,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   ({Map<String,num> before,List<Map<String,num>> redo,Map<String,num>? oldest})? _dragHistory;
   final shelf=_Shelf();
   bool showOriginal=false;
+  Timer? originalTimeout;
   DesktopWorkspaceLayout desktopLayout=const DesktopWorkspaceLayout();
   int desktopLayoutRevision=0;
   DesktopWorkspaceLayout? stationCustom;
@@ -525,7 +527,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     setState((){
       analysing=true;autoPresentPending=false;autoRetryPending=false;autoResults=null;autoVisualFinishing=false;
       progress=0;autoWidth=0;autoStep=autoCount=0;drawerDrag=null;
-      showOriginal=false;lensPoint=null;lensTicket++;
+      originalTimeout?.cancel();showOriginal=false;lensPoint=null;lensTicket++;
       autoExpectedInterval=null;
     });
     try{
@@ -1012,7 +1014,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       presentAutoWhenReady();
     }else{
       cancelIdeas();stopInspectionWheel();
-      if(_desktop&&showOriginal)endHold();
+      if(showOriginal||(!_desktop&&lensPoint!=null))endHold();
       // 'inactive' can be a transient initial focus change on Android. A
       // genuinely hidden/paused task skips the intro permanently on return.
       if(launching&&(state==AppLifecycleState.hidden||state==AppLifecycleState.paused||
@@ -1041,6 +1043,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     PaintingBinding.instance.imageCache.clear();
   }
   @override void dispose(){
+    originalTimeout?.cancel();
     completeHomeReturn();
     if(_desktop){
       WindowsFileActions.picker.setMethodCallHandler(null);
@@ -1850,7 +1853,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     _dragHistory=null;
     ideaTimer?.cancel();
     autoResults=null;autoVisualFinishing=false;autoPresentPending=false;autoRetryPending=false;
-    showOriginal=false;lensPoint=null;lensTicket++;
+    originalTimeout?.cancel();showOriginal=false;lensPoint=null;lensTicket++;
     snap.stop();stopInspectionWheel();
     generation++;timer?.cancel();pendingWidth=null;
     busy=true;failed=false;savedSnapshot=null;displayRefreshActive=false;
@@ -2148,6 +2151,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     ]));
   }
   void endHold(){
+    originalTimeout?.cancel();
     if(showOriginal)updatePreview(()=>showOriginal=false);
     hideLens();
   }
@@ -2235,6 +2239,33 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final factor=1200/box.maxWidth;
       final size=box.biggest;
       final inspect=editing&&!framing&&!autoLocked;
+      void nativeZoom(Offset anchor){
+        updatePreview((){
+          final native=(1200/(size.width*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,10.0).toDouble();
+          final next=(inspectionZoom-native).abs()<.01?1.0:native;
+          inspectionPan=inspectionClamp(anchor-(anchor-inspectionPan)*(next/inspectionZoom),next);
+          inspectionZoom=next;
+        });
+      }
+      Widget originalControl(Widget child){
+        if(_desktop)return child;
+        return Semantics(container:true,button:true,label:tr('Hold for original'),
+          key:const ValueKey('android-original-action'),
+          onTap:(){
+            if(!desktopCommandsAvailable||!editing||!hasTexture)return;
+            if(showOriginal){endHold();return;}
+            originalTimeout?.cancel();
+            updatePreview(()=>showOriginal=true);
+            originalTimeout=Timer(const Duration(seconds:3),(){
+              if(mounted&&showOriginal)endHold();
+            });
+          },
+          customSemanticsActions:inspect?{
+            semantics.CustomSemanticsAction(label:'${tr("Zoom in")} · 1:1'):(){
+              if(desktopCommandsAvailable&&editing&&!framing)nativeZoom(Offset.zero);
+            },
+          }:null,child:child);
+      }
       Widget viewport(Widget child)=>inspect?Transform.translate(offset:inspectionOffset(size),
         child:Transform.scale(scale:inspectionZoom,child:child)):child;
       return ClipRect(child:Stack(fit:StackFit.expand,children:[
@@ -2266,17 +2297,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         onTap:editing&&ready&&!dragging&&!openingTransfer&&referenceSettings==null
           ?()=>fullPreview(immersive:true):null,
         onDoubleTapDown:inspect?(d)=>inspectionTap=inspectionPoint(d.localPosition,size):null,
-        onDoubleTap:inspect?()=>updatePreview((){
-          final native=(1200/(size.width*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,10.0).toDouble();
-          final next=(inspectionZoom-native).abs()<.01?1.0:native;
-          inspectionPan=inspectionClamp(inspectionTap-(inspectionTap-inspectionPan)*(next/inspectionZoom),next);
-          inspectionZoom=next;
-        }):null,
+        onDoubleTap:inspect?()=>nativeZoom(inspectionTap):null,
         onLongPressStart:editing&&ready?(d){
+          if(!foreground)return;
+          originalTimeout?.cancel();
           if(inspectMode||!hasTexture){inspectPixel(d.localPosition,box.maxWidth);}
           else{updatePreview(()=>showOriginal=true);}
         }:null,
         onLongPressMoveUpdate:editing&&ready&&(inspectMode||!hasTexture)?(d)=>updatePreview((){
+          if(!foreground||lensPoint==null)return;
           lensPoint=d.localPosition;
           if(reference!=null)lensImage=d.localPosition.dx<box.maxWidth*split?_ProofFrame.bytes(reference!):editorFrame;
         }):null,
@@ -2360,7 +2389,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const _StudioIcon(Icons.fullscreen_outlined))),
           if(editing&&!autoLocked&&reference!=null)...[
-            Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:_desktopProofControl(GestureDetector(
+            Positioned(left:split*box.maxWidth-(_desktop?20:24),top:0,bottom:0,width:_desktop?40:48,child:_desktopProofControl(GestureDetector(
               behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d){
                 // A pointer that began before Home/Done can keep delivering
                 // updates while the save is pending. Do not move the saved A/B split.
@@ -2373,7 +2402,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 Container(width:2,color:Colors.white),
                 CircleAvatar(radius:16,backgroundColor:_proEditorActive.value?_accentInk:accent,
                   child:_StudioIcon(Icons.swap_horiz,color:_proEditorActive.value?_onAccent:Colors.black)),
-              ])),label:'Split view',position:split,minimum:.04,maximum:.96,move:(step){
+              ])),label:'Split view',touchAdjustable:true,position:split,minimum:.04,maximum:.96,move:(step){
                 if(!desktopCommandsAvailable||!editing||reference==null)return;
                 updatePreview((){split=(split+step).clamp(.04,.96);saveProject();});
               })),
@@ -2381,13 +2410,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(editing&&!autoLocked&&referenceSettings!=null)
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(
               onPressed:ready&&!comparingReference&&!openingSettings?compare:null,icon:const _StudioIcon(Icons.fullscreen_outlined),label:const Text('A/B'))),
-          if(editing&&!autoLocked&&hasTexture)Positioned(top:5,left:5,child:Tooltip(message:tr('Hold for original'),
+          if(editing&&!autoLocked&&hasTexture)Positioned(top:5,left:5,child:originalControl(Tooltip(excludeFromSemantics:!_desktop,message:tr('Hold for original'),
             triggerMode:TooltipTriggerMode.manual,child:Listener(
-              onPointerDown:(_)=>updatePreview(()=>showOriginal=true),
+              onPointerDown:(_){originalTimeout?.cancel();if(foreground)updatePreview(()=>showOriginal=true);},
               onPointerUp:(_)=>updatePreview(()=>showOriginal=false),
               onPointerCancel:(_)=>updatePreview(()=>showOriginal=false),
-              child:const CircleAvatar(radius:22,backgroundColor:Colors.black54,
-                child:_StudioIcon(Icons.visibility_outlined,color:Colors.white,size:21))))),
+              child:CircleAvatar(radius:_desktop?22:24,backgroundColor:Colors.black54,
+                child:const _StudioIcon(Icons.visibility_outlined,color:Colors.white,size:21)))))),
           if(editing&&!autoLocked&&lensPoint!=null)loupe(box.biggest),
       ]));
     })))),

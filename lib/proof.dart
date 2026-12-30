@@ -2,8 +2,16 @@ part of 'main.dart';
 
 Widget _desktopProofControl(Widget child,{required String label,VoidCallback? flip,
     ValueChanged<double>? move,bool vertical=false,double? position,
-    double minimum=.02,double maximum=.98}){
-  if(!_desktop)return child;
+    double minimum=.02,double maximum=.98,bool touchAdjustable=false}){
+  if(!_desktop){
+    if(!touchAdjustable||position==null||move==null)return child;
+    String amount(double n)=>'${(n*100).round()}%';
+    return Semantics(container:true,slider:true,label:tr(label),value:amount(position),
+      increasedValue:position<maximum?amount(math.min(maximum,position+.05)):null,
+      decreasedValue:position>minimum?amount(math.max(minimum,position-.05)):null,
+      onIncrease:position<maximum?()=>move(.05):null,
+      onDecrease:position>minimum?()=>move(-.05):null,child:child);
+  }
   final previous=vertical?LogicalKeyboardKey.arrowUp:LogicalKeyboardKey.arrowLeft;
   final next=vertical?LogicalKeyboardKey.arrowDown:LogicalKeyboardKey.arrowRight;
   final adjustable=move!=null&&position!=null;
