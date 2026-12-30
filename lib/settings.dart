@@ -7,11 +7,57 @@ const _workspaceArchiveLabels={'projects':'Projects','favourites':'Favourites',
 
 Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSettings=false,bool conserveMotion=false})async{
   ModalRoute<dynamic>? route;
-  final result=await _adaptiveTool<bool>(context:context,showDragHandle:true,isScrollControlled:true,
-    sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
-    builder:(ctx){
-      route=ModalRoute.of(ctx);
+  final motion=conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context);
+  Widget builder(BuildContext ctx){
+    route=ModalRoute.of(ctx);
+    if(_desktop){
+      final theme=Theme.of(ctx);
+      final values=sizes.entries.where((e)=>e.value is num).toList();
       return SafeArea(child:ConstrainedBox(
+        constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
+        // All summary rows and footer actions are mounted for keyboard
+        // focus traversal, even when magnification requires scrolling.
+        child:SingleChildScrollView(key:const ValueKey('windows-library-storage-summary'),
+          padding:const EdgeInsetsDirectional.fromSTEB(20,16,20,12),
+          child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text(tr('Storage'),style:theme.textTheme.titleLarge),
+            const SizedBox(height:6),
+            Text(tr('Shared images count in each collection.'),style:theme.textTheme.bodyMedium?.copyWith(
+              color:highContrast?theme.colorScheme.onSurface:theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height:12),
+            LayoutBuilder(builder:(ctx,box){
+              final columns=box.maxWidth>=300&&MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+              final sizeStyle=theme.textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600,
+                fontFeatures:const [ui.FontFeature.tabularFigures()]);
+              return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                for(final e in values)...[
+                  const Divider(height:1),
+                  Padding(key:ValueKey('windows-storage-row-${e.key}'),
+                    padding:EdgeInsets.symmetric(vertical:columns?9:8),
+                    child:columns?Row(children:[
+                      Expanded(flex:3,child:Text(tr(e.key.toString()),style:theme.textTheme.bodyMedium)),
+                      const SizedBox(width:12),
+                      Expanded(flex:2,child:Text(_memoryLabel(e.value),textAlign:TextAlign.end,style:sizeStyle)),
+                    ]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text(tr(e.key.toString()),style:theme.textTheme.bodyMedium),
+                      const SizedBox(height:4),
+                      Text(_memoryLabel(e.value),style:sizeStyle),
+                    ])),
+                ],
+                if(values.isNotEmpty)const Divider(height:1),
+              ]);
+            }),
+            const SizedBox(height:12),
+            Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:8,
+              children:[
+                TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close'))),
+                if(showSettings)FilledButton.icon(
+                  onPressed:()=>Navigator.pop(ctx,true),icon:const _StudioIcon(Icons.settings_outlined),
+                  label:Text(tr('Photo library'))),
+              ]),
+          ]))));
+    }
+    return SafeArea(child:ConstrainedBox(
       constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
       child:ListView(shrinkWrap:true,children:[
         ListTile(title:Text(tr('Storage')),subtitle:Text(tr('Shared images count in each collection.'))),
@@ -21,7 +67,11 @@ Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSetti
           onPressed:()=>Navigator.pop(ctx,true),icon:const _StudioIcon(Icons.settings_outlined),
           label:Text(tr('Photo library')))),
       ])));
-    });
+  }
+  final result=await (_desktop?_desktopToolDialog<bool>(context,builder,width:460,
+      conserveMotion:motion==AnimationStyle.noAnimation):
+    _adaptiveTool<bool>(context:context,showDragHandle:true,isScrollControlled:true,
+      sheetAnimationStyle:motion,builder:builder));
   // Library can open the storage settings from this sheet. Wait for
   // its actual departure so the next page never appears below a fading modal.
   await route?.completed;
