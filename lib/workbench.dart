@@ -207,7 +207,7 @@ extension _Workbench on _StudioState {
       final raw=await bridge.invokeMethod<String>('androidPresentation');
       if(raw==null||raw.length>1024)return null;
       final data=jsonDecode(raw);
-      if(data is Map&&data['version']==1&&data['id']==id&&data['pro']==proEdit)return data;
+      if(data is Map&&id.isNotEmpty&&data['version'] is int&&data['version']==1&&data['id']==id&&data['pro']==proEdit)return data;
     }catch(_){/* Missing or incompatible local state. */}
     return null;
   }
@@ -221,7 +221,9 @@ extension _Workbench on _StudioState {
     if(tool=='Adjust'){
       if(key is! String||!sliders.containsKey(key)||!commands(group).contains(key)||reason(key)!=null)return;
       sliderSection=group;adjust=key;
-    }else if(tool!=(group=='Looks'?'Profile':group)||group=='Adjust'){
+    }else if(group=='Looks'){
+      if(!const ['Profile','Filter','Texture'].contains(tool)||catalog[tool] is! List||(catalog[tool] as List).isEmpty)return;
+    }else if(tool!=group||group=='Adjust'){
       return;
     }
     tab=tool;drawerLevel=level;
@@ -481,12 +483,13 @@ extension _Workbench on _StudioState {
     final projectEnabled=enabled&&!projectsLoading&&!projectsFailed;
     final scale=MediaQuery.textScalerOf(context).scale(16)/16;
     final desktopWide=_desktop&&box.maxWidth>=920&&box.maxHeight>=420&&scale<=1.3;
-    final cap=desktopWide?2400.0:700.0;
+    final expandedTouch=!_desktop&&box.maxWidth>=840&&box.maxHeight>=420&&scale<=1.3;
+    final cap=desktopWide?2400.0:expandedTouch?1200.0:700.0;
     final inset=math.max(0.0,(box.maxWidth-cap)/2);
     final width=math.min(cap,box.maxWidth);
     // On short, wide screens keep creation controls beside the artwork,
     // rather than making users scroll past them to reach the library.
-    final splitLayout=desktopWide||width>=620&&box.maxHeight<520&&
+    final splitLayout=desktopWide||expandedTouch||width>=620&&box.maxHeight<520&&
       MediaQuery.textScalerOf(context).scale(16)<=20.8;
     final railWidth=math.min(desktopWide?272.0:224.0,width*.34);
     final libraryWidth=splitLayout?width-railWidth-16:width;
@@ -496,7 +499,7 @@ extension _Workbench on _StudioState {
     final size=sizes?[homeShelf]??DesktopLibraryThumbnailSize.standard;
     final gridWidth=desktopWide?libraryWidth-12:libraryWidth;
     final columns=desktopWide?size.columns(gridWidth,scale,gap:10):
-      libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
+      expandedTouch&&libraryWidth>=860?5:libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
     final tileWidth=(gridWidth-10*(columns-1))/columns;
     Widget fill(Widget child)=>desktopWide?Expanded(child:child):child;
     final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();

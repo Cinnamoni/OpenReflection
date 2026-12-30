@@ -68,6 +68,16 @@ void main(){
     await tester.dragFrom(point,Offset(portrait.width*.95,0));await tester.pumpAndSettle();
     final inspected=region();
     expect(inspected.dx,lessThan(.25));
+    for(final width in [600.0,840.0,1024.0,1200.0]){
+      tester.view.physicalSize=Size(width,900);
+      await tester.pumpAndSettle();
+      final controls=tester.getRect(find.byKey(const ValueKey('editor-controls-panel')));
+      expect(controls.overlaps(area()),isFalse);
+      expect(area().width,greaterThan(0));
+      expect(region().dx,closeTo(inspected.dx,.001));
+      expect(region().dy,closeTo(inspected.dy,.001));
+      expect(renders,count);
+    }
     tester.view.physicalSize=const Size(640,360);
     await tester.pumpAndSettle();
     expect(area().width,lessThan(portrait.width));
