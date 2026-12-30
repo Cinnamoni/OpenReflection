@@ -34,6 +34,7 @@ final class WindowsTap {
         return key;
     }
     static boolean paired() { return Files.isRegularFile(keyPath()); }
+    static String pairingCode() throws IOException { return Files.readString(keyPath()); }
     synchronized void forget() throws IOException { stop(); Files.deleteIfExists(keyPath()); }
     String status() { return status; }
     synchronized void stop() {

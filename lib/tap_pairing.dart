@@ -21,3 +21,26 @@ String tapPairingQr(String ip, String key) => 'openreflection:tap:1:$ip:$key';
       (parts.first == '192' && second == 168)) return (ip, key);
   return null;
 }
+
+// Keep the native bridge vocabulary in one place. A phone can confirm
+// handoff to the PC, but only Windows can confirm frame acceptance.
+enum TapPhase { setup, waiting, reading, connecting, sending, handedOff, accepted, failed }
+
+({TapPhase phase, int? percent}) tapProgress(String status) {
+  final match = RegExp(r'^Sending photo · ([0-9]{1,3})%$').firstMatch(status);
+  if (match != null) {
+    final value = int.parse(match[1]!);
+    if (value <= 100) return (phase: TapPhase.sending, percent: value);
+  }
+  final phase = switch (status) {
+    'Tap Skipper now' || 'Lift the phone and tap Skipper again' => TapPhase.reading,
+    'Stopped' => TapPhase.failed,
+    _ when status.startsWith('Tap sent.') => TapPhase.handedOff,
+    _ when status.startsWith('Frame accepted the photo.') => TapPhase.accepted,
+    _ when status.startsWith('Waiting for phone tap') || status.startsWith('Tap rejected.') => TapPhase.waiting,
+    _ when status.startsWith('Could not send tap.') || status.startsWith('Transfer stopped.') ||
+        status.startsWith('Tap timed out.') => TapPhase.failed,
+    _ => TapPhase.connecting,
+  };
+  return (phase: phase, percent: null);
+}

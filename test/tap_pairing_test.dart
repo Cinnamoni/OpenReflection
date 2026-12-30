@@ -19,4 +19,18 @@ void main() {
       expect(parseTapPairing(raw), isNull);
     }
   });
+  test('phone handoff and frame acceptance are distinct', () {
+    expect(tapProgress('Tap sent. Check Windows for progress.').phase, TapPhase.handedOff);
+    expect(tapProgress('Frame accepted the photo. Check the display.\nStats').phase, TapPhase.accepted);
+    expect(tapProgress('Sending photo · 100%').phase, TapPhase.sending);
+    expect(tapProgress('Sending photo · 42%').percent, 42);
+    expect(tapProgress('Sending photo · 120%').percent, isNull);
+  });
+  test('recoverable tap errors keep the reader or listener active', () {
+    expect(tapProgress('Tap rejected. Check pairing and retry.').phase, TapPhase.waiting);
+    expect(tapProgress('Lift the phone and tap Skipper again').phase, TapPhase.reading);
+    for (final status in ['Stopped', 'Tap timed out. Try again.', 'Transfer stopped.', 'Could not send tap.']) {
+      expect(tapProgress(status).phase, TapPhase.failed);
+    }
+  });
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
-Future<void> _showPhoneTap(BuildContext context) async {
+Future<void> showPhoneTap(BuildContext context) async {
   try {
     await showDialog<void>(context:context,barrierDismissible:false,
       builder:(_)=>const _PhoneTapDialog());
@@ -20,22 +20,33 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   final address=TextEditingController(),code=TextEditingController();
   List<String> addresses=[];
   String selected='',secret='',message='';
-  bool fast=true,paired=false,running=false,busy=false;
+  bool fast=true,paired=false,busy=false,manual=false,loaded=false;
+  TapPhase phase=TapPhase.setup;
+  int? percent;
   Timer? poll;
+  int epoch=0,seconds=90;
+  final waiting=Stopwatch();
+  bool get done=>phase==TapPhase.accepted||phase==TapPhase.handedOff;
+  bool get running=>!done&&phase!=TapPhase.setup&&phase!=TapPhase.failed;
+  bool get valid=>parseTapPairing(tapPairingQr(address.text.trim(),code.text.trim()))!=null;
+
   @override
   void initState(){
     super.initState();
-    perform(() async {
-      paired=await bridge.invokeMethod<bool>('tapPaired')==true;
-      if(_desktop){
-        final ips=await bridge.invokeMethod<String>('tapAddresses')??'';
-        addresses=ips.isEmpty?[]:ips.split(', ');
-        if(addresses.isNotEmpty)selected=addresses.first;
-      }
-    });
+    perform(load);
+  }
+  Future<void> load() async {
+    paired=await bridge.invokeMethod<bool>('tapPaired')==true;
+    if(_desktop){
+      final ips=await bridge.invokeMethod<String>('tapAddresses')??'';
+      addresses=ips.split(', ').where((s)=>s.isNotEmpty).toSet().toList();
+      if(!addresses.contains(selected))selected=addresses.isEmpty?'':addresses.first;
+    }
+    loaded=true;
   }
   @override
   void dispose(){
+    epoch++;
     poll?.cancel();
     address.dispose();
     code.dispose();
@@ -43,106 +54,243 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   }
   Future<void> perform(Future<void> Function() task) async {
     if(busy)return;
-    setState(()=>busy=true);
+    setState((){busy=true;message='';if(phase==TapPhase.failed)phase=TapPhase.setup;});
     try { await task(); }
-    catch(_){message=_desktop?'Check the private network and try again.':'Check NFC, PC address and pairing code.';}
-    finally{if(mounted)setState(()=>busy=false);}
+    catch(_){
+      phase=TapPhase.failed;
+      message=_desktop?'Check the PC address and private Wi-Fi connection.':
+        'Turn on NFC and check the pairing details.';
+    } finally{if(mounted)setState(()=>busy=false);}
   }
-  Future<void> refresh() async {
+  Future<void> refresh(int ticket) async {
     try {
       final text=await bridge.invokeMethod<String>('tapStatus');
-      if(mounted&&running&&text!=null&&message!=text)setState(()=>message=text);
+      if(!mounted||ticket!=epoch||!running)return;
+      if(text==null)throw StateError('Missing status');
+      final remaining=(90-waiting.elapsed.inSeconds).clamp(0,90).toInt();
+      if(message!=text||(phase==TapPhase.waiting&&seconds!=remaining)){
+        final state=tapProgress(text);
+        setState((){
+          phase=state.phase;
+          seconds=remaining;
+          percent=state.percent;
+          message=text;
+          if(phase!=TapPhase.waiting)secret='';
+        });
+      }
     } catch(_){
-      if(mounted)setState(()=>message='Connection lost. Close and retry.');
+      if(!mounted||ticket!=epoch)return;
+      setState((){
+        phase=TapPhase.failed;
+        secret='';
+        message='Connection lost. Check both devices and try again.';
+      });
+      try{await bridge.invokeMethod<bool>('tapStop');}catch(_){}
+    }
+    if(mounted&&ticket==epoch&&running){
+      poll=Timer(const Duration(milliseconds:400),()=>refresh(ticket));
     }
   }
   Future<void> scan() async {
     String? raw;
-    try {
-      raw=await bridge.invokeMethod<String>('tapScan');
-    } catch (_) {
-      message='Camera unavailable. Enter the address and code manually.';
-      return;
-    }
-    if(!mounted || raw==null)return;
+    try { raw=await bridge.invokeMethod<String>('tapScan'); }
+    catch(_){message='Camera unavailable. Enter the details manually.';return;}
+    if(!mounted||raw==null)return;
     final pair=parseTapPairing(raw);
     if(pair==null){
-      message='Invalid QR code. Scan the code shown by OpenReflection on Windows.';
+      message='Scan the QR code shown by OpenReflection on Windows.';
       return;
     }
     address.text=pair.$1;
     code.text=pair.$2;
-    message='Code scanned. Choose Wait for tap on the PC, then Start NFC here.';
+    manual=false;
+    phase=TapPhase.setup;
   }
   Future<void> start() async {
+    if(_desktop&&!paired){
+      secret=await bridge.invokeMethod<String>('tapPair')??'';
+      if(!mounted)return;
+      if(secret.isEmpty)throw StateError('Missing code');
+      paired=true;
+    }
     await bridge.invokeMethod<bool>(_desktop&&fast?'tapStartFast':'tapStart',_desktop?selected:{
       'ip':address.text.trim(),'code':code.text.trim()});
     if(!mounted)return;
     paired=true;
-    running=true;
+    waiting..reset()..start();
+    seconds=90;
+    phase=_desktop?TapPhase.waiting:TapPhase.reading;
+    percent=null;
+    manual=false;
+    code.clear();
+    address.clear();
+    unawaited(refresh(++epoch));
+  }
+  Future<void> forget() async {
+    final confirm=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Forget pairing?'),
+      content:const Text('You’ll need to scan the PC’s QR code again to use the remote.'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Forget')),
+      ]));
+    if(!mounted||confirm!=true)return;
+    await bridge.invokeMethod<bool>('tapForget');
+    if(!mounted)return;
+    paired=false;
     secret='';
     code.clear();
-    await refresh();
-    if(mounted)poll=Timer.periodic(const Duration(milliseconds:600),(_)=>refresh());
+    address.clear();
+    manual=false;
+    phase=TapPhase.setup;
   }
+  Widget panel(List<Widget> children)=>Container(
+    width:double.infinity,padding:const EdgeInsets.all(14),
+    decoration:BoxDecoration(color:_canvas,borderRadius:_cardRadius,
+      border:Border.all(color:_hairline)),
+    child:Column(mainAxisSize:MainAxisSize.min,children:children));
+
+  Widget qr()=>panel([
+    ClipRRect(borderRadius:BorderRadius.circular(12),child:QrImageView(
+      data:tapPairingQr(selected,secret),size:200,padding:const EdgeInsets.all(20),
+      backgroundColor:Colors.white,semanticsLabel:'Private Wi-Fi pairing code')),
+    const SizedBox(height:8),
+    Text(selected,style:Theme.of(context).textTheme.labelLarge),
+    ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('Enter manually'),
+      children:[SelectableText(secret,style:const TextStyle(fontFamily:'monospace'))]),
+  ]);
+
+  Widget options()=>ExpansionTile(
+    tilePadding:EdgeInsets.zero,title:const Text('Transfer options'),
+    leading:const _StudioIcon(Icons.tune),
+    children:[
+      if(_desktop)...[
+        if(addresses.isNotEmpty)DropdownButton<String>(value:selected,isExpanded:true,
+          items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text('PC address · $ip'))],
+          onChanged:busy?null:(ip)=>setState(()=>selected=ip!)),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Fast Bluetooth transfer'),
+          subtitle:const Text('Turn off if sending stalls.'),value:fast,
+          onChanged:busy?null:(value)=>setState(()=>fast=value)),
+        if(paired&&selected.isNotEmpty)TextButton.icon(icon:const _StudioIcon(Icons.qr_code),
+          onPressed:busy?null:()=>perform(()async{
+            secret=await bridge.invokeMethod<String>('tapShowCode')??'';
+            if(mounted)phase=TapPhase.setup;
+          }),label:const Text('Show QR code')),
+        TextButton(onPressed:busy?null:()=>perform(load),child:const Text('Refresh addresses')),
+      ] else if(paired)
+        TextButton(onPressed:busy?null:()=>perform(scan),child:const Text('Scan another QR code')),
+      if(paired)TextButton(onPressed:busy?null:()=>perform(forget),child:const Text('Forget pairing')),
+    ]);
+
+  Widget fields()=>panel([
+    TextField(controller:address,keyboardType:const TextInputType.numberWithOptions(decimal:true),
+      textInputAction:TextInputAction.next,onChanged:changed,
+      decoration:const InputDecoration(labelText:'PC address',hintText:'192.168.1.10')),
+    const SizedBox(height:10),
+    TextField(controller:code,autocorrect:false,enableSuggestions:false,obscureText:true,
+      onChanged:changed,decoration:const InputDecoration(labelText:'Pairing code')),
+    if(code.text.trim().length>=22&&!valid)
+      const Text('Check the private IPv4 address and 22-character code.'),
+  ]);
+  void changed(String _)=>setState(()=>message='');
   @override
   Widget build(BuildContext context){
-    final canStart=_desktop?paired&&selected.isNotEmpty:paired||
-      parseTapPairing(tapPairingQr(address.text.trim(),code.text.trim()))!=null;
-    return AlertDialog(
-      title:Text(_desktop?'Send to Skipper':'Windows NFC remote'),
-      scrollable:true,
-      content:SizedBox(width:380,child:Column(mainAxisSize:MainAxisSize.min,
-        crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('Experimental · Use a trusted private Wi-Fi network.'),
-        const SizedBox(height:12),
-        if(!running&&_desktop)...[
-          const Text('Windows sends the current photo over Bluetooth after one phone tap.'),
-          SwitchListTile(contentPadding:EdgeInsets.zero,
-            title:const Text('Fast Bluetooth transfer'),
-            subtitle:const Text('Turn off if the transfer stalls or fails.'),
-            value:fast,onChanged:busy?null:(value)=>setState(()=>fast=value)),
-          if(addresses.isEmpty)const Text('Connect to a private IPv4 network and reopen.')
-          else DropdownButton<String>(value:selected,isExpanded:true,
-            items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text('PC address · $ip'))],
-            onChanged:busy?null:(ip)=>setState(()=>selected=ip!)),
-          if(!paired&&selected.isNotEmpty)FilledButton(onPressed:busy?null:()=>perform(()async{
-            secret=await bridge.invokeMethod<String>('tapPair')??'';
-            paired=secret.isNotEmpty;
-          }),child:const Text('Create pairing QR code')),
-          if(secret.isNotEmpty)...[
-            const Text('On Android, open Windows NFC remote and scan this private QR code before choosing Wait for tap.'),
-            Center(child:QrImageView(data:tapPairingQr(selected,secret),size:224,
-              padding:const EdgeInsets.all(24),backgroundColor:Colors.white,
-              semanticsLabel:'Private Wi-Fi pairing code')),
-            ExpansionTile(title:const Text('Manual pairing code'),children:[
-              SelectableText(secret,style:const TextStyle(fontFamily:'monospace')),
+    final theme=Theme.of(context).textTheme;
+    final failed=phase==TapPhase.failed;
+    final offline=_desktop&&loaded&&selected.isEmpty;
+    final showCode=_desktop&&secret.isNotEmpty&&!offline;
+    final needsScan=!_desktop&&!paired&&!valid;
+    final (icon,title,detail)=switch(phase){
+      TapPhase.accepted=>(Icons.check_circle_outline,'Photo accepted','Skipper is refreshing. Check the frame for your photo.'),
+      TapPhase.handedOff=>(Icons.check_circle_outline,'Tap sent to Windows','You can move your phone away. Follow the photo transfer on your PC.'),
+      TapPhase.failed=>(Icons.error_outline,'Transfer interrupted',message=='Stopped'?'Return to the remote and try again.':message),
+      TapPhase.sending=>(Icons.bluetooth,'Sending photo','Keep Skipper near your PC until the transfer finishes.'),
+      TapPhase.connecting=>(Icons.bluetooth,'Connecting',message),
+      TapPhase.reading=>(Icons.nfc,'Tap Skipper',message.startsWith('Lift')?message:
+        'Hold the back of your phone near the NFC corner until you feel a vibration.'),
+      TapPhase.waiting when message.startsWith('Tap rejected')=>(Icons.info_outline,'Check pairing','Scan the PC’s code again or check the pairing details. The PC is still listening.'),
+      TapPhase.waiting when !showCode=>(Icons.phone_android,'Waiting for a tap','On Android, choose Start NFC and tap Skipper.'),
+      _ when !loaded=>(Icons.wifi,'Checking pairing…',''),
+      _ when offline=>(Icons.wifi_off,'Connect to Wi-Fi','Join the same trusted private network as your phone, then refresh.'),
+      _ when showCode=>(Icons.qr_code,'Scan with Android',running?
+        'On Android, choose the NFC icon on Home. Scan this private code, then start NFC and tap Skipper.':
+        'Scan this private code in Windows NFC remote. Choose Wait for tap here before starting NFC.'),
+      _ when _desktop&&!paired=>(Icons.devices,'Pair your phone','Use the same trusted Wi-Fi network. Choose the NFC icon on Android’s Home screen.'),
+      _ when _desktop=>(Icons.phone_android,'Ready for a tap','Windows sends your photo via Bluetooth. Keep Skipper near your PC and open Windows NFC remote on your phone.'),
+      _ when needsScan=>(Icons.qr_code_scanner,'Pair with Windows','Join the same trusted Wi-Fi network. On your PC, choose File → Send to Skipper via phone NFC → Pair and wait for tap.'),
+      _ when valid=>(Icons.computer,'Check your PC','Use ${address.text.trim()} only if it matches the PC waiting for your tap.'),
+      _=>(Icons.nfc,'Ready to tap','Choose Wait for tap on your PC, then start NFC here.'),
+    };
+    final label=done?'Done':!loaded||offline?'Refresh':_desktop?
+      (!paired?'Pair and wait for tap':failed?'Try again':'Wait for tap'):
+      (needsScan?'Scan QR code':'Start NFC');
+    final action=!loaded||offline?load:needsScan?scan:start;
+    final animate=_operationArtworkEnabled(context);
+    return Dialog(
+      insetPadding:const EdgeInsets.symmetric(horizontal:16,vertical:24),
+      backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:_panelRadius),
+      child:SizedBox(width:424,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Padding(padding:const EdgeInsets.fromLTRB(20,16,20,10),
+          child:Text(_desktop?'Send to Skipper':'Windows NFC remote',style:theme.titleMedium)),
+        Flexible(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(20,8,20,12),
+          child:Column(mainAxisSize:MainAxisSize.min,children:[
+            if(!showCode)...[
+              AnimatedSwitcher(duration:animate?const Duration(milliseconds:180):Duration.zero,
+                child:Container(key:ValueKey(icon),width:72,height:72,
+                  decoration:BoxDecoration(color:_lilacWash,borderRadius:_panelRadius),
+                  child:Stack(alignment:Alignment.center,children:[
+                    _StudioIcon(icon,size:34,color:_accentInk),
+                    if(running)Positioned.fill(child:IgnorePointer(child:NeonFrame(
+                      complete:false,animate:animate,lightweight:true,
+                      waitingForTap:phase==TapPhase.waiting||phase==TapPhase.reading,onFinish:(){}))),
+                  ]))),
+              const SizedBox(height:16),
+            ],
+            Semantics(liveRegion:true,header:true,child:Text(title,textAlign:TextAlign.center,
+              style:theme.titleLarge?.copyWith(fontWeight:FontWeight.w600))),
+            if(detail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(detail,
+              textAlign:TextAlign.center,style:theme.bodyMedium?.copyWith(color:_secondaryText,height:1.4))),
+            const SizedBox(height:16),
+            if(!loaded&&!failed)const LinearProgressIndicator(),
+            if(phase==TapPhase.waiting)Padding(padding:const EdgeInsets.only(bottom:12),
+              child:Row(children:[
+                Expanded(child:LinearProgressIndicator(value:seconds/90,minHeight:4,
+                  semanticsLabel:'Time remaining',semanticsValue:'$seconds seconds')),
+                const SizedBox(width:12),
+                Text('${seconds}s',style:theme.labelLarge),
+              ])),
+            if(showCode)qr(),
+            if(phase==TapPhase.sending&&percent!=null)panel([
+              Text('$percent%',style:theme.headlineMedium),
+              const SizedBox(height:10),
+              TweenAnimationBuilder<double>(tween:Tween(end:percent!/100),
+                duration:animate?const Duration(milliseconds:300):Duration.zero,
+                builder:(_,value,__)=>LinearProgressIndicator(value:value,minHeight:6,
+                  borderRadius:BorderRadius.circular(6),semanticsLabel:'Photo transfer')),
             ]),
-          ],
-          if(paired)const Text('Choose Wait for tap here, then Start NFC on your phone.'),
-        ] else if(!running&&!paired)...[
-          const Text('Connect both devices to the same Wi-Fi. On Windows, choose Send to Skipper via phone NFC and create a pairing QR code.'),
-          FilledButton.icon(onPressed:busy?null:()=>perform(scan),
-            icon:const Icon(Icons.qr_code_scanner),label:const Text('Scan pairing QR code')),
-          const Text('Or enter the details manually'),
-          TextField(controller:address,onChanged:(_)=>setState(()=>message=''),
-            decoration:const InputDecoration(labelText:'PC address')),
-          TextField(controller:code,autocorrect:false,enableSuggestions:false,obscureText:true,
-            onChanged:(_)=>setState(()=>message=''),decoration:const InputDecoration(labelText:'Pairing code')),
-        ] else if(!running)const Text('Choose Wait for tap on the paired PC first.'),
-        if(message.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),
-          child:Text(message,semanticsLabel:message)),
-      ])),
-      actions:[
-        if(paired&&!running)TextButton(onPressed:busy?null:()=>perform(()async{
-          await bridge.invokeMethod<bool>('tapForget');
-          paired=false;
-          secret='';
-          message='';
-        }),child:const Text('Forget pairing')),
-        TextButton(onPressed:()=>Navigator.pop(context),child:Text(running?'Stop and close':'Close')),
-        if(!running)FilledButton(onPressed:busy||!canStart?null:()=>perform(start),
-          child:Text(_desktop?'Wait for tap':'Start NFC')),
-      ]);
+            if(phase==TapPhase.accepted&&message.contains('\n'))
+              ExpansionTile(title:const Text('Transfer details'),children:[
+                SelectableText(message.split('\n').skip(1).join('\n'))]),
+            if(!running&&!done&&loaded)...[
+              if(!failed&&message.isNotEmpty)Text(message,style:TextStyle(color:Theme.of(context).colorScheme.error)),
+              if(!_desktop&&!paired)...[
+                if(manual)fields(),
+                TextButton(onPressed:busy?null:()=>setState((){
+                  manual=!manual;
+                  if(!manual){address.clear();code.clear();}
+                }),child:Text(manual?'Use camera':'Enter manually')),
+              ],
+              if(_desktop||paired)options(),
+            ],
+          ]))),
+        Divider(height:1,color:_hairline),
+        Padding(padding:const EdgeInsets.all(14),child:Column(mainAxisSize:MainAxisSize.min,children:[
+          if(!running)SizedBox(width:double.infinity,child:FilledButton(
+            onPressed:busy?null:done?()=>Navigator.pop(context):()=>perform(action),
+            child:Text(label))),
+          if(!done)SizedBox(width:double.infinity,child:TextButton(
+            onPressed:()=>Navigator.pop(context),child:Text(running?'Stop and close':'Close'))),
+        ])),
+      ])));
   }
 }

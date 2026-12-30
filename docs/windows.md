@@ -1,7 +1,7 @@
 # Windows x64
 
 OpenReflection for Windows 10/11 x64 defaults to local file export.
-The experimental Skipper command requires a matching Android build and a
+The Send to Skipper command requires a matching Android build and a
 Bluetooth LE adapter on the PC.
 
 ## Test a phone tap with Skipper
@@ -9,15 +9,15 @@ Bluetooth LE adapter on the PC.
 1. Use a replaceable picture and a trusted private Wi-Fi network. Keep the
    PC in Bluetooth range of the frame. Turn on phone NFC and PC Bluetooth.
    To isolate the transfer path, turn off Bluetooth on the phone.
-2. Finish the edit on Windows. In the Save photo preview, choose the send
-   icon. Select the PC's Wi-Fi IPv4 address and choose **Create pairing QR code**.
-3. On Android open Settings → Frame & transfer → Transfer → Windows NFC
-   remote. Choose **Scan pairing QR code**, allow camera access and scan
-   the PC screen. Check the address. Keep the QR private. It contains the
-   pairing key. If necessary, expand **Manual pairing code** on Windows
-   and enter both fields by hand. After scanning, on Windows
-   choose **Wait for tap**. Allow the bundled Java worker on the private
-   network only if prompted. On Android choose **Start NFC** and tap Skipper.
+2. In Windows, choose **File → Send to Skipper via phone NFC**. Check the
+   PC address under **Transfer options** if multiple networks are available.
+   Choose **Pair and wait for tap**. Allow the Java worker on the private
+   network only if prompted. Keep the QR code private.
+3. On Android, select the **Windows NFC remote** icon on Home. Choose **Scan QR code**, allow camera access and scan the PC
+   screen. Check the address and choose **Start NFC**. For manual setup use
+   **Enter manually** on both devices. Tap the NFC corner of Skipper.
+   For later photos choose **Wait for tap** on Windows, then **Start NFC**
+   on Android. Use **Show QR code** to reconnect after an address change.
 4. Expect one short vibration at frame detection. Move the phone away. Check Windows for progress, final acceptance and
    disconnection. Check the physical panel separately against the preview.
    Only the NFC selection goes over Wi-Fi. Windows sends the image over BLE
