@@ -12,11 +12,16 @@ Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false
   final owner=context is StatefulElement?context.state:null;
   final panel=owner is _StudioState&&!owner.editing&&(child is LayoutEditor||child is Workspace||child is Review)
       ?null:_desktopToolWidth(child);
+  // A chapter replaces its parent guide. Keep only one active Back target.
+  final document=_desktop&&(child is _HelpDocumentPage||child is _HelpDetailsPage);
   final route=PageRouteBuilder<T>(
-    opaque:panel==null,
+    opaque:panel==null||document,
     transitionDuration:conserveMotion?Duration.zero:_motion(context,_Motion.emphasis),
     reverseTransitionDuration:conserveMotion?Duration.zero:_motion(context,_Motion.fast),
-    pageBuilder:(_,a,b)=>panel==null?child:_ToolDock(panel,child),transitionsBuilder:(_,a,b,page)=>sideTransition?
+    pageBuilder:(ctx,a,b)=>panel==null?child:document?
+      ColoredBox(color:Theme.of(ctx).scaffoldBackgroundColor,child:Center(
+        child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:840),child:child))):
+      _ToolDock(panel,child),transitionsBuilder:(_,a,b,page)=>sideTransition?
       SlideTransition(textDirection:direction,position:Tween<Offset>(begin:const Offset(1,0),end:Offset.zero)
         .animate(a.drive(CurveTween(curve:_Motion.settle))),child:page):
       FadeTransition(opacity:a.drive(CurveTween(curve:Curves.easeOut)),child:SlideTransition(
