@@ -219,7 +219,7 @@ extension _Station on _StudioState {
   Widget stationDiff(bool enabled){
     final base=defaults;
     final keys=values.keys.where((k)=>base.containsKey(k)&&values[k]!=base[k]).toList();
-    return ExpansionTile(key:ValueKey(stationChanges),initiallyExpanded:stationChanges,title:Text('${tr("Modified settings")} (${keys.length})'),
+    return ExpansionTile(key:PageStorageKey('windows-modified-$stationChanges'),initiallyExpanded:stationChanges,title:Text('${tr("Modified settings")} (${keys.length})'),
       tilePadding:const EdgeInsets.symmetric(horizontal:8),
       children:[for(final key in keys)ListTile(dense:true,title:Text(sectionName(key)),
         subtitle:Text('${stationValue(key,base[key])} → ${stationValue(key,values[key])}'),

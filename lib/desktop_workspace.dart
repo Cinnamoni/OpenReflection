@@ -1061,11 +1061,15 @@ extension _DesktopStudioWorkspace on _StudioState{
         child:_EditorTrayReveal(tab:desktopHistoryVisible?'history':'adjustments',
           revealKey:const ValueKey('windows-adjustment-history-reveal'),
           animate:!locked&&!dragging&&!motionConserve&&!highContrast,
-          child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
+          child:Column(children:[
+            if(!desktopHistoryVisible&&!stationChanges)...[
+              Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:drawerHeader(allowFold:false)),
+              const Divider(height:1),
+            ],
+            Expanded(child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
             primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
               if(desktopHistoryVisible)desktopHistoryPanel(locked) else ...[
                 if(stationChanges)stationDiff(!locked&&!dragging) else ...[
-                drawerHeader(allowFold:false),const Divider(),
                 _EditorTrayReveal(tab:section=='Frame'?section:'$section/$proEdit',
                   revealKey:const ValueKey('windows-adjustment-section-reveal'),
                   animate:!locked&&!dragging&&!motionConserve&&!highContrast,
@@ -1105,7 +1109,8 @@ extension _DesktopStudioWorkspace on _StudioState{
                 const SizedBox(height:8),
                 ],
               ],
-            ]))));
+            ])),
+          ]))));
       final stripHeight=desktopLayout.filmstripHeight.toDouble();
       final stripRows=stationRows();
       final ids=[for(final row in stripRows)row[0] as String];
