@@ -817,7 +817,10 @@ extension _DesktopCommands on _StudioState{
   Widget desktopMenuLayer(bool showHome,Widget child){
     if(!_desktop||(desktopFullscreen&&desktopFocusMode&&editing))return child;
     return LayoutBuilder(builder:(ctx,box){
-      if(box.maxWidth<760||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
+      // Snapped Ready windows reserve their short layout for the proof and
+      // its Edit/Export actions. Home and the editor have a compact menu.
+      final compactMenu=showHome||editing;
+      if(box.maxWidth<(compactMenu?760:1080)||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
       final colors=Theme.of(ctx).colorScheme;
       final compact=_desktopVisual.density=='Compact';
       final height=compact?30.0:34.0;
@@ -865,7 +868,7 @@ extension _DesktopCommands on _StudioState{
               child:Row(children:[
                 const _StudioIcon(Icons.search,size:16),const SizedBox(width:8),
                 Expanded(child:Text(tr('Search commands'),maxLines:1,overflow:TextOverflow.ellipsis)),
-                if(box.maxWidth>=1080&&desktopShortcutsRestored&&search.enabled&&search.shortcut!=null)
+                if(box.maxWidth>=1080&&desktopShortcutsRestored&&search.shortcut!=null)
                   Text(DesktopShortcutBindings.token(search.shortcut),style:Theme.of(ctx).textTheme.labelSmall),
               ]))),
           ]))),
