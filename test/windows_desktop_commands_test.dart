@@ -77,6 +77,10 @@ void main(){
     expect(layout.navigationWidth,198);expect(saves,1);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);await tester.pumpAndSettle();
     expect(layout.navigationWidth,190);expect(saves,2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);await tester.pumpAndSettle();
+    expect(layout.navigationWidth,182);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);await tester.pumpAndSettle();
+    expect(layout.navigationWidth,190);expect(saves,4);
   });
 
   testWidgets('Windows Home menu routes large folders to a confirmed batch without rendering',(tester)async{
@@ -166,12 +170,25 @@ void main(){
     }
     app.main();await tester.pumpAndSettle();
     expect(reads,1);
+    final file=find.widgetWithText(SubmenuButton,'File');
+    final position=tester.getCenter(file);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f10);await tester.pumpAndSettle();
+    expect(find.widgetWithText(MenuItemButton,'Choose photo'),findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
+    expect(find.widgetWithText(MenuItemButton,'Choose photo'),findsNothing);
+    tester.view.physicalSize=const Size(760,700);await tester.pumpAndSettle();
+    expect(tester.getSize(file).height,lessThanOrEqualTo(36));
+    await tester.tap(find.byKey(const ValueKey('windows-command-search')));await tester.pumpAndSettle();
+    expect(find.byType(app.DesktopCommandPalette),findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    tester.view.physicalSize=const Size(1280,800);await tester.pumpAndSettle();
     await ctrl(LogicalKeyboardKey.keyO);
     expect(picks,1);expect(writes,isEmpty);
     pending.complete(jsonEncode(['help','open','grid','retired','help',42,'palette']));
     await tester.pumpAndSettle();
     expect(writes.length,1);expect(jsonDecode(saved!),['open','help','grid']);
     expect(find.widgetWithText(SubmenuButton,'Recent'),findsOneWidget);
+    expect(tester.getCenter(file),position);
     await palette();
     expect(writes.length,1,reason:'Opening and closing the palette is not a command');
     await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();

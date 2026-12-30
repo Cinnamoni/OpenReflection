@@ -767,6 +767,28 @@ extension _DesktopCommands on _StudioState{
       // modal route, the Auto lock or a pending save/transfer.
       if(event is! KeyDownEvent||desktopTextInputFocused()||!desktopCommandsAvailable)
         return KeyEventResult.ignored;
+      final keyboard=HardwareKeyboard.instance;
+      final key=event.logicalKey;
+      // A closed Flutter menu cannot take focus until its controller opens it.
+      // Leave Escape and arrow navigation to the menu's own focus scope.
+      if(key==LogicalKeyboardKey.f10&&!keyboard.isControlPressed&&!keyboard.isShiftPressed&&
+          !keyboard.isAltPressed&&!keyboard.isMetaPressed&&desktopFileKey.currentContext!=null&&
+          !desktopShortcutOverrides.containsValue('F10')){
+        if(desktopMenuBar.isOpen){
+          desktopMenuBar.close();
+        }else{
+          desktopFileMenu.open();
+        }
+        return KeyEventResult.handled;
+      }
+      if(key==LogicalKeyboardKey.tab&&keyboard.isControlPressed&&
+          !keyboard.isAltPressed&&!keyboard.isMetaPressed&&editing&&desktopTabs.length>1){
+        final ids=desktopTabs.keys.toList(),index=ids.indexOf(project);
+        if(index>=0){
+          unawaited(desktopSwitchTab(ids[(index+(keyboard.isShiftPressed?-1:1))%ids.length]));
+          return KeyEventResult.handled;
+        }
+      }
       if(_desktopMenuKey(event)){
         unawaited(desktopPreviewMenu(FocusManager.instance.primaryFocus!.rect.center,workspace:true));
         return KeyEventResult.handled;
@@ -788,25 +810,58 @@ extension _DesktopCommands on _StudioState{
   Widget desktopMenuLayer(Widget child){
     if(!_desktop||(desktopFullscreen&&desktopFocusMode&&editing))return child;
     return LayoutBuilder(builder:(ctx,box){
-      if(box.maxWidth<1080||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
+      if(box.maxWidth<760||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
+      final colors=Theme.of(ctx).colorScheme;
+      final compact=_desktopVisual.density=='Compact';
+      final height=compact?30.0:34.0;
+      final type=Theme.of(ctx).textTheme.bodyMedium!.copyWith(fontSize:13);
+      final button=TextButton.styleFrom(minimumSize:Size(0,height),
+        tapTargetSize:MaterialTapTargetSize.shrinkWrap,textStyle:type,
+        padding:const EdgeInsets.symmetric(horizontal:10),
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4)));
       final commands=desktopCommands();
+      final search=commands.firstWhere((command)=>command.id=='palette');
       final recent=desktopRecentCommands.available(commands);
       final favourites=DesktopFavouriteCommands.resolve(desktopToolbar.ordered(desktopFavouriteIds),commands);
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        MenuBar(key:const ValueKey('windows-command-menu'),style:const MenuStyle(
-          elevation:WidgetStatePropertyAll(0)),children:[
-          if(recent.isNotEmpty)SubmenuButton(
-            menuChildren:[for(final command in recent)MenuItemButton(
-              onPressed:()=>desktopExecuteCommand(command),
-              child:Text(tr(command.label)))],
-            child:Text(tr('Recent'))),
-          for(final menu in ['File','Edit','View','Image','Tools','Help'])
-            SubmenuButton(menuChildren:[
-              for(final command in commands.where((c)=>c.menu==menu))
-                MenuItemButton(shortcut:command.shortcut,onPressed:command.enabled?()=>desktopExecuteCommand(command):null,child:Text(tr(command.label))),
-            ],child:Text(tr(menu))),
-        ]),
-        if(desktopToolbarRestored&&desktopToolbar.visible&&favourites.isNotEmpty&&box.maxHeight>=680)desktopFavouriteStrip(favourites),
+        DecoratedBox(decoration:BoxDecoration(color:colors.surface,
+          border:Border(bottom:BorderSide(color:colors.outlineVariant))),
+          child:Padding(padding:const EdgeInsets.fromLTRB(4,2,6,3),child:Row(children:[
+            Expanded(child:MenuBar(controller:desktopMenuBar,
+              key:const ValueKey('windows-command-menu'),style:const MenuStyle(
+                padding:WidgetStatePropertyAll(EdgeInsets.zero),
+                elevation:WidgetStatePropertyAll(0)),children:[
+                // Keep menu targets stationary as the recent list changes.
+                for(final menu in ['File','Edit','View','Image','Tools','Help','Recent'])
+                  if(menu!='Recent'||recent.isNotEmpty)
+                    SubmenuButton(key:menu=='File'?desktopFileKey:null,style:button,
+                      controller:menu=='File'?desktopFileMenu:null,
+                      menuStyle:MenuStyle(backgroundColor:WidgetStatePropertyAll(colors.surface),
+                        padding:const WidgetStatePropertyAll(EdgeInsets.all(4)),
+                        side:WidgetStatePropertyAll(BorderSide(color:colors.outlineVariant)),
+                        shape:WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)))),
+                      menuChildren:[
+                        for(final command in menu=='Recent'?recent:commands.where((c)=>c.menu==menu))
+                          MenuItemButton(style:button,shortcut:command.shortcut,
+                            onPressed:command.enabled?()=>desktopExecuteCommand(command):null,
+                            child:Text(tr(command.label))),
+                      ],child:Text(tr(menu))),
+              ])),
+            const SizedBox(width:6),
+            SizedBox(width:box.maxWidth>=1080?236:156,child:TextButton(
+              key:const ValueKey('windows-command-search'),
+              style:button.copyWith(foregroundColor:WidgetStatePropertyAll(colors.onSurfaceVariant),
+                backgroundColor:WidgetStatePropertyAll(colors.surfaceContainerLow),
+                side:WidgetStatePropertyAll(BorderSide(color:colors.outlineVariant))),
+              onPressed:search.run,
+              child:Row(children:[
+                const _StudioIcon(Icons.search,size:16),const SizedBox(width:8),
+                Expanded(child:Text(tr('Search commands'),maxLines:1,overflow:TextOverflow.ellipsis)),
+                if(box.maxWidth>=1080&&desktopShortcutsRestored&&search.enabled&&search.shortcut!=null)
+                  Text(DesktopShortcutBindings.token(search.shortcut),style:Theme.of(ctx).textTheme.labelSmall),
+              ]))),
+          ]))),
+        if(box.maxWidth>=1080&&desktopToolbarRestored&&desktopToolbar.visible&&favourites.isNotEmpty&&box.maxHeight>=680)desktopFavouriteStrip(favourites),
         Expanded(child:child),
       ]);
     });

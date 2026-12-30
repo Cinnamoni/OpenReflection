@@ -9,7 +9,7 @@ import 'desktop_updates.dart';
 import 'desktop_proof_analysis.dart';
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/gestures.dart' show GestureBinding,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
+import 'package:flutter/gestures.dart' show GestureBinding,DragStartBehavior,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
 import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:flutter/foundation.dart' show listEquals,mapEquals,defaultTargetPlatform;
 import 'package:flutter/services.dart';
@@ -379,6 +379,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool desktopFocusMode=false;
   bool desktopHistoryVisible=false;
   _Edit? desktopAdjustmentClipboard;
+  final desktopFileKey=GlobalKey(debugLabel:'Windows File menu');
+  final desktopFileMenu=MenuController();
+  final desktopMenuBar=MenuController();
   final desktopTabs=<String,int>{};
   int desktopTabSequence=0;
   ({int generation,Offset corner,Offset origin,double zoom,double factor,Offset delta})? desktopCropDrag;

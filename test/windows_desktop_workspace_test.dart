@@ -62,6 +62,11 @@ void main(){
     await tester.pumpAndSettle();
     expect(layout.navigationWidth,greaterThan(190));
     expect(saves,1);
+    await tester.tap(divider);await tester.pump(const Duration(milliseconds:80));
+    await tester.tap(divider);await tester.pumpAndSettle();
+    expect(layout.navigationWidth,190);
+    expect(layout.inspectorWidth,350);
+    expect(saves,2);
     await tester.tap(find.byKey(const ValueKey('windows-toggle-inspector')));
     await tester.pumpAndSettle();
     expect(layout.inspectorVisible,false);
@@ -71,7 +76,7 @@ void main(){
     expect(find.text('Nav slot'),findsNothing);
     expect(find.text('Canvas slot'),findsOneWidget);
     expect(find.text('Filmstrip slot'),findsOneWidget);
-    expect(saves,3);
+    expect(saves,4);
     expect(tester.takeException(),isNull);
   });
   testWidgets('desktop pane widths expose bounded semantic actions and hide while collapsed',(tester)async{
