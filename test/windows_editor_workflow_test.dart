@@ -145,7 +145,13 @@ void main(){
     expect(nativeCalls.where((c)=>c.method=='open'),hasLength(1));
     final count=nativeCalls.length;
     await shortcut(LogicalKeyboardKey.keyC,shift:true);
+    final row=find.byKey(const ValueKey('windows-document-row'));
+    final workspace=find.byKey(const ValueKey('windows-editor-workspace'));
+    expect(row,findsNothing);
+    expect(tester.getTopLeft(workspace).dy,lessThanOrEqualTo(58));
     await tap(find.byKey(const ValueKey('windows-new-tab')));
+    expect(tester.getSize(row).height,28);
+    expect(tester.getTopLeft(workspace).dy,lessThanOrEqualTo(86));
     final second=saved.keys.last;
     expect(second,isNot(first));expect(saved,hasLength(2));
     expect(last['zoom'],original['zoom']);

@@ -1,4 +1,4 @@
-# Windows development roadmap (186 improvements)
+# Windows development roadmap (187 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -247,6 +247,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 184 | 9 | Connection information | Source implemented, physical checks pending | The Windows phone dialog shows configured pairing, selected private address, Bluetooth mode and recovery guidance. Pairing configuration alone does not establish a live link. See phone_tap_dialog_test. |
 | 185 | 9 | Transfer stages and measurements | Source implemented, physical checks pending | WindowsTap counts completed packet writes. The UI reports written bytes, average KiB/s and a time estimate after enough progress. Only a frame acknowledgement enters the accepted stage. See windows_phone_tap_poll_test and phone_tap_dialog_test. |
 | 186 | 9 | Completion and recovery | Source implemented, physical checks pending | Successful local exports offer Reveal when a path is available. Export errors offer Retry. Transfer retains the proof for retry or resend, with transfer details, desktop diagnostics and return to editing available. See windows_notifications_test and phone_tap_dialog_test. |
+| 187 | 9 | Compact Windows header (#738) | Physical checks pending | Combine favourites and menu, move single-document controls into the toolbar and reserve the tab strip for multiple documents at standard desktop sizes. See windows_editor_workflow_test. |
 
 ## Phase 9 verification
 

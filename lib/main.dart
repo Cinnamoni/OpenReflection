@@ -2529,6 +2529,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Widget editorPage(BuildContext context,{required bool showHome}){
     final editVisible=editing&&!showHome,hasProject=!showHome&&values.isNotEmpty;
     final immersive=_desktop&&desktopFullscreen&&desktopFocusMode&&editVisible;
+    final denseHeader=_desktop&&MediaQuery.sizeOf(context).width>=760&&
+        MediaQuery.textScalerOf(context).scale(16)<=20.8;
+    final single=denseHeader&&editVisible&&!desktopFocusMode&&desktopTabs.length==1;
     return Scaffold(
       backgroundColor:editVisible&&analysing&&!_light&&!highContrast
           ?const Color(0xff050609):null,
@@ -2540,6 +2543,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           tooltip:tr('Show editor controls'),icon:const _StudioIcon(Icons.tune),
           onPressed:()=>setState(()=>desktopFocusMode=false))],
       ):AppBar(
+        toolbarHeight:denseHeader?32:null,
         leadingWidth:editVisible?96:null,
         leading:editVisible?Row(children:[
           IconButton(key:const ValueKey('windows-editor-home'),tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
@@ -2560,6 +2564,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 child:Text('OpenReflection',maxLines:1,overflow:TextOverflow.ellipsis,
                   style:TextStyle(fontWeight:FontWeight.w600)))))),
         actions:editVisible?[
+          if(single)...[
+            desktopSingleDocument(context),
+            desktopNewTabButton(),
+          ],
           if(_desktop&&desktopFullscreen)IconButton(key:const ValueKey('windows-exit-fullscreen'),
             tooltip:desktopCommandTooltip('Exit full-screen editing','fullscreen'),icon:const _StudioIcon(Icons.fullscreen_exit),
             onPressed:desktopFullscreenChanging?null:desktopToggleFullscreen),
@@ -2604,7 +2612,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         child:AbsorbPointer(absorbing:returningHome,child:_ReadyControlsArrival(
           key:ValueKey(project),animate:!motionConserve&&!highContrast,
           builder:(reveal)=>readyToSend(context,reveal:reveal)))):
-        Padding(padding:EdgeInsets.fromLTRB(editVisible?6:16,6,editVisible?6:16,16),
+        Padding(padding:EdgeInsets.fromLTRB(editVisible?6:16,denseHeader&&editVisible?0:6,editVisible?6:16,16),
           child:editVisible?ExcludeFocus(excluding:returningHome||openingTransfer||finishingEditor,
             child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:adaptiveEditorCanvas())):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
