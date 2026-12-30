@@ -1505,6 +1505,20 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     return Expanded(child:command==null?button:desktopCommandHint(label,command,button,enabled:action!=null));
   }
 
+  Future<void> sendReadyToSkipper() async {
+    if(!ready||openingTransfer)return;
+    setState(()=>openingTransfer=true);
+    try { await showPhoneTap(context); }
+    finally { if(mounted)setState(()=>openingTransfer=false); }
+  }
+
+  Future<void> openWindowsRemote() async {
+    await showPhoneTap(context);
+    if(!mounted)return;
+    savedShelfVersion++;
+    await refreshProjects();
+  }
+
   Widget readyToSend(BuildContext context,{required Animation<double> reveal})=>_GalleryTransferStage(
     hardware:hardware,
     reserveCompletion:hardware!='other'||_desktop,completionSummary:hardware!='other'||_desktop?describe(values):null,snugDock:true,
@@ -1514,6 +1528,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       builder:(_,child)=>Opacity(key:const ValueKey('ready-controls-reveal'),
         opacity:.72+.28*_Motion.settle.transform(reveal.value),child:child),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+      if(_desktop)...[
+        _SkipperDestination(onPressed:ready&&!openingTransfer?sendReadyToSkipper:null),
+        const SizedBox(height:12),
+      ],
       compactSendSummary(openingTransfer||busy||picking?null:editSendSummary),
       if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
       if((busy||picking)&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:3),
@@ -2515,7 +2533,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               enabled:!((!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings)),
             icon:const _StudioIcon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
-        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?desktopAutoButton():autoButton()):hasProject?Text(tr(_desktop?'Save photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):_desktop?desktopAutoButton():autoButton()):hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
             child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
               child:const Align(alignment:AlignmentDirectional.centerStart,
@@ -2540,7 +2558,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(_desktop)DesktopExportDragHandle(enabled:desktopCommandsAvailable&&!busy),
           if(!_desktop)IconButton(key:const ValueKey('home-windows-nfc'),
             tooltip:'Windows NFC remote',icon:const _StudioIcon(Icons.nfc),
-            onPressed:(!homeVisualReady&&(busy||picking))||(returningHome&&!homeReturnPrepared)||openingTransfer?null:()=>showPhoneTap(context)),
+            onPressed:(!homeVisualReady&&(busy||picking))||(returningHome&&!homeReturnPrepared)||openingTransfer?null:openWindowsRemote),
           IconButton(key:const ValueKey('home-language'),
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const _StudioIcon(Icons.language_rounded),

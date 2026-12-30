@@ -215,7 +215,14 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     final showCode=_desktop&&secret.isNotEmpty&&!offline;
     final needsScan=!_desktop&&!paired&&!valid;
     final (icon,title,detail)=switch(phase){
-      TapPhase.accepted=>(Icons.check_circle_outline,'Photo accepted','Skipper is refreshing. Check the frame for your photo.'),
+      TapPhase.accepted=>(Icons.check_circle_outline,'Photo accepted',
+        message.split('\n').first.replaceFirst('Frame accepted the photo. ','')),
+      TapPhase.handedOff when message.contains('No copy received')=>
+        (Icons.info_outline,'Check Windows','No photo was saved on this phone. Check whether Skipper accepted the transfer.'),
+      TapPhase.connecting when message.startsWith('Windows is sending')=>
+        (Icons.bluetooth,'Sending to Skipper','Move your phone away from the frame. Keep this screen open to save the finished photo to Recent and Sent.'),
+      TapPhase.connecting when message.startsWith('Skipper accepted')=>
+        (Icons.check_circle_outline,'Saving to Android','Skipper accepted the photo. Waiting for Android to confirm the copy.'),
       TapPhase.handedOff=>(Icons.check_circle_outline,'Tap sent to Windows','You can move your phone away. Follow the photo transfer on your PC.'),
       TapPhase.failed=>(Icons.error_outline,'Transfer interrupted',message=='Stopped'?'Return to the remote and try again.':message),
       TapPhase.sending=>(Icons.bluetooth,'Sending photo','Keep Skipper near your PC until the transfer finishes.'),
@@ -230,10 +237,10 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         'On Android, choose the NFC icon on Home. Scan this private code, then start NFC and tap Skipper.':
         'Scan this private code in Windows NFC remote. Choose Wait for tap here before starting NFC.'),
       _ when _desktop&&!paired=>(Icons.devices,'Pair your phone','Use the same trusted Wi-Fi network. Choose the NFC icon on Android’s Home screen.'),
-      _ when _desktop=>(Icons.phone_android,'Ready for a tap','Windows sends your photo via Bluetooth. Keep Skipper near your PC and open Windows NFC remote on your phone.'),
+      _ when _desktop=>(Icons.phone_android,'Ready for a tap','Keep Skipper near your PC. Leave the Android remote open to save a copy of the photo after transfer.'),
       _ when needsScan=>(Icons.qr_code_scanner,'Pair with Windows','Join the same trusted Wi-Fi network. On your PC, choose File → Send to Skipper via phone NFC → Pair and wait for tap.'),
       _ when valid=>(Icons.computer,'Check your PC','Use ${address.text.trim()} only if it matches the PC waiting for your tap.'),
-      _=>(Icons.nfc,'Ready to tap','Choose Wait for tap on your PC, then start NFC here.'),
+      _=>(Icons.nfc,'Ready to tap','Choose Wait for tap on your PC, then start NFC here. Keep this screen open to receive the finished photo.'),
     };
     final label=done?'Done':!loaded||offline?'Refresh':_desktop?
       (!paired?'Pair and wait for tap':failed?'Try again':'Wait for tap'):
