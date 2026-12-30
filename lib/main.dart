@@ -2686,13 +2686,18 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             IconButton(tooltip:desktopCommandTooltip('Done','finish'),icon:const _StudioIcon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)
           else desktopCommandHint('Done','finish',TextButton(style:TextButton.styleFrom(
-            padding:!_desktop?const EdgeInsets.symmetric(horizontal:4):null,
+            padding:_desktop?const EdgeInsets.symmetric(horizontal:14,vertical:2):const EdgeInsets.symmetric(horizontal:4),
+            minimumSize:_desktop?const Size(64,28):null,
+            visualDensity:_desktop?VisualDensity.standard:null,
+            tapTargetSize:_desktop?MaterialTapTargetSize.shrinkWrap:null,
+            alignment:Alignment.center,
             backgroundColor:ready&&!analysing&&!openingTransfer?_lilacWash:null,
             foregroundColor:_accentInk,shape:const StadiumBorder()),
-            onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:_desktop?Text(tr('Done')):ConstrainedBox(
+            onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:_desktop?Text(tr('Done'),style:const TextStyle(height:1.15,leadingDistribution:TextLeadingDistribution.even)):ConstrainedBox(
               constraints:BoxConstraints(maxWidth:math.max(48.0,MediaQuery.sizeOf(context).width-300)),
               child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr('Done'))))),
             enabled:ready&&!analysing&&!openingTransfer),
+          if(_desktop)const SizedBox(width:8),
         ]:!hasProject?[
           if(_desktop)DesktopExportDragHandle(enabled:desktopCommandsAvailable&&!busy),
           if(!_desktop)IconButton(key:const ValueKey('home-windows-nfc'),
