@@ -745,7 +745,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   @override Widget build(BuildContext context){
     final s=studio,titleHeight=_autoCardTitleHeight(context,
       batch.rankedIds.map((i)=>_recipeTitle(category(i))));
-    final preview=Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(key:frame,builder:(_,box){
+    final artwork=Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(key:frame,builder:(_,box){
             final size=box.biggest;
             resizePreview(size);
             // Cancel the old viewport's gesture inertia when its size changes.
@@ -756,6 +756,9 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
               child:imageFor(source,key:previewImageKey,onRetry:holding?null:()=>retryTile(selected,source),
                 onFailure:holding?()=>markReferenceFailed(name,source):null)));
           })));
+    // Start on the preview so the shortcut scope never impersonates a
+    // focused descendant. Tab still moves to the actual controls.
+    final preview=_desktop?Focus(autofocus:true,skipTraversal:true,child:artwork):artwork;
     final heading=Row(children:[
       IconButton(tooltip:tr('Close'),onPressed:menuActionPending||applying?null:()=>Navigator.pop(context),icon:const _StudioIcon(Icons.close_rounded)),
       Expanded(child:Text(tr('Auto suggestions'),textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
@@ -886,7 +889,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         ]));
     }))));
     if(!_desktop)return content;
-    return Focus(autofocus:true,skipTraversal:true,onKeyEvent:(_,event)=>suggestionKey(event),child:content);
+    return Focus(canRequestFocus:false,skipTraversal:true,onKeyEvent:(_,event)=>suggestionKey(event),child:content);
   }
 }
 
