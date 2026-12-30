@@ -50,9 +50,10 @@ def install_file_dialog(windows):
             '#include <windows.h>\n#include <shobjidl.h>\n#include "openreflection_recent_files.h"\n#include "openreflection_update.h"')
     replace(runner/'main.cpp','flutter::DartProject project(L"data");',
             '::SetCurrentProcessExplicitAppUserModelID(kOpenReflectionAppId);\n'
-            '  or_update::Session update_session;\n  flutter::DartProject project(L"data");')
+            '  if (or_update::SetupRunning()) return EXIT_SUCCESS;\n'
+            '  or_update::Session::Current();\n  flutter::DartProject project(L"data");')
     replace(runner/'flutter_window.h','#include <memory>',
-            '#include <memory>\n#include "openreflection_file_dialog.h"\n'
+            '#include <memory>\n#include "openreflection_update.h"\n#include "openreflection_file_dialog.h"\n'
             '#include "openreflection_preview_window.h"')
     replace(runner/'flutter_window.h','std::unique_ptr<flutter::FlutterViewController> flutter_controller_;',
             'std::unique_ptr<flutter::FlutterViewController> flutter_controller_;\n'
@@ -72,6 +73,7 @@ def install_file_dialog(windows):
             '    preview_window_channel_.reset();\n'
             '  }\n'
             '  if (file_dialog_channel_) {\n'
+            '    or_update::Session::Current().LaunchOnExit();\n'
             '    StopOpenReflectionDrops(GetHandle());\n'
             '    ForgetOpenReflectionFullscreen(GetHandle());\n'
             '    file_dialog_channel_->SetMethodCallHandler(nullptr);\n'

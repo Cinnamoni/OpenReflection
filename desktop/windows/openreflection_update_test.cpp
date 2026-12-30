@@ -2,7 +2,20 @@
 #include "openreflection_update.h"
 #include <iostream>
 
-int main() {
+// CI-only executable, never shipped in the release bundle. The installer
+// test runs it at the registered path of its disposable installation.
+int wmain(int argc, wchar_t** argv) {
+  if (argc == 3 && std::wstring(argv[1]) == L"--verify-exit") {
+    if (or_update::InstalledVersion() != L"0.00" || or_update::SetupRunning()) return 2;
+    auto& session = or_update::Session::Current();
+    if (!session.Schedule(argv[2])) return 3;
+    if (!session.Schedule(L"") || session.LaunchOnExit()) return 4;
+    if (!session.Schedule(argv[2])) return 5;
+    DWORD pid = session.LaunchOnExit();
+    if (!pid || session.LaunchOnExit()) return 6;
+    std::cout << pid << std::endl;
+    return 0;
+  }
   wchar_t temp[MAX_PATH] = {}, name[MAX_PATH] = {};
   const DWORD length = GetTempPathW(MAX_PATH, temp);
   if (!length || length >= MAX_PATH || !GetTempFileNameW(temp, L"oru", 0, name))
