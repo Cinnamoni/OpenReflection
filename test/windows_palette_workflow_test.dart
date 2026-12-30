@@ -17,6 +17,7 @@ void main(){
       app.DesktopCommand('photo','File','Open photo',run:unused,
         shortcut:const SingleActivator(LogicalKeyboardKey.keyO,control:true)),
       app.DesktopCommand('open','File','Open',run:unused),
+      for(int i=0;i<12;i++)app.DesktopCommand('inactive$i','View','Unavailable $i'),
       for(int i=0;i<1000;i++)app.DesktopCommand('item$i','View','Item $i',run:unused),
     ];
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(context)=>
@@ -45,6 +46,14 @@ void main(){
     await press(LogicalKeyboardKey.enter);expect(choice,isNull);
     await tester.tap(find.byTooltip('Clear search'));await tester.pumpAndSettle();
     expect(tester.widget<TextField>(field).focusNode!.hasFocus,isTrue);
+    await press(LogicalKeyboardKey.pageDown);
+    final selected=tester.widgetList<ListTile>(find.byType(ListTile)).singleWhere((tile)=>tile.selected);
+    expect(selected.enabled,isTrue);
+    expect(selected.key,const ValueKey('windows-palette-item0'));
+    await press(LogicalKeyboardKey.pageUp);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile,'Open')).selected,isTrue);
+    await press(LogicalKeyboardKey.pageUp);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile,'Reopen')).selected,isTrue);
     await press(LogicalKeyboardKey.arrowUp);
     expect(find.text('Item 999').hitTestable(),findsOneWidget);
     await search('open');

@@ -77,7 +77,14 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       minimumSize:const Size.square(_target),padding:const EdgeInsets.all(_gap))),
     outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(
       minimumSize:const Size(0,_target),shape:const StadiumBorder())),
-    dialogTheme:const DialogTheme(shape:RoundedRectangleBorder(borderRadius:_panelRadius)),
+    dialogTheme:_desktop?DialogTheme(
+      backgroundColor:colors.surface,surfaceTintColor:Colors.transparent,elevation:8,
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8),
+        side:BorderSide(color:highContrast?colors.onSurface:colors.outlineVariant)),
+      titleTextStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,
+        fontSize:19,height:1.25,fontWeight:FontWeight.w600,color:colors.onSurface),
+      actionsPadding:const EdgeInsets.fromLTRB(16,4,16,16)):
+      const DialogTheme(shape:RoundedRectangleBorder(borderRadius:_panelRadius)),
     popupMenuTheme:const PopupMenuThemeData(shape:RoundedRectangleBorder(borderRadius:_cardRadius)),
     dividerTheme:const DividerThemeData(space:_inset,thickness:1),
     textTheme:TextTheme(
@@ -125,7 +132,6 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       shape:WidgetStatePropertyAll(shape))):shared.filledButtonTheme,
     outlinedButtonTheme:_fluentDesktop?OutlinedButtonThemeData(style:shared.outlinedButtonTheme.style?.copyWith(
       shape:WidgetStatePropertyAll(shape))):shared.outlinedButtonTheme,
-    dialogTheme:_fluentDesktop?shared.dialogTheme.copyWith(shape:shape):shared.dialogTheme,
     popupMenuTheme:_fluentDesktop?shared.popupMenuTheme.copyWith(shape:shape):shared.popupMenuTheme,
   );
 }

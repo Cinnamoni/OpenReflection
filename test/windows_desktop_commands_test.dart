@@ -442,7 +442,9 @@ void main(){
     final save=find.byKey(const ValueKey('windows-toolbar-save'));
     app.main();await tester.pumpAndSettle();expect(toolbarReads,1);expect(strip,findsOneWidget);
     expect(tester.getCenter(open).dx,lessThan(tester.getCenter(grid).dx));
-    await customise();
+    await tester.tap(find.byKey(const ValueKey('windows-toolbar-customise')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AlertDialog,'Customise toolbar'),findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('windows-toolbar-up-grid')));await tester.pumpAndSettle();
     await tester.tap(save);await tester.pumpAndSettle();
     expect(jsonDecode(toolbar!),{'visible':true,'order':['grid','open']});
