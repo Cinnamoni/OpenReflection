@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import base64
+import os
 import unittest
 from unittest.mock import patch
 from version import next_version, remote_tags
@@ -20,6 +22,32 @@ class AndroidCIPolicyTest(unittest.TestCase):
     def test_remote_tags_version(self):
         with patch("version.subprocess.check_output", return_value="abcd\trefs/tags/v2.97\n1234\trefs/tags/v3.01\n5678\trefs/tags/other\n"):
             self.assertEqual(next_version(remote_tags()), ("3.02", 302))
+
+    def test_remote_tags_private_read_only_auth(self):
+        auth = base64.b64encode(b'x-access-token:example-token').decode()
+        with patch.dict(os.environ, {'GITHUB_TOKEN': 'example-token',
+                                     'GIT_CONFIG_COUNT': '1',
+                                     'GIT_CONFIG_KEY_0': 'core.autocrlf',
+                                     'GIT_CONFIG_VALUE_0': 'false'}, clear=True), patch(
+                "version.subprocess.check_output", return_value="abcd\trefs/tags/v3.75\n") as query:
+            self.assertEqual(next_version(remote_tags()), ("3.76", 376))
+            args, kwargs = query.call_args
+            self.assertEqual(args[0], ['git', 'ls-remote', '--refs', '--tags', 'origin'])
+            self.assertNotIn('GITHUB_TOKEN', kwargs['env'])
+            self.assertEqual(kwargs['env']['GIT_CONFIG_COUNT'], '2')
+            self.assertEqual(kwargs['env']['GIT_CONFIG_KEY_0'], 'core.autocrlf')
+            self.assertEqual(kwargs['env']['GIT_CONFIG_VALUE_0'], 'false')
+            self.assertEqual(kwargs['env']['GIT_CONFIG_KEY_1'], 'http.https://github.com/.extraheader')
+            self.assertEqual(kwargs['env']['GIT_CONFIG_VALUE_1'], 'AUTHORIZATION: basic ' + auth)
+            self.assertEqual(kwargs['env']['GIT_TERMINAL_PROMPT'], '0')
+            self.assertEqual(os.environ['GIT_CONFIG_COUNT'], '1')
+
+    def test_remote_tags_local_without_token(self):
+        with patch.dict(os.environ, {}, clear=True), patch(
+                "version.subprocess.check_output", return_value="abcd\trefs/tags/v3.75\n") as query:
+            self.assertEqual(next_version(remote_tags()), ("3.76", 376))
+            self.assertNotIn('GIT_CONFIG_COUNT', query.call_args.kwargs['env'])
+            self.assertEqual(query.call_args.kwargs['env']['GIT_TERMINAL_PROMPT'], '0')
 
     def test_package_key(self):
         data = {"generated": "2026-01-01", "packages": [{"name": "a", "rootUri": "file:///a-1"}]}
