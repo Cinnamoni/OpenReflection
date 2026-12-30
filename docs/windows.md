@@ -520,3 +520,9 @@ scale in both shared and Windows-specific themes, including high contrast:
 
 These checks supplement the automated widget-level coverage. They are not
 claims of physical Windows visual or performance verification.
+
+### Quick and Pro editor navigation
+
+Use the left pane to switch between Quick and Pro, compare colour tables or dithering methods, or detach a preview. Select a section to return from History or reopen a hidden inspector. Alt+1 through Alt+5 select Frame, Looks (Profile in Quick), Colour, Dither and Adjust in order. Existing shortcut assignments take priority.
+
+Outside crop mode, Ctrl+plus and Ctrl+minus step through the preview zoom levels. The numeric keypad and the buttons beside the zoom menu work too. Ctrl+0 returns to fit. Zoom keeps the centre of the preview in place and leaves the crop unchanged. Scroll the mouse wheel over the canvas toolbar to reach any tools that don't fit.

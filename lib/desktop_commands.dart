@@ -100,6 +100,13 @@ class DesktopShortcutBindings {
       final id=entry.key,binding=entry.value;
       if(id is String&&known.contains(id)&&binding is String&&valid(binding))restored[id]=binding;
     }
+    // Existing assignments take precedence over new section defaults.
+    for(final command in defaults){
+      if(command.id.startsWith('section-')&&!restored.containsKey(command.id)&&
+          command.shortcut!=null&&restored.containsValue(token(command.shortcut))){
+        restored[command.id]=off;
+      }
+    }
     // An old/corrupt file must never introduce duplicate active bindings.
     return unique(defaults,restored)?restored:{};
   }
@@ -356,7 +363,8 @@ extension _DesktopCommands on _StudioState{
         run:edit&&!framing?()=>updatePreview(resetInspection):null),
       DesktopCommand('grid','Image','Composition grid',run:edit?toggleCompositionGrid:null),
       for(final key in _sections)DesktopCommand('section-$key','Image',railName(key),
-        run:edit?()=>selectSection(key):null),
+        shortcut:DesktopShortcutBindings.activator('Alt+${_sections.indexOf(key)+1}'),
+        run:edit&&!dragging?()=>desktopSelectSection(key):null),
       DesktopCommand('auto','Tools','Auto',shortcut:const SingleActivator(LogicalKeyboardKey.keyA,control:true,shift:true),
         run:edit&&settled&&!savingAutoPreferences?smartAuto:null),
       DesktopCommand('tools','Tools','Tools',run:edit?()=>editorMenu('Tools'):null),
@@ -820,12 +828,20 @@ extension _DesktopCommands on _StudioState{
         return KeyEventResult.handled;
       }
       if(key==LogicalKeyboardKey.escape&&editing&&desktopHistoryVisible&&
-          !desktopFocusMode&&desktopLayout.inspectorVisible&&!menus.bar.isOpen){
+          !desktopFocusMode&&desktopLayout.inspectorVisible&&(menus.fileKey.currentContext==null||!menus.bar.isOpen)){
         setState(()=>desktopHistoryVisible=false);
         return KeyEventResult.handled;
       }
-      if(event.logicalKey==LogicalKeyboardKey.escape&&desktopFullscreen&&!desktopFullscreenChanging&&!menus.bar.isOpen){
+      if(event.logicalKey==LogicalKeyboardKey.escape&&desktopFullscreen&&!desktopFullscreenChanging&&(menus.fileKey.currentContext==null||!menus.bar.isOpen)){
         unawaited(desktopSetFullscreen(false));return KeyEventResult.handled;
+      }
+      if(editing&&!framing&&ready&&!busy&&!dragging&&(menus.fileKey.currentContext==null||!menus.bar.isOpen)&&
+          keyboard.isControlPressed&&!keyboard.isAltPressed&&!keyboard.isMetaPressed){
+        final plus=key==LogicalKeyboardKey.equal||key.keyLabel=='+'||key==LogicalKeyboardKey.numpadAdd;
+        if(plus||key==LogicalKeyboardKey.minus||key==LogicalKeyboardKey.numpadSubtract){
+          desktopStepZoom(plus);
+          return KeyEventResult.handled;
+        }
       }
       for(final command in desktopCommands()){
         if(command.enabled&&command.shortcut?.accepts(event,HardwareKeyboard.instance)==true){
@@ -876,7 +892,7 @@ extension _DesktopCommands on _StudioState{
   Widget desktopMenuEntry(DesktopCommand command,ButtonStyle style){
     final checked=switch(command.id){
       'grid'=>showGrid,'fullscreen'=>desktopFullscreen,'focus'=>desktopFocusMode,
-      'historyPanel'=>desktopHistoryVisible,_=>command.id.startsWith('section-')&&command.id=='section-$tab',
+      'historyPanel'=>desktopHistoryVisible,_=>command.id.startsWith('section-')&&command.id=='section-$section',
     };
     final icon=switch(command.id){
       'open'=>Icons.folder_open,'save'=>Icons.save_alt,'phoneTap'=>Icons.nfc,'library'=>Icons.photo_library_outlined,

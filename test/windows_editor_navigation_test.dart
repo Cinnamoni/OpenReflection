@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
+  testWidgets('Quick and Pro share keyboard, mouse and inspector navigation',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1440,900);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGMMKF/MwMDAwMDAxAAD2FgANjEBci055h0AAAAASUVORK5CYII=');
+    int renders=0,drafts=0,snapshots=0;
+    bool pro=false;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'setting':
+          if(call.arguments['key']=='proEdit')pro=call.arguments['value'] as bool;
+          return true;
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
+          'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+          'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':case 'smartImage':return [];
+        case 'pick':case 'saveProject':case 'releaseSource':return true;
+        case 'source':return [-1,800,1000,1];
+        case 'snapshot':snapshots++;return png;
+        case 'draft':drafts++;return null;
+        case 'render':renders++;return {'bytes':png};
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pump();
+    await tester.pump(const Duration(milliseconds:350));
+    await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:100)));
+    await tester.pumpAndSettle();
+
+    Finder by(String name)=>find.byKey(ValueKey('windows-$name'));
+    Future<void> tap(String name)async{
+      await tester.tap(by(name));await tester.pumpAndSettle();
+    }
+    Future<void> chord(LogicalKeyboardKey modifier,LogicalKeyboardKey key)async{
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pumpAndSettle();
+    }
+    await tap('history-toggle');
+    await chord(LogicalKeyboardKey.altLeft,LogicalKeyboardKey.digit5);
+    expect(tester.widget<ListTile>(by('section-Adjust')).selected,isTrue);
+    expect(by('history-list'),findsNothing);
+    final before=(renders,drafts,snapshots);
+    await chord(LogicalKeyboardKey.controlLeft,LogicalKeyboardKey.equal);
+    expect(find.descendant(of:by('canvas-zoom'),matching:find.text('1.5×')),findsOneWidget);
+    await tap('zoom-out');
+    expect(find.descendant(of:by('canvas-zoom'),matching:find.text('1×')),findsOneWidget);
+    expect((renders,drafts,snapshots),before);
+    await tap('mode-pro');
+    expect(pro,isTrue);
+    await tap('toggle-inspector');
+    await tap('section-Looks');
+    expect(by('history-toggle').hitTestable(),findsOneWidget);
+    expect(tester.widget<ListTile>(by('section-Looks')).selected,isTrue);
+    await tap('mode-quick');
+    expect(pro,isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+  });
+
+  test('an existing assignment takes priority over a new section shortcut',(){
+    final commands=[
+      const app.DesktopCommand('open','File','Open'),
+      const app.DesktopCommand('section-Frame','Image','Frame',
+        shortcut:SingleActivator(LogicalKeyboardKey.digit1,alt:true)),
+    ];
+    final restored=app.DesktopShortcutBindings.restore({'open':'Alt+1'},commands);
+    expect(restored['open'],'Alt+1');
+    expect(restored['section-Frame'],app.DesktopShortcutBindings.off);
+  });
+}
