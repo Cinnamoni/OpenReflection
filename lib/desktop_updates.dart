@@ -166,6 +166,7 @@ class WindowsAutomaticUpdates extends ChangeNotifier {
   Timer? _timer;
   Future<void>? _initializing;
   int _epoch=0;
+  bool _retryAfterBusy=false;
   File _file(String name)=>File('${_root!.path}${Platform.pathSeparator}$name');
   Future<void> start()=>_initializing??=_start();
   Future<void> _start()async{
@@ -184,6 +185,7 @@ class WindowsAutomaticUpdates extends ChangeNotifier {
   Future<void> setEnabled(bool value)async{
     if(!supported||saving)return;
     saving=true;
+    _retryAfterBusy=false;
     failed=false;
     _epoch++;
     _client?.close(force:true);
@@ -203,7 +205,12 @@ class WindowsAutomaticUpdates extends ChangeNotifier {
       enabled=value;
     }catch(_){failed=true;}
     finally{saving=false;notifyListeners();}
-    if(enabled&&!failed)unawaited(check(force:true));
+    if(enabled&&!failed){
+      // A cancelled metadata request may still be finishing. Resume once
+      // it releases the single-flight guard rather than losing this check.
+      if(busy){_retryAfterBusy=true;}
+      else{unawaited(check(force:true));}
+    }
   }
 
   Future<void> check({bool force=false})async{
@@ -246,7 +253,10 @@ class WindowsAutomaticUpdates extends ChangeNotifier {
     finally{
       busy=false;
       progress=null;
+      final retry=_retryAfterBusy;
+      _retryAfterBusy=false;
       notifyListeners();
+      if(retry&&enabled&&!saving&&!failed)unawaited(check(force:true));
     }
   }
 
@@ -313,6 +323,7 @@ class WindowsAutomaticUpdates extends ChangeNotifier {
   }
   @override void dispose(){
     _epoch++;
+    _retryAfterBusy=false;
     _timer?.cancel();
     _client?.close(force:true);
     super.dispose();
