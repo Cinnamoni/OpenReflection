@@ -65,7 +65,10 @@ final class LibraryStore {
     }
     private File match(String key,byte[] raw)throws Exception{
         File favorite=image(true,key+".e13");
-        if(favorite.exists()&&Arrays.equals(Studio.read(favorite),raw))return favorite;
+        // A matching filename alone must not make a damaged favorite a
+        // prerequisite for recording an otherwise valid new delivery.
+        try{if(favorite.exists()&&Arrays.equals(Studio.read(favorite),raw))return favorite;}
+        catch(IOException damaged){/* Preserve the favorite; try history or fresh pixels. */}
         for(File f:list(false)){
             // Metadata is only a deduplication hint. A damaged sidecar
             // must not prevent recording this or any later delivery. Fall
