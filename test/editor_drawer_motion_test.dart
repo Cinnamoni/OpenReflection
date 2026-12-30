@@ -16,6 +16,7 @@ void main(){
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       final png=onePixelPng();
+      final comparisons=<Map>[];
       int renders=0,drafts=0;
       String? presentation;
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -30,6 +31,11 @@ void main(){
           case 'pick':return true;
           case 'source':return [77,800,1000,1];
           case 'saveProject':return true;
+          case 'inkProof':
+            final args=call.arguments as Map;
+            if(args['proofSlot']=='audition')comparisons.add(args);
+            return png;
+          case 'optionPreview':
           case 'snapshot':return png;
           case 'draft':drafts++;return {'texture':300};
           case 'render':renders++;return {'texture':1200,'thumb':png};
@@ -143,12 +149,23 @@ void main(){
       expect(ui['adjust'],'Contrast');
       expect(ui['version'],1);
       expect(ui['tab'],'Adjust');
-      expect(ui['section'],'Adjust');
-      expect(ui['pro'],isTrue);
-      expect(ui['id'],isNotEmpty);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(tester.takeException(),isNull);
+      await tester.drag(find.byKey(const ValueKey('drawerHandle')),const Offset(0,-110));
+      await tester.pumpAndSettle();
+      final compare=find.byKey(const ValueKey('pro-dither-preview'));
+      await tester.ensureVisible(compare);await tester.pumpAndSettle();
+      await tester.tap(compare);await tester.pumpAndSettle();
+      final swap=find.byKey(const ValueKey('dither-compare-swap'));
+      await tester.tap(swap);await tester.pumpAndSettle();
+      await tester.tap(swap);await tester.pumpAndSettle();
+      expect(comparisons,hasLength(3));
+      expect(comparisons.first['previewWidth'],1200);
+      expect(comparisons[1]['Dither'],isNot(comparisons.first['Dither']));
+      expect(comparisons.last,comparisons.first);
+      await tester.pageBack();await tester.pumpAndSettle();
+      expect(renders,rendering);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }

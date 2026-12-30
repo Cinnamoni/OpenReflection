@@ -9,6 +9,8 @@ class _Audition extends StatefulWidget {
 }
 class _AuditionState extends State<_Audition>{
   late int selected;
+  int? previous;
+  bool get compareDither=>!_desktop&&browser.pro&&browser.category=='Dither';
   late List<int> ids;
   final textures=_ProofTextures();
   final thumbs=<int,Future<Uint8List?>>{};
@@ -33,8 +35,9 @@ class _AuditionState extends State<_Audition>{
     if(!ids.contains(selected))selected=ids.first;
     mainPreview=selectedPreview(selected);
   }
-  Future<_ProofFrame?> selectedPreview(int id)=>textures.request('optionPreview','audition',
-    {...browser.settings(id),'previewWidth':600});
+  Future<_ProofFrame?> selectedPreview(int id)=>textures.request(
+    compareDither?'inkProof':'optionPreview','audition',
+    {...browser.settings(id),'previewWidth':compareDither?1200:600});
   Future<Uint8List?> preview(int id,int width)async{
     try{
       final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',
@@ -45,7 +48,9 @@ class _AuditionState extends State<_Audition>{
   void select(int id){
     if(selected==id)return;
     setState((){
-      selected=id;view.value=Matrix4.identity();
+      previous=selected;
+      selected=id;
+      if(!compareDither)view.value=Matrix4.identity();
       mainPreview=selectedPreview(id);
     });
   }
@@ -74,8 +79,8 @@ class _AuditionState extends State<_Audition>{
           shelf:browser.shelf,pro:browser.pro,shared:browser.shared,recommendation:browser.recommendation,conserveMotion:browser.conserveMotion,derivativeBase:browser.derivativeBase);});
       await route?.completed;
       if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
-      setState((){thumbs.clear();if(choice!=null&&choice>=0)selected=choice;
-        mainPreview=selectedPreview(selected);view.value=Matrix4.identity();});
+      setState((){thumbs.clear();if(choice!=null&&choice>=0&&choice!=selected){previous=selected;selected=choice;}
+        mainPreview=selectedPreview(selected);if(!compareDither)view.value=Matrix4.identity();});
     }finally{if(mounted)setState(()=>openingCatalogue=false);}
   }
   @override void dispose(){
@@ -129,6 +134,11 @@ class _AuditionState extends State<_Audition>{
     final displayedId=selected,displayedPreview=mainPreview;
     return Scaffold(
     appBar:AppBar(title:Text(tr('Try options live')),actions:[
+      if(compareDither&&ids.length>1)IconButton(
+        key:const ValueKey('dither-compare-swap'),
+        tooltip:'${tr("Compare")} · ${name(previous??ids.firstWhere((id)=>id!=selected))}',
+        onPressed:openingCatalogue?null:()=>select(previous??ids.firstWhere((id)=>id!=selected)),
+        icon:const _StudioIcon(Icons.swap_horiz)),
       IconButton(tooltip:tr('Full catalogue'),onPressed:openingCatalogue?null:catalogue,icon:const _StudioIcon(Icons.grid_view_outlined))]),
     body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:LayoutBuilder(builder:(context,box){
       final titleStyle=Theme.of(context).textTheme.titleMedium!;
