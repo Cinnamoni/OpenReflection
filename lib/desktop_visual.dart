@@ -256,3 +256,10 @@ ThemeData _desktopTheme(ThemeData base) {
     snackBarTheme: base.snackBarTheme.copyWith(shape:panel),
   );
 }
+
+// This is the surround only. No image transformation or blend layer.
+Color desktopCanvasColor(ThemeData theme,{required bool contrast}){
+  final dark=theme.brightness==Brightness.dark;
+  if(contrast)return dark?Colors.black:Colors.white;
+  return dark?const Color(0xff202020):const Color(0xffe5e5e5);
+}

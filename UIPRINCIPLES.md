@@ -44,3 +44,13 @@ Use one outline colour for workspace separators and menu borders. Round
 painted workspace rule thickness to whole device pixels without changing
 hit areas. Keep panels flat, menus at elevation 4 and dialogs at 8.
 Use strong edges and zero overlay elevation in high contrast.
+
+### Windows · Give artwork priority in Editor and Compare · WR-226–230
+
+Keep the Editor and both Compare panes on the same neutral grey surround.
+Use black or white in high contrast. Keep simulation status visible on a
+neutral surface. Reserve 4 px outside Compare and 8 px between panes.
+Keep Focus view available in the title bar. Hide comparison labels and
+the navigator in focus without moving either image. Retain zoom, pan,
+analysis, split handles and the navigator preference. Hide filmstrip
+commands when the editor filmstrip is absent in focus mode.

@@ -955,7 +955,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       // cancellation logic. Only their placement is different on desktop.
       final canvas=Column(children:[
         if(stationLabel=='Simulation'&&!protect)
-          Material(color:Theme.of(ctx).colorScheme.secondaryContainer,
+          Material(color:Theme.of(ctx).colorScheme.surface,
             child:Row(children:[const SizedBox(width:8),Expanded(child:Text([
               tr('E Ink simulation'),tr(['Daylight','Warm','Cool','Dim'][(values['light']??0).clamp(0,3).toInt()]),
               tr(['Pixels','60 cm','1 m','2 m'][(values['distanceSim']??0).clamp(0,3).toInt()]),
@@ -964,8 +964,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                 onPressed:canOpen&&!dragging?()=>change({'paper':0}):null)])),
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
           child:ColoredBox(key:const ValueKey('windows-neutral-canvas'),
-            color:highContrast?Theme.of(ctx).colorScheme.surface:
-              Theme.of(ctx).brightness==Brightness.dark?const Color(0xff202020):const Color(0xffe5e5e5),
+            color:desktopCanvasColor(Theme.of(ctx),contrast:highContrast),
             child:_OperationRoom(active:protect,animate:motion.animate,
             child:ExcludeFocus(excluding:locked,child:IgnorePointer(ignoring:locked,
               child:preview(frameLight:protect?NeonFrame(
@@ -1151,6 +1150,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           tapTargetSize:MaterialTapTargetSize.shrinkWrap,
           shape:_desktopControlShape)),
           child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),child:Row(children:[
+        if(!desktopFocusMode)...[
         IconButton(key:const ValueKey('windows-filmstrip-toggle'),
           tooltip:tr(desktopLayout.filmstripVisible?'Hide filmstrip':'Show filmstrip'),
           icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:(){
@@ -1171,6 +1171,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           },itemBuilder:(_)=>[for(final height in const [68,92,116])
             CheckedPopupMenuItem(value:height,checked:height==desktopLayout.filmstripHeight,
               child:Text(tr(height==68?'Small':height==92?'Medium':'Large')))]),
+        ],
         if(!framing&&!protect)...[
           IconButton(key:const ValueKey('windows-zoom-out'),tooltip:'${tr("Zoom out")} (Ctrl+−)',
             icon:const _StudioIcon(Icons.remove),onPressed:canOpen&&!dragging?()=>desktopStepZoom(false):null),
