@@ -67,3 +67,31 @@ projects and export data independent of chrome changes.
    focus return from native dialogs and high contrast. Record which checks
    ran on hardware and which remain pending. Update this file when changing
    a shared rule and link the claim and evidence in the PR.
+
+## Windows spacing review · WR-193
+
+Use _WinSpace in desktop_visual.dart. In logical pixels use 4 for small
+internal gaps, 8 between related items and wrapped rows, 12 inside panels,
+16 around groups and 24 between major sections. Use a 1 px divider and keep
+the 2 px focus outline. Rails use 8 outside, 8 inside, a 20 px leading
+column and an 8 px label gap. Use directional insets for asymmetric content.
+
+Keep these exceptions when reviewing changes.
+
+- Station Comfort chooses standard or dense inspector geometry independently
+  of app density. Match field and reset minima (38 or 30). Reserve the
+  marker and numeric columns even when the reset action is disabled.
+- Keep the 36 × 32 compact command strip, 36 high frame tools, 28 high tabs
+  and the tested 10 px Compare toolbar inset. Do not add a preview toolbar.
+- Save stays at least 44 even in Compact. Completion actions can grow to fit
+  stacked labels. Give ordinary form actions 8 between buttons and keep the
+  last action reachable in a short window. Keep native pickers independent.
+- Home and Library use an 8 px artwork gutter on both axes, with 12 at
+  exposed grid edges. Update stride, decode, scroll anchoring, reflow and
+  marquee together. Spacious Auto result cards require 12 for separation.
+  Keep measurement overlays, museum frames and crop coordinates independent.
+
+Run test/windows_spacing_test.dart with the workflow tests above. Compare
+rendered rectangles before and after editing, focusing, changing density,
+switching Station Comfort and resizing. Check 1, 1.25, 1.5 and 2 device
+pixel ratios separately from text scaling. Record hardware results separately.
