@@ -30,6 +30,31 @@ void main(){
     }
     expect(app.catalogDetails('Dither','Skipper Balanced'),isNull);
   });
+  test('Core profile guidance is localized in all non-English language packs',(){
+    const profiles=['Default','Anime','Skipper Anime','Skipper Balanced','Skipper Refined',
+      'Skipper Vivid','Skipper Ideal','Skipper Stronger Fills'];
+    const languages=['nb','ar','es','fr','hi','ja','vi','zh'];
+    try{
+      for(final code in languages){
+        app.selectAppLanguage(code);
+        expect(app.currentLanguage.code,code);
+        for(final name in profiles){
+          final detail=app.catalogDetails('Profile',name)!;
+          for(final text in [detail.bestFor,detail.strengths,detail.tradeOffs,
+            // This feature is a named pipeline rather than ordinary prose.
+            if(name!='Skipper Vivid')detail.features]){
+            expect(app.tr(text),isNot(text),reason:'$code: $name: $text');
+          }
+        }
+      }
+      final guidance=app.catalogDetails('Profile','Default')!;
+      app.selectAppLanguage('nb');
+      expect(app.tr(guidance.strengths),'Et forutsigbart utgangspunkt som bevarer bildets karakter.');
+      app.selectAppLanguage('ar');
+      expect(app.tr(guidance.strengths),'نقطة بداية يمكن توقع نتائجها وتحافظ على طابع الصورة.');
+      expect(app.currentLanguage.rtl,isTrue);
+    }finally{app.selectAppLanguage('en');}
+  });
   test('Renaming changes labels only; saved recipes and LUT identities remain distinct',(){
     app.selectAppLanguage('en');
     expect(app.catalogDisplayName('Profile','Skipper Balanced'),'Skipper Legacy');
