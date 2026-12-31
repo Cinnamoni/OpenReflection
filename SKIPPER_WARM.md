@@ -54,3 +54,12 @@ Rebuilt Warm gives warmer greys and higher chroma, with more grain than original
 Warm and less than Balanced. These are software proxies using Python floating
 point, without the dedicated Balanced finish. They do not measure physical
 panel appearance, photographic detail or ramp smoothness.
+
+## Alternative base experiment
+
+As a separate test, apply the same warm transform to input RGB knots before
+exact trilinear sampling of ideal.bin, keeping Ideal's affine palette and
+selector. On this grid the trial produced MAE 46.8366, grain 57.1134,
+chroma 80.0223 and neutral R−B 12.5488. Shadow W/Y was 0.84% and highlight
+K was 0.21%. The camera base had similar warmth and lower error and grain.
+Ideal is not required to generate or use the selected table.
