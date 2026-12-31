@@ -77,6 +77,10 @@ Load the pinned Flutter SDK’s Roboto family in isolated tests. Check proportio
 
 Report colour, type, radius, icon and button overrides in the Flutter test logs. Review each match in context. Help illustrations, theme samples and pigment swatches have intentional colours. Use the shared card and tap dimensions on editor tabs and Auto actions.
 
+### Android 22 · Give short Android editors more artwork space
+
+On windows below 700 dp of safe height, halve the bottom inset and tighten the top gap. Use a 48 dp toolbar at ordinary text sizes. Retain enlarged label space and the same Quick and Pro hit areas.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles

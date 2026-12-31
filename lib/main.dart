@@ -2685,7 +2685,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // 134%, even when Android accessibility text is set to 200%.
     final flexibleHomeTitle=!_desktop&&showHome;
     final homeTextScaler=MediaQuery.textScalerOf(context);
-    double? homeToolbarHeight;
+    final shortEditor=!_desktop&&editVisible&&
+        MediaQuery.sizeOf(context).height-MediaQuery.paddingOf(context).vertical<700;
+    double? homeToolbarHeight=shortEditor&&homeTextScaler.scale(16)<=18?_target:null;
     if(flexibleHomeTitle){
       final inset=MediaQuery.paddingOf(context);
       final available=math.max(1.0,MediaQuery.sizeOf(context).width-inset.horizontal-56-2*_target);
@@ -2800,7 +2802,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         child:AbsorbPointer(absorbing:returningHome,child:_ReadyControlsArrival(
           key:ValueKey(project),animate:!motionConserve&&!highContrast,
           builder:(reveal)=>readyToSend(context,reveal:reveal)))):
-        Padding(padding:EdgeInsets.fromLTRB(editVisible?6:16,denseHeader&&editVisible?0:6,editVisible?6:16,16),
+        Padding(padding:shortEditor?const EdgeInsets.fromLTRB(6,2,6,_gap):
+          EdgeInsets.fromLTRB(editVisible?6:16,denseHeader&&editVisible?0:6,editVisible?6:16,16),
           child:editVisible?ExcludeFocus(excluding:returningHome||openingTransfer||finishingEditor,
             child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:adaptiveEditorCanvas())):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
