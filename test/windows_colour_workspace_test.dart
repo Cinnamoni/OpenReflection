@@ -82,6 +82,8 @@ void main(){
     expect(find.byKey(const ValueKey('lut-slice-level')),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+    app.selectAppLanguage('en');
   });
 
   testWidgets('Windows calibration workspace validates explicit six-ink measurement',(tester)async{
