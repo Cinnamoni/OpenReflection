@@ -179,3 +179,15 @@ shortcut binding. Keep translated context labels separate from action IDs.
 Preserve task order, align icons and put destructive choices after a divider.
 Support right-click, Menu and Shift+F10, arrow navigation, Enter and Escape.
 Restore focus on dismissal without overriding text editing or a new route.
+
+## Preserve Windows workflow context · WR-206–210
+
+Remember the unfiltered command row and scroll offset in row units.
+Restore both after clearing search, even after an empty result. Reveal
+keyboard selection after text scaling. Return focus to the invoking
+control on dismissal when still valid. Escape and Cancel dismiss the
+current surface without running a command. Back returns one level.
+Closing a project retains its save checks. Scope inspector, changes and history positions by project. Keep section
+transitions mounted within the same inspector. Preserve
+the existing panel sizes and collapse settings. History tooltips show
+the target edit alongside the current Undo or Redo shortcut.

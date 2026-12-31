@@ -1249,6 +1249,7 @@ extension _DesktopCommands on _StudioState{
 
   Future<void> openDesktopCommandPalette()async{
     if(!desktopCommandsAvailable)return;
+    final previous=FocusManager.instance.primaryFocus;
     final commands=desktopCommands().where((c)=>c.id!='palette').toList();
     ModalRoute<dynamic>? route;
     final selected=await showDialog<String>(context:context,builder:(ctx){
@@ -1257,7 +1258,12 @@ extension _DesktopCommands on _StudioState{
         recent:desktopRecentCommands.ids);
     });
     await route?.completed;
-    if(!desktopCommandsAvailable||selected==null)return;
+    if(!mounted||!desktopCommandsAvailable)return;
+    if(selected==null){
+      if(previous?.context?.mounted==true&&previous!.canRequestFocus&&
+          ModalRoute.isCurrentOf(context)==true)previous.requestFocus();
+      return;
+    }
     for(final command in desktopCommands()){
       if(command.id==selected){desktopExecuteCommand(command);return;}
     }
@@ -1389,6 +1395,9 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
   late final initial=[for(final id in {...favourites,...recent,...entries.keys})entries[id]!];
   late List<_PaletteEntry> rows=initial;
   int selected=-1;
+  bool filtering=false;
+  int browseSelection=-1;
+  double browseRow=0;
   double extent=76;
   bool closing=false;
   @override void dispose(){focus.dispose();input.dispose();scroll.dispose();super.dispose();}
@@ -1396,6 +1405,12 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
   void filter(String value){
     final query=value.trim().toLowerCase();
     final words=query.split(RegExp(r'\s+'));
+    if(!filtering&&query.isNotEmpty){
+      browseSelection=selected;
+      browseRow=scroll.hasClients?scroll.offset/extent:0;
+    }
+    final restoring=filtering&&query.isEmpty;
+    filtering=query.isNotEmpty;
     final ranked=[for(int i=0;i<3;i++)<_PaletteEntry>[]];
     if(query.isNotEmpty){
       for(final entry in initial){
@@ -1406,8 +1421,15 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
     }
     setState((){
       rows=query.isEmpty?initial:ranked.expand((group)=>group).toList();
-      selected=query.isEmpty?-1:rows.indexWhere((e)=>e.command.enabled);
+      selected=query.isEmpty?browseSelection:rows.indexWhere((e)=>e.command.enabled);
     });
+    if(restoring){
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        if(!mounted||filtering||!scroll.hasClients)return;
+        scroll.jumpTo((browseRow*extent).clamp(0.0,scroll.position.maxScrollExtent).toDouble());
+      });
+      return;
+    }
     if(scroll.hasClients)scroll.jumpTo(0);
     reveal();
   }
@@ -1476,8 +1498,10 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
     // Normal desktop text can fit more two-line command rows. Retain the
     // roomy extent for enlarged text and high contrast, and keep fixed
     // extents so keyboard paging/reveal uses the same actual row geometry.
+    final previousExtent=extent;
     extent=scaled>20.8||highContrast?math.max(62.0,scaled*3+14):
       math.max(54.0,scaled*2.5+14);
+    if(previousExtent!=extent&&selected>=0)reveal();
     final field=TextField(controller:input,focusNode:focus,autofocus:true,onChanged:filter,
       decoration:InputDecoration(isDense:true,prefixIcon:const _StudioIcon(Icons.search,size:19),
         hintText:tr('Search commands'),suffixIcon:input.text.isEmpty?null:IconButton(
