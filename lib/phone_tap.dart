@@ -145,10 +145,16 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         'Turn on NFC and check the pairing details.';
     } finally{if(mounted)setState(()=>busy=false);}
   }
+  bool remoteCurrent()=>mounted&&(!_desktop||ModalRoute.isCurrentOf(context)==true);
+  void dismiss(){
+    if(_desktop){epoch++;poll?.cancel();}
+    Navigator.pop(context);
+  }
   Future<void> refresh(int ticket) async {
+    if(_desktop&&(!remoteCurrent()||ticket!=epoch||!running))return;
     try {
       final text=await bridge.invokeMethod<String>('tapStatus');
-      if(!mounted||ticket!=epoch||!running)return;
+      if(!remoteCurrent()||ticket!=epoch||!running)return;
       if(text==null)throw StateError('Missing status');
       final remaining=(90-waiting.elapsed.inSeconds).clamp(0,90).toInt();
       if(message!=text||(phase==TapPhase.waiting&&seconds!=remaining)){
@@ -162,7 +168,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         });
       }
     } catch(_){
-      if(!mounted||ticket!=epoch)return;
+      if(!remoteCurrent()||ticket!=epoch)return;
       setState((){
         phase=TapPhase.failed;
         secret='';
@@ -170,7 +176,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       });
       try{await bridge.invokeMethod<bool>('tapStop');}catch(_){}
     }
-    if(mounted&&ticket==epoch&&running){
+    if(remoteCurrent()&&ticket==epoch&&running){
       poll=Timer(const Duration(milliseconds:400),()=>refresh(ticket));
     }
   }
@@ -210,13 +216,15 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     unawaited(refresh(++epoch));
   }
   Future<void> forget() async {
-    final confirm=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Forget pairing?')),
-      content:Text(tr('You’ll need to scan the PC’s QR code again to use the remote.')),
-      actions:[
+    final confirm=await showDialog<bool>(context:context,builder:(ctx){
+      final content=Text(tr('You’ll need to scan the PC’s QR code again to use the remote.'));
+      final actions=<Widget>[
         TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Forget'))),
-      ]));
+      ];
+      return _desktop?DesktopFormDialog(title:tr('Forget pairing?'),content:content,actions:actions):
+        AlertDialog(title:Text(tr('Forget pairing?')),content:content,actions:actions);
+    });
     if(!mounted||confirm!=true)return;
     await bridge.invokeMethod<bool>('tapForget');
     if(!mounted)return;
@@ -283,8 +291,10 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     leading:const _StudioIcon(Icons.tune),
     children:[
       if(_desktop)...[
-        if(addresses.isNotEmpty)DropdownButton<String>(value:selected,isExpanded:true,
-          items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text('${tr('PC address')} · $ip'))],
+        if(addresses.isNotEmpty)DropdownButtonFormField<String>(
+          key:const ValueKey('windows-tap-address'),value:selected,isExpanded:true,
+          decoration:InputDecoration(labelText:tr('PC address')),
+          items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text(ip,textDirection:TextDirection.ltr))],
           onChanged:busy?null:(ip)=>setState(()=>selected=ip!)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Fast Bluetooth transfer')),
           subtitle:Text(tr('Turn off if sending stalls.')),value:fast,
@@ -425,14 +435,27 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
               if(_desktop||paired)options(),
             ],
       ]));
-    final actions=Padding(padding:const EdgeInsets.all(14),child:Column(mainAxisSize:MainAxisSize.min,children:[
-          if(!running)SizedBox(width:double.infinity,child:FilledButton(
-            onPressed:busy?null:done?()=>Navigator.pop(context):()=>perform(action),
-            child:Text(tr(label)))),
-          if(_desktop&&phase==TapPhase.accepted)TextButton(
-            onPressed:busy?null:()=>perform(start),child:Text(tr('Send again'))),
-          if(!done)SizedBox(width:double.infinity,child:TextButton(
-            onPressed:()=>Navigator.pop(context),child:Text(tr(running?'Stop and close':'Close')))),
+    final primary=FilledButton(
+      onPressed:busy?null:done?dismiss:()=>perform(action),
+      child:Text(tr(label)));
+    final close=TextButton(onPressed:dismiss,child:Text(tr(running?'Stop and close':'Close')));
+    final again=TextButton(onPressed:busy?null:()=>perform(start),child:Text(tr('Send again')));
+    final actions=_desktop?Padding(padding:_WinSpace.panelInsets,child:LayoutBuilder(builder:(ctx,box){
+      final stacked=box.maxWidth<340||MediaQuery.textScalerOf(ctx).scale(16)>20.8;
+      final buttons=<Widget>[
+        if(!done)close,
+        if(phase==TapPhase.accepted)again,
+        if(!running)primary,
+      ];
+      return stacked?Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
+        children:[for(int i=0;i<buttons.length;i++)...[
+          if(i>0)const SizedBox(height:_WinSpace.related),buttons[i]]]):
+        SizedBox(width:double.infinity,child:Wrap(key:const ValueKey('windows-tap-actions'),
+          alignment:WrapAlignment.end,spacing:_WinSpace.related,runSpacing:_WinSpace.related,
+          crossAxisAlignment:WrapCrossAlignment.center,children:buttons));
+    })):Padding(padding:const EdgeInsets.all(14),child:Column(mainAxisSize:MainAxisSize.min,children:[
+          if(!running)SizedBox(width:double.infinity,child:primary),
+          if(!done)SizedBox(width:double.infinity,child:close),
     ]));
     final divider=Divider(height:1,color:_hairline);
     return Dialog(
