@@ -65,3 +65,16 @@ preferred and maximum widths. Gradually move the preferred width inward
 in portrait and outward on ultrawide displays. Keep the endpoints fixed.
 Invert the display adjustment for divider input. Resizing and monitor
 changes must never write preferences, modify edits or request a render.
+
+### Windows · Enforce Windows visual quality in CI · WR-246–250
+
+Compare a fixed synthetic Windows workspace screenshot with the reviewed
+baseline on the pinned Flutter test runner. Review intentional changes
+visually before replacing it. Never use personal images for fixtures.
+Verify both directions at 100%, 125%, 150% and 200% scale. Check pane
+boundaries, aligned controls, containment, hit targets and overlap.
+Each Flutter job reports Windows UI results. The first shard lists inline
+colour, dimension and type literals in desktop files for manual review.
+Keep literal detection advisory for deliberate exceptions. Screenshot
+and geometry regressions fail the suite. Physical monitor checks remain
+separate from headless rendering.
