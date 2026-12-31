@@ -34,7 +34,10 @@ void main(){
         tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id,SemanticsAction.tap);
         await tester.pumpAndSettle();
         expect(fixtures.calls.where((call)=>call.method=='openProject').map((call)=>call.arguments),['a']);
-        expect(find.text(app.tr('Done')),findsOneWidget);
+        // The narrow editor may present Done as an icon. Assert the
+        // actual editor proof pane and that Home has been replaced.
+        expect(find.byKey(const ValueKey('auto-preview-pane')),findsOneWidget);
+        expect(dashboard,findsNothing);
         expect(tester.takeException(),isNull);
       }finally{semantics.dispose();}
     },variant:TargetPlatformVariant.only(TargetPlatform.android));
