@@ -91,8 +91,16 @@ void main(){
 
     // Return from the category while enlarged, not only after shrinking.
     await tester.tap(back);await tester.pumpAndSettle();
-    expect(search.hitTestable(),findsOneWidget);
     expect(title,findsNothing);
+    final index=find.byKey(const PageStorageKey('settings-index'));
+    expect(index,findsOneWidget);
+    // Back intentionally restores the index scroll offset from the selected
+    // category. At 200% the search can be above the fold; scroll it into
+    // reach instead of asserting an unrelated reset of that saved offset.
+    if(search.evaluate().isEmpty)await tester.scrollUntilVisible(search,-140,
+      scrollable:find.descendant(of:index,matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(search);await tester.pumpAndSettle();
+    expect(search.hitTestable(),findsOneWidget);
     expect(calls,stable);
     tester.view.physicalSize=const Size(393,851);
     tester.view.resetPadding();tester.view.resetViewPadding();
