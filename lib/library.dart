@@ -589,12 +589,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   Future<void> removeSmartCollection(DesktopSmartCollection collection)async{
     if(!desktopCanNavigate||!smartCollectionsAvailable)return;
-    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Remove smart collection')),
-      content:Text(tr('Only the saved view is removed. Photos and albums are unchanged.')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-        FilledButton(key:const ValueKey('windows-smart-remove-confirm'),
-          onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Remove smart collection')))]));
+    final confirmed=await _desktopRemovalConfirmation('Remove smart collection',
+      'Only the saved view is removed. Photos and albums are unchanged.',
+      'Remove smart collection',const ValueKey('windows-smart-remove-confirm'));
     if(confirmed!=true||!mounted||!currentLibrary)return;
     setState(()=>busy=true);
     try{
@@ -1519,17 +1516,35 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(mounted&&r['edit']!=null&&await saveLook(context,jsonDecode(settings!['presets']),Map<String,num>.from(r['edit']),title:'Save as Profile')&&mounted)
       notice(context,tr('Profile saved'));
   }
-  Future<bool> confirm(String title,String body)async=>await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-    title:Text(tr(title)),content:Text(tr(body)),actions:[
-      TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-      FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]))==true;
+  Future<bool?> _desktopRemovalConfirmation(String title,String body,String action,Key confirmKey,
+      {bool permanent=false})=>showDialog<bool>(context:context,builder:(ctx){
+    final colors=Theme.of(ctx).colorScheme;
+    return DesktopFormDialog(key:const ValueKey('windows-library-removal-dialog'),
+      title:tr(title),width:420,content:Text(tr(body)),actions:[
+        TextButton(key:const ValueKey('windows-library-removal-cancel'),
+          autofocus:true,onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(key:confirmKey,
+          style:permanent?FilledButton.styleFrom(backgroundColor:colors.error,
+            foregroundColor:colors.onError):null,
+          onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(action))),
+      ]);
+  });
+  Future<bool> confirm(String title,String body,{required bool permanent})async{
+    if(_desktop)return await _desktopRemovalConfirmation(title,body,'Delete',
+      const ValueKey('windows-library-removal-confirm'),permanent:permanent)==true;
+    return await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr(title)),content:Text(tr(body)),actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]))==true;
+  }
   Future<void> remove(List<_RowData> list,{bool unpin=false})async{
     final permanent=tab==3;
     if(!permanent&&tab==1)unpin=true;
     final protected=list.any((r)=>r['star']==true&&r['kind']=='project');
     if(!unpin&&!await confirm(permanent?'Delete permanently?':'Move to Recently deleted?',
       permanent?'This cannot be undone.':protected?'This includes favourite projects. Saved images remain available.':
-      'You can restore these items for seven days.'))return;
+      'You can restore these items for seven days.',permanent:permanent))return;
+    if(_desktop&&!currentLibrary)return;
     final tokens=<String>[];
     final targets=<String,_RowData>{};
     for(final r in list){
