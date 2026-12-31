@@ -401,7 +401,9 @@ Widget _optionGroupTabs({required String selected,required bool animate,
   final width=box.maxWidth/_optionPanelGroups.length;
   final start=_optionPanelGroups.indexOf(selected)*width;
   return Stack(children:[
-    AnimatedPositionedDirectional(duration:animate?_motion(ctx,_Motion.fast):Duration.zero,
+    AnimatedPositionedDirectional(
+      key:_desktop?null:ValueKey((width,Directionality.of(ctx))),
+      duration:animate?_motion(ctx,_Motion.fast):Duration.zero,
       curve:_Motion.settle,start:start+2,width:width-4,top:0,bottom:0,
       child:DecoratedBox(key:const ValueKey('option-tab-highlight'),
         decoration:BoxDecoration(color:_lilacWash,borderRadius:_cardRadius,
