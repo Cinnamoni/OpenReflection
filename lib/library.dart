@@ -1404,7 +1404,35 @@ class _LibraryManagerState extends State<_LibraryManager>{
     for(final row in rows.where(belongs)){
       for(final e in labels(row).entries)(options[e.key]??=<String>{}).add(e.value);
     }
-    await _adaptiveTool<void>(context:context,showDragHandle:true,isScrollControlled:true,
+    if(_desktop){
+      await _motionActionDialog<void>(context,(ctx)=>StatefulBuilder(builder:(ctx,update){
+        final theme=Theme.of(ctx);
+        return DesktopFormDialog(title:tr('Sort and filter'),width:580,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text(tr('Sort order'),style:theme.textTheme.titleSmall),
+            const SizedBox(height:_WinSpace.related),
+            Wrap(spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[
+              for(final k in ['Recent','Oldest first','Name','Size',if(tab==0)'Date created','Recently sent','Most sent',if(desktopClassification)...DesktopLibraryClassification.sortKeys])
+                ChoiceChip(key:ValueKey('library-order-$k'),label:Text(tr(k)),selected:order==k,
+                  onSelected:(_){setState(()=>order=k);update((){});}),
+            ]),
+            for(final entry in options.entries)...[
+              const SizedBox(height:_WinSpace.group),
+              Text(tr(entry.key),style:theme.textTheme.titleSmall),
+              const SizedBox(height:_WinSpace.related),
+              Wrap(spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[
+                for(final v in entry.value)FilterChip(key:ValueKey('library-filter-${entry.key}:$v'),
+                  label:Text(entry.key=='Album'?v:tr(v)),selected:filters[entry.key]==v,
+                  onSelected:(yes){setState((){if(yes){filters[entry.key]=v;}else{filters.remove(entry.key);}});update((){});}),
+              ]),
+            ],
+          ]),
+          actions:[
+            TextButton(onPressed:(){setState(clear);Navigator.pop(ctx);},child:Text(tr('Clear filters'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Done'))),
+          ]);
+      }),conserveMotion:studio.motionConserve);
+    }else await _adaptiveTool<void>(context:context,showDragHandle:true,isScrollControlled:true,
       sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:FractionallySizedBox(heightFactor:.72,
         child:ListView(padding:const EdgeInsets.symmetric(horizontal:20),children:[
