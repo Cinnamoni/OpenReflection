@@ -221,6 +221,15 @@ class _HomeArtworkShelf extends StatefulWidget {
   @override State<_HomeArtworkShelf> createState()=>_HomeArtworkShelfState();
 }
 
+// Windows wheel and trackpad bursts can keep ScrollAwareImageProvider
+// postponing uncached frames. Keep the platform's normal scrolling behaviour.
+class _HomeGridPhysics extends ScrollPhysics {
+  const _HomeGridPhysics({super.parent});
+  @override _HomeGridPhysics applyTo(ScrollPhysics? ancestor)=>
+    _HomeGridPhysics(parent:buildParent(ancestor));
+  @override bool recommendDeferredLoading(double velocity,ScrollMetrics metrics,BuildContext context)=>false;
+}
+
 class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   double get gap=>_artworkGap;
   late final ScrollController scroll;
@@ -282,7 +291,9 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
     if(widget.columns>0){
       return GridView.builder(
         key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),
-        controller:scroll,primary:false,cacheExtent:widget.height,
+        controller:scroll,primary:false,
+        physics:_desktop?const _HomeGridPhysics():null,
+        cacheExtent:_desktop?math.max(widget.height,box.maxHeight):widget.height,
         padding:const EdgeInsetsDirectional.only(end:_WinSpace.panel,bottom:_WinSpace.panel),
         gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount:widget.columns,mainAxisExtent:widget.height,
