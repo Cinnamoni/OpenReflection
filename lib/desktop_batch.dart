@@ -275,7 +275,9 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final indices=[for(int i=0;i<jobs.length;i++)if(pending(jobs[i]))i];
     var pattern=jobs[indices.first].namePattern;
     if(pattern.isEmpty)pattern=DesktopBatchNames.defaultPattern;
-    final selection=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
+    // Keep the queue and filenames unchanged until the modal finishes its
+    // exit, and respect the same motion preference as folder import.
+    final selection=await _motionActionDialog<String>(context,(ctx)=>StatefulBuilder(builder:(ctx,update){
       final previews=[for(final i in indices)DesktopBatchNames.resolve(pattern,jobs[i].source,i+1)];
       final valid=previews.every((name)=>name!=null);
       final theme=Theme.of(ctx),colors=theme.colorScheme;
@@ -321,8 +323,8 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           FilledButton(onPressed:valid?()=>Navigator.pop(ctx,pattern):null,child:Text(tr('Apply'))),
         ]);
-    }));
-    if(!mounted||selection==null||!idle)return;
+    }),conserveMotion:widget.studio.motionConserve);
+    if(!mounted||selection==null||!idle||ModalRoute.isCurrentOf(context)!=true)return;
     await saveChanges([for(int i=0;i<jobs.length;i++)pending(jobs[i])?
       jobs[i].copyWith(namePattern:selection,nameIndex:i+1):jobs[i]]);
   }

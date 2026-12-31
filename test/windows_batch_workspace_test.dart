@@ -176,12 +176,15 @@ void main(){
     expect(renders,0);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
-  for(final lang in ['en','ar'])testWidgets('Batch rename preview is aligned, readable and explicit ($lang)',(tester)async{
+  for(final lang in ['en','ar'])
+  for(final motion in ['Full','Off','Reduced'])testWidgets('Batch rename preview is aligned, readable and explicit ($lang, $motion)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     tester.view.physicalSize=const Size(1280,850);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:motion=='Reduced');
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     addTearDown(()=>app.selectAppLanguage('en'));
     final sources=['C:/photos/a.png','C:/photos/done.png','C:/photos/long-photo-name-for-the-preview.png',
       'C:/photos/c.png','C:/photos/d.png'];
@@ -191,6 +194,7 @@ void main(){
     ]);
     final original=saved;
     int writes=0,renders=0;
+    bool exited=false,overlap=false;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
@@ -198,10 +202,10 @@ void main(){
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
           'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
           'languageCode':lang,'projectTags':'{}'};
-        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':motion=='Off'?'Off':'Full'};
         case 'projects':case 'list':return [];
         case 'desktopBatchQueue':return saved;
-        case 'saveDesktopBatchQueue':saved=call.arguments as String;writes++;return true;
+        case 'saveDesktopBatchQueue':saved=call.arguments as String;writes++;overlap=overlap||!exited;return true;
         case 'renderBatchItem':renders++;return null;
       }
       return null;
@@ -226,7 +230,11 @@ void main(){
       expect(target.hitTestable(),findsOneWidget);await tester.tap(target);await tester.pumpAndSettle();
     }
     Future<void> open()async{
+      exited=false;
       await tap(find.text(app.tr('Batch rename')));expect(dialog,findsOneWidget);
+      final route=ModalRoute.of(tester.element(dialog))!;
+      expect(route.transitionDuration,motion=='Full'?greaterThan(Duration.zero):Duration.zero);
+      route.completed.then((_)=>exited=true);
     }
     await open();
     expect(tester.getRect(panel).left,closeTo(tester.getRect(pattern).left,1));
@@ -248,7 +256,15 @@ void main(){
     tester.view.physicalSize=const Size(1280,850);
     tester.platformDispatcher.clearTextScaleFactorTestValue();await tester.pumpAndSettle();
     await open();await tester.enterText(pattern,'named-[index]-[source]');await tester.pumpAndSettle();
-    await tap(action(FilledButton,'Apply'));
+    await tester.tap(action(FilledButton,'Apply'));await tester.pump();
+    if(motion=='Full'){
+      expect(writes,0,reason:'Queue must remain steady while the rename dialog exits');
+      expect(find.byWidgetPredicate((w)=>w is Text&&w.data=='named-001-a.png'),findsNothing,reason:'The underlying queue keeps its old filenames during exit');
+      expect(dialog,findsOneWidget);
+    }
+    await tester.pumpAndSettle();
+    expect(exited,isTrue);expect(overlap,isFalse);
+    expect(find.byWidgetPredicate((w)=>w is Text&&w.data=='named-001-a.png'),findsOneWidget);
     final rows=app.readDesktopBatchQueue(saved);
     expect(rows.map((job)=>job.source),sources);
     expect(rows[1].state,'Completed');expect(rows[1].output,'D:/exports/done.png');
