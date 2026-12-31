@@ -4,6 +4,27 @@ part of 'main.dart';
 double get _artworkGap=>_desktop?_WinSpace.gutter:_gap;
 BorderRadius get _artworkRadius=>_desktop?_desktopPanelRadius:_cardRadius;
 
+// One desktop semantic node describes the existing creation InkWell.
+// Observe that control's own focus callback; do not add a second FocusNode,
+// duplicate its tap action, alter geometry or affect Android's touch branch.
+class _WindowsHomeCreationButton extends StatefulWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+  const _WindowsHomeCreationButton({required this.onTap,required this.child});
+  @override State<_WindowsHomeCreationButton> createState()=>_WindowsHomeCreationButtonState();
+}
+
+class _WindowsHomeCreationButtonState extends State<_WindowsHomeCreationButton> {
+  bool focused=false;
+  @override Widget build(BuildContext context){
+    final enabled=widget.onTap!=null;
+    return MergeSemantics(child:Semantics(button:true,enabled:enabled,focusable:enabled,
+      focused:enabled&&focused,child:InkWell(onTap:widget.onTap,
+        onFocusChange:(value){if(focused!=value)setState(()=>focused=value);},
+        child:widget.child)));
+  }
+}
+
 extension _Gallery on _StudioState {
   Widget homeActions(BuildContext ctx){
     final scheme=Theme.of(ctx).colorScheme;
@@ -31,19 +52,15 @@ extension _Gallery on _StudioState {
                   Text(tr(detail),style:theme.bodySmall?.copyWith(fontSize:12)),
                 ])),
             ])));
-      // Read the existing InkWell's focus below its inherited Focus scope.
-      // The merged desktop node retains the original actions and advertises
-      // the current keyboard focus without introducing another focus stop.
-      final content=InkWell(onTap:onTap,child:_desktop?Builder(builder:(context)=>Semantics(
-        button:true,enabled:enabled,focusable:enabled,
-        focused:enabled&&Focus.of(context).hasPrimaryFocus,child:visual)):visual);
+      final content=_desktop?_WindowsHomeCreationButton(onTap:onTap,child:visual):
+        InkWell(onTap:onTap,child:visual);
       final tile=Material(
         key:ValueKey(key),
         color:tinted?_regularWash:surface,
         shape:RoundedRectangleBorder(borderRadius:_artworkRadius,
           side:BorderSide(color:quiet?Colors.transparent:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_regularHairline)),
         clipBehavior:Clip.antiAlias,
-        child:_desktop?MergeSemantics(child:content):content,
+        child:content,
       );
       // The custom creation tile is an actionable button, not a heading
       // followed by unrelated text. Keep its detail available to TalkBack.
