@@ -138,18 +138,19 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
         SelectableText(details,style:theme.textTheme.bodySmall),
       ],
     ]);
+    // DesktopFormDialog can use intrinsic measurement. Its bounded
+    // content width is known without a LayoutBuilder inside the dialog.
+    final width=math.min(560.0,MediaQuery.sizeOf(context).width-56);
+    final stacked=width<380||MediaQuery.textScalerOf(context).scale(16)>20.8;
     return Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.related),
-      child:LayoutBuilder(builder:(context,box){
-        final stacked=box.maxWidth<380||MediaQuery.textScalerOf(context).scale(16)>20.8;
-        return stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          text,if(action!=null)...[
-            const SizedBox(height:_WinSpace.related),
-            Align(alignment:AlignmentDirectional.centerEnd,child:action),
-          ],
-        ]):Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Expanded(child:text),if(action!=null)...[const SizedBox(width:_WinSpace.related),action],
-        ]);
-      }));
+      child:stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        text,if(action!=null)...[
+          const SizedBox(height:_WinSpace.related),
+          Align(alignment:AlignmentDirectional.centerEnd,child:action),
+        ],
+      ]):Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:text),if(action!=null)...[const SizedBox(width:_WinSpace.related),action],
+      ]));
   }
 
   Widget desktopStatus(String? last){
