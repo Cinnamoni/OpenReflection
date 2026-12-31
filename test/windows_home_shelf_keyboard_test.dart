@@ -87,6 +87,46 @@ void main(){
     },variant:TargetPlatformVariant.only(TargetPlatform.windows));
   }
 
+  testWidgets('Windows narrow Home reflow keeps the unselected focused shelf visible',(tester)async{
+    f.size(tester,const Size(393,900),scale:2);
+    f.mock(animationMode:'Off');
+    app.main();await tester.pumpAndSettle();
+    final strip=find.byKey(const ValueKey('home-library-tab-scroll'));
+    expect(strip,findsOneWidget);
+    bool visible(String id){
+      final bounds=tester.getRect(strip),target=tester.getRect(tab(id));
+      return target.left>=bounds.left-.5&&target.right<=bounds.right+.5;
+    }
+    await tester.ensureVisible(tab('recent'));await tester.pumpAndSettle();
+    focus(tester,'recent').requestFocus();await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);await tester.pumpAndSettle();
+    expect(focus(tester,'favourites').hasPrimaryFocus,isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);await tester.pumpAndSettle();
+    expect(focus(tester,'sent').hasPrimaryFocus,isTrue);
+    expect(selected(tester,'recent'),isTrue);
+    expect(visible('sent'),isTrue,reason:'Tab traversal reveals the focused shelf before resizing');
+    f.calls.clear();
+
+    // Remain in the compact horizontal shelf and resize its viewport.
+    tester.view.physicalSize=const Size(360,900)*tester.view.devicePixelRatio;
+    await tester.pumpAndSettle();
+    expect(strip,findsOneWidget);
+    expect(focus(tester,'sent').hasPrimaryFocus,isTrue);
+    expect(selected(tester,'recent'),isTrue);
+    expect(visible('sent'),isTrue,reason:'Reflow must not hide focus by restoring the selected shelf');
+
+    // An explicit selection still takes priority and reveals its own shelf.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);await tester.pumpAndSettle();
+    expect(selected(tester,'sent'),isTrue);
+    expect(visible('sent'),isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);await tester.pumpAndSettle();
+    expect(selected(tester,'recent'),isTrue);
+    expect(visible('recent'),isTrue);
+    expect(f.calls.where((c)=>['pick','openProject','render','draft','saveProject','libraryEdit'].contains(c.method)),isEmpty);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  },variant:TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('Android Home tabs retain their existing touch actions',(tester)async{
     f.size(tester,const Size(393,851),scale:2);
     f.mock(animationMode:'Off');
