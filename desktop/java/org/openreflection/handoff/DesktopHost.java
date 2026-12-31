@@ -343,7 +343,7 @@ final class DesktopHost extends Context {
             case "tapForget": automaticSync(false);librarySync().stop();windowsTap.forget(); return true;
             case "tapStartFast":
             case "tapStart": prefs().edit().putString("syncInterface",(String)m.arguments).apply();windowsTap.start(target(false).clone(), (String)m.arguments,
-                "tapStartFast".equals(m.method)); return true;
+                "tapStartFast".equals(m.method),prefs().getBoolean("adaptiveBle",false)); return true;
             case "tapStatus": return windowsTap.status();
             case "tapStop": windowsTap.stop(); return true;
             case "desktopStorageInfo":
@@ -1242,6 +1242,9 @@ final class DesktopHost extends Context {
         var host=new DesktopHost(root.toFile());
         try{
             var fresh=(Map<?,?>)host.action(new MethodCall("settings",null));
+            if(!Boolean.FALSE.equals(fresh.get("adaptiveBle")) ||
+                !Boolean.TRUE.equals(host.action(new MethodCall("setting",Map.of("key","adaptiveBle","value",true)))))
+                throw new AssertionError("Adaptive pacing must be opt-in");
             if(!Boolean.FALSE.equals(fresh.get("fast"))||host.prefs().contains("fast"))
                 throw new AssertionError("Fast Bluetooth must default to reliable writes");
             if(!Boolean.TRUE.equals(host.action(new MethodCall("setting",Map.of("key","fast","value",true)))))
@@ -1250,6 +1253,8 @@ final class DesktopHost extends Context {
             try{
                 if(!Boolean.TRUE.equals(((Map<?,?>)reopened.action(new MethodCall("settings",null))).get("fast")))
                     throw new AssertionError("Fast Bluetooth enable did not survive restart");
+                if(!Boolean.TRUE.equals(((Map<?,?>)reopened.action(new MethodCall("settings",null))).get("adaptiveBle")))
+                    throw new AssertionError("Adaptive pacing did not survive restart");
                 if(!Boolean.TRUE.equals(reopened.action(new MethodCall("setting",Map.of("key","fast","value",false)))))
                     throw new AssertionError("Fast Bluetooth preference disable");
             }finally{reopened.shutdownWorker();}

@@ -57,12 +57,12 @@ public final class WindowsRadio {
 
     public static Prepared prepare(byte[] raster) { return new Prepared(raster); }
 
-    public static String send(Process radio, byte[] id, Prepared prepared, boolean fast, Progress progress) throws IOException {
+    public static String send(Process radio, byte[] id, Prepared prepared, boolean fast, boolean adaptive, Progress progress) throws IOException {
         try (Watchdog watchdog = new Watchdog(radio)) {
             DataOutputStream out = new DataOutputStream(radio.getOutputStream());
             DataInputStream in = new DataInputStream(radio.getInputStream());
             byte[] image = prepared.image;
-            String stats = exchange(in, out, id, image, fast, watchdog::arm, progress);
+            String stats = exchange(in, out, id, image, fast, watchdog::arm, progress, adaptive);
             // The protocol has latched acceptance. Release the connection
             // promptly, with a bounded forced-close fallback.
             watchdog.arm(5);
@@ -87,13 +87,19 @@ public final class WindowsRadio {
 
     static String exchange(DataInputStream in, DataOutputStream out, byte[] id, byte[] image,
                            boolean fast, Deadline deadline, Progress progress) throws IOException {
+        return exchange(in, out, id, image, fast, deadline, progress, false);
+    }
+
+    static String exchange(DataInputStream in, DataOutputStream out, byte[] id, byte[] image,
+                           boolean fast, Deadline deadline, Progress progress, boolean adaptive) throws IOException {
         if (id.length != 6 || image.length == 0) throw new IOException("Invalid transfer input");
         long discovery = System.nanoTime();
         deadline.arm(60);
         out.write(id);
         out.flush();
         int header = in.readUnsignedShort();
-        int limit = header & 0x7fff;
+        boolean grouped = adaptive && fast && (header & 0xc000) == 0xc000;
+        int limit = header & (grouped ? 0x3fff : 0x7fff);
         boolean quick = fast && (header & 0x8000) != 0;
         if (limit < 20 || limit > 512) throw new IOException("Invalid radio packet limit");
         int clock = in.readUnsignedByte();
@@ -102,7 +108,7 @@ public final class WindowsRadio {
         class Driver implements Transfer.Port {
             IOException error;
             String result;
-            byte[] pending;
+            int pendingBytes, pendingWrites, groups;
             long written;
             int acknowledged, unchecked;
             boolean pendingReliable;
@@ -110,12 +116,40 @@ public final class WindowsRadio {
 
             public void deadline(int seconds) { deadline.arm(seconds); }
             public void progress(String phase, int value) { percent = value; }
+            public boolean batches() { return grouped; }
+            public boolean writeGroup(byte[][] packets) {
+                if (pendingWrites != 0 || error != null || !grouped) {
+                    error = new IOException("Invalid group state");
+                    return false;
+                }
+                try {
+                    // One pipe request, one completion, sequential WinRT operations.
+                    int length = 2;
+                    for (byte[] packet : packets) length += 2 + packet.length;
+                    java.nio.ByteBuffer request = java.nio.ByteBuffer.allocate(length);
+                    request.putShort((short) (0xc000 | packets.length));
+                    for (byte[] packet : packets) {
+                        request.putShort((short) packet.length).put(packet);
+                        pendingBytes += packet.length;
+                    }
+                    pendingWrites = packets.length;
+                    pendingReliable = false;
+                    groups++;
+                    out.write(request.array());
+                    out.flush();
+                    return true;
+                } catch (IOException e) {
+                    error = e;
+                    return false;
+                }
+            }
             public boolean write(byte[] packet, boolean reliable) {
-                if (pending != null || error != null) {
+                if (pendingWrites != 0 || error != null) {
                     error = new IOException("Invalid radio write state");
                     return false;
                 }
-                pending = packet;
+                pendingBytes = packet.length;
+                pendingWrites = 1;
                 pendingReliable = reliable;
                 try {
                     out.writeShort(packet.length | (reliable ? 0 : 0x8000));
@@ -133,7 +167,7 @@ public final class WindowsRadio {
             long elapsed() { return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started); }
         }
         Driver driver = new Driver();
-        Transfer transfer = new Transfer(driver, limit, quick, image);
+        Transfer transfer = new Transfer(driver, limit, quick, image, grouped);
         transfer.start(id, clock == 1, Calendar.getInstance());
         int reported = -2;
         while (driver.result == null) {
@@ -143,10 +177,10 @@ public final class WindowsRadio {
             }
             int size = in.readUnsignedShort();
             if (size == 0) {
-                if (driver.pending == null) throw new IOException("Unexpected write completion");
-                driver.written += driver.pending.length;
-                if (driver.pendingReliable) driver.acknowledged++; else driver.unchecked++;
-                driver.pending = null;
+                if (driver.pendingWrites == 0) throw new IOException("Unexpected write completion");
+                driver.written += driver.pendingBytes;
+                if (driver.pendingReliable) driver.acknowledged++; else driver.unchecked += driver.pendingWrites;
+                driver.pendingWrites = driver.pendingBytes = 0;
                 transfer.completed(true);
             } else {
                 if (size < 2 || size > 512) throw new IOException("Radio link lost or malformed event");
@@ -161,6 +195,8 @@ public final class WindowsRadio {
         return String.format(java.util.Locale.ROOT, "%.1f KiB/s · %d encoded bytes · %d ms · %d reliable writes · %d fast writes",
             image.length * 1000.0 / Math.max(1, elapsed) / 1024, image.length, elapsed,
             driver.acknowledged, driver.unchecked)
+            + (grouped ? " · groups " + driver.groups + " · peak interval " + transfer.pacing.peak
+                + " · backoffs " + transfer.pacing.backoffs : "")
             + " · packet limit " + limit + " B · setup "
             + TimeUnit.NANOSECONDS.toMillis(started - discovery) + " ms";
     }

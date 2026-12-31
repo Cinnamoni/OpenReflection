@@ -918,6 +918,9 @@ class _WorkspaceState extends State<Workspace>{
               ],
               toggle('fast','Fast Bluetooth transfer',Icons.bluetooth,
                 detail:'Use the faster transfer mode when available.'),
+              if(settings['fast']==true)
+                toggle('adaptiveBle','Adaptive pacing (experimental)',Icons.speed,
+                  detail:'Try fewer Bluetooth acknowledgements on stable links. Turn off if sending stalls.'),
             ],
           ]),
         ];
