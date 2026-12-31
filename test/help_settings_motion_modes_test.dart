@@ -10,6 +10,11 @@ import 'support/help_fixture.dart';
 void main(){
   final fixture=HelpFixture();
   const guideTitle='Appearance and performance';
+  const themes='Settings › Appearance › Theme offers Light, Dark, OLED and System. System follows your phone’s light or dark theme; OLED uses black where supported.';
+  const display='Use wallpaper colours where available, or Disable editing haptics to turn off editing vibrations. High contrast increases text and control separation. Prefer Android Photo Picker uses the system photo picker on supported devices; turn it off to use Files.';
+  const placement='Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.';
+  const displayLabels=['Use wallpaper colours','Disable editing haptics','Prefer Android Photo Picker','High contrast'];
+  const handLabels=['Default','Left-handed controls','Right-handed controls'];
   const article='Settings › Editor & rendering › Rendering budget controls preview detail and background work. Power saving uses lighter previews; Balanced adapts to latency; Performance favours larger previews. Animations are separate: Off, Minimal, Adaptive or Full.';
   const startup='In Settings › Editor & rendering › Animations, turn off Startup animation to skip the intro on your next launch. Other animations and rendering quality are unchanged. System reduced motion still applies.';
   const description='Independent of preview rendering quality.';
@@ -23,7 +28,7 @@ void main(){
       app.selectAppLanguage(code);app.appearance.value=i.isEven?'Light':'Dark';
       fixture.mockSettings(appearance:app.appearance.value);
       final direction=app.currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr;
-      for(final label in ['Animations','Startup animation',startup,description,...motion,...motionDetails,...budget,...budgetDetails,article]){
+      for(final label in ['Animations','Startup animation',startup,description,...motion,...motionDetails,...budget,...budgetDetails,article,themes,display,placement,'System',...displayLabels,...handLabels,'Control placement']){
         expect(app.currentLanguage.strings.containsKey(label),isTrue,reason:'Missing existing localized UI label: $label');
       }
       await tester.pumpWidget(MaterialApp(theme:app.studioTheme(i.isEven?Brightness.light:Brightness.dark),
@@ -34,7 +39,51 @@ void main(){
       await tester.enterText(find.byKey(const ValueKey('help-search')),app.tr(guideTitle));await tester.pumpAndSettle();
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-settings')));
       final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-settings')));
-      expect(pager.childrenDelegate.estimatedChildCount,5);
+      expect(pager.childrenDelegate.estimatedChildCount,6);
+      final appearanceCaptures=<List<int>>[];
+      for(final index in [0,1,4]){
+        pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
+        final example=find.byKey(ValueKey('help-example-settings-$index'));
+        Finder inside(Finder child)=>find.descendant(of:example,matching:child);
+        expect(example,findsOneWidget);
+        if(index==0){
+          for(final label in ['Dark','Light','OLED','System'])expect(inside(find.text(app.tr(label))),findsOneWidget);
+        }else if(index==1){
+          final toggles=inside(find.byType(SwitchListTile));
+          expect(tester.widgetList<SwitchListTile>(toggles).map((w)=>(w.title as Text).data),displayLabels.map(app.tr));
+          expect(inside(find.text(app.tr('Turn off to use Files. Older devices always use Files.'))),findsOneWidget);
+          expect(toggles.hitTestable(),findsNothing);
+        }else{
+          final radios=inside(find.byWidgetPredicate((w)=>w is RadioListTile<String>));
+          final tiles=tester.widgetList<RadioListTile<String>>(radios).toList();
+          expect(tiles.map((w)=>(w.title as Text).data),handLabels.map(app.tr));
+          expect(tiles.map((w)=>w.value),['default','left','right']);
+          expect(tiles.map((w)=>w.groupValue).toSet(),{'default'});
+          expect(radios.hitTestable(),findsNothing);
+        }
+        expect(find.ancestor(of:example,matching:find.byType(IgnorePointer)).evaluate().any((e)=>(e.widget as IgnorePointer).ignoring),isTrue);
+        if(code=='en'||code=='nb'){
+          await tester.ensureVisible(example);await tester.pumpAndSettle();
+          final boundary=tester.renderObject<RenderRepaintBoundary>(find.ancestor(of:example,matching:find.byType(RepaintBoundary)).first);
+          final bytes=await tester.runAsync(()async{
+            final image=await boundary.toImage();
+            try{
+              final data=(await image.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List();
+              if(Platform.environment['HELP_PREVIEW_DIR'] case final String dir)File('$dir/appearance-$code-$index.png').writeAsBytesSync(data);
+              return data;
+            }finally{image.dispose();}
+          });
+          appearanceCaptures.add(bytes!);
+        }
+        expect(tester.takeException(),isNull);
+      }
+      if(appearanceCaptures.isNotEmpty){
+        expect(appearanceCaptures[0],isNot(equals(appearanceCaptures[1])));
+        expect(appearanceCaptures[1],isNot(equals(appearanceCaptures[2])));
+      }
+      await fixture.readDetails(tester,app.tr(themes));
+      await fixture.readDetails(tester,app.tr(display));
+      await fixture.readDetails(tester,app.tr(placement));
       final captures=<List<int>>[];
       for(final (index,labels,details,selected) in [(2,budget,budgetDetails,'Balanced'),(3,motion,motionDetails,'Adaptive')]){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();

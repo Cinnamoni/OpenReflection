@@ -321,16 +321,19 @@ const _helpGroups=<_HelpGroup>[
   _HelpGroup(_HelpText("Settings and support"),[
     _HelpGuide("settings",_HelpText("Appearance and performance"),
       _HelpText("Make the app comfortable to use on your phone."),Icons.settings_outlined,[
-        _HelpPanel(_HelpText("Light / Dark / OLED"),Icons.palette_outlined,"icon"),
-        _HelpPanel(_HelpText("High contrast"),Icons.contrast,"icon"),
+        _HelpPanel(_HelpText("Theme"),Icons.palette_outlined,"icon"),
+        _HelpPanel(_HelpText("Display"),Icons.contrast,"android-display-prefs"),
         _HelpPanel(_HelpText("Rendering budget"),Icons.speed_outlined,"icon"),
         _HelpPanel(_HelpText("Animations"),Icons.animation_outlined,"settings-animation"),
+        _HelpPanel(_HelpText("Control placement"),Icons.pan_tool_alt_outlined,"android-control-placement"),
       ],[
-        _HelpStep(_HelpText("Appearance"),_HelpText("Settings › Appearance › Theme offers Light, Dark and OLED. OLED uses black where supported; High contrast increases text and control separation. Android’s text size and motion settings affect layout and animations.")),
+        _HelpStep(_HelpText("Appearance"),_HelpText("Settings › Appearance › Theme offers Light, Dark, OLED and System. System follows your phone’s light or dark theme; OLED uses black where supported.")),
         _HelpStep(_HelpText("Preview performance"),_HelpText("Settings › Editor & rendering › Rendering budget controls preview detail and background work. Power saving uses lighter previews; Balanced adapts to latency; Performance favours larger previews. Animations are separate: Off, Minimal, Adaptive or Full.")),
         _HelpStep(_HelpText("Keep the controls simple"),_HelpText("Default profile controls the initial recipe for new photos. Advanced adjustments and Pro Edit give more options but are not needed for most pictures. Search Settings for an unfamiliar label instead of opening every category.")),
         _HelpStep(_HelpText("Device conditions"),_HelpText("Battery saver, available memory and device temperature can limit preview speed. A smaller interactive draft does not mean the final transfer is reduced to that size. The final image is rendered for the target frame.")),
         _HelpStep(_HelpText("Startup animation"),_HelpText("In Settings › Editor & rendering › Animations, turn off Startup animation to skip the intro on your next launch. Other animations and rendering quality are unchanged. System reduced motion still applies.")),
+        _HelpStep(_HelpText("Display"),_HelpText("Use wallpaper colours where available, or Disable editing haptics to turn off editing vibrations. High contrast increases text and control separation. Prefer Android Photo Picker uses the system photo picker on supported devices; turn it off to use Files.")),
+        _HelpStep(_HelpText("Control placement"),_HelpText("Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.")),
       ],_HelpText("If editing feels slow, try Balanced or Power saving before reducing image quality controls."),warning:false),
     _HelpGuide("frameprefs",_HelpText("Frame and transfer settings"),
       _HelpText("Choose hardware, confirmation and transfer preferences."),Icons.devices_outlined,[

@@ -114,7 +114,9 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
   if(guide.id=='settings'){
     return _HelpGuide(guide.id,guide.title,
       const _HelpText('Make the app comfortable to use on your computer.'),guide.icon,[
-        ...guide.panels,
+        const _HelpPanel(_HelpText("Light / Dark / OLED"),Icons.palette_outlined,"icon"),
+        const _HelpPanel(_HelpText("High contrast"),Icons.contrast,"icon"),
+        ...guide.panels.skip(2).take(2),
         const _HelpPanel(_HelpText('Desktop CPU utilisation'),Icons.memory,'windows-cpu-budget'),
         const _HelpPanel(_HelpText('Image cache budget'),Icons.image_outlined,'windows-cache-budget'),
       ],[
@@ -123,7 +125,7 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
         const _HelpStep(_HelpText('Device conditions'),_HelpText('A smaller interactive preview does not reduce the final image resolution. Windows system motion settings still apply.')),
         const _HelpStep(_HelpText('Desktop CPU utilisation'),_HelpText('Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.')),
         const _HelpStep(_HelpText('Image cache budget'),_HelpText('Limit cached decoded images; visible previews and rendering quality are unchanged.')),
-        guide.steps.last, // Startup animation applies equally on both platforms.
+        guide.steps[4], // Startup animation applies equally on both platforms.
       ],guide.tip,warning:guide.warning);
   }
   if(guide.id!='auto')return guide;
@@ -432,7 +434,8 @@ class _HelpVisualState extends State<_HelpVisual> with SingleTickerProviderState
         onPageChanged:(i)=>setState(()=>page=i),
         itemBuilder:(context,i){
           final panel=i==0?null:guide.panels[i-1];
-          final detail=i==0?null:guide.steps[_exampleSteps[guide.id]![i-1]];
+          final stepIndices=guide.id=='settings'&&!_desktop?const [0,5,1,1,6]:_exampleSteps[guide.id]!;
+          final detail=i==0?null:guide.steps[stepIndices[i-1]];
           final uiExample=panel!=null&&_HelpUiExample.supports(guide.id,i-1);
           return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),
             child:SingleChildScrollView(
