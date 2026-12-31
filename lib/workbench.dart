@@ -532,14 +532,24 @@ extension _Workbench on _StudioState {
       // authoritative index now, retaining the existing retry behavior.
       await refreshProjects();
     }
+    final VoidCallback? continueProject=projectEnabled&&projects.isNotEmpty?
+      ()=>resumeProject(projects.first[0],fromHome:true):null;
+    final resumeButton=TextButton.icon(
+      key:const ValueKey('home-continue-project'),
+      onPressed:continueProject,
+      icon:projects.isEmpty?const _StudioIcon(Icons.play_circle_outline,size:20):
+        ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
+          child:projectPreviews.homeImage(projects.first,decodeWidth,enabled:projectEnabled))),
+      label:Text(tr('Continue editing')));
     final resume=Align(alignment:AlignmentDirectional.centerStart,
-      child:TextButton.icon(
-        key:const ValueKey('home-continue-project'),
-        onPressed:projectEnabled?()=>resumeProject(projects.first[0],fromHome:true):null,
-        icon:projects.isEmpty?const _StudioIcon(Icons.play_circle_outline,size:20):
-          ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
-            child:projectPreviews.homeImage(projects.first,decodeWidth,enabled:projectEnabled))),
-        label:Text(tr('Continue editing'))));
+      // A thumbnail cannot identify the latest project to TalkBack.
+      // Keep the short painted label and name its actual destination.
+      child:_desktop?resumeButton:Semantics(
+        key:const ValueKey('android-home-continue-semantics'),
+        container:true,button:true,enabled:continueProject!=null,
+        label:projects.isEmpty?tr('Continue editing'):
+          '${tr('Continue editing')}: ${_projectTitle(projects.first,tags)}',
+        excludeSemantics:true,onTap:continueProject,child:resumeButton));
     final commands=desktopWide?desktopCommands():const <DesktopCommand>[];
     Widget quick(String id,String label,IconData icon){
       final command=commands.firstWhere((entry)=>entry.id==id);
@@ -808,6 +818,7 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
   final scroll=ScrollController(keepScrollOffset:false);
   final tabFocus=[for(var i=0;i<3;i++)FocusNode(debugLabel:'Windows Home shelf $i')];
   ({int selected,TextDirection direction,double viewport,double start,double width,double track})? layout;
+  int? previousSelection;
   @override void dispose(){
     for(final node in tabFocus)node.dispose();
     scroll.dispose();super.dispose();
@@ -837,10 +848,10 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
     return KeyEventResult.handled;
   }
 
-  // Preserve deliberate swipes. Only reveal the chosen tab when the selection
-  // or its measured geometry changes (locale, width, text size or orientation).
+  // Preserve deliberate swipes. Reveal a tab only when the selection or its
+  // measured geometry changes (locale, width, text size or orientation).
   void revealSelection(int selected,TextDirection direction,double viewport,
-      double start,double width,double track){
+      double start,double width,double track,{List<double>? focusWidths}){
     final next=(selected:selected,direction:direction,viewport:viewport,
       start:start,width:width,track:track);
     if(layout==next)return;
@@ -848,11 +859,36 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||layout!=next||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
       final pos=scroll.position;
-      var target=pos.pixels;
-      if(width>viewport||start<target)target=start;
-      else if(start+width>target+viewport)target=start+width-viewport;
-      target=target.clamp(pos.minScrollExtent,pos.maxScrollExtent).toDouble();
-      if((target-pos.pixels).abs()>.01)scroll.jumpTo(target);
+      // Geometry-only changes must not scroll a focused, unselected
+      // Windows Home command away from its keyboard user. Ordinary
+      // selection changes still reveal the selected command.
+      final focused=focusWidths==null?-1:tabFocus.indexWhere((node)=>node.hasPrimaryFocus);
+      final revealStart=focused<0?start:focusWidths!.take(focused).fold(0.0,(a,b)=>a+b);
+      final revealWidth=focused<0?width:focusWidths![focused];
+      revealBounds(pos,revealStart,revealWidth,viewport);
+    });
+  }
+
+  void revealBounds(ScrollPosition pos,double start,double width,double viewport){
+    var target=pos.pixels;
+    if(width>viewport||start<target)target=start;
+    else if(start+width>target+viewport)target=start+width-viewport;
+    target=target.clamp(pos.minScrollExtent,pos.maxScrollExtent).toDouble();
+    if((target-pos.pixels).abs()>.01)scroll.jumpTo(target);
+  }
+
+  // Tab traversal can focus a shelf without selecting it. Flutter's
+  // default ensureVisible may leave a partially hidden RTL command.
+  // Explicitly reveal only on a focus gain, never on ordinary swipes.
+  void revealFocused(int index,TextDirection direction,double viewport,List<double> widths,double track){
+    if(track<=viewport+.01)return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      final current=layout;
+      if(!mounted||!tabFocus[index].hasPrimaryFocus||!scroll.hasClients||
+        !scroll.position.hasContentDimensions||current==null||
+        current.viewport!=viewport||current.track!=track||current.direction!=direction)return;
+      final start=widths.take(index).fold(0.0,(a,b)=>a+b);
+      revealBounds(scroll.position,start,widths[index],viewport);
     });
   }
 
@@ -917,6 +953,9 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
                     child:InkWell(
                       borderRadius:segmentRadius,
                       focusNode:desktopHome?tabFocus[index]:null,
+                      onFocusChange:desktopHome?(focused){
+                        if(focused)revealFocused(index,direction,available,widths,trackWidth);
+                      }:null,
                       onTap:widget.enabled?()=>widget.onSelected(index):null,
                       child:Center(child:Text(tr(_labels[index]),maxLines:1,
                         style:style.copyWith(color:index==widget.selected
@@ -924,8 +963,11 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
               ]),
             ]));
           Widget selector=track;
+          final preserveFocused=desktopHome&&previousSelection==widget.selected;
+          previousSelection=widget.selected;
           if(trackWidth>available+.01){
-            revealSelection(widget.selected,direction,available,start,widths[widget.selected],trackWidth);
+            revealSelection(widget.selected,direction,available,start,widths[widget.selected],trackWidth,
+              focusWidths:preserveFocused?widths:null);
             selector=SingleChildScrollView(key:const ValueKey('home-library-tab-scroll'),
               controller:scroll,scrollDirection:Axis.horizontal,child:track);
           }else{
