@@ -601,14 +601,26 @@ extension _Workbench on _StudioState {
       return desktopWide?ConstrainedBox(constraints:const BoxConstraints(minHeight:_WinSpace.toolbar),
         child:Align(widthFactor:1,heightFactor:1,alignment:AlignmentDirectional.centerStart,child:title)):title;
     }
+    Widget frameChooser(String name){
+      final VoidCallback? choose=enabled?()async{
+        if(await openPage<bool>(context,_FramePicker(current:hardware))==true&&mounted)await load();
+      }:null;
+      final button=TextButton.icon(onPressed:choose,
+        icon:const _StudioIcon(Icons.photo_size_select_actual_outlined,size:16),
+        label:Text(tr(name),style:theme.textTheme.bodySmall));
+      if(_desktop)return button;
+      // The visible hardware name is a compact status, but the same control
+      // also opens the chooser. State that action independently of the glyph.
+      return Semantics(key:const ValueKey('android-home-frame-chooser'),
+        container:true,button:true,enabled:enabled,
+        label:'${tr('Choose your frame')}: ${tr(name)}',
+        excludeSemantics:true,onTap:choose,
+        child:Tooltip(message:tr('Choose your frame'),child:button));
+    }
     final creation=<Widget>[
         Wrap(spacing:_desktop?_gap:10,runSpacing:_desktop?_gap:3,crossAxisAlignment:WrapCrossAlignment.center,children:[
           homeHeading('Create','home-create-heading'),
-          if(_frames[hardware]!=null)
-            TextButton.icon(onPressed:enabled?()async{
-              if(await openPage<bool>(context,_FramePicker(current:hardware))==true&&mounted)await load();
-            }:null,icon:const _StudioIcon(Icons.photo_size_select_actual_outlined,size:16),
-              label:Text(tr(_frames[hardware]!),style:theme.textTheme.bodySmall)),
+          if(_frames[hardware]!=null)frameChooser(_frames[hardware]!),
         ]),
         SizedBox(height:_desktop?_gap:10),
         homeActions(context),
