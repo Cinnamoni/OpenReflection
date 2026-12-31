@@ -81,6 +81,10 @@ Report colour, type, radius, icon and button overrides in the Flutter test logs.
 
 On windows below 700 dp of safe height, halve the bottom inset and tighten the top gap. Use a 48 dp toolbar at ordinary text sizes. Retain enlarged label space and the same Quick and Pro hit areas.
 
+### Android 23 · Use the available Home shelf in landscape
+
+Let short Android windows use up to 1000 dp when both panes fit. Keep creation on its own rail, expose whole portrait cards and preserve a full Library heading target in the two-pane layout.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles

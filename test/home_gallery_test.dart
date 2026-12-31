@@ -143,9 +143,9 @@ void main(){
       tester.view.physicalSize=const Size(560,844);await tester.pumpAndSettle();
       expect(tester.widget<Text>(range).data,'7–9 / 20');
       expect(anchor.hitTestable(),findsOneWidget);
-      // Short landscape remounts the shelf in a two-column layout.
+      // Short landscape can now retain all three cards beside the rail.
       tester.view.physicalSize=const Size(844,390);await tester.pumpAndSettle();
-      expect(tester.widget<Text>(range).data,'7–8 / 20');
+      expect(tester.widget<Text>(range).data,'7–9 / 20');
       expect(anchor.hitTestable(),findsOneWidget);
       tester.view.physicalSize=const Size(390,844);await tester.pumpAndSettle();
       expect(tester.widget<Text>(range).data,'7–8 / 20');
