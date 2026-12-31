@@ -213,8 +213,6 @@ class Look {
    // Apply once to the prepared RGB raster, before any internal trial or
    // pigment selection. Never soften the packed six-ink result.
    if(idealSofteningActive(panels))IdealSoftening.apply(pixels,idealSoftening);
-   byte[] levels=!pc&&profile!=Profile.MANGA&&!tablesOff&&calibration==SpectraLooks.slot(Skipper.TONED)
-       ?Skipper.luminance(pixels):null;
    int[] coolSource=null,paleSource=null,cobaltSource=null,shoulderSource=null,goldenBacklightSource=null,twilightCitySource=null;
    if(!pc&&!auto&&mode==SkipperHybrid.BALANCED&&calibration==SpectraLooks.slot(Skipper.IDEAL)
        &&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
@@ -279,7 +277,7 @@ class Look {
      for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
     }
    }
-   return levels==null?raw:Skipper.tone(pixels,raw,levels);
+   return raw;
   }
   private byte[] renderIdealTrials(int[] pixels,Panel[] panels,int[] paper,boolean lavender,boolean silverIce,boolean festiveTeal,boolean darkViolet,boolean paperField,boolean goldWash,boolean warmBlueDay,boolean coolNight,boolean lanternFloor,boolean saturatedBlue,boolean mossShadow,boolean candleCel,boolean roseWash,boolean pastelPortrait,boolean graphicViolet,boolean diffuseLight,boolean daylightCoolBlend,boolean snowVioletTone,boolean warmPastelInk,boolean blueNightFloor,boolean watercolorGoldInk,boolean cobaltReflection,boolean pastelRegionCoverage,boolean coolRainCoverage,boolean brightCyanPeachCoverage,boolean coolWatercolorCoverage,boolean greenWashCoverage,boolean coolConvexCoverage,boolean lanternRadiance,boolean roseNeutralCoverage,boolean tealMistCoverage,boolean emberWarmTarget,boolean coolNeutralField,boolean warmSimplexField,boolean blueShadowGradient,boolean violetShadowField,boolean coolVioletLight,boolean mixedGreenLight,boolean warmMaterialBuffer,boolean winterLightCoverage,boolean amberCloudCoverage,boolean violetWarmLight,boolean blueRainCoverage,boolean mixedGoldenDaylight,boolean deepBlueStructure,boolean goldRoseCoverage,boolean cobaltAmberShadow,boolean canopyCoverage,boolean springLightCoverage,boolean amberSimplexCoverage,boolean auroraCoverage,boolean watercolorVioletGuard,boolean meadowGoldCoverage,boolean luminousBlueGradient,boolean mutedPaperCoverage,boolean guardedGoldCoverage,boolean creamAmberCoverage,boolean cyanMistCoverage,boolean luminousRosePaperCoverage,boolean coolCityCoverage,boolean goldenPaperCoverage,boolean candleWarmCoverage,boolean brightWarmCoverage,boolean sunlitLandscapeCoverage,boolean nightGoldCoverage,boolean navyVioletCoverage,boolean cobaltTwilightCoverage,boolean festiveRoseCoverage,boolean watercolorPaperCoverage,boolean radiantAmberCoverage,boolean silkLanternCoverage,boolean brightCelPaperCoverage,boolean warmRoseShadowCoverage,boolean warmLocalCoverage,boolean mutedWarmTileCoverage,boolean cyanPlateauCoverage,boolean roseNeutralTileCoverage,boolean luminousVioletMaterialCoverage,boolean canopyTealSimplex,boolean mutedLightMaterialCoverage,boolean goldenNightPlateauCoverage){
    if(!pc&&!auto&&mode==SkipperHybrid.BALANCED&&calibration==SpectraLooks.slot(Skipper.IDEAL)

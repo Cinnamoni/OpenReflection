@@ -106,7 +106,7 @@ final class DerivedTableBank {
         }else if(i>=1&&i<=14)slots[i]=base.derive(i);
         else if(i==SpectraLooks.slot(Skipper.IDEAL))slots[i]=Skipper.ideal();
         else if(i==SpectraLooks.slot(Skipper.SMOOTH))slots[i]=Skipper.smooth();
-        else if(i==SpectraLooks.slot(Skipper.REFINED)||i==SpectraLooks.slot(Skipper.TONED))slots[i]=Skipper.refined();
+        else if(i==SpectraLooks.slot(Skipper.REFINED))slots[i]=Skipper.refined();
         else if(i==SpectraLooks.slot(Skipper.ID))slots[i]=Skipper.table();
     }
 

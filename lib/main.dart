@@ -86,7 +86,6 @@ final tableLevels={
   tableBrightnessKey(39):const [-15,15,-5], // My Frame
   tableBrightnessKey(41):const [-15,15,0], // Ideal
   tableBrightnessKey(42):const [-15,15,0], // Skipper Refined
-  tableBrightnessKey(43):const [-15,15,0], // Skipper Toned
   tableBrightnessKey(44):const [-15,15,0], // Skipper Smooth
   tableBrightnessKey(40):const [-15,15,0], // Skipper
   for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],

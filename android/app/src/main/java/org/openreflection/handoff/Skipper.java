@@ -11,44 +11,8 @@ import java.nio.ByteOrder;
 final class Skipper {
     static final String NAME="Skipper";
     static final int ID=40;
-    static final int IDEAL=41, REFINED=42, TONED=43, SMOOTH=44;
+    static final int IDEAL=41, REFINED=42, SMOOTH=44;
     static final String SMOOTH_NAME="Skipper Smooth";
-    static final String TONED_NAME="Skipper Toned";
-
-    // Keep Balanced's calibrated error feedback. Substitute only the emitted
-    // pigments, so changing a shadow dot cannot shift the following dots.
-    // Capture prepared RGB before the renderer overwrites it with ink colours.
-    static byte[] luminance(int[] pixels){
-        byte[] levels=new byte[pixels.length];
-        for(int i=0;i<pixels.length;i++){
-            int c=pixels[i];
-            levels[i]=(byte)((54*(c>>16&255)+183*(c>>8&255)+19*(c&255)+128)>>8);
-        }
-        return levels;
-    }
-    private static boolean substitute(int code,byte level){
-        int y=level&255;
-        return code==0?y>=32:code==1&&y<=200;
-    }
-    private static final int[] TONED_INKS={3,2};
-    static byte[] tone(int[] pixels,byte[] raw,byte[] levels){
-        for(int i=0;i<raw.length;i++){
-            int pair=raw[i]&255;
-            int left=pair>>>4,right=pair&15;
-            if(substitute(left,levels[i*2])){
-                int ink=TONED_INKS[left];
-                pixels[i*2]=Photo.palette[ink];
-                left=Photo.codes[ink];
-            }
-            if(substitute(right,levels[i*2+1])){
-                int ink=TONED_INKS[right];
-                pixels[i*2+1]=Photo.palette[ink];
-                right=Photo.codes[ink];
-            }
-            raw[i]=(byte)((left<<4)|right);
-        }
-        return raw;
-    }
 
     private static final class SmoothHolder {
         static final Panel TABLE=load("smooth.bin",CameraLut.INTERPOLATE|CameraLut.EXACT);
