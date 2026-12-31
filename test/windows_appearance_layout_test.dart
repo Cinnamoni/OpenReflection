@@ -71,5 +71,6 @@ void main(){
     expect(writes.last['density'],originalDensity);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
   });
 }
