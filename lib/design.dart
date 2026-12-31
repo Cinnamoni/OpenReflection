@@ -159,7 +159,25 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
     filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
       minimumSize:Size(_desktop?0:_target,52),shape:const StadiumBorder(),
       textStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:16,fontWeight:FontWeight.w600))));
-  return _desktop ? _desktopTheme(shared) : shared;
+  if(_desktop)return _desktopTheme(shared);
+  WidgetStateProperty<Color?> selectedInk(Color color)=>
+      WidgetStateProperty.resolveWith<Color?>((states)=>
+        states.contains(WidgetState.selected)&&!states.contains(WidgetState.disabled)?color:null);
+  const outline=OutlineInputBorder(borderRadius:_cardRadius);
+  return shared.copyWith(
+    cardTheme:shared.cardTheme.copyWith(elevation:0,color:colors.surface,
+      shape:const RoundedRectangleBorder(borderRadius:_cardRadius)),
+    switchTheme:SwitchThemeData(trackColor:selectedInk(colors.primary),
+      thumbColor:selectedInk(colors.onPrimary)),
+    checkboxTheme:CheckboxThemeData(fillColor:selectedInk(colors.primary),
+      checkColor:selectedInk(colors.onPrimary)),
+    dropdownMenuTheme:shared.dropdownMenuTheme.copyWith(
+      inputDecorationTheme:shared.inputDecorationTheme.copyWith(
+        border:outline,focusedBorder:outline.copyWith(
+          borderSide:BorderSide(color:colors.primary,width:2)))),
+    popupMenuTheme:shared.popupMenuTheme.copyWith(color:colors.surface,
+      surfaceTintColor:Colors.transparent),
+  );
 }
 
 // Guides are an overlay only, never part of the rendered image.
