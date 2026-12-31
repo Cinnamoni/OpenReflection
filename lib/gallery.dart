@@ -251,6 +251,10 @@ class _ArtworkGridPhysics extends ScrollPhysics {
   @override bool recommendDeferredLoading(double velocity,ScrollMetrics metrics,BuildContext context)=>false;
 }
 
+SliverGridDelegateWithFixedCrossAxisCount _homeGrid(int columns,double height)=>
+  SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,mainAxisExtent:height,
+    mainAxisSpacing:_artworkGap,crossAxisSpacing:_artworkGap);
+
 class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   double get gap=>_artworkGap;
   late final ScrollController scroll;
@@ -316,9 +320,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
         physics:_desktop?const _ArtworkGridPhysics():null,
         cacheExtent:widget.height,
         padding:const EdgeInsetsDirectional.only(end:_WinSpace.panel,bottom:_WinSpace.panel),
-        gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount:widget.columns,mainAxisExtent:widget.height,
-          mainAxisSpacing:gap,crossAxisSpacing:gap),
+        gridDelegate:_homeGrid(widget.columns,widget.height),
         itemCount:widget.count,itemBuilder:widget.itemBuilder);
       if(!_desktop)return grid;
       // A long artwork shelf needs a persistent, draggable scroll cue, even
@@ -751,8 +753,31 @@ class _HomeLibraryMessage extends StatelessWidget{
 class _HomeShelfLoading extends StatelessWidget{
   final String label;
   final double tileWidth,height;
-  const _HomeShelfLoading({super.key,required this.label,required this.tileWidth,required this.height});
-  @override Widget build(BuildContext context)=>Semantics(label:tr(label),excludeSemantics:true,
+  final int columns;
+  final bool sent;
+  const _HomeShelfLoading({this.columns=0,this.sent=false,super.key,required this.label,required this.tileWidth,required this.height});
+  @override Widget build(BuildContext context){
+    if(_desktop&&columns>0){
+      final animate=_decorativeMotionEnabled(context);
+      final grid=LayoutBuilder(builder:(ctx,box)=>ScrollConfiguration(
+        behavior:ScrollConfiguration.of(ctx).copyWith(scrollbars:false),
+        child:GridView.builder(primary:false,physics:const NeverScrollableScrollPhysics(),
+          padding:const EdgeInsetsDirectional.only(end:_WinSpace.panel,bottom:_WinSpace.panel),
+          gridDelegate:_homeGrid(columns,height),
+          itemCount:columns*(box.maxHeight/(height+_artworkGap)).ceil(),
+          itemBuilder:(_,i)=>DecoratedBox(key:ValueKey('windows-loading-tile-$i'),
+            decoration:BoxDecoration(color:surface,borderRadius:_artworkRadius,
+              border:Border.all(color:_regularHairline)),
+            child:Center(child:i==0&&animate?
+              const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)):
+              const _StudioIcon(Icons.photo_outlined))))));
+      return Semantics(label:tr(label),excludeSemantics:true,child:sent?
+        Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          ExcludeFocus(child:Opacity(opacity:0,child:TextButton.icon(onPressed:null,
+            icon:const _StudioIcon(Icons.history),label:Text(tr('Last sent'))))),
+          Expanded(child:grid)]):grid);
+    }
+    return Semantics(label:tr(label),excludeSemantics:true,
     child:SizedBox(height:height,child:LayoutBuilder(builder:(ctx,box){
       final width=math.min(tileWidth,box.maxWidth);
       final cards=math.max(1,((box.maxWidth+_artworkGap+.01)/(width+_artworkGap)).floor());
@@ -767,6 +792,7 @@ class _HomeShelfLoading extends StatelessWidget{
         ],
       ]);
     })));
+  }
 }
 
 /// A pair of small, revision-scoped caches belongs to Home rather than to
@@ -861,7 +887,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
   @override Widget build(BuildContext context)=>FutureBuilder<List<String>>(
     future:names,initialData:widget.cache.resolved,builder:(ctx,state){
     if(state.connectionState!=ConnectionState.done&&widget.cache.resolved==null)
-      return _HomeShelfLoading(key:const ValueKey('home-saved-loading'),label:'Loading photos',
+      return _HomeShelfLoading(key:const ValueKey('home-saved-loading'),label:'Loading photos',columns:widget.columns,sent:!widget.stars,
         tileWidth:widget.tileWidth,height:widget.tileWidth*4/3);
     if(state.hasError)return _HomeLibraryMessage(icon:Icons.error_outline,
       title:'Could not load photos',detail:'Please try again.',retry:refresh);
