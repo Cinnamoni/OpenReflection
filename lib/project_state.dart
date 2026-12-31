@@ -124,11 +124,17 @@ Map<String,num> profileEdit(int id,Map catalog,Map<String,num> base){
     if(zeroedByPreset)'Saturation':100};
   final recipe=sceneRecipe(name,catalog,input,applySceneTable:true);
   if(recipe!=null)return recipe;
-  final table=_nativeProfileTables[name];
+  // A native full-palette entry uses its own palette and the current calibration.
+  // Honour that capability even if a legacy catalogue reuses a profile title.
+  final full=catalog['full']?.contains(id)==true;
+  // Honour Start uncalibrated on a native profile until the user enables a
+  // table. An Off supplied by a monochrome recipe is not a startup preference.
+  final startOff=!fromMono&&catalog['defaultColor']==0&&base['Color']==0;
+  final table=full||startOff?null:_nativeProfileTables[name];
   final colour=table==null?-1:(catalog['Color'] as List?)?.indexOf(table)??-1;
   return {...input,'Profile':id,'Dither':0,
     if(colour>=0)'Color':colour,
-    if(catalog['full']?.contains(id)==true)'Strength':85,
+    if(full)'Strength':85,
     if(name=='Cel Shade')'Strength':100};
 }
 

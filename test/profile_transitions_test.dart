@@ -90,6 +90,14 @@ void main(){
     expect(app.sceneRecipe('Golden Hour',c,off)!['Color'],0);
     expect(app.profileEdit(24,c,off)['Color'],25);
     expect(app.profileEdit(0,c,off)['Color'],0);
+    expect(app.openingPhotoDefaults(c,'Manga')['Color'],0);
+    final full={...c,'full':[5]};
+    expect(app.openingPhotoDefaults(full,'Manga')['Color'],40);
+    expect(app.profileEdit(5,full,old)['Color'],44);
+    final startOff={...c,'defaultColor':0};
+    expect(app.openingPhotoDefaults(startOff,'Anime')['Color'],0);
+    expect(app.profileEdit(3,startOff,{...off,'Profile':49})['Color'],20);
+    expect(app.profileEdit(3,startOff,old)['Color'],20);
     c['animeCameraImport']=true;
     expect(app.profileEdit(34,c,{...old,'Color':35})['Color'],35);
   });
