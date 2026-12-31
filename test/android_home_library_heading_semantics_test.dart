@@ -18,9 +18,15 @@ void main(){
       try{
         app.main();await tester.pumpAndSettle();
         final tab=find.byKey(ValueKey(shelf));
+        final dashboard=find.byKey(const ValueKey('home-dashboard'));
+        final scrollable=find.descendant(of:dashboard,matching:find.byType(Scrollable)).first;
+        // Large accessibility text may put the shelf below the initial
+        // lazy viewport. Browse vertically as a phone user would.
+        if(tab.evaluate().isEmpty)await tester.scrollUntilVisible(tab,120,scrollable:scrollable);
         await tester.ensureVisible(tab);await tester.pumpAndSettle();
         await tester.tap(tab);await tester.pumpAndSettle();
         final heading=find.byKey(const ValueKey('android-home-library-heading-semantics'));
+        if(heading.evaluate().isEmpty)await tester.scrollUntilVisible(heading,120,scrollable:scrollable);
         await tester.ensureVisible(heading);await tester.pumpAndSettle();
         expect(heading.hitTestable(),findsOneWidget);
         expect(tester.getSize(heading).height,greaterThanOrEqualTo(48));
