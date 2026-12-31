@@ -354,14 +354,22 @@ extension _Station on _StudioState {
       if(k=='Profile'||commands('Dither').contains(k))return 'Profile and dithering';
       return 'Tone and colour';
     }
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>AlertDialog(
-      scrollable:true,title:Text('${tr("Prepare favourites")} (${ids.length})'),
-      content:Column(mainAxisSize:MainAxisSize.min,children:[
-        Text(tr('Keep each project’s framing and save new images to Favourites.')),
-        for(final g in groups)CheckboxListTile(title:Text(tr(g)),value:selected.contains(g),
-          onChanged:(v)=>update((){if(v==true){selected.add(g);}else{selected.remove(g);}})),
-      ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Apply')))])));
+    final ok=await _motionActionDialog<bool>(context,(ctx)=>StatefulBuilder(builder:(ctx,update){
+      final theme=Theme.of(ctx);
+      return DesktopFormDialog(title:'${tr("Prepare favourites")} (${ids.length})',width:420,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(tr('Keep each project’s framing and save new images to Favourites.'),
+            style:theme.textTheme.bodyMedium),
+          const SizedBox(height:_WinSpace.group),const Divider(height:1),
+          const SizedBox(height:_WinSpace.micro),
+          for(final g in groups)CheckboxListTile(
+            key:ValueKey('windows-favourites-group-$g'),contentPadding:EdgeInsets.zero,
+            controlAffinity:ListTileControlAffinity.leading,title:Text(tr(g)),value:selected.contains(g),
+            onChanged:(v)=>update((){if(v==true){selected.add(g);}else{selected.remove(g);}})),
+        ]),
+        actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Apply')))]);
+    }),conserveMotion:motionConserve);
     if(ok!=true||!mounted||ticket!=generation||source!=project||!desktopCommandsAvailable||dragging)return;
     setState(()=>picking=true);
     var saved=0;
