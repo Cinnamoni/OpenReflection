@@ -739,16 +739,23 @@ class _HomeLibraryMessage extends StatelessWidget{
   final String title,detail;
   final VoidCallback? retry;
   const _HomeLibraryMessage({super.key,required this.icon,required this.title,required this.detail,this.retry});
-  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),
+  @override Widget build(BuildContext context){
+    final error=icon==Icons.error_outline;
+    final colors=Theme.of(context).colorScheme;
+    final content=Container(padding:EdgeInsets.all(_desktop?_WinSpace.panel:14),
     decoration:BoxDecoration(color:surface,border:Border.all(color:_regularHairline),borderRadius:_artworkRadius),
     child:Row(children:[
-      _StudioIcon(icon,size:24,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(width:12),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      _StudioIcon(icon,size:24,color:_desktop&&error?colors.error:colors.onSurfaceVariant),const SizedBox(width:12),
+      Expanded(child:Column(mainAxisSize:_desktop?MainAxisSize.min:MainAxisSize.max,crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
         const SizedBox(height:3),Text(tr(detail),style:Theme.of(context).textTheme.bodySmall),
         if(retry!=null)TextButton(onPressed:retry,child:Text(tr('Retry'))),
       ])),
     ]));
+    if(!_desktop)return content;
+    return Semantics(liveRegion:true,container:true,
+      child:SingleChildScrollView(primary:false,child:content));
+  }
 }
 class _HomeShelfLoading extends StatelessWidget{
   final String label;
@@ -771,7 +778,7 @@ class _HomeShelfLoading extends StatelessWidget{
             child:Center(child:i==0&&animate?
               const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)):
               const _StudioIcon(Icons.photo_outlined))))));
-      return Semantics(label:tr(label),excludeSemantics:true,child:sent?
+      return Semantics(liveRegion:true,label:tr(label),excludeSemantics:true,child:sent?
         Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           ExcludeFocus(child:Opacity(opacity:0,child:TextButton.icon(onPressed:null,
             icon:const _StudioIcon(Icons.history),label:Text(tr('Last sent'))))),

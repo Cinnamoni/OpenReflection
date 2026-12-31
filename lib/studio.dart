@@ -1,8 +1,25 @@
 part of 'main.dart';
 
-void notice(BuildContext context,Object text){
-  if(context.mounted)ScaffoldMessenger.of(context)
-    ..clearSnackBars()..showSnackBar(SnackBar(content:Text(text.toString())));
+void notice(BuildContext context,Object text,{bool failure=false,VoidCallback? retry}){
+  if(!context.mounted)return;
+  final messenger=ScaffoldMessenger.of(context);
+  if(!_desktop){
+    messenger..clearSnackBars()..showSnackBar(SnackBar(content:Text(text.toString())));
+    return;
+  }
+  final error=failure||retry!=null||text is Exception||text is Error;
+  final scheme=Theme.of(context).colorScheme;
+  messenger..clearSnackBars()..showSnackBar(SnackBar(
+    duration:Duration(seconds:error?8:4),showCloseIcon:true,
+    backgroundColor:error?scheme.errorContainer:scheme.inverseSurface,
+    closeIconColor:error?scheme.onErrorContainer:scheme.onInverseSurface,
+    action:retry==null?null:SnackBarAction(label:tr('Retry'),textColor:scheme.onErrorContainer,
+      onPressed:(){if(context.mounted)retry();}),
+    content:Row(children:[
+      if(error)...[_StudioIcon(Icons.error_outline,color:scheme.onErrorContainer),const SizedBox(width:8)],
+      Expanded(child:Text(text.toString(),style:TextStyle(
+        color:error?scheme.onErrorContainer:scheme.onInverseSurface))),
+    ])));
 }
 
 Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false,bool conserveMotion=false,
