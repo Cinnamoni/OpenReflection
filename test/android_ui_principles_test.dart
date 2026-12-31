@@ -26,8 +26,6 @@ void main() {
 
   for (final mode in ['Light', 'Dark', 'OLED', 'High contrast']) {
     testWidgets('Android Review geometry and accessibility in $mode', (tester) async {
-      final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
@@ -80,6 +78,6 @@ void main() {
         }
       }
       await tester.pumpWidget(const SizedBox.shrink());
-    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+    }, semanticsEnabled: true, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 }
