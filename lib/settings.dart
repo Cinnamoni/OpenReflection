@@ -434,7 +434,34 @@ class _WorkspaceState extends State<Workspace>{
     final choices=derivativeChoices;
     final preferred=derivativePreference;
     final selected=choices.contains(preferred)?preferred:'Automatic';
-    final next=await _adaptiveTool<String>(context:context,sheetAnimationStyle:_sheetMotion(context),
+    final next=await (_desktop?_motionActionDialog<String>(context,(ctx){
+      final theme=Theme.of(ctx),colors=theme.colorScheme;
+      final secondary=highContrast?colors.onSurface:colors.onSurfaceVariant;
+      return DesktopFormDialog(title:tr('Derivative base'),width:420,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(tr('Creative colour tables inherit the selected base LUT.'),
+            style:theme.textTheme.bodyMedium?.copyWith(color:secondary)),
+          if(!choices.contains(preferred))...[
+            const SizedBox(height:_WinSpace.related),
+            DecoratedBox(decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),
+              borderRadius:_desktopPanelRadius),child:Padding(padding:_WinSpace.panelInsets,
+                child:Text(trFormat('Selected base unavailable. Using {table} instead.',
+                  {'table':derivativeLabel(derivativeBase)}),style:theme.textTheme.bodyMedium))),
+          ],
+          const SizedBox(height:_WinSpace.group),
+          DecoratedBox(decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),
+            borderRadius:_desktopPanelRadius),
+            child:Column(mainAxisSize:MainAxisSize.min,children:[
+              for(final choice in choices)RadioListTile<String>(
+                key:ValueKey('windows-derivative-base-$choice'),value:choice,groupValue:selected,
+                selected:choice==selected,contentPadding:_WinSpace.rail,title:Text(derivativeLabel(choice)),
+                subtitle:choice=='Automatic'?Text(trFormat('Based on {table}',
+                  {'table':derivativeLabel(choices.contains('My Frame')?'My Frame':'Skipper')})):null,
+                onChanged:(value)=>Navigator.pop(ctx,value)),
+            ])),
+        ]),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]);
+    },conserveMotion:conserveMotion):_adaptiveTool<String>(context:context,sheetAnimationStyle:_sheetMotion(context),
       useSafeArea:true,isScrollControlled:true,showDragHandle:true,backgroundColor:surface,
       builder:(ctx)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -447,7 +474,7 @@ class _WorkspaceState extends State<Workspace>{
             value:choice,groupValue:selected,contentPadding:EdgeInsets.zero,title:Text(derivativeLabel(choice)),
             subtitle:choice=='Automatic'?Text(trFormat('Based on {table}',{'table':derivativeLabel(choices.contains('My Frame')?'My Frame':'Skipper')})):null,
             onChanged:(value)=>Navigator.pop(ctx,value)),
-        ]))));
+        ])))));
     if(!mounted||next==null||next==preferred)return;
     await task(()async{
       if(await bridge.invokeMethod<bool>('setDerivativeBase',next)!=true)throw StateError(tr('Could not save preferences'));
