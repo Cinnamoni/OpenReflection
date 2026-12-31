@@ -188,6 +188,8 @@ ThemeData _desktopTheme(ThemeData base) {
   });
   final command = ButtonStyle(
     overlayColor:ink(colors.primary),
+    mouseCursor:WidgetStateProperty.resolveWith<MouseCursor?>((states)=>
+      states.contains(WidgetState.disabled)?SystemMouseCursors.basic:SystemMouseCursors.click),
     side: focusRing,
     shape: const WidgetStatePropertyAll(_desktopControlShape),
     minimumSize: const WidgetStatePropertyAll(Size(0,_WinSpace.command)),
@@ -215,7 +217,7 @@ ThemeData _desktopTheme(ThemeData base) {
     elevatedButtonTheme: ElevatedButtonThemeData(style:command),
     iconButtonTheme: IconButtonThemeData(style:IconButton.styleFrom(
       visualDensity:density,shape:_desktopControlShape,iconSize:_WinSpace.icon,minimumSize:const Size.square(_WinSpace.command),
-      padding:const EdgeInsets.all(6)).copyWith(side:focusRing,overlayColor:ink(colors.onSurface))),
+      padding:const EdgeInsets.all(6)).copyWith(side:focusRing,mouseCursor:command.mouseCursor,overlayColor:ink(colors.onSurface))),
     listTileTheme: base.listTileTheme.copyWith(
       dense:compact,shape:_desktopControlShape,
       iconColor:colors.onSurfaceVariant,selectedColor:colors.onSurface,
@@ -231,6 +233,9 @@ ThemeData _desktopTheme(ThemeData base) {
       enabledBorder:field.copyWith(borderSide:BorderSide(color:highContrast?colors.onSurface:colors.outline)),
       focusedBorder:field.copyWith(borderSide:BorderSide(color:colors.primary,width:2)),
       contentPadding:EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:compact?8:10)),
+    tooltipTheme:base.tooltipTheme.copyWith(
+      waitDuration:const Duration(milliseconds:450),exitDuration:const Duration(milliseconds:100),
+      preferBelow:true,verticalOffset:18),
     popupMenuTheme: base.popupMenuTheme.copyWith(
       color:colors.surface,surfaceTintColor:Colors.transparent,
       shape:panel.copyWith(side:BorderSide(color:edge))),

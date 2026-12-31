@@ -9,21 +9,49 @@ bool _desktopMenuKey(KeyEvent event){
       event.logicalKey==LogicalKeyboardKey.f10&&keyboard.isShiftPressed);
 }
 
+List<PopupMenuEntry<String>> desktopContextItems(Iterable<String> labels){
+  const destructive={'Delete','Remove','Remove from library'};
+  final ordinary=labels.where((x)=>!destructive.contains(x));
+  final last=labels.where(destructive.contains);
+  PopupMenuItem<String> item(String title){
+    final icon=switch(title){
+      'Open'=>Icons.folder_open,'Rename'=>Icons.edit_outlined,'Duplicate'=>Icons.copy,
+      'Favourite'=>Icons.favorite_border,'Unfavourite'=>Icons.favorite,
+      'Delete'=>Icons.delete_outline,'Select'=>Icons.check_box_outlined,_=>null,
+    };
+    return PopupMenuItem<String>(value:title,child:Row(mainAxisSize:MainAxisSize.min,children:[
+      SizedBox.square(dimension:18,child:icon==null?null:_StudioIcon(icon,size:16)),
+      const SizedBox(width:_WinSpace.related),Flexible(child:Text(tr(title))),
+    ]));
+  }
+  return [for(final label in ordinary)item(label),
+    if(ordinary.isNotEmpty&&last.isNotEmpty)const PopupMenuDivider(),
+    for(final label in last)item(label)];
+}
+
 // Child controls keep their own primary gestures, focus and text editing.
 Widget _desktopActions(Widget child,Map<String,VoidCallback> actions,{VoidCallback? secondary}){
   if(!_desktop||actions.isEmpty)return child;
   return Builder(builder:(ctx){
     Future<void> open(Offset point)async{
+      final previous=FocusManager.instance.primaryFocus;
+      final route=ModalRoute.of(ctx);
+      final overlay=Overlay.of(ctx).context.findRenderObject() as RenderBox;
       final choice=await showMenu<String>(context:ctx,
-        position:RelativeRect.fromSize(point&Size.zero,MediaQuery.sizeOf(ctx)),
-        items:[for(final title in actions.keys)PopupMenuItem(value:title,child:Text(tr(title)))]);
-      if(choice!=null&&ctx.mounted)actions[choice]?.call();
+        position:RelativeRect.fromSize(overlay.globalToLocal(point)&Size.zero,overlay.size),
+        items:desktopContextItems(actions.keys));
+      if(!ctx.mounted)return;
+      if(choice!=null){actions[choice]?.call();return;}
+      if(previous?.context?.mounted==true&&previous!.canRequestFocus&&route?.isCurrent==true&&
+          FocusManager.instance.primaryFocus is FocusScopeNode)previous.requestFocus();
     }
     return Focus(skipTraversal:true,canRequestFocus:false,onKeyEvent:(_,event){
       if(!_desktopMenuKey(event))return KeyEventResult.ignored;
       final focus=FocusManager.instance.primaryFocus?.context;
       if(focus?.findAncestorWidgetOfExactType<EditableText>()!=null)return KeyEventResult.ignored;
-      unawaited(open(FocusManager.instance.primaryFocus!.rect.center));
+      final node=FocusManager.instance.primaryFocus;
+      if(node==null)return KeyEventResult.ignored;
+      unawaited(open(node.rect.center));
       return KeyEventResult.handled;
     },child:GestureDetector(behavior:HitTestBehavior.translucent,
       onSecondaryTapUp:(event){if(secondary!=null){secondary();}else{open(event.globalPosition);}},child:child));

@@ -168,3 +168,14 @@ Measure text scaling separately. Test RTL and keyboard reachability.
 Before release, verify actual Windows monitor transitions, font rendering,
 wheel and trackpad use, system contrast and focus return. Record physical
 results separately from headless checks.
+
+## Unify Windows pointer and keyboard interactions · WR-201–205
+
+Use click for enabled commands, basic for disabled commands and the existing
+grab or directional resize cursor for direct manipulation. Suppress hover
+during continuous edits. Keep hover decoration inside the original bounds.
+Wait 450 ms for tooltips, prefer below the control and use the current
+shortcut binding. Keep translated context labels separate from action IDs.
+Preserve task order, align icons and put destructive choices after a divider.
+Support right-click, Menu and Shift+F10, arrow navigation, Enter and Escape.
+Restore focus on dismissal without overriding text editing or a new route.
