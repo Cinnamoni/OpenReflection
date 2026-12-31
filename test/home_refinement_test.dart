@@ -114,7 +114,13 @@ void main(){
       final recent=find.byKey(const ValueKey('home-recent'));
       final favourites=find.byKey(const ValueKey('home-favourites'));
       final sent=find.byKey(const ValueKey('home-sent'));
-      if(!recent.hitTestable().evaluate().isNotEmpty)await tester.scrollUntilVisible(recent,100);
+      if(recent.hitTestable().evaluate().isEmpty){
+        // A fully scaled Home title can push the shelf below the fold.
+        // Scroll the vertical dashboard, not its horizontal artwork shelf.
+        await tester.scrollUntilVisible(recent,100,scrollable:find.descendant(
+          of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+        await tester.ensureVisible(recent);await tester.pumpAndSettle();
+      }
       final a=tester.getRect(recent),b=tester.getRect(favourites),c=tester.getRect(sent);
       expect(a.top,b.top);expect(b.top,c.top);expect(a.bottom,b.bottom);expect(b.bottom,c.bottom);
       expect(a.right,b.left);expect(b.right,c.left);

@@ -2670,6 +2670,25 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           _desktop?desktopAutoButton(denseHeader):autoButton();
       return headerCommands==null?content:desktopEditorTitle(content,headerCommands);
     }
+    // Home has one leading action and two trailing actions. Unlike the
+    // editor, its title need not compete with a changing set of commands.
+    // Measure the safe title slot and grow the toolbar only when the app
+    // name actually wraps. Flutter's AppBar otherwise caps title text at
+    // 134%, even when Android accessibility text is set to 200%.
+    final flexibleHomeTitle=!_desktop&&showHome;
+    final homeTextScaler=MediaQuery.textScalerOf(context);
+    double? homeToolbarHeight;
+    if(flexibleHomeTitle){
+      final inset=MediaQuery.paddingOf(context);
+      final available=math.max(1.0,MediaQuery.sizeOf(context).width-inset.horizontal-56-2*_target);
+      final theme=Theme.of(context);
+      final style=(theme.appBarTheme.titleTextStyle??theme.textTheme.titleLarge??const TextStyle(fontSize:20))
+        .copyWith(fontWeight:FontWeight.w600);
+      final title=TextPainter(text:TextSpan(text:'OpenReflection',style:style),
+        textDirection:Directionality.of(context),textScaler:homeTextScaler)..layout(maxWidth:available);
+      homeToolbarHeight=math.max(kToolbarHeight,title.height.ceilToDouble()+8);
+      title.dispose();
+    }
     return Scaffold(
       backgroundColor:editVisible&&analysing&&!_light&&!highContrast
           ?const Color(0xff050609):null,
@@ -2681,7 +2700,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           tooltip:tr('Show editor controls'),icon:const _StudioIcon(Icons.tune),
           onPressed:()=>setState(()=>desktopFocusMode=false))],
       ):AppBar(
-        toolbarHeight:denseHeader?_WinSpace.editorButton.height:null,
+        toolbarHeight:denseHeader?_WinSpace.editorButton.height:homeToolbarHeight,
         leadingWidth:editVisible?(denseHeader?2*desktopHeaderButtonWidth:96.0)+
           (showDestinations?desktopNavigationWidth:0.0):null,
         leading:editVisible?Row(children:[
@@ -2700,9 +2719,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         title:editVisible?editorTitle():hasProject?Text(tr(_desktop?'Review photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
             child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
-              child:const Align(alignment:AlignmentDirectional.centerStart,
-                child:Text('OpenReflection',maxLines:1,overflow:TextOverflow.ellipsis,
-                  style:TextStyle(fontWeight:FontWeight.w600)))))),
+              child:Align(alignment:AlignmentDirectional.centerStart,
+                child:Text('OpenReflection',maxLines:flexibleHomeTitle?null:1,
+                  softWrap:flexibleHomeTitle,
+                  overflow:flexibleHomeTitle?TextOverflow.clip:TextOverflow.ellipsis,
+                  textScaler:flexibleHomeTitle?homeTextScaler:null,
+                  style:const TextStyle(fontWeight:FontWeight.w600)))))),
         actions:editVisible?[
           if(single)...[
             desktopSingleDocument(context),
