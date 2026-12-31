@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -61,6 +62,13 @@ void main(){
       expect(f.last.hitTestable(),findsOneWidget);await tester.tap(f.last);await tester.pumpAndSettle();
     }
     await tap(find.byKey(const ValueKey('home-choose-photo')));
+    if(desktop){
+      // Open Frame from the snapped workspace with its tools rail collapsed.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+    }
     await tap(find.text('Fill'));await tester.pumpAndSettle();
     await tap(large?find.byTooltip('Done'):find.widgetWithText(TextButton,'Done'));
     final menu=find.byType(PopupMenuButton<String>);

@@ -17,7 +17,7 @@ void main(){
     ('Minimal',false,false,false,false,false),('Adaptive',false,false,false,false,false),
     ('Adaptive',false,true,false,false,false),(null,false,true,false,false,false),
     ('Full',false,false,false,true,false),('Full',false,false,false,false,true),
-  ])testWidgets('Quick and Pro mode handoff changes palette only after the Tools sheet exits ($mode,$reduced,$power,$large,$contrast,$desktop)',(tester)async{
+  ])testWidgets(desktop?'Compact Windows Editor keeps all tools without a mode switch':'Quick and Pro mode handoff changes palette only after the Tools sheet exits ($mode,$reduced,$power,$large,$contrast,$desktop)',(tester)async{
     if(desktop){
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
@@ -65,6 +65,24 @@ void main(){
       await tester.tap(f.last);await tester.pumpAndSettle();
     }
     final tool=find.byTooltip('Tools');
+    if(desktop){
+      final before=(renders,drafts,saves);
+      await tap(find.widgetWithText(TextButton,'Looks'));
+      expect(find.byTooltip('Looks options'),findsOneWidget);
+      await tap(tool);
+      expect(find.byKey(const ValueKey('windows-tool-dialog')),findsOneWidget);
+      for(final label in ['Quick Edit','Pro Edit','Switch to Quick Edit','Switch to Pro Edit']){
+        expect(find.text(label),findsNothing);
+      }
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      await tap(find.widgetWithText(TextButton,'Frame'));
+      expect(find.byTooltip('Rotate').hitTestable(),findsOneWidget);
+      expect(writes,isEmpty);
+      expect((renders,drafts,saves),before);
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;
+      return;
+    }
     final quick=Theme.of(tester.element(tool)).colorScheme.primary;
     final proAccent=large?const Color(0xff16675f):const Color(0xff76d3c3);
     final quickOptions=find.byTooltip('Profile options'),proOptions=find.byTooltip('Looks options');
