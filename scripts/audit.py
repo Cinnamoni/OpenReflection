@@ -89,6 +89,13 @@ for name in tracked:
         require(all(0 <= n <= 1.0001 for (n,) in struct.iter_unpack('>f', payload[8:])),
                 'Invalid Ideal mixture grid values')
         continue
+    # Original generated images used exclusively by the Android visual tests.
+    # The reviewed manifest verifies the exact bytes before this loop.
+    if name in {'test/fixtures/android/lake.jpg', 'test/fixtures/android/citrus.jpg',
+                'test/fixtures/android/lighthouse.jpg'}:
+        require(name in reviewed and p.stat().st_size < 20000,
+                'Unreviewed Android visual fixture ' + name)
+        continue
     # The original camera-derived project asset is explicitly reviewed and pinned.
     # Do not allow other bundled LUTs or general binary payloads.
     if name == 'android/app/src/main/resources/org/openreflection/handoff/skipper.bin':
