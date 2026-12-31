@@ -5,8 +5,8 @@ import 'package:openreflection_flutter/main.dart' as app;
 import 'support/home_refinement_fixture.dart';
 
 void main(){
+  final fixture=HomeRefinementFixture();
   testWidgets('Windows Home keeps thumbnail decoding enabled during fast scrolling',(tester)async{
-    final fixture=HomeRefinementFixture();
     fixture.size(tester,const Size(1200,720));
     fixture.mock(count:48);
     app.main();
