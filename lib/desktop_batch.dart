@@ -258,12 +258,23 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     if(!idle||!editable(job))return;
     final names=widget.catalog['Profile'] as List;
     final allowed=openingProfileChoices(widget.catalog).toSet();
-    final id=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
-      title:Text(tr('Choose profile')),children:[
-        for(final i in catalogOptionIds('Profile',names))if(allowed.contains(names[i]))
-          SimpleDialogOption(key:ValueKey('windows-batch-profile-$i'),
-            onPressed:()=>Navigator.pop(ctx,i),child:Text(_recipeTitle(names[i] as String))),
-      ]));
+    final current=job.recipe['Profile'];
+    final id=await showDialog<int>(context:context,builder:(ctx){
+      final colors=Theme.of(ctx).colorScheme;
+      return DesktopFormDialog(title:tr('Choose profile'),width:360,
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          for(final i in catalogOptionIds('Profile',names))if(allowed.contains(names[i]))
+            ListTile(key:ValueKey('windows-batch-profile-$i'),selected:current==i,
+              selectedTileColor:colors.secondaryContainer,selectedColor:colors.onSecondaryContainer,
+              contentPadding:_WinSpace.rail,minLeadingWidth:_WinSpace.icon,
+              horizontalTitleGap:_WinSpace.related,
+              leading:SizedBox.square(dimension:_WinSpace.icon,
+                child:current==i?const _StudioIcon(Icons.check,size:_WinSpace.icon):null),
+              title:Text(_recipeTitle(names[i] as String)),
+              onTap:()=>Navigator.pop(ctx,i)),
+        ]),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]);
+    });
     if(!mounted||id==null||!idle||!jobs.contains(job))return;
     // The editor's existing explicit profile resolver is authoritative,
     // including native IDs, per-profile defaults and Manga finish handling.
