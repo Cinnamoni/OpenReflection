@@ -32,6 +32,58 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 
+  for(final language in ['en','ar'])testWidgets('Windows LUT panels align and remain readable at large text ($language)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    app.selectAppLanguage(language);
+    addTearDown((){debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');});
+    tester.view.physicalSize=const Size(1280,900);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final calls=<Map>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      expect(call.method,'desktopLutSlice');
+      calls.add(Map.of(call.arguments as Map));
+      return jsonEncode({'targets':List<int>.filled(81,0x123456),
+        'coordinates':call.arguments['id']==40,'adaptive':call.arguments['id']==40});
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    final names=List<String>.filled(41,'');names[0]='Off';names[40]='Skipper';
+    await tester.pumpWidget(MaterialApp(builder:(_,child)=>Directionality(
+      textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
+      home:app.DesktopLutInspector({'Color':names})));
+    await tester.pumpAndSettle();
+    final a=find.byKey(const ValueKey('lut-picker-A')),b=find.byKey(const ValueKey('lut-picker-B'));
+    final controls=find.byKey(const ValueKey('windows-lut-controls'));
+    Finder panel(int i)=>find.byKey(ValueKey('windows-lut-grid-$i'));
+    expect(controls,findsOneWidget);
+    expect(tester.getRect(a).top,closeTo(tester.getRect(b).top,1));
+    expect(tester.getRect(a).width,closeTo(tester.getRect(b).width,1));
+    for(int i=1;i<3;i++){
+      expect(tester.getRect(panel(i)).top,closeTo(tester.getRect(panel(0)).top,1));
+      expect(tester.getRect(panel(i)).width,closeTo(tester.getRect(panel(0)).width,1));
+    }
+    expect(calls.length,2);
+    // Reflowing does not request new samples or change either table.
+    tester.view.physicalSize=const Size(560,700);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull);
+    expect(tester.getRect(b).top,greaterThanOrEqualTo(tester.getRect(a).bottom));
+    expect(tester.getRect(b).left,closeTo(tester.getRect(a).left,1));
+    expect(calls.length,2);
+    final r=find.widgetWithText(ChoiceChip,'R');
+    await tester.ensureVisible(r);await tester.pumpAndSettle();
+    expect(r.hitTestable(),findsOneWidget);
+    await tester.tap(r);await tester.pumpAndSettle();
+    expect(calls.length,4);
+    expect(calls.skip(2).map((c)=>c['axis']),[0,0]);
+    expect(calls.skip(2).map((c)=>c['id']),[0,40]);
+    expect(find.byKey(const ValueKey('lut-slice-level')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Windows calibration workspace validates explicit six-ink measurement',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
