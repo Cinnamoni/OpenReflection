@@ -170,8 +170,15 @@ void main(){
       await tester.tap(target);await tester.pumpAndSettle();
     }
     await tap(find.byKey(const ValueKey('home-choose-photo')));
+    await tap(find.byKey(const ValueKey('windows-mode-pro')));
     await tap(find.byKey(const ValueKey('windows-section-Adjust')));
-    await tap(find.widgetWithText(TextButton,app.tr('Selective')));
+    final selective=find.byKey(const ValueKey('windows-pro-selective'));
+    if(selective.evaluate().isEmpty){
+      final inspector=find.descendant(of:find.byKey(const PageStorageKey('windows-adjustment-list')),
+        matching:find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(selective,200,scrollable:inspector);
+    }
+    await tap(selective);
     final route=find.widgetWithText(AppBar,app.tr('Selective'));
     final dock=find.byKey(const ValueKey('windows-selective-dock'));
     final controls=find.byKey(const ValueKey('windows-selective-controls'));
