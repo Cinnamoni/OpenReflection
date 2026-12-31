@@ -1379,9 +1379,7 @@ class _WorkspaceState extends State<Workspace>{
         }
         if(_desktop&&!widget.storageOnly&&!initialLoading&&settings.isNotEmpty&&
             box.maxWidth>=680&&box.maxHeight>=360&&MediaQuery.textScalerOf(ctx).scale(16)<=20.8){
-          return Theme(data:Theme.of(ctx).copyWith(visualDensity:VisualDensity.compact,
-            materialTapTargetSize:MaterialTapTargetSize.shrinkWrap),
-            child:desktopSettings(waiting));
+          return desktopSettings(waiting);
         }
         return Scaffold(
         appBar:AppBar(title:Text(tr(page==null?'Settings':categoryTitle(page)),maxLines:1,overflow:TextOverflow.ellipsis),
@@ -1528,7 +1526,7 @@ class _SettingsGroup extends StatelessWidget{
   @override Widget build(BuildContext context){
     if(items.isEmpty)return const SizedBox.shrink();
     final theme=Theme.of(context).textTheme;
-    final compact=_desktop&&Theme.of(context).visualDensity==VisualDensity.compact;
+    final compact=_desktop&&Theme.of(context).visualDensity.vertical<0;
     bool selected(Widget item)=>target!=null&&target!.label==_settingsLabel(item);
     return Padding(padding:EdgeInsets.only(bottom:compact?14:22),child:Column(
       crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -1536,12 +1534,12 @@ class _SettingsGroup extends StatelessWidget{
           style:theme.titleSmall?.copyWith(color:_accentInk,fontWeight:FontWeight.w700))),
         if(description!=null)Padding(padding:const EdgeInsets.fromLTRB(4,0,4,10),
           child:Text(tr(description!),style:theme.bodySmall)),
-        Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_panelRadius,
+        Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_panelRadius,
           side:BorderSide(color:_hairline)),clipBehavior:Clip.antiAlias,
           child:ListTileTheme(
             minLeadingWidth:24,horizontalTitleGap:12,
             contentPadding:EdgeInsets.symmetric(horizontal:_inset,vertical:compact?0:4),
-            dense:false,iconColor:_accentInk,
+            dense:compact,iconColor:_accentInk,
             child:Column(children:[
             for(int i=0;i<items.length;i++)...[
               if(i!=0)Divider(height:1,thickness:1,indent:52,endIndent:_inset,color:_hairline),

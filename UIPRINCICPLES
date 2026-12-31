@@ -1,0 +1,69 @@
+# OpenReflection Windows UI principles
+
+Read this before changing a Windows screen or a shared widget that runs on
+Windows. Start in lib/design.dart (studioTheme) and lib/desktop_visual.dart
+(_desktopTheme). Check the Windows roadmap and active claims before editing.
+
+## Audit and decisions · WR-192
+
+The source audit started at 3f9c190. Shared Comfortable skipped desktop
+styling. Batch supplied a private button theme. Settings forced Compact at
+wide widths. Gallery and its Help example used a 56 px pill for the same
+Save action that Review presented as a 44 px rectangle. Desktop forms
+overrode the dialog heading with a larger size. Menu types and search fields
+inherited different Material defaults.
+
+Use one Windows theme for Home, Library, Quick, Pro, Auto, Compare, Batch,
+Settings, updates, Help and dialogs. Let screen layout respond to available
+space. Changing routes or resizing must preserve the chosen density, visual
+style and command meaning. Keep Android touch geometry and native Windows
+file pickers independent.
+
+## Choose a component
+
+- Use FilledButton for the main action, OutlinedButton for alternatives and
+  TextButton for low-emphasis actions. Give icon-only actions a translated
+  tooltip and an accessible name. Use _StudioIcon to respect the icon set.
+- Inherit the 38 logical pixel command minimum, 14 px semibold label, 20 px
+  icon and 6 px corner radius. Compact density reduces the minimum by 4.
+  Let labels wrap and controls grow. Use _desktopSaveStyle for the prominent
+  44 px Gallery and Review dock action, including illustrated Help.
+- Keep the menu strip, editor toolbar and document tabs compact. Preserve
+  their measured hit areas and overflow commands. Station comfort is a
+  separate inspector preference. Document new exceptions with a layout test.
+- Use the leading-aligned page heading and 48 px default toolbar. Grow
+  constrained headers with text scaling. Use titleLarge for dialog headings.
+  Use 8 px corners for panels and popups. Keep related controls 8 px apart
+  and allow 16 px around groups unless a dense toolbar needs less.
+- Use InputDecoration with a translated label. Inherit the outlined field
+  and 2 px focus border. Preserve error, disabled and selected states.
+  Use the theme surface and outline for both MenuAnchor and popup menus.
+- Use DesktopFormDialog for forms and _adaptiveTool for shared tools.
+  Keep actions reachable when the keyboard, high text scale or a short
+  window removes vertical space. Prefer Wrap or scrolling to clipping.
+
+## Interaction and appearance
+
+Use existing commands and enablement for menus, shortcuts and buttons.
+Keep Ctrl+K, Ctrl+F where supported, F6 pane navigation, Tab order, Escape
+and focus return working. Keep ordinary wheel scrolling available. Show
+focus independently of hover. Provide keyboard access to pointer actions.
+
+Use colorScheme roles and existing appearance helpers. Respect Shared,
+Fluent Light/Dark/System, OLED, system accent and high contrast. Keep the
+Pro accent scoped to editing. Pair status colours with text or symbols.
+Respect reduced motion. Keep image pixels, proof overlays, render requests,
+projects and export data independent of chrome changes.
+
+## Review before opening a PR
+
+1. Run flutter test test/windows_ui_principles_test.dart
+   test/windows_desktop_visual_test.dart and the affected workflow tests.
+   Add coverage for a new local override. Check the Android path too.
+2. Compare Home → Library → Quick → Pro → Review and reopen Settings,
+   Batch and Help. Check narrow and wide layouts, both densities, long
+   translations, RTL and 200% text. Check keyboard-only and mouse use.
+3. On Windows verify 100%, 125% and 200% display scaling, monitor changes,
+   focus return from native dialogs and high contrast. Record which checks
+   ran on hardware and which remain pending. Update this file when changing
+   a shared rule and link the claim and evidence in the PR.

@@ -1638,7 +1638,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     action:FilledButton.icon(
       key:const ValueKey('gallery-send'),
       onPressed:ready&&!openingTransfer?review:null,
-      style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
+      style:_desktop?_desktopSaveStyle():FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
       icon:_StudioIcon(openingTransfer?Icons.hourglass_top_rounded:_desktop?Icons.save_alt_rounded:hardware=='other'?Icons.share_outlined:Icons.nfc_outlined),
       label:Text(openingTransfer?tr('Preparing…'):_desktop?tr('Save to file'):confirmSend||hardware=='other'?tr('Review photo'):_sendToFrame(hardware),
         textAlign:TextAlign.center)));
@@ -2723,7 +2723,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             tapTargetSize:_desktop?MaterialTapTargetSize.shrinkWrap:null,
             alignment:Alignment.center,
             backgroundColor:ready&&!analysing&&!openingTransfer?_lilacWash:null,
-            foregroundColor:_accentInk,shape:const StadiumBorder()),
+            foregroundColor:_accentInk,shape:_desktop?null:const StadiumBorder()),
             onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:_desktop?Text(tr('Done'),style:const TextStyle(height:1.15,leadingDistribution:TextLeadingDistribution.even)):ConstrainedBox(
               constraints:BoxConstraints(maxWidth:math.max(48.0,MediaQuery.sizeOf(context).width-300)),
               child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr('Done'))))),

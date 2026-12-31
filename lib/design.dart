@@ -98,7 +98,7 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       minimumSize:const Size(0,_target),shape:const StadiumBorder())),
     dialogTheme:_desktop?DialogTheme(
       backgroundColor:colors.surface,surfaceTintColor:Colors.transparent,elevation:8,
-      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8),
+      shape:RoundedRectangleBorder(borderRadius:_desktopPanelRadius,
         side:BorderSide(color:highContrast?colors.onSurface:colors.outlineVariant)),
       titleTextStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,
         fontSize:19,height:1.25,fontWeight:FontWeight.w600,color:colors.onSurface),
@@ -139,20 +139,7 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
     filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
       minimumSize:const Size(0,52),shape:const StadiumBorder(),
       textStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:16,fontWeight:FontWeight.w600))));
-  if(!_desktop)return shared;
-  final compact=_desktopVisual.density=='Compact';
-  if(!_fluentDesktop&&!compact)return shared;
-  final shape=RoundedRectangleBorder(borderRadius:BorderRadius.circular(8));
-  return shared.copyWith(
-    visualDensity:compact?const VisualDensity(horizontal:-1,vertical:-1):VisualDensity.standard,
-    iconTheme:_fluentDesktop?shared.iconTheme.copyWith(size:20):shared.iconTheme,
-    listTileTheme:shared.listTileTheme.copyWith(dense:compact,shape:_fluentDesktop?shape:null),
-    filledButtonTheme:_fluentDesktop?FilledButtonThemeData(style:shared.filledButtonTheme.style?.copyWith(
-      shape:WidgetStatePropertyAll(shape))):shared.filledButtonTheme,
-    outlinedButtonTheme:_fluentDesktop?OutlinedButtonThemeData(style:shared.outlinedButtonTheme.style?.copyWith(
-      shape:WidgetStatePropertyAll(shape))):shared.outlinedButtonTheme,
-    popupMenuTheme:_fluentDesktop?shared.popupMenuTheme.copyWith(shape:shape):shared.popupMenuTheme,
-  );
+  return _desktop ? _desktopTheme(shared) : shared;
 }
 
 // Guides are an overlay only, never part of the rendered image.

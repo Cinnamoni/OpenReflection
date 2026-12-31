@@ -128,3 +128,72 @@ Future<void> _restoreDesktopCacheBudget()async{
   try{value=await bridge.invokeMethod<int>('desktopCacheMiB');}catch(_){/* Legacy host: default. */}
   if(identical(owner,_accentOwner))_applyDesktopCacheBudget(value);
 }
+
+// Windows geometry is independent of the palette. See UIPRINCICPLES.
+const _desktopControlRadius = BorderRadius.all(Radius.circular(6));
+const _desktopControlShape = RoundedRectangleBorder(borderRadius: _desktopControlRadius);
+const _desktopPanelRadius = BorderRadius.all(Radius.circular(8));
+
+ButtonStyle _desktopSaveStyle() => FilledButton.styleFrom(
+  minimumSize: const Size(0,44), shape: _desktopControlShape,
+  padding: const EdgeInsets.symmetric(horizontal:12,vertical:8),
+);
+
+ThemeData _desktopTheme(ThemeData base) {
+  final colors = base.colorScheme;
+  final compact = _desktopVisual.density == 'Compact';
+  final edge = highContrast ? colors.onSurface : colors.outlineVariant;
+  final label = base.textTheme.labelLarge!.copyWith(fontSize:14);
+  final title = base.dialogTheme.titleTextStyle!;
+  final icon = base.iconTheme.copyWith(size:20);
+  const panel = RoundedRectangleBorder(borderRadius:_desktopPanelRadius);
+  const field = OutlineInputBorder(borderRadius:_desktopControlRadius);
+  // Flutter subtracts four logical pixels from minima at density -1.
+  // Leave height unconstrained so translated labels can wrap.
+  final focusRing = WidgetStateProperty.resolveWith<BorderSide?>((states) =>
+    states.contains(WidgetState.focused) && !states.contains(WidgetState.disabled)
+      ? BorderSide(color:colors.onSurface, width:2, strokeAlign:BorderSide.strokeAlignOutside)
+      : null);
+  final command = ButtonStyle(
+    side: focusRing,
+    shape: const WidgetStatePropertyAll(_desktopControlShape),
+    minimumSize: const WidgetStatePropertyAll(Size(0,38)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal:12,vertical:6)),
+    textStyle: WidgetStatePropertyAll(label),
+    animationDuration: const Duration(milliseconds:_Motion.instant),
+  );
+  return base.copyWith(
+    visualDensity: compact ? const VisualDensity(horizontal:-1,vertical:-1) : VisualDensity.standard,
+    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    iconTheme: icon,
+    primaryIconTheme: base.primaryIconTheme.copyWith(size:20),
+    textTheme: base.textTheme.copyWith(titleLarge:title,labelLarge:label),
+    appBarTheme: base.appBarTheme.copyWith(
+      centerTitle:false,toolbarHeight:48,titleTextStyle:title,iconTheme:icon,actionsIconTheme:icon),
+    filledButtonTheme: FilledButtonThemeData(style:command),
+    outlinedButtonTheme: OutlinedButtonThemeData(style:command),
+    textButtonTheme: TextButtonThemeData(style:command),
+    elevatedButtonTheme: ElevatedButtonThemeData(style:command),
+    iconButtonTheme: IconButtonThemeData(style:IconButton.styleFrom(
+      shape:_desktopControlShape,iconSize:20,minimumSize:const Size.square(38),
+      padding:const EdgeInsets.all(6)).copyWith(side:focusRing)),
+    listTileTheme: base.listTileTheme.copyWith(
+      dense:compact,shape:_desktopControlShape,
+      titleTextStyle:base.listTileTheme.titleTextStyle?.copyWith(fontSize:14),
+      subtitleTextStyle:base.listTileTheme.subtitleTextStyle?.copyWith(fontSize:13)),
+    inputDecorationTheme: base.inputDecorationTheme.copyWith(
+      isDense:true,border:field,
+      enabledBorder:field.copyWith(borderSide:BorderSide(color:highContrast?colors.onSurface:colors.outline)),
+      focusedBorder:field.copyWith(borderSide:BorderSide(color:colors.primary,width:2)),
+      contentPadding:EdgeInsets.symmetric(horizontal:12,vertical:compact?8:10)),
+    popupMenuTheme: base.popupMenuTheme.copyWith(
+      color:colors.surface,surfaceTintColor:Colors.transparent,
+      shape:panel.copyWith(side:BorderSide(color:edge))),
+    menuTheme: MenuThemeData(style:MenuStyle(
+      backgroundColor:WidgetStatePropertyAll(colors.surface),
+      surfaceTintColor:const WidgetStatePropertyAll(Colors.transparent),
+      side:WidgetStatePropertyAll(BorderSide(color:edge)),
+      shape:const WidgetStatePropertyAll(panel))),
+    snackBarTheme: base.snackBarTheme.copyWith(shape:panel),
+  );
+}

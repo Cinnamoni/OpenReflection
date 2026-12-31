@@ -846,7 +846,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         key:ValueKey('windows-editor-choice-$key'),
         style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:8),
           minimumSize:const Size(0,32),tapTargetSize:MaterialTapTargetSize.shrinkWrap,
-          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4))),
+          shape:_desktopControlShape),
         onPressed:enabled?(){
           setState(()=>tab=key);
           browse();
@@ -964,7 +964,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           busy||picking?_windowsRenderProgress(ctx,motionConserve):null),
       ]);
       Widget navigation=ListTileTheme(
-        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
+        shape:_desktopControlShape,
         child:ListView(key:const PageStorageKey("windows-editor-navigation"),primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
 
         Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
@@ -974,7 +974,7 @@ extension _DesktopStudioWorkspace on _StudioState{
               key:ValueKey(pro?'windows-mode-pro':'windows-mode-quick'),
               style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4),
                 backgroundColor:proEdit==pro?_lilacWash:null,
-                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8))),
+                shape:_desktopControlShape),
               onPressed:locked||dragging||proEdit==pro?null:switchEditorMode,
               child:Semantics(selected:proEdit==pro,child:FittedBox(fit:BoxFit.scaleDown,
                 child:Text(tr(pro?'Pro':'Quick'),style:TextStyle(color:proEdit==pro?_accentInk:null))))))),
@@ -1123,7 +1123,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         IconButtonTheme(data:IconButtonThemeData(style:IconButton.styleFrom(
           minimumSize:const Size.square(34),padding:const EdgeInsets.all(6),iconSize:18,
           tapTargetSize:MaterialTapTargetSize.shrinkWrap,
-          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5)))),
+          shape:_desktopControlShape)),
           child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),child:Row(children:[
         IconButton(key:const ValueKey('windows-filmstrip-toggle'),
           tooltip:tr(desktopLayout.filmstripVisible?'Hide filmstrip':'Show filmstrip'),

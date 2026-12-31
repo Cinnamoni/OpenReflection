@@ -203,7 +203,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         child:TextButton(onPressed:()async{
           finishDrag();await editor.exactValue(key,defaultValue:initial);refresh();
         },style:TextButton.styleFrom(backgroundColor:_interactive,foregroundColor:_accentInk,
-          shape:const StadiumBorder()),child:_EditorValueLabel(format(value),boundaryLabels)))),
+          shape:_desktop?null:const StadiumBorder()),child:_EditorValueLabel(format(value),boundaryLabels)))),
       IconButton(tooltip:'$label · ${tr('Reset')}',onPressed:value==initial?null:reset,
         icon:const _StudioIcon(Icons.restart_alt_outlined)),
       IconButton(tooltip:'$label · ${tr('Help')}',onPressed:()=>editor.helpFor(key),

@@ -22,6 +22,7 @@ void main(){
     await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
       home:const app.Workspace(null,null)));
     await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(find.byKey(const ValueKey('settings-search')))).visualDensity,VisualDensity.standard);
     await tester.enterText(find.byKey(const ValueKey('settings-search')),'Startup animation');
     await tester.pumpAndSettle();
     final result=find.widgetWithText(ListTile,'Startup animation');
