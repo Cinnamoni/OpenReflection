@@ -43,7 +43,7 @@ Use neutral grey around the resting proof and Review frame. Use black in OLED an
 
 ### Android 13 · Put editor actions on the preferred side
 
-Place Done, the live preview shortcut and adjustment clusters on the chosen physical side. Default follows reading direction. Keep the order of decrease, value and increase, slider direction and translated text independent of hand preference.
+Place Done, the live preview shortcut and adjustment clusters on the chosen physical side. Default follows reading direction. Keep the order of value, Reset and Help, slider direction and translated text independent of hand preference.
 
 ### Android regression checks
 
