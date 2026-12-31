@@ -119,7 +119,11 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       titleTextStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,
         fontSize:19,height:1.25,fontWeight:FontWeight.w600,color:colors.onSurface),
       actionsPadding:const EdgeInsets.fromLTRB(16,4,16,16)):
-      const DialogTheme(shape:RoundedRectangleBorder(borderRadius:_panelRadius)),
+      DialogTheme(backgroundColor:colors.surface,surfaceTintColor:Colors.transparent,
+        titleTextStyle:TextStyle(fontSize:21,height:1.22,fontWeight:FontWeight.w600,
+          color:colors.onSurface),
+        contentTextStyle:TextStyle(fontSize:16,height:1.3,color:colors.onSurface),
+        shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
     popupMenuTheme:const PopupMenuThemeData(shape:RoundedRectangleBorder(borderRadius:_cardRadius)),
     dividerTheme:const DividerThemeData(space:_inset,thickness:1),
     textTheme:TextTheme(
