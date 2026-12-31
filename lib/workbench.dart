@@ -855,11 +855,30 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
       final focused=focusWidths==null?-1:tabFocus.indexWhere((node)=>node.hasPrimaryFocus);
       final revealStart=focused<0?start:focusWidths!.take(focused).fold(0.0,(a,b)=>a+b);
       final revealWidth=focused<0?width:focusWidths![focused];
-      var target=pos.pixels;
-      if(revealWidth>viewport||revealStart<target)target=revealStart;
-      else if(revealStart+revealWidth>target+viewport)target=revealStart+revealWidth-viewport;
-      target=target.clamp(pos.minScrollExtent,pos.maxScrollExtent).toDouble();
-      if((target-pos.pixels).abs()>.01)scroll.jumpTo(target);
+      revealBounds(pos,revealStart,revealWidth,viewport);
+    });
+  }
+
+  void revealBounds(ScrollPosition pos,double start,double width,double viewport){
+    var target=pos.pixels;
+    if(width>viewport||start<target)target=start;
+    else if(start+width>target+viewport)target=start+width-viewport;
+    target=target.clamp(pos.minScrollExtent,pos.maxScrollExtent).toDouble();
+    if((target-pos.pixels).abs()>.01)scroll.jumpTo(target);
+  }
+
+  // Tab traversal can focus a shelf without selecting it. Flutter's
+  // default ensureVisible may leave a partially hidden RTL command.
+  // Explicitly reveal only on a focus gain, never on ordinary swipes.
+  void revealFocused(int index,TextDirection direction,double viewport,List<double> widths,double track){
+    if(track<=viewport+.01)return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      final current=layout;
+      if(!mounted||!tabFocus[index].hasPrimaryFocus||!scroll.hasClients||
+        !scroll.position.hasContentDimensions||current==null||
+        current.viewport!=viewport||current.track!=track||current.direction!=direction)return;
+      final start=widths.take(index).fold(0.0,(a,b)=>a+b);
+      revealBounds(scroll.position,start,widths[index],viewport);
     });
   }
 
@@ -924,6 +943,9 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
                     child:InkWell(
                       borderRadius:segmentRadius,
                       focusNode:desktopHome?tabFocus[index]:null,
+                      onFocusChange:desktopHome?(focused){
+                        if(focused)revealFocused(index,direction,available,widths,trackWidth);
+                      }:null,
                       onTap:widget.enabled?()=>widget.onSelected(index):null,
                       child:Center(child:Text(tr(_labels[index]),maxLines:1,
                         style:style.copyWith(color:index==widget.selected
