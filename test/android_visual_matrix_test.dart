@@ -13,7 +13,18 @@ import 'support/android_typography.dart';
 import 'support/home_refinement_fixture.dart';
 
 // Only synthetic, test-only content may be included in CI diagnostics.
-const baseline=<String,String>{};
+// SHA-256 over the full RGBA frame on the pinned test runner.
+const baseline=<String,String>{
+  'reviewLight':'7f4be36ccde708a81b02552ea0e8e1e5a5d4ecaf28db3fce73ced3250f1c0cd9',
+  'retry':'b44327561d3c6888134d14ec74c28bcc4efb82c45a4f2d419bdb46cd405c254f',
+  'reviewDark':'f973506c8a990daf5990123aaee0b91139f2c08744b31a5aed547e30d0dfaf3e',
+  'reviewOLED':'c7625ee964b8004cdf8eac4e1e522e246752665a9f9b1f3d36fdc04667a2c4c5',
+  'reviewContrast':'f585fde9358a7b7257cfaa15c354d2a0066c259a99f22d8fbd903db03865b5df',
+  'loading':'9c2193a5a270505ee4f53c3eef7488a51da95e885eb5386a73bd770cc727c878',
+  'empty':'ec5931a335718a97268cdb89c39cdd2e454344222616885094fd43c866ed9020',
+  'progressMidpoint':'962112404fdebb32364afaa29bc0aa938f1c65cafefc5792bde60d3de24839eb',
+  'progressComplete':'33ff37eae8ef13aa1f58c4ee87be8b8df3680b31a8e12f82fe83f3f794adccea',
+};
 
 Future<void> capture(WidgetTester tester,String screen)async{
   await tester.pump();
@@ -36,7 +47,7 @@ Future<void> capture(WidgetTester tester,String screen)async{
     }finally{shot.dispose();}
   });
   expect(digest,isNotNull);
-  if(baseline.isNotEmpty)expect(digest,baseline[screen],reason:screen);
+  expect(digest,baseline[screen],reason:screen);
 }
 
 ThemeData matrixTheme(Brightness brightness){

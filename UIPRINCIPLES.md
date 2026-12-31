@@ -107,7 +107,7 @@ Use restrained elevation for menus and dialogs. Replace shadows with visible out
 
 ### Android 29 · Compare Android themes, artwork and workflow states
 
-Keep the original nine phone checks. Run test/android_visual_matrix_test.dart on the same Flutter runner with Roboto and synthetic test-only artwork. Cover portrait, landscape, tablet, RTL, contrast, transfer failure, Library states and progress at 120 and 240 ms. German is a label fixture. Review the diagnostic image before accepting a changed digest.
+Keep the original nine phone checks. Run test/android_visual_matrix_test.dart on the same Flutter runner with Roboto and synthetic test-only artwork. Cover portrait, landscape, tablet, RTL, contrast, transfer failure, Library states and progress at 120 and 240 ms. German is a label fixture. Review the diagnostic image before accepting a changed digest. SDK Material icons and themed Roboto text are loaded. Some titles, buttons and Arabic glyphs still use test placeholders. Check their legibility and font fallback on a device.
 
 ### Android regression checks
 
