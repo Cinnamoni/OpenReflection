@@ -353,10 +353,10 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
             initialValue:name,decoration:InputDecoration(labelText:tr('Name')),
             onChanged:(value)=>update(()=>name=value.trim())),
           const SizedBox(height:_WinSpace.related),
-          DecoratedBox(decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),
+          DecoratedBox(key:const ValueKey('windows-batch-preset-summary'),
+            decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),
             borderRadius:_desktopPanelRadius),
             child:Padding(padding:_WinSpace.panelInsets,child:Column(
-              key:const ValueKey('windows-batch-preset-summary'),
               mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 Text(tr('Profile'),style:labelStyle),
                 Text(profileLabel(job),style:theme.textTheme.titleSmall),
