@@ -17,14 +17,17 @@ public final class WindowsRadio {
     /** A process-level watchdog bounds blocked OS calls and pipe writes. */
     private static final class Watchdog implements AutoCloseable {
         private final Process radio;
-        private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor(r -> {
+        private final ScheduledThreadPoolExecutor clock = new ScheduledThreadPoolExecutor(1, r -> {
             Thread t = new Thread(r, "WindowsBleDeadline");
             t.setDaemon(true);
             return t;
         });
         private ScheduledFuture<?> timeout;
         private long generation;
-        Watchdog(Process radio) { this.radio = radio; }
+        Watchdog(Process radio) {
+            this.radio = radio;
+            clock.setRemoveOnCancelPolicy(true);
+        }
         synchronized void arm(int seconds) {
             long ticket = ++generation;
             if (timeout != null) timeout.cancel(false);
@@ -41,12 +44,24 @@ public final class WindowsRadio {
         }
     }
 
-    public static String send(Process radio, byte[] id, byte[] raster, boolean fast, Progress progress) throws IOException {
+    public static final class Prepared {
+        private final byte[] image;
+        private final long millis;
+        private Prepared(byte[] raster) {
+            long start = System.nanoTime();
+            Wire.validate(raster);
+            image = Wire.encode(raster);
+            millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        }
+    }
+
+    public static Prepared prepare(byte[] raster) { return new Prepared(raster); }
+
+    public static String send(Process radio, byte[] id, Prepared prepared, boolean fast, Progress progress) throws IOException {
         try (Watchdog watchdog = new Watchdog(radio)) {
             DataOutputStream out = new DataOutputStream(radio.getOutputStream());
             DataInputStream in = new DataInputStream(radio.getInputStream());
-            Wire.validate(raster);
-            byte[] image = Wire.encode(raster);
+            byte[] image = prepared.image;
             String stats = exchange(in, out, id, image, fast, watchdog::arm, progress);
             // The protocol has latched acceptance. Release the connection
             // promptly, with a bounded forced-close fallback.
@@ -61,7 +76,7 @@ public final class WindowsRadio {
             } catch (IOException e) {
                 radio.destroyForcibly();
             }
-            return stats;
+            return stats + " · prepare " + prepared.millis + " ms";
         } finally {
             radio.destroyForcibly();
         }
@@ -73,6 +88,7 @@ public final class WindowsRadio {
     static String exchange(DataInputStream in, DataOutputStream out, byte[] id, byte[] image,
                            boolean fast, Deadline deadline, Progress progress) throws IOException {
         if (id.length != 6 || image.length == 0) throw new IOException("Invalid transfer input");
+        long discovery = System.nanoTime();
         deadline.arm(60);
         out.write(id);
         out.flush();
@@ -119,8 +135,12 @@ public final class WindowsRadio {
         Driver driver = new Driver();
         Transfer transfer = new Transfer(driver, limit, quick, image);
         transfer.start(id, clock == 1, Calendar.getInstance());
+        int reported = -2;
         while (driver.result == null) {
-            progress.changed(driver.percent, driver.written, driver.elapsed());
+            if (reported != driver.percent) {
+                reported = driver.percent;
+                progress.changed(reported, driver.written, driver.elapsed());
+            }
             int size = in.readUnsignedShort();
             if (size == 0) {
                 if (driver.pending == null) throw new IOException("Unexpected write completion");
@@ -140,6 +160,8 @@ public final class WindowsRadio {
         long elapsed = driver.elapsed();
         return String.format(java.util.Locale.ROOT, "%.1f KiB/s · %d encoded bytes · %d ms · %d reliable writes · %d fast writes",
             image.length * 1000.0 / Math.max(1, elapsed) / 1024, image.length, elapsed,
-            driver.acknowledged, driver.unchecked);
+            driver.acknowledged, driver.unchecked)
+            + " · packet limit " + limit + " B · setup "
+            + TimeUnit.NANOSECONDS.toMillis(started - discovery) + " ms";
     }
 }

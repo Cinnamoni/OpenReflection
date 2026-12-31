@@ -15,6 +15,7 @@ final class Transfer {
     void finish(String result);
   }
 
+  private static final String[] PHASES = {"start", "open", "upload", "commit"};
   private final Port port;
   private final int limit;
   private final byte[] image;
@@ -44,7 +45,7 @@ final class Transfer {
     replied = false;
     response.reset();
     if (stage == 2) percent = Math.max(percent, 0);
-    port.progress(new String[] {"start", "open", "upload", "commit"}[stage], percent);
+    port.progress(PHASES[stage], percent);
     next();
   }
 

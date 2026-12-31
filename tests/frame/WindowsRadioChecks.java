@@ -29,6 +29,7 @@ public final class WindowsRadioChecks {
         ByteArrayOutputStream outgoing = new ByteArrayOutputStream();
         ArrayList<Integer> deadlines = new ArrayList<>();
         int[] lastProgress = {-1};
+        int[] reports = {0};
         boolean success = false;
         try {
             String stats = WindowsRadio.exchange(new DataInputStream(new ByteArrayInputStream(incoming)),
@@ -37,8 +38,10 @@ public final class WindowsRadioChecks {
                     check(percent >= lastProgress[0] && percent < 100, "nonterminal progress");
                     check(bytes >= 0 && elapsed >= 0, "invalid metrics");
                     lastProgress[0] = percent;
+                    check(++reports[0] <= 101, "duplicate progress traffic");
                 });
             check(stats.contains("reliable writes"), "metrics");
+            check(stats.contains("packet limit") && stats.contains("setup"), "link diagnostics");
             success = true;
         } catch (IOException expected) {
             if (accepted) throw expected;

@@ -39,8 +39,9 @@ public final class FrameSender {
   private final Handler main = new Handler(Looper.getMainLooper());
   private final ExecutorService pool = Executors.newFixedThreadPool(2);
   private final NfcAdapter nfc;
-  private Attempt current;
-  private boolean resumed, disposed, fast;
+  private volatile Attempt current;
+  private boolean resumed, disposed;
+  private volatile boolean fast;
   private int permissionCode = 4100;
   private Map<String, Object> state;
 
@@ -133,11 +134,13 @@ public final class FrameSender {
           pool.submit(
               () -> {
                 try {
+                  long start = SystemClock.elapsedRealtime();
                   Wire.validate(raw);
                   byte[] encoded = Wire.encode(raw);
                   a.post(
                       () -> {
                         a.image = encoded;
+                        a.prepareMs = SystemClock.elapsedRealtime() - start;
                         a.permissions();
                       });
                 } catch (RuntimeException ex) {
@@ -202,7 +205,20 @@ public final class FrameSender {
     final String qr;
     final Remote.Save save;
     final AtomicBoolean reading = new AtomicBoolean();
-    final Runnable timeout = () -> finish("timeout");
+    private long expires;
+    private final Runnable timeout = this::checkTimeout;
+    private synchronized void checkTimeout() {
+      if (current != this) return;
+      long remaining = expires - SystemClock.uptimeMillis();
+      if (remaining <= 0) finish("timeout");
+      else main.postDelayed(timeout, remaining);
+    }
+    private HandlerThread radioThread;
+    private volatile Handler radio;
+    private String terminal;
+    private long prepareMs, scanStart, transferStart;
+    private int reliableWrites, fastWrites, txPhy, rxPhy;
+    private boolean priorityRequested;
     volatile boolean armed;
     volatile Ndef activeTag;
     final Socket socket = new Socket();
@@ -236,21 +252,35 @@ public final class FrameSender {
     }
 
     void callback(BluetoothGatt g, Runnable r) {
-      post(
-          () -> {
-            if (g == gatt) r.run();
-          });
+      Handler worker = radio;
+      if (worker == null) return;
+      worker.post(() -> {
+        synchronized (Attempt.this) {
+          if (current != this || terminal != null || g != gatt) return;
+          try {
+            r.run();
+          } catch (RuntimeException failure) {
+            finish("platform");
+          }
+        }
+      });
     }
 
-    public void deadline(int seconds) {
-      main.removeCallbacks(timeout);
-      main.postDelayed(timeout, seconds * 1000L);
+    public synchronized void deadline(int seconds) {
+      long next = SystemClock.uptimeMillis() + seconds * 1000L;
+      // An existing earlier wake-up rechecks the latest deadline.
+      if (expires == 0 || next < expires) {
+        main.removeCallbacks(timeout);
+        main.postAtTime(timeout, next);
+      }
+      expires = next;
     }
 
     public void progress(String s, int p) {
       phase = s;
       pct = p;
-      publish(s, p);
+      if (Looper.myLooper() == main.getLooper()) publish(s, p);
+      else post(() -> publish(s, p));
     }
 
     void stage(String s, int seconds) {
@@ -371,6 +401,7 @@ public final class FrameSender {
         };
 
     void scan() {
+      scanStart = SystemClock.elapsedRealtime();
       stage("scan", 15);
       scanner = adapter.getBluetoothLeScanner();
       if (scanner == null) {
@@ -403,7 +434,12 @@ public final class FrameSender {
         extended = v.length > 6;
         stopScan();
         stage("connect", 15);
-        gatt = result.getDevice().connectGatt(activity, false, this, BluetoothDevice.TRANSPORT_LE);
+        radioThread = new HandlerThread("FrameGatt");
+        radioThread.start();
+        radio = new Handler(radioThread.getLooper());
+        synchronized (this) {
+          gatt = result.getDevice().connectGatt(activity, false, this, BluetoothDevice.TRANSPORT_LE);
+        }
         if (gatt == null) finish("connect_failed");
         return;
       }
@@ -442,10 +478,32 @@ public final class FrameSender {
               finish("incompatible");
               return;
             }
-            if (fast) g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
+            try {
+              priorityRequested = g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
+            } catch (RuntimeException unavailable) { /* Optional link hint. */ }
+            try {
+              if (adapter.isLe2MPhySupported()) {
+                int mask = BluetoothDevice.PHY_LE_2M_MASK;
+                g.setPreferredPhy(mask, mask, BluetoothDevice.PHY_OPTION_NO_PREFERRED);
+              }
+              g.readPhy();
+            } catch (RuntimeException unavailable) { /* Keep negotiated defaults. */ }
             stage("mtu", 10);
             if (!g.requestMtu(517)) subscribe();
           });
+    }
+
+    @Override
+    public void onPhyRead(BluetoothGatt g, int tx, int rx, int status) {
+      onPhyUpdate(g, tx, rx, status);
+    }
+
+    @Override
+    public void onPhyUpdate(BluetoothGatt g, int tx, int rx, int status) {
+      if (status == BluetoothGatt.GATT_SUCCESS) callback(g, () -> {
+        txPhy = tx;
+        rxPhy = rx;
+      });
     }
 
     @Override
@@ -482,6 +540,7 @@ public final class FrameSender {
               finish("subscription_failed");
               return;
             }
+            transferStart = SystemClock.elapsedRealtime();
             tx = new Transfer(this, limit, fast && (ch.getProperties() & 4) != 0, image);
             tx.start(id, extended, new GregorianCalendar(Locale.ROOT));
           });
@@ -503,7 +562,13 @@ public final class FrameSender {
         ok = ch.setValue(packet) && gatt.writeCharacteristic(ch);
       }
       if (!ack && !ok) fast = false;
-      if (!ack && ok) usedFast = true;
+      if (ok) {
+        if (ack) reliableWrites++;
+        else {
+          usedFast = true;
+          fastWrites++;
+        }
+      }
       return ok;
     }
 
@@ -540,8 +605,25 @@ public final class FrameSender {
           });
     }
 
-    public void finish(String reason) {
+    public synchronized void finish(String reason) {
       if (current != this) return;
+      if (terminal == null) terminal = reason;
+      if (Looper.myLooper() != main.getLooper()) {
+        main.post(() -> finish(terminal));
+        return;
+      }
+      reason = terminal;
+      if (radioThread != null) radioThread.quit();
+      radio = null;
+      if (transferStart != 0) {
+        long elapsed = SystemClock.elapsedRealtime() - transferStart;
+        android.util.Log.i("FrameGatt", "result=" + reason + " prepareMs=" + prepareMs
+            + " setupMs=" + (transferStart - scanStart) + " transferMs=" + elapsed
+            + " packetLimit=" + limit + " priorityRequested=" + priorityRequested
+            + " phyTx=" + txPhy + " phyRx=" + rxPhy + " reliable=" + reliableWrites
+            + " fast=" + fastWrites + " encodedBytes=" + image.length
+            + ("accepted".equals(reason) ? " KiB/s=" + image.length * 1000L / Math.max(1, elapsed) / 1024 : ""));
+      }
       current = null;
       armed = false;
       main.removeCallbacks(timeout);
