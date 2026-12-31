@@ -779,8 +779,36 @@ class _HomeLibraryTabs extends StatefulWidget {
 
 class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
   final scroll=ScrollController(keepScrollOffset:false);
+  final tabFocus=[for(var i=0;i<3;i++)FocusNode(debugLabel:'Windows Home shelf $i')];
   ({int selected,TextDirection direction,double viewport,double start,double width,double track})? layout;
-  @override void dispose(){scroll.dispose();super.dispose();}
+  @override void dispose(){
+    for(final node in tabFocus)node.dispose();
+    scroll.dispose();super.dispose();
+  }
+
+  // The focused Windows Home segment is the keyboard navigation origin.
+  // Arrow keys follow the physical reading direction; Home and End select
+  // the first and last shelf. Tab/Enter and mouse selection remain ordinary
+  // InkWell actions. Never consume modified application shortcuts.
+  KeyEventResult navigate(KeyEvent event,TextDirection direction){
+    if(!widget.enabled||event is! KeyDownEvent&&event is! KeyRepeatEvent)return KeyEventResult.ignored;
+    final keyboard=HardwareKeyboard.instance;
+    if(keyboard.isControlPressed||keyboard.isAltPressed||keyboard.isShiftPressed||keyboard.isMetaPressed)
+      return KeyEventResult.ignored;
+    final current=tabFocus.indexWhere((node)=>node.hasFocus);
+    if(current<0)return KeyEventResult.ignored;
+    final key=event.logicalKey;
+    final forward=direction==TextDirection.ltr?1:-1;
+    final int next;
+    if(key==LogicalKeyboardKey.arrowRight)next=(current+forward)%tabFocus.length;
+    else if(key==LogicalKeyboardKey.arrowLeft)next=(current-forward)%tabFocus.length;
+    else if(key==LogicalKeyboardKey.home)next=0;
+    else if(key==LogicalKeyboardKey.end)next=tabFocus.length-1;
+    else return KeyEventResult.ignored;
+    if(next!=widget.selected)widget.onSelected(next);
+    tabFocus[next].requestFocus();
+    return KeyEventResult.handled;
+  }
 
   // Preserve deliberate swipes. Only reveal the chosen tab when the selection
   // or its measured geometry changes (locale, width, text size or orientation).
@@ -861,19 +889,23 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
                     excludeSemantics:true,onTap:widget.enabled?()=>widget.onSelected(index):null,
                     child:InkWell(
                       borderRadius:segmentRadius,
+                      focusNode:desktopHome?tabFocus[index]:null,
                       onTap:widget.enabled?()=>widget.onSelected(index):null,
                       child:Center(child:Text(tr(_labels[index]),maxLines:1,
                         style:style.copyWith(color:index==widget.selected
                           ?highContrast?_onAccent:(widget.homePalette?_regularAccentInk:_accentInk):_secondaryText)))))),
               ]),
             ]));
+          Widget selector=track;
           if(trackWidth>available+.01){
             revealSelection(widget.selected,direction,available,start,widths[widget.selected],trackWidth);
-            return SingleChildScrollView(key:const ValueKey('home-library-tab-scroll'),
+            selector=SingleChildScrollView(key:const ValueKey('home-library-tab-scroll'),
               controller:scroll,scrollDirection:Axis.horizontal,child:track);
+          }else{
+            layout=null;
           }
-          layout=null;
-          return track;
+          return desktopHome?Focus(canRequestFocus:false,skipTraversal:true,
+            onKeyEvent:(_,event)=>navigate(event,direction),child:selector):selector;
         })));
   }
 }
