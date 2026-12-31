@@ -46,6 +46,7 @@ void main() {
       final original = header();
       final quick = bounds('mode-quick'), advanced = bounds('mode-pro');
       expect(quick.size, advanced.size);
+      expect(quick.top, advanced.top);
       expect(advanced.left - quick.right, 8);
       expect(quick.left, bounds('section-Adjust').left);
       expect(advanced.right, bounds('section-Adjust').right);

@@ -97,6 +97,7 @@ void main(){
     expect(pigments,1);
     expect(snapshots,greaterThan(0));
     expect(tester.getRect(originalImage).size,tester.getRect(renderedImage).size);
+    expect(tester.getRect(originalPane).top,closeTo(tester.getRect(renderedPane).top,1));
     expect(tester.getRect(originalPane).right,lessThan(tester.getRect(renderedPane).left));
     final toolbar=find.byKey(const ValueKey('compare-toolbar'));
     final modeControl=find.byKey(const ValueKey('compare-mode'));
