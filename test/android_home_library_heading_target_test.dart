@@ -35,6 +35,11 @@ void main(){
       await tester.ensureVisible(target);await tester.pumpAndSettle();
       expect(target.hitTestable(),findsOneWidget);
     }
+    final secondary=find.byKey(const ValueKey('home-create-collage'));
+    await reveal(secondary);
+    final shape=tester.widget<Material>(secondary).shape! as RoundedRectangleBorder;
+    expect(shape.side.color,Colors.transparent);
+    expect(tester.getSize(secondary).height,greaterThanOrEqualTo(72));
     await reveal(tab);
     await tester.tap(tab);await tester.pumpAndSettle();
     expect(tester.widget<Semantics>(tab).properties.selected,isTrue);
