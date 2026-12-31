@@ -1,0 +1,37 @@
+# OpenReflection UI principles
+
+## Shared behaviour
+
+Start with studioTheme in lib/design.dart. Use filled buttons for the main
+task, outlined alternatives and text for lower priority actions. Keep command
+meaning, availability and translated labels consistent across screens.
+Give icons accessible names. Pair colour with text or symbols. Scope the Pro
+accent to editing. Keep image pixels and exported data independent of UI colours.
+
+Use 4 logical pixels inside small groups, 8 between related controls, 12 inside
+panels, 16 around groups and 24 between sections. Use directional insets.
+Keep artwork and action positions stable during loading, saving and undo.
+Retain scroll and selection when reopening controls. Respect reduced motion
+and never delay work for animation.
+
+## Android
+
+Keep Material touch targets at least 48 dp, primary actions 52–56 dp or
+taller, icons 24 dp and cards rounded at 16 dp. Use scalable 16 sp body and
+14 sp supporting text. Let labels wrap. Respect dynamic colours, OLED, hand
+preference and quiet mode. Keep primary actions in reach above system insets.
+Use safe, scrollable bottom sheets with a clear dismissal path. Back dismisses
+one layer. Give gesture operations an accessible alternative.
+
+Check Home, Library, Quick, Pro, Auto, Review, Send, Transfer, Settings and
+Help. Test small phones and wide layouts, landscape, keyboard insets, long
+translations, RTL, 200% text, light, dark, OLED and high contrast. Measure
+full hit rectangles. Run flutter test and record physical TalkBack, gesture,
+haptic and frame transfer checks separately.
+
+## Windows
+
+Follow the [Windows UI principles and regression matrix](UIPRINCICPLES)
+for desktop dimensions, density, commands, keyboard, pointer and native
+windows. Follow the [roadmap claim process](WINDOWS_ROADMAP.md#required-work-declarations)
+for Windows work. Check both platforms when changing shared controls.
