@@ -59,12 +59,24 @@ void main(){
     ]){
       pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
       final example=find.byKey(ValueKey('help-example-settings-$index'));
-      final rows=find.descendant(of:example,matching:find.byWidgetPredicate((w)=>w is RadioListTile<int>));
-      final items=tester.widgetList<RadioListTile<int>>(rows).toList();
-      expect(items.map((w)=>w.value),values);expect(items.map((w)=>w.groupValue).toSet(),{selected});
-      expect(items.map((w)=>(w.title as Text).data),index==4?labels.map(app.tr):labels);
-      expect(find.descendant(of:example,matching:find.text(app.tr(group))),findsOneWidget);
-      if(index==4)expect(find.descendant(of:example,matching:find.text(app.tr('Effective render thread limit'))),findsOneWidget);
+      final Finder rows;
+      if(index==4){
+        rows=find.descendant(of:example,matching:find.byWidgetPredicate((w)=>w is RadioListTile<int>));
+        final items=tester.widgetList<RadioListTile<int>>(rows).toList();
+        expect(items.map((w)=>w.value),values);expect(items.map((w)=>w.groupValue).toSet(),{selected});
+        expect(items.map((w)=>(w.title as Text).data),labels.map(app.tr));
+        expect(find.descendant(of:example,matching:find.text(app.tr('Effective render thread limit'))),findsOneWidget);
+      }else{
+        rows=find.descendant(of:example,matching:find.byWidgetPredicate((w)=>w is DropdownButton<int>));
+        final menus=tester.widgetList<DropdownButton<int>>(rows).toList();
+        expect(menus,hasLength(2));
+        expect(menus[0].items!.map((e)=>e.value),app.desktopDiskBudgets);
+        expect(menus[0].value,32);
+        expect(menus[1].items!.map((e)=>e.value),values);
+        expect(menus[1].items!.map((e)=>(e.child as Text).data),labels);
+        expect(menus[1].value,selected);
+      }
+      expect(find.descendant(of:example,matching:find.text(app.tr(group))),findsWidgets);
       expect(rows.hitTestable(),findsNothing);
       expect(find.ancestor(of:rows.first,matching:find.byType(IgnorePointer)).evaluate().any((e)=>(e.widget as IgnorePointer).ignoring),isTrue);
       if(code=='en'||code=='nb'){

@@ -1004,16 +1004,13 @@ class _WorkspaceState extends State<Workspace>{
             ],
           ],description:'Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.'),
           if(_desktop&&desktopDiskBudgets.contains(settings['desktopDiskGiB']))section('Disk cache',[
-            ListTile(title:Text(tr('Disk cache')),trailing:DropdownButton<int>(
-              key:const ValueKey('windows-disk-cache-budget'),
-              value:settings['desktopDiskGiB'] as int,
-              items:[for(final gib in desktopDiskBudgets)DropdownMenuItem(value:gib,child:Text(_diskLabel(gib)))],
+            _DesktopCacheSelector(disk:true,value:settings['desktopDiskGiB'] as int,
               onChanged:loading?null:(value)=>task(()async{
                 if(value==null)return;
                 if(await bridge.invokeMethod<bool>('saveDesktopDiskGiB',value)!=true)
                   throw StateError(tr('Could not save preferences'));
                 if(mounted)setState(()=>settings['desktopDiskGiB']=value);
-              }))),
+              })),
             ListTile(key:const ValueKey('windows-disk-cache-clear'),leading:const _StudioIcon(Icons.delete_outline),
               title:Text(tr('Clear disk cache')),enabled:!loading,onTap:()=>task(()async{
                 if(await bridge.invokeMethod<bool>('clearDesktopDiskCache')!=true)
@@ -1022,9 +1019,7 @@ class _WorkspaceState extends State<Workspace>{
               })),
           ],description:'Stores thumbnails and renders between sessions. Off clears the cache. Originals are preserved.'),
           if(_desktop)section('Image cache budget',[
-            for(final mib in desktopCacheBudgets)RadioListTile<int>(
-              key:ValueKey('desktop-cache-budget-$mib'),
-              title:Text('$mib MiB'),value:mib,groupValue:_desktopCacheMiB,
+            _DesktopCacheSelector(disk:false,value:_desktopCacheMiB,
               onChanged:loading?null:(value)=>task(()async{
                 if(value==null)return;
                 if(await bridge.invokeMethod<bool>('saveDesktopCacheMiB',value)!=true)
@@ -1511,6 +1506,7 @@ String _settingsLabel(Widget item)=>switch(item){
   RadioListTile<bool> tile=>_widgetText(tile.title),
   RadioListTile<String> tile=>_widgetText(tile.title),
   RadioListTile<int> tile=>_desktop?_widgetText(tile.title):'',
+  _DesktopCacheSelector selector=>tr(selector.label),
   _=>'',
 };
 String _settingsSubtitle(Widget item)=>switch(item){
@@ -1519,6 +1515,7 @@ String _settingsSubtitle(Widget item)=>switch(item){
   RadioListTile<bool> tile=>_widgetText(tile.subtitle),
   RadioListTile<String> tile=>_desktop?_widgetText(tile.subtitle):'',
   RadioListTile<int> tile=>_desktop?_widgetText(tile.subtitle):'',
+  _DesktopCacheSelector selector=>selector.values.map(selector.format).join(' '),
   _=>'',
 };
 final _settingsRecent=<_SettingsHit>[];
@@ -1576,6 +1573,38 @@ List<Widget> _animationModeRows(String selected,ValueChanged<String?>? onChanged
       _=>'All visual effects when accessibility permits',
     })),onChanged:onChanged),
 ];
+
+// The live Settings and read-only Help show the same compact selectors.
+class _DesktopCacheSelector extends StatelessWidget{
+  final bool disk;
+  final int value;
+  final ValueChanged<int?>? onChanged;
+  const _DesktopCacheSelector({required this.disk,required this.value,required this.onChanged});
+  String get label=>disk?'Disk cache':'Image cache budget';
+  List<int> get values=>disk?desktopDiskBudgets:desktopCacheBudgets;
+  String format(int amount)=>disk?_diskLabel(amount):'$amount MiB';
+  @override Widget build(BuildContext context)=>Padding(padding:_WinSpace.panelInsets,
+    child:LayoutBuilder(builder:(context,box){
+      final stacked=box.maxWidth<360||MediaQuery.textScalerOf(context).scale(16)>20.8;
+      final control=Semantics(label:tr(label),child:InputDecorator(
+        decoration:InputDecoration(isDense:true,enabled:onChanged!=null,
+          contentPadding:const EdgeInsets.symmetric(horizontal:_WinSpace.related,vertical:_WinSpace.micro)),
+        child:DropdownButtonHideUnderline(child:DropdownButton<int>(
+          key:ValueKey(disk?'windows-disk-cache-budget':'windows-memory-cache-budget'),
+          value:value,isExpanded:true,onChanged:onChanged,
+          items:[for(final amount in values)DropdownMenuItem<int>(
+            key:disk?null:ValueKey('desktop-cache-budget-$amount'),
+            value:amount,child:Text(format(amount),textDirection:amount==0?null:TextDirection.ltr))],
+        ))));
+      final title=Text(tr(label),style:Theme.of(context).textTheme.bodyMedium);
+      return stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        title,const SizedBox(height:_WinSpace.related),control,
+      ]):Row(children:[
+        Expanded(child:title),const SizedBox(width:_WinSpace.related),
+        SizedBox(width:164,child:control),
+      ]);
+    }));
+}
 
 class _SettingsGroup extends StatelessWidget{
   final String title;

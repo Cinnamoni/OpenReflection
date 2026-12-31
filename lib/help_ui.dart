@@ -1220,9 +1220,8 @@ class _HelpUiExample extends StatelessWidget {
         ]);
       case ('settings',5):
         return settings(ctx,'Editor & rendering','Image cache budget',[
-          ListTile(title:Text(tr('Disk cache')),trailing:const Text('32 GiB')),
-          for(final mib in desktopCacheBudgets)RadioListTile<int>(
-            title:Text('$mib MiB'),value:mib,groupValue:_desktopDefaultMemoryMiB,onChanged:(_){}),
+          _DesktopCacheSelector(disk:true,value:32,onChanged:(_){}),
+          _DesktopCacheSelector(disk:false,value:_desktopDefaultMemoryMiB,onChanged:(_){}),
         ]);
       case ('frameprefs',0):
         return settings(ctx,'Frame & transfer','Frame',[tile('Frame hardware',Icons.devices_outlined,
