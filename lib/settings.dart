@@ -677,15 +677,41 @@ class _WorkspaceState extends State<Workspace>{
   void backupWorkspace(bool restore)=>task(()async{
     final groups=_workspaceArchiveLabels.keys.toSet();
     final selected={...groups};
-    final ok=await _motionActionDialog<bool>(context,(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
-      title:Text(tr(restore?'Restore workspace':'Back up workspace')),
-      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Text(tr(restore?'Only open your own backups. Existing files or conflicting settings stop the restore.':
-          'This unencrypted ZIP contains private images, projects and settings. Store it securely.')),
-        if(restore)for(final group in groups)CheckboxListTile(title:Text(tr(_workspaceArchiveLabels[group]!)),value:selected.contains(group),
-          onChanged:(on)=>refresh((){if(on==true){selected.add(group);}else{selected.remove(group);}})),
-      ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Continue')))])),conserveMotion:conserveMotion);
+    final ok=await _motionActionDialog<bool>(context,(ctx)=>StatefulBuilder(builder:(ctx,refresh){
+      final title=tr(restore?'Restore workspace':'Back up workspace');
+      final warning=tr(restore?'Only open your own backups. Existing files or conflicting settings stop the restore.':
+        'This unencrypted ZIP contains private images, projects and settings. Store it securely.');
+      void select(String group,bool? on)=>refresh((){if(on==true){selected.add(group);}else{selected.remove(group);}});
+      final actions=<Widget>[
+        TextButton(autofocus:_desktop,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Continue'))),
+      ];
+      if(_desktop){
+        return DesktopFormDialog(title:title,width:440,
+          content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+            Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const _StudioIcon(Icons.info_outline,size:_WinSpace.icon),
+              const SizedBox(width:_WinSpace.related),
+              Expanded(child:Text(warning)),
+            ]),
+            if(restore)...[
+              const SizedBox(height:_WinSpace.group),const Divider(height:1),
+              const SizedBox(height:_WinSpace.micro),
+              for(final group in groups)CheckboxListTile(
+                key:ValueKey('windows-archive-group-$group'),contentPadding:EdgeInsets.zero,
+                controlAffinity:ListTileControlAffinity.leading,
+                title:Text(tr(_workspaceArchiveLabels[group]!)),value:selected.contains(group),
+                onChanged:(on)=>select(group,on)),
+            ],
+          ]),actions:actions);
+      }
+      return AlertDialog(title:Text(title),
+        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Text(warning),
+          if(restore)for(final group in groups)CheckboxListTile(title:Text(tr(_workspaceArchiveLabels[group]!)),value:selected.contains(group),
+            onChanged:(on)=>select(group,on)),
+        ])),actions:actions);
+    }),conserveMotion:conserveMotion);
     // Native file selection must not open beneath a departing archive dialog.
     if(ok!=true||!mounted||ModalRoute.isCurrentOf(context)!=true)return;
     if(await bridge.invokeMethod<bool>(restore?'workspaceRestore':'workspaceSave',selected.toList())!=true)return;
