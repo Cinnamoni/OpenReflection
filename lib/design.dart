@@ -185,6 +185,19 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
   );
 }
 
+ThemeData androidCommandFeedback(ThemeData theme,{required bool animate,required bool quiet}){
+  ButtonStyle feedback(ButtonStyle? base)=>(base??const ButtonStyle()).copyWith(
+    enableFeedback:!quiet,
+    animationDuration:animate?const Duration(milliseconds:_Motion.instant):Duration.zero,
+    splashFactory:animate?theme.splashFactory:NoSplash.splashFactory);
+  return theme.copyWith(
+    filledButtonTheme:FilledButtonThemeData(style:feedback(theme.filledButtonTheme.style)),
+    outlinedButtonTheme:OutlinedButtonThemeData(style:feedback(theme.outlinedButtonTheme.style)),
+    textButtonTheme:TextButtonThemeData(style:feedback(theme.textButtonTheme.style)),
+    iconButtonTheme:IconButtonThemeData(style:feedback(theme.iconButtonTheme.style)),
+  );
+}
+
 // Guides are an overlay only, never part of the rendered image.
 class _CompositionGrid extends CustomPainter {
   const _CompositionGrid();

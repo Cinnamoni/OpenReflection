@@ -143,7 +143,9 @@ void main([List<String> arguments=const []]){
   builder:(_,child){
     final content=_MotionScope(child:Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,
       child:_desktop?child??const SizedBox.shrink():
-        DisplayFeatureSubScreen(child:child??const SizedBox.shrink())));
+        DisplayFeatureSubScreen(child:Builder(builder:(ctx)=>Theme(
+          data:androidCommandFeedback(Theme.of(ctx),animate:_decorativeMotionEnabled(ctx),quiet:_androidQuiet),
+          child:child??const SizedBox.shrink())))));
     if(desktopNavigator==null)return content;
     // Focused menus and controls get first refusal. Never pop the app's
     // root, bypass PopScope, or interpret held Escape as multiple closes.
