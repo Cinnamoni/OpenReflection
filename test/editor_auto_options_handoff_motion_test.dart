@@ -116,6 +116,12 @@ void main(){
     final save=await openDialog('Save as Profile');
     final nameRoute=ModalRoute.of(tester.element(dialog))!;
     await tester.enterText(find.descendant(of:dialog,matching:find.byType(TextField)),'Gallery candidate');
+    // The Windows name form enables Save on the first frame after valid input.
+    await tester.pump();
+    if(desktop){
+      final primary=find.descendant(of:dialog,matching:find.widgetWithText(FilledButton,'Save'));
+      expect(tester.widget<FilledButton>(primary).onPressed,isNotNull);
+    }
     bool nameClosed=false;nameRoute.completed.then((_)=>nameClosed=true);
     await tester.tap(find.descendant(of:dialog,matching:find.text('Save')));await tester.pump();
     bool writeOverlap=false;

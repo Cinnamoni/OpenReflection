@@ -109,10 +109,15 @@ void main(){
     await tester.pumpAndSettle();
     final dialog=find.byKey(const ValueKey('windows-form-dialog'));
     final field=find.byKey(const ValueKey('windows-look-name'));
+    // Settings keeps its loading indicator active while the name form is
+    // open. Advance the visible route, not the indefinite background spinner.
+    Future<void> frame()async{
+      await tester.pump();await tester.pump(const Duration(milliseconds:450));
+    }
     Future<void> tap(Finder target)async{
-      await tester.ensureVisible(target);await tester.pumpAndSettle();
+      await tester.ensureVisible(target);await frame();
       expect(target.hitTestable(),findsOneWidget);
-      await tester.tap(target);await tester.pumpAndSettle();
+      await tester.tap(target);await frame();
     }
     Finder save()=>find.descendant(of:dialog,matching:find.widgetWithText(FilledButton,app.tr('Save')));
     Future<void> open()async{
@@ -122,11 +127,11 @@ void main(){
       expect(tester.widget<TextField>(field).decoration!.labelText,app.tr('Preset name'));
     }
     await open();
-    await tester.enterText(field,'Warm daylight');await tester.pumpAndSettle();
+    await tester.enterText(field,'Warm daylight');await frame();
     expect(tester.widget<FilledButton>(save()).onPressed,isNotNull);
     tester.view.physicalSize=const Size(560,390);
     tester.platformDispatcher.textScaleFactorTestValue=2;
-    await tester.pumpAndSettle();
+    await frame();
     expect(tester.takeException(),isNull);
     expect(tester.widget<TextField>(field).controller!.text,'Warm daylight');
     await tap(find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Cancel'))));
@@ -135,7 +140,7 @@ void main(){
     tester.view.physicalSize=const Size(1280,900);await tester.pumpAndSettle();
     await open();
     expect(tester.widget<TextField>(field).controller!.text,isEmpty);
-    await tester.enterText(field,'  Warm daylight  ');await tester.pumpAndSettle();
+    await tester.enterText(field,'  Warm daylight  ');await frame();
     await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
     expect(writes.single,{'Existing':{'Brightness':2},'Warm daylight':{'Brightness':13,'Color':1}});
     expect(find.text('Warm daylight'),findsOneWidget);
