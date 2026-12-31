@@ -54,3 +54,14 @@ Keep Focus view available in the title bar. Hide comparison labels and
 the navigator in focus without moving either image. Retain zoom, pan,
 analysis, split handles and the navigator preference. Hide filmstrip
 commands when the editor filmstrip is absent in focus mode.
+
+### Windows · Adapt Windows panels to monitor geometry · WR-231–235
+
+Use logical dimensions. The snapped workspace starts at 900 × 440 and
+the full workspace at 1080 × 420 with scaled 16 px text up to 20.8 px.
+Keep the compact fallback for smaller sizes and large text. Navigation
+uses 160 / 190 / 260 px and the inspector 320 / 350 / 480 px for minimum,
+preferred and maximum widths. Gradually move the preferred width inward
+in portrait and outward on ultrawide displays. Keep the endpoints fixed.
+Invert the display adjustment for divider input. Resizing and monitor
+changes must never write preferences, modify edits or request a render.

@@ -13,10 +13,13 @@ Widget _windowsRenderProgress(BuildContext context,bool conserve)=>Semantics(
 /// Presentation-only preferences. No photo state or renderer keys live here.
 /// Persisted on Windows separately from the portable workspace archive.
 class DesktopWorkspaceLayout {
+  static const snapWidth=900.0,wideWidth=1080.0,snapHeight=440.0,wideHeight=420.0,maxText=20.8;
+  static const navMin=160.0,navPreferred=190.0,navMax=260.0;
+  static const inspectorMin=320.0,inspectorPreferred=350.0,inspectorMax=480.0;
   final int filmstripHeight;
   final double navigationWidth,inspectorWidth;
   final bool navigationVisible,inspectorVisible,filmstripVisible;
-  const DesktopWorkspaceLayout({this.filmstripHeight=92,this.navigationWidth=190,this.inspectorWidth=350,
+  const DesktopWorkspaceLayout({this.filmstripHeight=92,this.navigationWidth=navPreferred,this.inspectorWidth=inspectorPreferred,
     this.navigationVisible=true,this.inspectorVisible=true,this.filmstripVisible=true});
   factory DesktopWorkspaceLayout.fromJson(Object? raw){
     if(raw is! Map)return const DesktopWorkspaceLayout();
@@ -27,8 +30,8 @@ class DesktopWorkspaceLayout {
     bool visible(String key)=>raw[key] is bool?raw[key] as bool:true;
     return DesktopWorkspaceLayout(
       filmstripHeight:const [68,92,116].contains(raw['filmstripHeight'])?(raw['filmstripHeight'] as num).toInt():92,
-      navigationWidth:width('navigationWidth',190,160,260),
-      inspectorWidth:width('inspectorWidth',350,320,480),
+      navigationWidth:width('navigationWidth',navPreferred,navMin,navMax),
+      inspectorWidth:width('inspectorWidth',inspectorPreferred,inspectorMin,inspectorMax),
       navigationVisible:visible('navigationVisible'),inspectorVisible:visible('inspectorVisible'),
       filmstripVisible:visible('filmstripVisible'));
   }
@@ -45,7 +48,28 @@ class DesktopWorkspaceLayout {
 
   /// At smaller logical sizes or large accessibility fonts, retain the
   /// proven compact editor rather than cramming three panels together.
-  static bool fits(Size size,double scaledText)=>size.width>=1080&&size.height>=420&&scaledText<=20.8;
+  static bool fits(Size size,double scaledText)=>size.width>=wideWidth&&size.height>=wideHeight&&scaledText<=maxText;
+  static bool snapped(Size size,double text)=>size.width>=snapWidth&&size.width<wideWidth&&
+    size.height>=snapHeight&&text<=maxText;
+
+  // Keep stored widths in logical units. Move the preferred point smoothly
+  // between the same hard limits, and invert that mapping for direct drags.
+  static double panelWidth(Size size,bool navigation,double width,{bool inverse=false}){
+    final low=navigation?navMin:inspectorMin,high=navigation?navMax:inspectorMax;
+    final preferred=navigation?navPreferred:inspectorPreferred;
+    final portrait=((size.height-size.width)/480).clamp(0.0,1.0);
+    final wide=((size.width-math.max(1920.0,2*size.height))/960).clamp(0.0,1.0);
+    final adapted=preferred+wide*(navigation?32:64)-portrait*18;
+    final from=inverse?adapted:preferred,to=inverse?preferred:adapted;
+    final value=width.clamp(low,high).toDouble();
+    if(from==to)return value;
+    if(value<=from)return low+(value-low)*(to-low)/(from-low);
+    return high-(high-value)*(high-to)/(high-from);
+  }
+
+  DesktopWorkspaceLayout forViewport(Size size)=>copyWith(
+    navigationWidth:panelWidth(size,true,navigationWidth),
+    inspectorWidth:panelWidth(size,false,inspectorWidth));
 
   ({double navigation,double inspector,double centre}) geometry(double width){
     const divider=8.0,centreMin=360.0,collapsed=48.0;
@@ -190,7 +214,8 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
   @override void dispose(){_navigation.dispose();_inspector.dispose();super.dispose();}
 
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
-    final layout=widget.layout;
+    final stored=widget.layout;
+    final layout=stored.forViewport(box.biggest);
     final rtl=Directionality.of(ctx)==TextDirection.rtl;
     final both=layout.copyWith(navigationVisible:true,inspectorVisible:true).geometry(box.maxWidth);
     final navOnly=layout.copyWith(navigationVisible:true,inspectorVisible:false).geometry(box.maxWidth);
@@ -213,7 +238,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       tooltip:tr(visible?(leading?'Hide navigation':'Hide adjustments'):(leading?'Show navigation':'Show adjustments')),
       icon:_StudioIcon(leading?Icons.view_sidebar_outlined:Icons.tune_rounded,size:_WinSpace.icon),
       onPressed:widget.continuousEdit?null:(){
-        widget.onLayoutChanged(leading?layout.copyWith(navigationVisible:!visible):layout.copyWith(inspectorVisible:!visible));
+        widget.onLayoutChanged(leading?stored.copyWith(navigationVisible:!visible):stored.copyWith(inspectorVisible:!visible));
         widget.onLayoutSettled();
       });
     Widget label(String value)=>Padding(padding:const EdgeInsetsDirectional.only(start:12),
@@ -268,10 +293,12 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
     Widget divider(bool leading,bool visible){
       if(!visible)return SizedBox(width:8,child:Center(child:Container(width:rule,color:Theme.of(ctx).dividerColor)));
       final width=leading?left:right;
-      DesktopWorkspaceLayout resize(double delta)=>leading?layout.copyWith(navigationWidth:width+delta):
-        layout.copyWith(inspectorWidth:width+delta);
+      DesktopWorkspaceLayout resize(double delta){
+        final value=DesktopWorkspaceLayout.panelWidth(box.biggest,leading,width+delta,inverse:true);
+        return leading?stored.copyWith(navigationWidth:value):stored.copyWith(inspectorWidth:value);
+      }
       double actual(DesktopWorkspaceLayout next){
-        final geometry=next.geometry(box.maxWidth);
+        final geometry=next.forViewport(box.biggest).geometry(box.maxWidth);
         return leading?geometry.navigation:geometry.inspector;
       }
       final larger=resize(8),smaller=resize(-8);
@@ -279,10 +306,10 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       void settle(DesktopWorkspaceLayout next){widget.onLayoutChanged(next);widget.onLayoutSettled();}
       void resetWidth(){
         const defaults=DesktopWorkspaceLayout();
-        if(leading?layout.navigationWidth==defaults.navigationWidth:
-            layout.inspectorWidth==defaults.inspectorWidth)return;
-        settle(leading?layout.copyWith(navigationWidth:defaults.navigationWidth):
-          layout.copyWith(inspectorWidth:defaults.inspectorWidth));
+        if(leading?stored.navigationWidth==defaults.navigationWidth:
+            stored.inspectorWidth==defaults.inspectorWidth)return;
+        settle(leading?stored.copyWith(navigationWidth:defaults.navigationWidth):
+          stored.copyWith(inspectorWidth:defaults.inspectorWidth));
       }
       String text(double value)=>value.round().toString();
       return SizedBox(width:8,child:Semantics(container:true,slider:true,
@@ -306,8 +333,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
             }
             if(key!=LogicalKeyboardKey.arrowLeft&&key!=LogicalKeyboardKey.arrowRight)return KeyEventResult.ignored;
             final delta=(key==LogicalKeyboardKey.arrowLeft?-8.0:8.0)*(rtl?-1:1);
-            widget.onLayoutChanged(leading?layout.copyWith(navigationWidth:left+delta):
-              layout.copyWith(inspectorWidth:right-delta));
+            widget.onLayoutChanged(resize(leading?delta:-delta));
             widget.onLayoutSettled();
             return KeyEventResult.handled;
           },
@@ -320,8 +346,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           final delta=d.delta.dx*(rtl?-1:1);
           // Drag the visible width, not a larger preference clamped by the
           // current window. Resizing never mutates the underlying edit.
-          widget.onLayoutChanged(leading?layout.copyWith(navigationWidth:left+delta):
-            layout.copyWith(inspectorWidth:right-delta));
+          widget.onLayoutChanged(resize(leading?delta:-delta));
         },
         // A tap also cancels the pending drag recognizer. Persist only accepted drags.
         onHorizontalDragEnd:(_)=>widget.onLayoutSettled(),
@@ -747,8 +772,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         (desktopTabs.length>1||MediaQuery.sizeOf(context).width<760||
           MediaQuery.textScalerOf(context).scale(16)>20.8))desktopTabStrip(),
     Expanded(child:LayoutBuilder(builder:(ctx,box){
-      final intermediate=box.maxWidth>=900&&box.maxWidth<1080&&box.maxHeight>=440&&
-        MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+      final intermediate=DesktopWorkspaceLayout.snapped(box.biggest,MediaQuery.textScalerOf(ctx).scale(16));
       if(intermediate)return desktopEditorCanvas(intermediate:true);
       if(!(desktopFullscreen&&desktopFocusMode)&&
         !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){

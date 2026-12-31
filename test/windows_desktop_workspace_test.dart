@@ -162,6 +162,7 @@ void main(){
       (size:Size(3840,2160),ratio:2.0),
       (size:Size(3440,1440),ratio:1.25),
       (size:Size(5120,1440),ratio:1.0),
+      (size:Size(1350,2400),ratio:1.25),
     ];
     for(final screen in screens){
       tester.view.devicePixelRatio=screen.ratio;

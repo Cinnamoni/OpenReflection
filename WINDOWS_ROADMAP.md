@@ -1,4 +1,4 @@
-# Windows development roadmap (230 improvements)
+# Windows development roadmap (235 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -291,6 +291,11 @@ not authorize unrelated changes or bypass normal review and CI.
 | 228 | 11 | Neutral Editor and Compare surrounds (#961) | Physical checks pending | test/windows_original_render_compare_test.dart and workflow CI. |
 | 229 | 11 | Stable comparison framing (#961) | Physical checks pending | test/windows_original_render_compare_test.dart and workflow CI. |
 | 230 | 11 | Distraction-free comparison and focus controls (#961) | Physical checks pending | test/windows_original_render_compare_test.dart and workflow CI. |
+| 231 | 11 | Workspace breakpoints (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 232 | 11 | Panel limits and preferred widths (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 233 | 11 | Continuous panel adaptation (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 234 | 11 | Portrait and ultrawide workspace (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 235 | 11 | DPI and divider preference round trips (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
 
 ## Phase 9 verification
 
