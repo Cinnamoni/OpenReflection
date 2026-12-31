@@ -1914,7 +1914,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }
     Widget favouriteButton()=>galleryChrome(galleryFavourite(r));
     return _desktopActions(Material(key:ValueKey('record-$id'),color:museumFrame&&!highContrast?const Color(0xfff2ebdd):surface,
-      borderRadius:museumFrame?BorderRadius.circular(2):_desktop?_desktopPanelRadius:BorderRadius.circular(12),
+      borderRadius:museumFrame?BorderRadius.circular(2):_artworkRadius,
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||(gallerySide&&galleryMotion==null)?null:(){
           if(galleryMotion!=null&&!galleryCentred())return;
           final wasGallery=showingGallery;
@@ -2166,7 +2166,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                   return wrap(i,_desktop&&tab!=3?
                     albumDrag(list[i],card,desktopRail&&!moving&&!busy&&!pinning&&(desktopCanNavigate||selected.contains(ids[i]))):card);
                 });
-              if(!_desktop)return body;
+              if(!_desktop)return Scrollbar(controller:scrolls[tab],child:body);
               return _DesktopLibraryMarquee(key:ValueKey('marquee-$tab'),child:body,ids:ids,scroll:scrolls[tab],
                 viewport:Size(box.maxWidth,box.maxHeight),padding:gridPadding,gap:gap,columns:columns,
                 tileWidth:tileWidth,tileHeight:height,rtl:Directionality.of(ctx)==TextDirection.rtl,
