@@ -841,10 +841,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
         tileWidth:widget.tileWidth,height:widget.tileWidth*4/3,
         itemBuilder:(_,i){
           final name=files[i];
-          return SizedBox(key:ValueKey('home-saved-photo-$name'),width:widget.tileWidth,child:Material(color:surface,
-            shape:RoundedRectangleBorder(borderRadius:_artworkRadius,side:BorderSide(color:_regularHairline)),
-            clipBehavior:Clip.antiAlias,
-            child:Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
+          final photo=Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
               enabled:widget.enabled,explicitChildNodes:true,
               onTap:widget.enabled?()=>widget.onPhoto(name):null,
               child:_desktopActions(InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
@@ -857,7 +854,21 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
                   retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null))),{
                     if(widget.enabled)'Open':()=>widget.onPhoto(name),
                     if(widget.enabled)'Select':()=>widget.onSelect(name),
-                  }))));
+                  }));
+          // A long press still works, but mobile users need a visible,
+          // independently accessible route to selecting one saved photo.
+          // Keep the glyph small and the actual touch target full-size.
+          return SizedBox(key:ValueKey('home-saved-photo-$name'),width:widget.tileWidth,child:Material(color:surface,
+            shape:RoundedRectangleBorder(borderRadius:_artworkRadius,side:BorderSide(color:_regularHairline)),
+            clipBehavior:Clip.antiAlias,
+            child:_desktop?photo:Stack(fit:StackFit.expand,children:[
+              photo,
+              PositionedDirectional(end:0,top:0,child:SizedBox.square(dimension:48,
+                child:IconButton(key:ValueKey('home-select-saved-$name'),
+                  tooltip:'${tr('Select')}: ${tr('Saved photo')} ${i+1}',
+                  icon:_projectActionIcon(Icons.check_circle_outline),
+                  onPressed:widget.enabled?()=>widget.onSelect(name):null))),
+            ])));
         });
     if(widget.stars)return shelf;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
