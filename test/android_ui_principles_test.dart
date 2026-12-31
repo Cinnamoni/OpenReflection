@@ -25,6 +25,16 @@ void main() {
         expect(ink.resolve({WidgetState.selected}), theme.colorScheme.primary);
         expect(ink.resolve({WidgetState.selected, WidgetState.disabled}), isNull);
       }
+      for (final animate in [true, false]) {
+        final feedback=app.androidCommandFeedback(theme, animate:animate, quiet:true);
+        for(final style in [feedback.filledButtonTheme.style!, feedback.iconButtonTheme.style!,
+            feedback.outlinedButtonTheme.style!, feedback.textButtonTheme.style!]){
+          expect(style.enableFeedback, isFalse);
+          expect(style.animationDuration, Duration(milliseconds:animate?80:0));
+          if(!animate) expect(style.splashFactory, NoSplash.splashFactory);
+        }
+        expect(feedback.filledButtonTheme.style!.minimumSize!.resolve({})!.height,52);
+      }
       expect(theme.iconTheme.size, 24);
       expect(theme.appBarTheme.iconTheme!.size, 24);
       expect(theme.textTheme.bodyMedium!.fontSize, 16);

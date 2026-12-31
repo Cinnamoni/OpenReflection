@@ -49,6 +49,10 @@ Place Done, the live preview shortcut and adjustment clusters on the chosen phys
 
 Restore adjustment menu scroll positions per project, editor mode and section. Open the general Tools launcher at the top so its first commands remain visible after a handoff. Clear the in-memory bucket when the project changes. Test reopening Adjust in English and Arabic.
 
+### Android 15 · Match Android button feedback to motion preferences
+
+Use 80 ms feedback on icon, filled, outlined and text actions. Keep the pressed colour but skip ripples and transitions when decorative motion is suppressed. Respect quiet editing and retain the existing single selection haptic.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
