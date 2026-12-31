@@ -962,7 +962,8 @@ double? _desktopToolWidth(Widget page){
   if(page is CropSheet)return 620;
   if(page is LayoutEditor||page is DesktopLutInspector)return 960;
   if(page is _Lab||page is ColourComparison)return 1020;
-  if(page is _Mixer||page is ShadowInspector)return 490;
+  if(page is _Mixer)return 960;
+  if(page is ShadowInspector)return 490;
   if(page is _Selective)return 960;
   if(page is _Audition)return 680;
   return null;
