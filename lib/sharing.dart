@@ -55,12 +55,28 @@ extension _Sharing on _WorkspaceState{
   }
   Future<void> exportLook()async{
     ModalRoute<dynamic>? route;
-    final name=await _adaptiveTool<String>(context:context,showDragHandle:true,
-      sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx){
-        route=ModalRoute.of(ctx);
-        return SafeArea(child:ListView(shrinkWrap:true,children:[for(final key in presets.keys)
-          ListTile(title:Text(key),onTap:()=>Navigator.pop(ctx,key))]));
-      });
+    final name=_desktop?await _motionActionDialog<String>(context,(ctx)=>DesktopFormDialog(
+      title:tr('Export .orlook'),width:480,
+      content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('Saved looks'),style:Theme.of(ctx).textTheme.titleSmall),
+        const SizedBox(height:_WinSpace.related),
+        for(final key in presets.keys)Padding(padding:const EdgeInsets.only(bottom:_WinSpace.related),
+          child:OutlinedButton(key:ValueKey('windows-export-look-$key'),
+            onPressed:()=>Navigator.pop(ctx,key),child:Padding(
+              padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+              child:Row(children:[
+                const _StudioIcon(Icons.bookmark_outline),const SizedBox(width:_WinSpace.related),
+                Expanded(child:Text(key,textAlign:TextAlign.start)),
+                const SizedBox(width:_WinSpace.related),const _StudioIcon(Icons.chevron_right),
+              ])))),
+      ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]),
+      conserveMotion:conserveMotion):
+      await _adaptiveTool<String>(context:context,showDragHandle:true,
+        sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx){
+          route=ModalRoute.of(ctx);
+          return SafeArea(child:ListView(shrinkWrap:true,children:[for(final key in presets.keys)
+            ListTile(title:Text(key),onTap:()=>Navigator.pop(ctx,key))]));
+        });
     await route?.completed;
     if(!mounted||name==null)return;
     // Export the effective creative finishes of an older local look.
