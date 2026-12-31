@@ -709,31 +709,59 @@ class _WorkspaceState extends State<Workspace>{
 
   Future<void> enterMeasuredInks()async{
     if(loading)return;
-    final form=GlobalKey<FormState>(),entries=List<String>.filled(6,'');
+    final form=GlobalKey<FormState>();
+    final controllers=List.generate(6,(_)=>TextEditingController());
     const names=['Black','White','Yellow','Red','Blue','Green'];
     int? parse(String v){
       final text=v.trim().replaceFirst(RegExp(r'^#'),'');
       return RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(text)?int.parse(text,radix:16):null;
     }
-    final samples=await showDialog<Int32List>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Enter measured inks')),scrollable:true,
-      content:Form(key:form,child:SizedBox(width:400,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Text(tr('Enter six measured sRGB values in RGB hex format from the physical frame under even lighting. Applying replaces the active calibration; save the current profile first if needed.')),
-        for(int i=0;i<names.length;i++)TextFormField(
-          key:ValueKey('windows-measured-ink-$i'),decoration:InputDecoration(labelText:tr(names[i]),hintText:'RRGGBB'),
-          onChanged:(v)=>entries[i]=v,validator:(v)=>parse(v??'')==null?tr('Enter six hexadecimal digits'):null),
-      ]))),
-      actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:(){
-          if(form.currentState?.validate()!=true)return;
-          final rgb=entries.map((v)=>parse(v)!).toList();
-          if([0,8,16].any((shift)=>((rgb[1]>>shift)&255)-((rgb[0]>>shift)&255)<40)){
-            notice(ctx,tr('Retake the calibration chart in even light'));return;
-          }
-          Navigator.pop(ctx,Int32List.fromList(rgb.map((v)=>0xff000000|v).toList()));
-        },child:Text(tr('Apply calibration'))),
-      ]));
+    ModalRoute<dynamic>? route;
+    Int32List? samples;
+    try{
+      samples=await showDialog<Int32List>(context:context,builder:(ctx){
+        route=ModalRoute.of(ctx);
+        return LayoutBuilder(builder:(ctx,box){
+          final available=box.maxWidth-MediaQuery.viewInsetsOf(ctx).horizontal-
+            2*_WinSpace.panel-2*_WinSpace.group;
+          final width=math.min(540.0,math.max(0.0,available));
+          final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+          final columns=width>=480*scale;
+          final fieldWidth=columns?(width-_WinSpace.related)/2:width;
+          return DesktopFormDialog(title:tr('Enter measured inks'),width:width,
+            content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,
+              crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Text(tr('Enter six measured sRGB values in RGB hex format from the physical frame under even lighting. Applying replaces the active calibration; save the current profile first if needed.'),
+                  style:Theme.of(ctx).textTheme.bodyMedium),
+                const SizedBox(height:_WinSpace.group),
+                Wrap(spacing:_WinSpace.related,runSpacing:_WinSpace.panel,children:[
+                  for(int i=0;i<names.length;i++)SizedBox(width:fieldWidth,child:TextFormField(
+                    key:ValueKey('windows-measured-ink-$i'),controller:controllers[i],
+                    textDirection:TextDirection.ltr,textCapitalization:TextCapitalization.characters,
+                    style:Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                      fontFeatures:const [ui.FontFeature.tabularFigures()]),
+                    textInputAction:i==names.length-1?TextInputAction.done:TextInputAction.next,
+                    decoration:InputDecoration(labelText:tr(names[i]),hintText:'RRGGBB'),
+                    validator:(v)=>parse(v??'')==null?tr('Enter six hexadecimal digits'):null)),
+                ]),
+              ])),
+            actions:[
+              TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+              FilledButton(onPressed:(){
+                if(form.currentState?.validate()!=true)return;
+                final rgb=controllers.map((c)=>parse(c.text)!).toList();
+                if([0,8,16].any((shift)=>((rgb[1]>>shift)&255)-((rgb[0]>>shift)&255)<40)){
+                  notice(ctx,tr('Retake the calibration chart in even light'));return;
+                }
+                Navigator.pop(ctx,Int32List.fromList(rgb.map((v)=>0xff000000|v).toList()));
+              },child:Text(tr('Apply calibration'))),
+            ]);
+        });
+      });
+      await route?.completed;
+    }finally{
+      for(final controller in controllers)controller.dispose();
+    }
     if(!mounted||samples==null)return;
     await task(()async{
       if(await bridge.invokeMethod<bool>('desktopApplyMeasuredInks',samples)!=true)
