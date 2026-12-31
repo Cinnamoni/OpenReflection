@@ -79,6 +79,8 @@ void main(){
     expect(calls,['settings'],reason:'Navigation, search and reflow must not write preferences');
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+    app.selectAppLanguage('en');
   });
   testWidgets('Windows search exposes startup animation as its own preference',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
