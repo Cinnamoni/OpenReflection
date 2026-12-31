@@ -109,6 +109,16 @@ void main(){
     void checkHeaderAndTabs(String lastId){
       Rect bounds(String key)=>tester.getRect(find.byKey(ValueKey(key)));
       final home=bounds('windows-editor-home');
+      final undo=bounds('windows-editor-undo');
+      for(final key in ['windows-editor-home','windows-editor-undo',
+          'windows-nav-library','windows-nav-editor','windows-nav-batchWorkspace','windows-nav-finish']){
+        final control=find.byKey(ValueKey(key));
+        final button=tester.widget<IconButton>(control);
+        expect((button.icon as Icon).size,18,reason:'$key uses the same glyph size');
+        expect(bounds(key).size,const Size(36,32),reason:'$key uses the same compact control size');
+        expect(bounds(key).center.dy,closeTo(home.center.dy,1));
+      }
+      expect(undo.width,home.width);
       expect(find.byKey(const ValueKey('windows-destinations')),findsNothing);
       var right=home.right;
       for(final id in ['library','editor','batchWorkspace','finish']){

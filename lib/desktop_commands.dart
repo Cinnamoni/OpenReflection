@@ -1023,24 +1023,34 @@ extension _DesktopCommands on _StudioState{
     ('Transfer',Icons.send_outlined,'finish'),
   ];
 
-  static const _navButtonWidth=36.0, _navDividerWidth=12.0;
+  static const _navButtonWidth=36.0, _navButtonHeight=32.0,
+      _navIconSize=18.0, _navDividerWidth=12.0;
+  double get desktopHeaderButtonWidth=>_navButtonWidth;
   double get desktopNavigationWidth=>(_destinations.length-1)*_navButtonWidth+_navDividerWidth;
+
+  // The compact editor header uses one consistent control box and glyph size
+  // for Home, Undo and every destination, including the selected Editor.
+  Widget desktopEditorHeaderButton({required Key key,required String tooltip,
+      required IconData icon,required VoidCallback? onPressed,bool selected=false}){
+    final colors=Theme.of(context).colorScheme;
+    return SizedBox(width:_navButtonWidth,height:_navButtonHeight,
+      child:IconButton(key:key,tooltip:tooltip,padding:EdgeInsets.zero,
+        style:IconButton.styleFrom(
+          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+          disabledBackgroundColor:selected?colors.secondaryContainer:null,
+          disabledForegroundColor:selected?colors.onSecondaryContainer:null),
+        icon:_StudioIcon(icon,size:_navIconSize),onPressed:onPressed));
+  }
 
   // Home already occupies the first slot in the editor app bar.
   Widget desktopEditorNavigation(List<DesktopCommand> commands){
-    final colors=Theme.of(context).colorScheme;
     final enabled={for(final command in commands)if(command.enabled)command.id};
     return Row(mainAxisSize:MainAxisSize.min,children:[
       for(final (label,icon,id) in _destinations.skip(1))
-        Semantics(selected:id=='editor',child:SizedBox(width:_navButtonWidth,height:32,
-          child:IconButton(key:ValueKey('windows-nav-$id'),
-            tooltip:tr(label),padding:EdgeInsets.zero,
-            style:IconButton.styleFrom(
-              shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
-              disabledBackgroundColor:id=='editor'?colors.secondaryContainer:null,
-              disabledForegroundColor:id=='editor'?colors.onSecondaryContainer:null),
-            icon:_StudioIcon(id=='editor'?Icons.edit_outlined:icon,size:18),
-            onPressed:id!='editor'&&enabled.contains(id)?()=>desktopNavigate(id):null))),
+        Semantics(selected:id=='editor',child:desktopEditorHeaderButton(
+          key:ValueKey('windows-nav-$id'),tooltip:tr(label),selected:id=='editor',
+          icon:id=='editor'?Icons.edit_outlined:icon,
+          onPressed:id!='editor'&&enabled.contains(id)?()=>desktopNavigate(id):null)),
       const VerticalDivider(width:_navDividerWidth,indent:7,endIndent:7),
     ]);
   }

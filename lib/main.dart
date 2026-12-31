@@ -2641,6 +2641,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final single=denseHeader&&editVisible&&!desktopFocusMode&&desktopTabs.length==1;
     final headerCommands=denseHeader&&editVisible&&!immersive?desktopCommands():null;
     final showDestinations=headerCommands!=null&&MediaQuery.sizeOf(context).width>=960;
+    Widget editorNavigationButton({required Key key,required String tooltip,
+        required IconData icon,required VoidCallback? onPressed})=>
+      denseHeader?desktopEditorHeaderButton(key:key,tooltip:tooltip,icon:icon,onPressed:onPressed):
+        IconButton(key:key,tooltip:tooltip,icon:_StudioIcon(icon),onPressed:onPressed);
     Widget editorTitle(){
       final content=finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):
           _desktop?desktopAutoButton():autoButton();
@@ -2658,12 +2662,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           onPressed:()=>setState(()=>desktopFocusMode=false))],
       ):AppBar(
         toolbarHeight:denseHeader?32:null,
-        leadingWidth:editVisible?96.0+(showDestinations?desktopNavigationWidth:0.0):null,
+        leadingWidth:editVisible?(denseHeader?2*desktopHeaderButtonWidth:96.0)+
+          (showDestinations?desktopNavigationWidth:0.0):null,
         leading:editVisible?Row(children:[
-          IconButton(key:const ValueKey('windows-editor-home'),tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
+          editorNavigationButton(key:const ValueKey('windows-editor-home'),tooltip:desktopCommandTooltip('Home','home'),icon:Icons.home_outlined,
             onPressed:autoLocked||returningHome||openingTransfer||picking||finishingEditor?null:home),
           if(showDestinations)desktopEditorNavigation(headerCommands!),
-          IconButton(tooltip:desktopCommandTooltip('Undo','undo'),icon:const _StudioIcon(Icons.undo_outlined),
+          editorNavigationButton(key:const ValueKey('windows-editor-undo'),tooltip:desktopCommandTooltip('Undo','undo'),icon:Icons.undo_outlined,
             onPressed:autoLocked||history.isEmpty||returningHome||openingTransfer||finishingEditor?null:()=>step(false)),
         ]):
           hasProject?IconButton(tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
