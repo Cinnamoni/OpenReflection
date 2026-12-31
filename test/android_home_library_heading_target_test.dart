@@ -11,10 +11,9 @@ void main(){
     (const Size(393,851),1.0,'en'),
     (const Size(320,780),2.0,'ar'),
   ])for(final (shelf,record) in [
-    ('recent','record-project/a'),
     ('favourites','record-favorite/a.e13'),
     ('sent','record-sent/c.e13'),
-  ])testWidgets('Populated Android Home Library heading is fully tappable ($shelf/$viewport/$code)',(tester)async{
+  ])testWidgets('Saved Android Home Library heading is fully tappable ($shelf/$viewport/$code)',(tester)async{
     f.size(tester,viewport,scale:scale);
     f.mock(code:code,animationMode:'Off',libraryIndex:jsonEncode({
       'tags':{},'trash':[],
@@ -29,7 +28,7 @@ void main(){
     final dashboard=find.byKey(const ValueKey('home-dashboard'));
     final tab=find.byKey(ValueKey('home-$shelf'));
     final heading=find.byKey(const ValueKey('home-library-heading-action'));
-    final gallery=find.byKey(ValueKey(shelf=='recent'?'home-project-gallery':'home-saved-gallery'));
+    final gallery=find.byKey(const ValueKey('home-saved-gallery'));
     final vertical=find.descendant(of:dashboard,matching:find.byType(Scrollable)).first;
     Future<void> reveal(Finder target)async{
       if(target.evaluate().isEmpty)await tester.scrollUntilVisible(target,130,scrollable:vertical);
@@ -37,7 +36,7 @@ void main(){
       expect(target.hitTestable(),findsOneWidget);
     }
     await reveal(tab);
-    if(shelf!='recent'){await tester.tap(tab);await tester.pumpAndSettle();}
+    await tester.tap(tab);await tester.pumpAndSettle();
     expect(tester.widget<Semantics>(tab).properties.selected,isTrue);
     await reveal(heading);
     final bounds=tester.getRect(heading);
@@ -47,8 +46,11 @@ void main(){
     // The independent heading does not alter complete artwork sizing.
     if(gallery.evaluate().isEmpty){await reveal(gallery);await reveal(heading);}
     final art=tester.getRect(gallery);
-    expect(art.width,closeTo(viewport.width,1));
-    expect(art.height,closeTo((viewport.width-10)/2*4/3,1));
+    final artworkWidth=tester.getRect(dashboard).width;
+    expect(artworkWidth,closeTo(viewport.width-32,1));
+    expect(art.width,closeTo(artworkWidth,1));
+    expect(art.height,closeTo((artworkWidth-10)/2*4/3,1));
+    if(scale==1)expect(art.bottom,lessThanOrEqualTo(viewport.height));
     expect(art.top,greaterThanOrEqualTo(tester.getRect(heading).bottom));
     f.calls.clear();
     final live=tester.getRect(heading);
