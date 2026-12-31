@@ -3123,7 +3123,9 @@ class _LibraryDifferenceRow extends StatelessWidget{
           // side panels preserve room for each complete value and its letter.
           final space=_desktop?_WinSpace.related:6.0;
           final letterWidth=_editorOneLineWidth(ctx,const ['A','B','C','D'],style.labelLarge!);
-          final wordWidth=_editorOneLineWidth(ctx,values.expand((v)=>v.split(RegExp(r'\s+'))),style.bodyMedium!);
+          // Measure and paint compact comparison data using the same scale.
+          final dataStyle=_desktop?style.bodyMedium!:style.bodyMedium!.copyWith(fontSize:15);
+          final wordWidth=_editorOneLineWidth(ctx,values.expand((v)=>v.split(RegExp(r'\s+'))),dataStyle);
           final minimum=math.max(math.max(84.0,MediaQuery.textScalerOf(ctx).scale(15)*3.6),
             letterWidth+wordWidth+(_desktop?3*space:19));
           // Prefer complete columns in pairs. Long album/profile names get
@@ -3138,7 +3140,7 @@ class _LibraryDifferenceRow extends StatelessWidget{
               Text(String.fromCharCode(65+i),style:style.labelLarge?.copyWith(
                 color:active?_accentInk:_secondaryText)),
               SizedBox(width:_desktop?_WinSpace.related:5),
-              Expanded(child:Text(values[i],style:style.bodyMedium?.copyWith(color:_primaryText))),
+              Expanded(child:Text(values[i],style:dataStyle.copyWith(color:_primaryText))),
             ]);
             Widget paint(double value,Widget? child)=>Container(
               padding:EdgeInsets.symmetric(horizontal:_desktop?_WinSpace.related:6,vertical:_desktop?_WinSpace.related:6),
