@@ -572,9 +572,16 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   String label(int id)=>'${_recipeTitle(widget.results.labels[id])} · ${widget.results.score(id)}';
   Widget selector(bool first)=>Expanded(child:Padding(padding:_desktop?EdgeInsets.zero:const EdgeInsets.symmetric(horizontal:4),
     child:DropdownButtonFormField<int>(isExpanded:true,value:first?a:b,
+      itemHeight:_desktop?kMinInteractiveDimension:null,
+      selectedItemBuilder:_desktop?null:(_)=>[
+        for(final i in widget.results.rankedIds)if(i!=(first?b:a))
+          Align(alignment:AlignmentDirectional.centerStart,child:Text(label(i),
+            overflow:TextOverflow.ellipsis,maxLines:1))],
       decoration:InputDecoration(labelText:first?'A':'B',isDense:true,border:_desktop?null:const OutlineInputBorder()),
       items:[for(final i in widget.results.rankedIds)if(i!=(first?b:a))
-        DropdownMenuItem(value:i,child:Text(label(i),overflow:TextOverflow.ellipsis,maxLines:1))],
+        DropdownMenuItem(value:i,child:_desktop?Text(label(i),overflow:TextOverflow.ellipsis,maxLines:1):
+          ConstrainedBox(constraints:const BoxConstraints(minHeight:_target),
+            child:Align(alignment:AlignmentDirectional.centerStart,child:Text(label(i)))))],
       onChanged:(value){if(value!=null)setState((){if(first){a=value;}else{b=value;}refresh();});})));
   Widget get header=>Padding(padding:const EdgeInsets.fromLTRB(12,4,12,4),child:Column(children:[
     Row(children:[selector(true),if(_desktop)const SizedBox(width:_gap),selector(false)]),
