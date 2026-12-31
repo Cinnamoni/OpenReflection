@@ -10,7 +10,19 @@ import 'support/home_refinement_fixture.dart';
 import 'support/help_fixture.dart';
 
 const phone=Size(360,780);
-const baseline=<String,String>{};
+// SHA-256 of the full 360 × 780 RGBA buffer, independent of PNG compression.
+// On a mismatch CI includes the digest and a small PNG for diagnosis.
+const baseline=<String,String>{
+  'home':'8caf587994336020fa79499d522327940bb5f18e18f06df099539af132e5ca3a',
+  'library':'c193432f7448eff40d2559d159325e4b98d8c1ffb18b202b101b7b5fa2e6682d',
+  'quick':'19bf811c0ed9d8aca7699d049ec875d34813cf7d2ef2c807d30fbf9e3c62ca44',
+  'pro':'a114e85f71b1feb4e894a32340208b83db779426342e474680d1098f38983225',
+  'auto':'e60d8ad7c65616f852d2b6e2aaa6b2dc20431266c11636932a9438a89ec6fe57',
+  'settings':'fc57b3e0d98b0273ecfee1b5d3d9bd65c96a87247799d096959a51929b1008d3',
+  'help':'c3d150129b6e592f230d4de5abf91c8a2004eb94e15624c4cad395a9f0e17ece',
+  'review':'b11225b21c2d60e2a51dae8941a77702bd20def24c27bc9f8fab9d7fef8b0d31',
+  'transfer':'4828ce4c46dd20e4f84efe3b65f0f9bf28e21704854fcc609837f9c14da20e5f',
+};
 
 Future<void> capture(WidgetTester tester,String screen)async{
   await tester.pump();
@@ -34,7 +46,7 @@ Future<void> capture(WidgetTester tester,String screen)async{
     }finally{shot.dispose();}
   });
   expect(digest,isNotNull);
-  if(baseline.isNotEmpty)expect(digest,baseline[screen],reason:screen);
+  expect(digest,baseline[screen],reason:screen);
 }
 
 void main(){
