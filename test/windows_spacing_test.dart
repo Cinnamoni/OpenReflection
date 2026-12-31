@@ -187,6 +187,25 @@ void main() {
         final theme = Theme.of(tester.element(by('home-choose-photo')));
         final expected = density == 'Compact' ? 34.0 : 38.0;
         expect(theme.visualDensity.vertical, density == 'Compact' ? -1 : 0);
+        // Home uses Windows command geometry rather than Android's 48 px pills.
+        final tabs = by('home-library-tabs');
+        expect(tester.widget<Material>(tabs).borderRadius,
+            BorderRadius.circular(8));
+        for (final id in ['home-recent', 'home-favourites', 'home-sent']) {
+          final tab = by(id);
+          expect(tester.getSize(tab).height, expected);
+          final ink = find.descendant(of: tab, matching: find.byType(InkWell));
+          expect(tester.widget<InkWell>(ink).borderRadius, BorderRadius.circular(6));
+          await tester.tap(tab);
+          await tester.pumpAndSettle();
+          expect(tester.widget<Semantics>(tab).properties.selected, isTrue);
+        }
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        await tester.pumpAndSettle();
+        expect(tester.getSize(by('home-sent')).height, greaterThan(expected));
+        expect(tester.takeException(), isNull);
+        tester.platformDispatcher.textScaleFactorTestValue = 1;
+        await tester.pumpAndSettle();
         for (final selected in [false, true]) {
           tester.view.physicalSize =
               selected ? const Size(640, 400) : const Size(1440, 900);

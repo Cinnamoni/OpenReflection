@@ -588,9 +588,14 @@ extension _Workbench on _StudioState {
     final heading=Wrap(spacing:8,runSpacing:_desktop?_gap:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
       Tooltip(message:desktopCommandTooltip('Manage library','library',enabled:enabled),child:InkWell(
         onTap:enabled?()=>libraryManager():null,
-        child:Row(mainAxisSize:MainAxisSize.min,children:[
-          Flexible(child:homeHeading('Library','home-library-heading')),
-          const _StudioIcon(Icons.chevron_right,size:20)]))),
+        key:const ValueKey('home-library-heading-action'),
+        // The empty Recent shelf has no separate Manage button. Give
+        // its heading a full touch target without displacing populated art.
+        child:ConstrainedBox(constraints:BoxConstraints(
+          minHeight:!_desktop&&homeShelf==0&&projects.isEmpty?_target:0),
+          child:Row(mainAxisSize:MainAxisSize.min,children:[
+            Flexible(child:homeHeading('Library','home-library-heading')),
+            const _StudioIcon(Icons.chevron_right,size:20)])))),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
       if(homeShelf==2&&hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),
@@ -786,18 +791,23 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
       fontWeight:FontWeight.w600,fontSize:14);
     final scaler=MediaQuery.textScalerOf(context);
     final direction=Directionality.of(context);
+    // Desktop Home is a command selector, not a touch-first pill bar.
+    // Keep the larger mobile targets and other routes' existing geometry.
+    final desktopHome=_desktop&&widget.homePalette;
+    final minimum=desktopHome?_WinSpace.commandHeight(context):_target;
+    final segmentRadius=desktopHome?_desktopControlRadius:BorderRadius.circular(14);
     return Material(
       key:const ValueKey('home-library-tabs'),
-      color:surface,borderRadius:BorderRadius.circular(18),clipBehavior:Clip.antiAlias,
+      color:surface,borderRadius:desktopHome?_desktopPanelRadius:BorderRadius.circular(18),clipBehavior:Clip.antiAlias,
       child:Padding(padding:const EdgeInsets.all(4),
         child:LayoutBuilder(builder:(ctx,box){
           final minimumWidths=<double>[];
-          var height=48.0;
+          var height=minimum;
           for(final label in _labels){
             final measure=TextPainter(text:TextSpan(text:tr(label),style:style),
               textDirection:direction,textScaler:scaler,maxLines:1)..layout();
-            minimumWidths.add(math.max(48.0,measure.width+16));
-            height=math.max(height,measure.height+20);
+            minimumWidths.add(math.max(minimum,measure.width+16));
+            height=math.max(height,measure.height+(desktopHome?12:20));
             measure.dispose();
           }
           final available=box.maxWidth;
@@ -823,14 +833,14 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
                 curve:Curves.easeOutCubic,start:start,width:widths[widget.selected],top:0,bottom:0,
                 child:DecoratedBox(decoration:BoxDecoration(
                   color:highContrast?(widget.homePalette?_regularAccentInk:_accentInk):(widget.homePalette?_regularWash:_lilacWash),
-                  borderRadius:BorderRadius.circular(14)))),
+                  borderRadius:segmentRadius))),
               Row(children:[
                 for(var index=0;index<3;index++) SizedBox(width:widths[index],height:height,
                   child:Semantics(key:ValueKey(_keys[index]),label:tr(_full[index]),
                     button:true,selected:index==widget.selected,enabled:widget.enabled,
                     excludeSemantics:true,onTap:widget.enabled?()=>widget.onSelected(index):null,
                     child:InkWell(
-                      borderRadius:BorderRadius.circular(14),
+                      borderRadius:segmentRadius,
                       onTap:widget.enabled?()=>widget.onSelected(index):null,
                       child:Center(child:Text(tr(_labels[index]),maxLines:1,
                         style:style.copyWith(color:index==widget.selected
