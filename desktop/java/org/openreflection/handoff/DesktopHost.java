@@ -182,6 +182,12 @@ final class DesktopHost extends Context {
             if(!List.of(68,92,116).contains(height))throw new IllegalArgumentException("Invalid filmstrip size");
             checked.put("filmstripHeight",height);
         }
+        if(input.has("groups")){
+            JSONObject groups=input.getJSONObject("groups"),safe=new JSONObject();
+            for(String key:List.of("Profile","Legacy","Frame","Looks","Color","Dither","Adjust","Advanced","Rendering","Simulation"))
+                if(groups.has(key))safe.put(key,groups.getBoolean(key));
+            checked.put("groups",safe);
+        }
         return checked;
     }
 
@@ -1480,6 +1486,7 @@ final class DesktopHost extends Context {
         var layout=new JSONObject().put("navigationWidth",220).put("inspectorWidth",400)
             .put("navigationVisible",true).put("inspectorVisible",false).put("filmstripVisible",true);
         layout.put("custom",new JSONObject(layout.toString()));
+        layout.put("groups",new JSONObject().put("Profile",false).put("Advanced",true));
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopLayout",layout.toString()))))
             throw new AssertionError("Desktop layout save");
         String saved=(String)action(new MethodCall("desktopLayout",null));

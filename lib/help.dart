@@ -47,6 +47,26 @@ class _HelpGroup {
 // Keep every shared Auto tool and teach its real local refresh action
 // instead of a physical-frame rating that the desktop edition cannot offer.
 _HelpGuide _windowsGuide(_HelpGuide guide){
+  // The shared guides describe Android's separate modes. Keep desktop
+  // instructions and search results aligned with the single inspector.
+  const desktopSteps={
+    'Choose a profile':'Choose a profile in the Editor. Enable Legacy profiles to include older choices.',
+    'Ideal softening':'With Skipper Quality and Hybrid Diffusion, turn off PC-98 and try 20% Ideal softening in the dithering options. Set it to 0% to compare.',
+    'Strength and pattern scale':'Strength controls dot mixing. Pattern size changes the spacing for compatible methods.',
+    'Find the extra tools':'Open the colour controls for Mixer or the adjustments for Selective.',
+    'Compare four options':'Open Lab and select a panel from A to D. Change its profile, colour table or dithering to compare the results.',
+    'Use reports as clues':'Enable advanced adjustments and open the report in Tools. Colour accuracy estimates differences from the edited source, not the physical frame.',
+    'Colour accuracy':'Green indicates a close match, yellow a moderate difference, orange a large difference and red a very large difference.',
+    'Keep the controls simple':'Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.',
+  };
+  if(const {'profiles','dither','patterns','local','lab','settings'}.contains(guide.id)){
+    guide=_HelpGuide(guide.id,guide.title,guide.id=='local'?const _HelpText('Open the colour controls for Mixer or the adjustments for Selective.'):guide.summary,
+      guide.icon,guide.panels,[
+        for(final step in guide.steps)
+          if(desktopSteps.containsKey(step.title.en))_HelpStep(step.title,_HelpText(desktopSteps[step.title.en]!))
+          else step,
+      ],guide.tip,warning:guide.warning);
+  }
   if(guide.id=='home'){
     return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,[
       ...guide.panels.take(2),
@@ -94,8 +114,14 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
       ],const _HelpText('Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.'),warning:guide.warning);
   }
   if(guide.id=='pro'){
-    return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,guide.panels,[
-      ...guide.steps.take(3),
+    return _HelpGuide(guide.id,const _HelpText('Editor'),
+      const _HelpText('Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.'),guide.icon,[
+      const _HelpPanel(_HelpText('Profile'),Icons.tune,'icon'),
+      const _HelpPanel(_HelpText('Advanced adjustments'),Icons.settings_suggest_outlined,'icon'),
+      guide.panels[2],
+    ],[
+      const _HelpStep(_HelpText('Choose a profile'),_HelpText('Choose a profile in the Editor. Enable Legacy profiles to include older choices.')),
+      ...guide.steps.skip(1).take(2),
       const _HelpStep(_HelpText('Use specialist tools when needed'),_HelpText('Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.')),
     ],guide.tip,warning:guide.warning);
   }

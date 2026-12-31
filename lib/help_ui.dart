@@ -844,7 +844,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('pro',0):
       case ('pro',1):
         return Column(children:[editorBar(),bottomSheet(ctx,'Tools',[
-          tile(index==0?'Pro Edit':'Quick Edit',Icons.tune_outlined),
+          tile(_desktop?'Legacy profiles':index==0?'Pro Edit':'Quick Edit',Icons.tune_outlined),
           tile('History',Icons.history_outlined),
           tile('Auto preferences',Icons.auto_awesome_outlined),
         ]),rail('Looks',pro:index==1)]);

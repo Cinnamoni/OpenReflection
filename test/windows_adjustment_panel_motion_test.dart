@@ -106,6 +106,8 @@ void main(){
 
       // Section changes reveal only the active controls; the common header
       // and artwork keep their identity. No transition for continuous edits.
+      await tester.tap(find.byKey(const ValueKey('windows-section-Frame')));
+      await tester.pumpAndSettle();
       final sectionReveal=find.byKey(const ValueKey('windows-adjustment-section-reveal'));
       final historyReveal=find.byKey(const ValueKey('windows-adjustment-history-reveal'));
       await tester.tap(find.byKey(const ValueKey('windows-section-Adjust')));

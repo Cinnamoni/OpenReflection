@@ -109,7 +109,7 @@ extension _Navigation on _StudioState {
   }
 
   Future<void> switchEditorMode()async{
-    if(autoLocked||switchingEditorMode||(!_desktop&&sliderPointer&&dragging))return;
+    if(_desktop||autoLocked||switchingEditorMode||(!_desktop&&sliderPointer&&dragging))return;
     switchingEditorMode=true;
     final next=!proEdit;
     try{
@@ -142,7 +142,7 @@ extension _Navigation on _StudioState {
       menuPositions=PageStorageBucket();
     }
     final menuKey='editor-menu-$proEdit-$group';
-    final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset',if(!_desktop)'Settings']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
+    final items=general?[if(!_desktop)'Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset',if(!_desktop)'Settings']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
     final sourceProject=project;
     ModalRoute<dynamic>? menuRoute;
     Widget menu(BuildContext ctx){
@@ -152,6 +152,9 @@ extension _Navigation on _StudioState {
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
           Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
+          if(_desktop&&general&&options('Profile').any((name)=>_legacyProfiles.contains(name)))
+            CheckboxListTile(title:Text(tr('Legacy profiles')),value:includeLegacyProfiles,
+              onChanged:(_)=>Navigator.pop(ctx,'Legacy profiles')),
           for(final key in items)Builder(builder:(_){
             if(!_desktop&&key=='Settings'){
               return ExpansionTile(key:const ValueKey('editor-settings-links'),
@@ -236,6 +239,7 @@ extension _Navigation on _StudioState {
           if(enable&&selection=='Edge damping'&&(values['Edges']??-1)<=0)'Edges':70});
         return;
       case 'Send':await sendDirect(menuExit:menuRoute?.completed);return;
+      case 'Legacy profiles':rememberDesktopGroup('Legacy',!includeLegacyProfiles);return;
       case 'Edit mode':
         // Keep the outgoing Tools sheet in its original Quick/Pro palette.
         // The route has fully exited before revealing the new controls.

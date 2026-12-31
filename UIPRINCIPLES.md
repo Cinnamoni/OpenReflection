@@ -139,7 +139,7 @@ Save action that Review presented as a 44 px rectangle. Desktop forms
 overrode the dialog heading with a larger size. Menu types and search fields
 inherited different Material defaults.
 
-Use one Windows theme for Home, Library, Quick, Pro, Auto, Compare, Batch,
+Use one Windows theme for Home, Library, Editor, Auto, Compare, Batch,
 Settings, updates, Help and dialogs. Let screen layout respond to available
 space. Changing routes or resizing must preserve the chosen density, visual
 style and command meaning. Keep Android touch geometry and native Windows
@@ -186,7 +186,7 @@ projects and export data independent of chrome changes.
 1. Run flutter test test/windows_ui_principles_test.dart
    test/windows_desktop_visual_test.dart and the affected workflow tests.
    Add coverage for a new local override. Check the Android path too.
-2. Compare Home → Library → Quick → Pro → Review and reopen Settings,
+2. Compare Home → Library → Editor → Review and reopen Settings,
    Batch and Help. Check narrow and wide layouts, both densities, long
    translations, RTL and 200% text. Check keyboard-only and mouse use.
 3. On Windows verify 100%, 125% and 200% display scaling, monitor changes,
@@ -243,7 +243,10 @@ pixel ratios separately from text scaling. Record hardware results separately.
 - Keep Redo disabled in its slot while unavailable. Save indicators reserve
   their width. Check the tab, plus button and Auto positions through a change,
   Undo and Redo at both sides of the 960 px destination breakpoint.
-- Use equal Quick and Pro widths with an 8 px gap. Align the selector action
+- Use one Editor with Profile and Adjust open for new photos. Keep advanced
+  adjustments and colour and dithering controls expandable. Keep Legacy profiles
+  opt-in. Store group choices in the Windows layout without changing the photo,
+  undo stack or Android mode. Align the selector action
   column with the reset column. Put checkbox labels on the same leading edge
   as slider labels. Zoom uses the same 34 px height as the status actions.
 - Run test/windows_editor_placement_test.dart and the spacing and workflow
@@ -288,7 +291,7 @@ loading, UI principles, desktop visual, spacing and placement tests.
 Verify Home selection geometry at 100%, 125%, 150% and 200% simulated
 DPI in Light, Dark, OLED and high contrast, in both densities.
 Check a painted selection pixel and the F1 Help layout. Keep workflow
-assertions for Library gutters, Quick and Pro alignment, Auto card size,
+assertions for Library gutters, Editor selector alignment, Auto card size,
 Compare panes, Review and Transfer actions, Batch headers and Settings.
 Measure text scaling separately. Test RTL and keyboard reachability.
 Before release, verify actual Windows monitor transitions, font rendering,
@@ -321,7 +324,7 @@ the target edit alongside the current Undo or Redo shortcut.
 ### Group Windows commands by task · WR-211–215
 
 Use the shared registry for labels, translations, shortcuts and availability.
-Keep Pro section options in Pro, and reveal preview tools in the editor.
+Keep section options available throughout the Editor and reveal preview tools there.
 Group opening, creation, output and navigation separately. Put Undo and
 Redo together before clipboard actions. Separate comparison, simulation
 and detached windows. Keep Recent chronological. Use one File menu action

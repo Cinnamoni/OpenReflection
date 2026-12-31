@@ -222,7 +222,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String openingProfile=_skipperRefined;
   bool advanced=false,confirmSend=false,openingTransfer=false;
   bool _proEdit=false,_editorAccentSuspended=false;
-  bool get proEdit=>_proEdit;
+  // Windows always exposes the full tool set. Keep the Android preference independent.
+  bool get proEdit=>_desktop||_proEdit;
+  final desktopGroups=<String,bool>{};
+  bool get includeLegacyProfiles=>!_desktop||desktopGroups['Legacy']==true;
+  bool cataloguePro(String key)=>proEdit&&(key!='Profile'||includeLegacyProfiles);
   set proEdit(bool value){
     _proEdit=value;
     _publishEditorAccent();
@@ -1422,7 +1426,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
       inspectMode=false;resetInspection();original=input;stationView='Rendered';stationRaster=null;stationCatalog=null;stationHoverBytes=null;stationHover++;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
-      texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
+      texture=null;proof=null;editing=true;folded=false;tab=_desktop?'Adjust':'Frame';if(_desktop)sliderSection='Adjust';render(immediate:true);
       return;
     }
   }
@@ -2057,10 +2061,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }catch(e){if(foreground())error(e);}finally{openingLooks=false;}
   }
 
-  Future<void> browse({bool audition=false,String? initialGroup})async{
+  Future<void> browse({bool audition=false,String? initialGroup,String? category})async{
     if(!foreground||autoLocked)return;
     final ticket=generation,projectId=project;
-    final key=tab;
+    final key=category??tab;
     final list=List.of(options(key));
     final baseline={...values};
     bool inspected=false;
@@ -2076,9 +2080,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // Mono and colour dithering lists have different IDs and lengths. Quick
     // and Pro Edit also expose different options, so never share their offsets.
     final kind=key=='Dither'&&catalog['Profile'][baseline['Profile']]=='Manga'?'Mono':key;
-    final position=initialGroup!=null?(_CataloguePosition()..group=initialGroup):cataloguePositions.putIfAbsent('$kind/$proEdit',_CataloguePosition.new);
+    final position=initialGroup!=null?(_CataloguePosition()..group=initialGroup):cataloguePositions.putIfAbsent('$kind/${cataloguePro(key)}',_CataloguePosition.new);
     final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,position:position,
-      shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,conserveMotion:motionConserve,
+      shelf:shelf,pro:cataloguePro(key),shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,conserveMotion:motionConserve,
       onInspectedSelection:()=>inspected=true,
       derivativeBase:catalog['derivativeBase'] as String?);
     int? choice;

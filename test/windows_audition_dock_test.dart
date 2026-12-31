@@ -46,8 +46,7 @@ void main(){
       await tester.tap(target);await tester.pumpAndSettle();
     }
     await tap(find.byKey(const ValueKey('home-choose-photo')));
-    final pro=find.byKey(const ValueKey('windows-mode-pro'));
-    if(tester.widget<TextButton>(pro).onPressed!=null)await tap(pro);
+    await tap(find.byKey(const ValueKey('windows-legacy-profiles')));
     await tap(find.byKey(const ValueKey('windows-section-Looks')));
     final inspector=find.byKey(const PageStorageKey('windows-adjustment-list'));
     final options=find.descendant(of:inspector,matching:find.text(app.tr('Options')));
