@@ -46,12 +46,16 @@ public final class ArtProfileCheck {
         assert Arrays.equals(preview,Studio.unpack(packed,Photo.palette));
         for(int i=0;i<expected.length;i++){
             int c=expected[i];
-            assert preview[i]==(c==0xff000000?0xffff0000:c==0xffffffff?0xffffff00:c);
+            int rgb=source[i];
+            int y=(54*(rgb>>16&255)+183*(rgb>>8&255)+19*(rgb&255)+128)>>8;
+            assert preview[i]==(c==0xff000000&&y>=32?0xffff0000:c==0xffffffff&&y<=200?0xffffff00:c);
         }
-        byte[] all={0x01,0x10,0x23,0x56};
+        byte[] all={0x00,0x11,0x01,0x10,0x23,0x56};
         int[] swatches=Studio.unpack(all,Photo.palette);
-        Skipper.tone(swatches,all);
-        assert Arrays.equals(all,new byte[]{0x32,0x23,0x23,0x56});
+        int[] grays={31,32,200,201,0,255,0,255,100,100,100,100};
+        for(int i=0;i<grays.length;i++)grays[i]=Ultra.rgb(grays[i],grays[i],grays[i]);
+        Skipper.tone(swatches,all,Skipper.luminance(grays));
+        assert Arrays.equals(all,new byte[]{0x03,0x21,0x01,0x23,0x23,0x56});
         assert Arrays.equals(swatches,Studio.unpack(all,Photo.palette));
         Look art=new Look();Look.frameDefault(art,true);
         art.selectEditorProfile(MonochromePreset.rendererProfile(PhotosPreset.rendererProfile(AnimePreset.rendererProfile(ArtPreset.ID))),MonochromePreset.rendererDither(ArtPreset.ID,official));

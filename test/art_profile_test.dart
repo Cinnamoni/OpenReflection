@@ -23,12 +23,14 @@ const artSettings={'Profile':50,'Color':42,'Dither':2,'Filter':10,'Texture':0,
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('Skipper Toned selects the four-ink table and explicit serpentine pass',(){
+  test('Skipper Toned selects the toned table and explicit serpentine pass',(){
     final c=artCatalogue();
     c['Profile']=[...(c['Profile'] as List),'Skipper Vivid','Skipper Toned'];
     c['Color']=[...(c['Color'] as List),'Skipper Toned'];
     c['Dither']=[...(c['Dither'] as List),'Serpentine Floyd–Steinberg'];
     final toned=app.sceneRecipe('Skipper Toned',c,{'PC-98':1,'Strength':40,'Filter':10})!;
+    expect(app.openingProfileChoices(c),contains('Skipper Toned'));
+    expect(app.openingPhotoDefaults(c,'Skipper Toned')['Color'],43);
     expect(toned['Profile'],52);
     expect(toned['Color'],43);
     expect(toned['Dither'],4);
@@ -39,6 +41,8 @@ void main(){
       expect(app.catalogOptionIds('Profile',c['Profile'],pro:pro),contains(52));
       expect(app.catalogOptionIds('Color',c['Color'],pro:pro),contains(43));
     }
+    c['Color']=['Off'];
+    expect(app.openingProfileChoices(c),isNot(contains('Skipper Toned')));
   });
 
   test('Skipper Vivid matches Quality with calibrated Floyd–Steinberg',(){
