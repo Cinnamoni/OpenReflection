@@ -79,7 +79,7 @@ class _FramePickerState extends State<_FramePicker>{
       setState(()=>selected=ids[(index+direction).clamp(0,ids.length-1).toInt()]);
     }
     return _toolKeys(PopScope(canPop:!saving,child:Scaffold(
-      appBar:AppBar(title:Text(first?'OpenReflection':tr('Frame hardware'))),
+      appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(first?'OpenReflection':tr('Frame hardware'))),
       body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),
         child:ListView(shrinkWrap:true,padding:const EdgeInsets.all(22),children:[
           Text(tr(_desktop?'Choose your simulation':'Choose your frame'),style:theme.textTheme.headlineSmall),
@@ -256,7 +256,7 @@ class _LibraryGridState extends State<LibraryGrid>{
     final ordered=data==null?<String>[]:displayOrder(data);
     final enabled=!loading&&!refreshing;
     return Scaffold(
-      appBar:AppBar(title:Text(tr(widget.stars?'Favourites':'Sent photos')),actions:[
+      appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr(widget.stars?'Favourites':'Sent photos')),actions:[
         if(widget.manage!=null)IconButton(tooltip:tr('Manage library'),
           onPressed:enabled?()=>widget.manage!(null):null,icon:const _StudioIcon(Icons.dashboard_customize_outlined)),
         if(data?.isNotEmpty==true)_LibraryBackToTop(key:const ValueKey('saved-back-to-top'),scroll:scroll,enabled:enabled),
@@ -273,11 +273,11 @@ class _LibraryGridState extends State<LibraryGrid>{
           final scale=MediaQuery.textScalerOf(context).scale(16)/16;
           final columns=scale>1.3?math.max(1,(width/150).floor()).clamp(1,4).toInt():
             width>=820?5:width>=650?4:width>=480?3:width>=250?2:1;
-          final tileWidth=(width-10*(columns-1))/columns;
+          final tileWidth=(width-_artworkGap*(columns-1))/columns;
           final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
           final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(14)-14)*2;
           final rowHeight=tileWidth*4/3+footerHeight;
-          gridAnchor.layout(scroll,columns,rowHeight+10);
+          gridAnchor.layout(scroll,columns,rowHeight+_artworkGap);
           return Center(child:SizedBox(width:width,child:Column(children:[
             Padding(padding:const EdgeInsets.only(top:6,bottom:6),child:Row(children:[
               Expanded(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -310,13 +310,13 @@ class _LibraryGridState extends State<LibraryGrid>{
               key:const ValueKey('saved-library-grid'),controller:scroll,
               padding:const EdgeInsets.only(bottom:16),itemCount:ordered.length,
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
-                crossAxisSpacing:10,mainAxisSpacing:10,mainAxisExtent:rowHeight),
+                crossAxisSpacing:_artworkGap,mainAxisSpacing:_artworkGap,mainAxisExtent:rowHeight),
               itemBuilder:(_,i){
                 final name=ordered[i],title=label(name,i);
                 final VoidCallback? open=enabled?()=>view(name):null;
                 final VoidCallback? select=enabled&&widget.manage!=null?()=>widget.manage!(name):null;
                 return Material(key:ValueKey('saved-library-photo-$name'),color:surface,
-                  shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
+                  shape:RoundedRectangleBorder(borderRadius:_artworkRadius,side:BorderSide(color:_hairline)),
                   clipBehavior:Clip.antiAlias,
                   child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                     Expanded(child:Semantics(label:title,button:true,enabled:enabled,
@@ -438,7 +438,7 @@ class _ReaderState extends State<Reader> with SingleTickerProviderStateMixin{
   @override Widget build(BuildContext context){
     final int n=data['page'];
     return PopScope(canPop:!loading,child:Scaffold(
-      appBar:AppBar(title:Text(data['type']),actions:[
+      appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(data['type']),actions:[
         PopupMenuButton<String>(enabled:!loading,
           popUpAnimationStyle:_visualMotionConserve(context,widget.legacyEconomy)||!_decorativeMotionEnabled(context)?
             AnimationStyle.noAnimation:AnimationStyle(duration:const Duration(milliseconds:_Motion.fast)),
@@ -602,7 +602,7 @@ class _ChartReviewState extends State<ChartReview>{
     final action=FilledButton(onPressed:canApply?()=>Navigator.pop(context,true):null,
       child:Text(tr(widget.requiredPage==0?'Accept sheet 1 and continue':widget.requiredPage==1?
         'Apply Professional calibration':'Apply calibration'),textAlign:TextAlign.center));
-    return Scaffold(appBar:AppBar(title:Text(tr('Check colours')),actions:[
+    return Scaffold(appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Check colours')),actions:[
         if(widget.edit!=null)TextButton(onPressed:canApply?compare:null,child:Text(tr('Preview photo'))),
       ]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),
         child:LayoutBuilder(builder:(context,box){
@@ -672,7 +672,7 @@ class _CameraComparison extends StatefulWidget{
 class _CameraComparisonState extends State<_CameraComparison>{
   double split=.5;
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text(tr('Compare colour tables'))),
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Compare colour tables'))),
     body:SafeArea(child:Column(children:[
       Text('${catalogDisplayName('Color','Standard')}   /   ${catalogDisplayName('Color','My Frame')}',textAlign:TextAlign.center),
       Expanded(child:Center(child:AspectRatio(aspectRatio:3/4,child:LayoutBuilder(
@@ -717,7 +717,7 @@ class _CropSheetState extends State<CropSheet>{
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>_toolKeys(PopScope(canPop:!busy,child:Scaffold(
-    appBar:AppBar(title:Text(tr('Test sheet'))),body:SafeArea(child:Padding(
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Test sheet'))),body:SafeArea(child:Padding(
       padding:const EdgeInsets.all(_inset),child:LayoutBuilder(builder:(context,viewport)=>Column(children:[
         // Long translations and accessibility text must not consume the
         // crop. Let the instruction scroll on particularly short screens.

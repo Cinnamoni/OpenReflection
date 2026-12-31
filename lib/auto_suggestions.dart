@@ -841,7 +841,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       if(!desktopGrid)gridColumns=1;
       final strip=desktopGrid?LayoutBuilder(builder:(ctx,grid){
         final ids=desktopIds;
-        final gap=spacious?12.0:8.0;
+        final gap=spacious?_WinSpace.panel:_WinSpace.related;
         final minimum=math.max(204.0,MediaQuery.textScalerOf(ctx).scale(16)*12.75);
         final available=math.max(1.0,grid.maxWidth-16);
         final columns=math.min(ids.length,math.max(1,((available+gap)/(minimum+gap)).floor()));
@@ -878,7 +878,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
             icon:const _StudioIcon(Icons.info_outline));
           if(!spacious)return Row(children:[Expanded(child:sort),details]);
           return Padding(padding:const EdgeInsets.fromLTRB(8,0,8,8),child:Wrap(
-            spacing:16,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
+            spacing:_WinSpace.group,runSpacing:_gap,crossAxisAlignment:WrapCrossAlignment.center,children:[
               SizedBox(width:math.min(260.0*scale,bar.maxWidth-16),child:sort),
               if(spacious)candidateNavigation(),details,
             ]));

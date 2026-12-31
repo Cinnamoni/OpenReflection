@@ -165,14 +165,14 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
   Widget changed(String key,Map<String,num> base)=>editor.values[key]!=base[key]
     ?Padding(padding:const EdgeInsetsDirectional.only(end:6),child:Tooltip(
       message:tr('Differs from profile defaults'),child:const _ChangeDot(active:false)))
-    :const SizedBox.shrink();
-  Widget sectionTitle(String label)=>Padding(padding:const EdgeInsets.only(top:14,bottom:4),
+    :_desktop?const SizedBox(width:14):const SizedBox.shrink();
+  Widget sectionTitle(String label)=>Padding(padding:_desktop?const EdgeInsetsDirectional.only(start:14,top:_inset,bottom:_gap):const EdgeInsets.only(top:14,bottom:4),
     child:Text(tr(label),style:Theme.of(context).textTheme.labelMedium));
 
   Widget optionChoice(String key,Map<String,num> base){
     final name=editor.options(key)[editor.values[key]!.toInt()] as String;
     final note=optionDescription(key,name,derivativeBase:editor.catalog['derivativeBase'] as String?);
-    return Material(color:_interactive,shape:RoundedRectangleBorder(borderRadius:_cardRadius,
+    return Material(color:_interactive,shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_cardRadius,
       side:BorderSide(color:_hairline)),child:ListTile(key:ValueKey('option-choice-$key'),
       leading:_StudioIcon(categories[key],color:_accentInk),
       title:Text(editor.currentName(key),style:Theme.of(context).textTheme.titleMedium),
@@ -223,7 +223,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         // make room for a whole label instead of squeezing letters beside it.
         final labelWidth=_editorOneLineWidth(ctx,[label],titleStyle);
         final actionWidth=2*_target+math.max(_target,_editorOneLineWidth(ctx,boundaryLabels,valueStyle)+32);
-        final stacked=scale>1.35&&labelWidth+14+actionWidth+8>box.maxWidth;
+        final stacked=(_desktop||scale>1.35)&&labelWidth+14+actionWidth+8>box.maxWidth;
         final title=Row(children:[
           SizedBox(width:14,child:changed(key,base)),
           Expanded(child:Text(label,style:titleStyle)),
@@ -268,7 +268,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         Row(children:[changed('1-bit ink',base),
           Expanded(child:Text(tr('1-bit ink'),style:Theme.of(context).textTheme.titleSmall))]),
         const SizedBox(height:6),
-        Wrap(spacing:8,runSpacing:6,children:[
+        Wrap(spacing:8,runSpacing:_desktop?_gap:6,children:[
           for(int i=0;i<_binaryInkNames.length;i++)ChoiceChip(
             key:ValueKey('binary-ink-$i'),selected:selected==i,
             avatar:Container(width:18,height:18,decoration:BoxDecoration(
@@ -290,7 +290,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         Row(children:[changed('1-bit threshold',base),
           Expanded(child:Text(tr('1-bit threshold'),style:Theme.of(context).textTheme.titleSmall))]),
         const SizedBox(height:6),
-        Wrap(spacing:8,runSpacing:6,children:[
+        Wrap(spacing:8,runSpacing:_desktop?_gap:6,children:[
           for(int i=0;i<_binaryThresholdNames.length;i++)ChoiceChip(
             key:ValueKey('binary-threshold-$i'),selected:selected==i,
             label:Text(tr(_binaryThresholdNames[i])),
@@ -409,7 +409,7 @@ Widget _optionGroupTabs({required String selected,required bool animate,
         padding:const EdgeInsets.symmetric(horizontal:2),
         child:Semantics(selected:selected==name,child:TextButton(key:ValueKey('option-tab-$name'),
           style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:8),
-            minimumSize:const Size(48,48),shape:RoundedRectangleBorder(borderRadius:_cardRadius),
+            minimumSize:const Size(48,48),shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_cardRadius),
             backgroundColor:Colors.transparent,foregroundColor:selected==name?_accentInk:_primaryText),
           onPressed:()=>onSelected(name),child:Text(_optionGroupLabel(name),textAlign:TextAlign.center))))),
     ])),

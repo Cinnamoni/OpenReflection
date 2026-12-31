@@ -338,11 +338,11 @@ extension _AutoUI on _StudioState {
     final wide=box.maxWidth>=labelWidth+20;
     if(box.maxWidth<labelWidth)return Tooltip(message:_desktop?desktopCommandTooltip('Auto','auto'):'Auto',child:TextButton(
       onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,onLongPress:autoLocked?null:timing,
-      style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
+      style:TextButton.styleFrom(minimumSize:_desktop?null:const Size(42,48),padding:EdgeInsets.zero),
       child:const _StudioIcon(Icons.auto_awesome_outlined,size:20)));
     return desktopCommandHint('Auto','auto',TextButton(
       onLongPress:autoLocked?null:timing,onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,
-      style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
+      style:TextButton.styleFrom(minimumSize:_desktop?null:const Size(42,48),padding:EdgeInsets.zero),
       child:Row(mainAxisSize:MainAxisSize.min,children:[
         if(wide)...[const _StudioIcon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
         Flexible(child:Text(tr('Auto'),maxLines:1)),
@@ -397,12 +397,12 @@ extension _AutoUI on _StudioState {
     // Keep its text and controls readable; animate only the result surface.
     Widget card(double amount,Widget? child)=>Material(animationDuration:Duration.zero,
       color:highContrast?surface:Color.lerp(surface,_interactive,amount),
-      shape:RoundedRectangleBorder(borderRadius:_cardRadius,
+      shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_cardRadius,
         side:BorderSide(color:highContrast?_primaryText:_accentInk.withAlpha((95*amount).round()))),
       child:child);
     final contents=SizedBox(height:autoPanelHeight(context),
         child:Row(children:[
-          const SizedBox(width:10),
+          SizedBox(width:_desktop?_gap:10),
           SizedBox.square(dimension:22,child:!busy&&!failed&&autoCompletedRun==autoRun
             ?_OperationCheck(key:const ValueKey('auto-complete'),color:_accentInk,
                 animate:motion.animate,size:22)
@@ -540,15 +540,15 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
   void swapPair()=>setState((){final old=a;a=b;b=old;refresh();});
   String label(int id)=>'${_recipeTitle(widget.results.labels[id])} · ${widget.results.score(id)}';
-  Widget selector(bool first)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
+  Widget selector(bool first)=>Expanded(child:Padding(padding:_desktop?EdgeInsets.zero:const EdgeInsets.symmetric(horizontal:4),
     child:DropdownButtonFormField<int>(isExpanded:true,value:first?a:b,
-      decoration:InputDecoration(labelText:first?'A':'B',isDense:true,border:const OutlineInputBorder()),
+      decoration:InputDecoration(labelText:first?'A':'B',isDense:true,border:_desktop?null:const OutlineInputBorder()),
       items:[for(final i in widget.results.rankedIds)if(i!=(first?b:a))
         DropdownMenuItem(value:i,child:Text(label(i),overflow:TextOverflow.ellipsis,maxLines:1))],
       onChanged:(value){if(value!=null)setState((){if(first){a=value;}else{b=value;}refresh();});})));
   Widget get header=>Padding(padding:const EdgeInsets.fromLTRB(12,4,12,4),child:Column(children:[
-    Row(children:[selector(true),selector(false)]),
-    Wrap(alignment:WrapAlignment.center,spacing:8,children:[
+    Row(children:[selector(true),if(_desktop)const SizedBox(width:_gap),selector(false)]),
+    Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:_desktop?_gap:0,children:[
       // Keep the mode choices the same width in either state so a check
       // mark cannot reflow the header and resize the inspected artwork.
       ChoiceChip(label:Text(tr('E Ink preview')),selected:simulated,showCheckmark:false,onSelected:(_){

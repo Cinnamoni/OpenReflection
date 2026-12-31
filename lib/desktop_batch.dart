@@ -301,7 +301,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           Container(key:const ValueKey('windows-batch-name-preview-panel'),
             padding:const EdgeInsetsDirectional.fromSTEB(12,10,12,8),
             decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),
-              borderRadius:BorderRadius.circular(6)),
+              borderRadius:_desktopControlRadius),
             child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               Text(tr('Preview'),style:theme.textTheme.labelMedium?.copyWith(
                 color:secondary,fontWeight:FontWeight.w600)),
@@ -522,7 +522,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final eta=desktopBatchRemainingMs(durations,queued,active:jobs.any((j)=>j.state=='Rendering'),
       activeElapsedMs:activeClock?.elapsedMilliseconds??0);
     final theme=Theme.of(context);
-    final toolbar=Wrap(key:const ValueKey('windows-batch-toolbar'),spacing:6,runSpacing:4,
+    final toolbar=Wrap(key:const ValueKey('windows-batch-toolbar'),spacing:_gap,runSpacing:_gap,
         crossAxisAlignment:WrapCrossAlignment.center,children:[
         FilledButton.icon(key:const ValueKey('windows-batch-add'),onPressed:working||loading||problem!=null?null:add,
           icon:const _StudioIcon(Icons.add),label:Text(tr('Choose photos'))),
@@ -552,7 +552,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       if(problem!=null)Padding(padding:const EdgeInsets.all(12),child:Text(problem!)),
       DecoratedBox(decoration:BoxDecoration(color:theme.colorScheme.surfaceContainerLow,
         border:Border(bottom:BorderSide(color:theme.colorScheme.outlineVariant))),
-        child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:_gap),
           child:LayoutBuilder(builder:(ctx,box){
             final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
             if(box.maxWidth>=900*scale)return Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
@@ -577,7 +577,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       ]);
       final actions=<Widget>[
         Padding(padding:const EdgeInsets.symmetric(vertical:4),child:DecoratedBox(
-          decoration:BoxDecoration(color:theme.colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(6)),
+          decoration:BoxDecoration(color:theme.colorScheme.surfaceContainerHighest,borderRadius:_desktopControlRadius),
           child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
             child:Text(tr(job.state),style:theme.textTheme.labelMedium)))),
         if(editable(job))PopupMenuButton<String>(
@@ -600,20 +600,20 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       ];
       return ListTile(key:ValueKey('windows-batch-job-$i'),dense:!compact,
         contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
-        minLeadingWidth:24,horizontalTitleGap:10,
+        minLeadingWidth:24,horizontalTitleGap:_gap,
         leading:job.state=='Rendering'?const SizedBox.square(dimension:24,child:CircularProgressIndicator()):
           _StudioIcon(job.state=='Completed'?Icons.check_circle_outline:
             job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule,size:20),
         title:Tooltip(message:name,child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,
           style:theme.textTheme.titleSmall)),
         subtitle:compact?Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-          detail,Wrap(spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:actions),
+          detail,Wrap(spacing:_gap,runSpacing:_gap,crossAxisAlignment:WrapCrossAlignment.center,children:actions),
         ]):detail,
         trailing:compact?null:Row(mainAxisSize:MainAxisSize.min,children:actions));
     }
     return PopScope(canPop:!working,child:Scaffold(
       appBar:AppBar(title:Text(tr('Batch processing')),centerTitle:false,
-        toolbarHeight:math.max(48.0,MediaQuery.textScalerOf(context).scale(20)+16),actions:[
+        toolbarHeight:_WinSpace.toolbarHeight(context),actions:[
         if(!working&&!loading&&MediaQuery.sizeOf(context).width>=760)
           widget.studio.desktopDestinations(false,const [],page:'Batch',leave:(id){
             if(mounted&&!working)Navigator.pop(context,id);

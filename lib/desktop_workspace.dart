@@ -839,14 +839,13 @@ extension _DesktopStudioWorkspace on _StudioState{
 
   Widget desktopOptionSelector(String key,bool enabled){
     final label=sectionName(key),name=currentName(key);
-    return Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),child:Row(children:[
+    return Padding(padding:const EdgeInsets.symmetric(horizontal:_gap,vertical:_WinSpace.micro),child:Row(children:[
+      const SizedBox(width:_WinSpace.panel),
       Expanded(flex:2,child:Text(label,softWrap:true,
         style:Theme.of(context).textTheme.labelMedium)),
       Expanded(flex:3,child:Tooltip(message:'$label · $name',child:OutlinedButton(
         key:ValueKey('windows-editor-choice-$key'),
-        style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:8),
-          minimumSize:const Size(0,32),tapTargetSize:MaterialTapTargetSize.shrinkWrap,
-          shape:_desktopControlShape),
+        style:OutlinedButton.styleFrom(padding:_WinSpace.rail),
         onPressed:enabled?(){
           setState(()=>tab=key);
           browse();
@@ -863,7 +862,7 @@ extension _DesktopStudioWorkspace on _StudioState{
   Widget desktopSectionControls(BuildContext ctx,bool enabled){
     final group=section;
     final keys=commands(group);
-    Widget unavailable(String key)=>ListTile(dense:true,enabled:false,
+    Widget unavailable(String key)=>ListTile(dense:true,contentPadding:_WinSpace.rail,enabled:false,
       title:Text(sectionName(key)),subtitle:Text(tr(reason(key)!)));
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       if(group=='Frame')...[
@@ -875,7 +874,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         CheckboxListTile(key:const ValueKey('windows-frame-lanczos'),
           title:Text(tr('Lanczos3')),value:values['Lanczos3']==1,
           controlAffinity:ListTileControlAffinity.leading,dense:true,
-          contentPadding:const EdgeInsets.symmetric(horizontal:6),
+          contentPadding:_WinSpace.rail,
           onChanged:enabled?(v)=>change({'Lanczos3':v==true?1:0}):null),
         TextButton(onPressed:enabled&&modified(group)?()=>resetSection(group):null,
           child:Text(tr('Reset section'))),
@@ -889,22 +888,22 @@ extension _DesktopStudioWorkspace on _StudioState{
               !(group=='Dither'&&const ['Edge damping','Sharpening'].contains(key)))
             precision(key,desktopInline:true,finish:group=='Dither'&&key=='Strength'),
         if(group=='Dither'&&keys.contains('Edge damping'))
-          Padding(padding:const EdgeInsets.symmetric(horizontal:6),child:Row(children:[
-            Expanded(child:Text(sectionName('Edge damping'))),
-            DropdownButton<int>(key:const ValueKey('windows-editor-edge-damping'),
+          Padding(padding:const EdgeInsetsDirectional.fromSTEB(20,4,8,4),child:Row(children:[
+            Expanded(flex:2,child:Text(sectionName('Edge damping'))),
+            Expanded(flex:3,child:DropdownButton<int>(isExpanded:true,key:const ValueKey('windows-editor-edge-damping'),
               value:values['Edge damping']!.toInt(),isDense:true,
               items:[for(final v in [-1,0,1])DropdownMenuItem(value:v,
                 child:Text(tr(v==-1?'Auto':v==0?'Off':'On')))],
               onChanged:enabled&&!fixedOfficial?(v){
                 if(v!=null)change({'Edge damping':v,
                   if(v==1&&(values['Edges']??-1)<=0)'Edges':70});
-              }:null),
+              }:null)),
           ])),
         if(group=='Dither')for(final key in const ['Sharpening'])
           if(keys.contains(key))CheckboxListTile(key:ValueKey('windows-editor-switch-$key'),
             title:Text(sectionName(key)),value:finishSwitch(key),dense:true,
             controlAffinity:ListTileControlAffinity.leading,
-            contentPadding:const EdgeInsets.symmetric(horizontal:6),
+            contentPadding:_WinSpace.rail,
             onChanged:enabled&&!fixedOfficial?(v)=>change({key:v==true?1:0,
               if(v==true&&key=='Sharpening'&&values['Sharpness']==0&&values['Adaptive sharpening']==0)
                 'Adaptive sharpening':5,
@@ -916,7 +915,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           onPressed:enabled&&ready?mixer:null,icon:const _StudioIcon(Icons.color_lens_outlined,size:16),label:Text(tr('Mixer'))),
         // Let longer translated captions wrap onto separate rows rather
         // than squeezing the Options icon into an impossibly narrow button.
-        Wrap(alignment:WrapAlignment.spaceBetween,spacing:8,runSpacing:4,children:[
+        Wrap(alignment:WrapAlignment.spaceBetween,spacing:_gap,runSpacing:_gap,children:[
           TextButton.icon(onPressed:enabled?()=>editorMenu(group):null,
             icon:const _StudioIcon(Icons.tune,size:16),label:Text(tr('Options'))),
           TextButton(onPressed:enabled&&modified(group)?()=>resetSection(group):null,child:Text(tr('Reset section'))),
@@ -965,7 +964,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       ]);
       Widget navigation=ListTileTheme(
         shape:_desktopControlShape,
-        child:ListView(key:const PageStorageKey("windows-editor-navigation"),primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
+        child:ListView(key:const PageStorageKey("windows-editor-navigation"),primary:false,padding:_WinSpace.rail,children:[
 
         Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
           for(final pro in [false,true])Expanded(child:Tooltip(
@@ -983,14 +982,14 @@ extension _DesktopStudioWorkspace on _StudioState{
           key:ValueKey('windows-section-$key'),leading:_StudioIcon(categories[key]),
           title:Text(railName(key),maxLines:2,overflow:TextOverflow.ellipsis),
           selected:section==key,selectedTileColor:_lilacWash,
-          trailing:modified(key)?Tooltip(message:tr('Modified settings'),child:Builder(builder:(_){
+          trailing:SizedBox(width:16,child:modified(key)?Tooltip(message:tr('Modified settings'),child:Builder(builder:(_){
             final initial=defaults;
             final count=commands(key).where((k)=>values.containsKey(k)&&values[k]!=initial[k]).length;
             return count==0?_ChangeDot(active:false):Text('$count',style:const TextStyle(fontWeight:FontWeight.bold));
-          })):null,
+          })):null),
           dense:!stationComfort,visualDensity:stationComfort?VisualDensity.standard:VisualDensity.compact,
-          contentPadding:const EdgeInsets.symmetric(horizontal:10),
-          minLeadingWidth:20,horizontalTitleGap:10,
+          contentPadding:_WinSpace.rail,
+          minLeadingWidth:_WinSpace.icon,horizontalTitleGap:_gap,
           enabled:!locked&&!dragging,onTap:locked||dragging?null:()=>desktopSelectSection(key)),enabled:!locked),
         const Divider(),
         for(final item in <(String,String,IconData,bool,VoidCallback)>[
@@ -999,7 +998,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           ('detachPreview','Detach live preview',Icons.open_in_new,canOpen&&!comparingReference,()=>desktopDetachPreview()),
         ])desktopCommandHint(item.$2,item.$1,ListTile(
           key:ValueKey('windows-side-${item.$1}'),dense:true,
-          contentPadding:const EdgeInsets.symmetric(horizontal:10),minLeadingWidth:20,horizontalTitleGap:10,
+          contentPadding:_WinSpace.rail,minLeadingWidth:_WinSpace.icon,horizontalTitleGap:_gap,
           leading:_StudioIcon(item.$3,size:18),
           title:Text(tr(switch(item.$1){
             'compareColour'=>'Compare colours','compareDither'=>'Compare dithers',_=>'Detach preview',
@@ -1009,7 +1008,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         if(proEdit)...[
           const Divider(height:12),
           ListTile(key:const ValueKey('windows-pro-lab'),dense:true,
-            contentPadding:const EdgeInsets.symmetric(horizontal:10),minLeadingWidth:20,
+            contentPadding:_WinSpace.rail,minLeadingWidth:_WinSpace.icon,horizontalTitleGap:_gap,
             leading:const _StudioIcon(Icons.science_outlined,size:18),title:Text(tr('Lab')),
             onTap:canOpen&&!dragging?laboratory:null),
         ],
@@ -1047,7 +1046,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                     collapsedBackgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
                     title:Text(railName(section)),children:[
                       desktopSectionControls(ctx,!locked&&!dragging),
-                      Padding(padding:const EdgeInsets.all(6),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
+                      Padding(padding:const EdgeInsets.all(_gap),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
                     ])),
                 stationMap(),
                 stationDiff(!locked&&!dragging),
@@ -1171,12 +1170,16 @@ extension _DesktopStudioWorkspace on _StudioState{
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
+      final inspectorDensity=stationComfort?VisualDensity.standard:VisualDensity.compact;
+      final theme=Theme.of(ctx);
       final layout=intermediate?desktopLayout.copyWith(navigationVisible:desktopSnapNavigation):desktopLayout;
       return DesktopWorkspaceShell(layout:layout,navigationTitle:proEdit?'Tools':'Navigation',
         inspectorTitle:proEdit?'Properties':'Adjustments',
         navigation:FocusScope(node:desktopToolFocus,child:navigation),
         inspector:FocusScope(node:desktopPropertyFocus,child:Theme(
-          data:Theme.of(ctx).copyWith(visualDensity:stationComfort?VisualDensity.standard:VisualDensity.compact),
+          data:theme.copyWith(visualDensity:inspectorDensity,
+            iconButtonTheme:IconButtonThemeData(style:theme.iconButtonTheme.style?.copyWith(
+              visualDensity:inspectorDensity))),
           child:stationDock(inspector,locked||dragging))),
         inspectorAction:Row(mainAxisSize:MainAxisSize.min,children:[
           if(!desktopHistoryVisible)IconButton(key:const ValueKey('windows-modified-only'),tooltip:tr(stationChanges?'Show adjustments':'Show modified only'),

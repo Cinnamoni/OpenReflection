@@ -788,7 +788,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   bool favouriteGallery=false,direct=false,immersive=false,galleryRoom=false;
   bool get full=>immersive&&showingGallery;
   String? galleryFocusedId;
-  static const gridPadding=12.0,gridGap=8.0;
+  static const gridPadding=_WinSpace.panel,gridGap=_WinSpace.gutter;
   late final desktopThumbnailSizes=_desktopLibraryThumbnailSizes[studio]??=
     <int,DesktopLibraryThumbnailSize>{};
   DesktopLibraryThumbnailSize get desktopThumbnailSize=>
@@ -1042,15 +1042,14 @@ class _LibraryManagerState extends State<_LibraryManager>{
         {bool nested=false})=>Semantics(
       key:ValueKey(key),button:true,selected:active,enabled:enabled,label:semantic,
       excludeSemantics:true,onTap:enabled?action:null,
-      child:Padding(padding:EdgeInsetsDirectional.only(start:nested?10:0,bottom:2),child:ListTile(
+      child:Padding(padding:EdgeInsetsDirectional.only(start:nested?_inset:0,bottom:2),child:ListTile(
         dense:true,visualDensity:highContrast?null:const VisualDensity(vertical:-1),
         minVerticalPadding:highContrast?null:6,
         enabled:enabled,selected:active,
         selectedColor:highContrast?_onAccent:_accentInk,
         selectedTileColor:highContrast?_accentInk:_lilacWash,
-        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
-        contentPadding:const EdgeInsets.symmetric(horizontal:8),
-        minLeadingWidth:20,horizontalTitleGap:8,
+        shape:_desktopControlShape,contentPadding:_WinSpace.rail,
+        minLeadingWidth:_WinSpace.icon,horizontalTitleGap:_gap,
         leading:_StudioIcon(icon,size:18),
         title:Tooltip(message:label,
           child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis,
@@ -1061,14 +1060,14 @@ class _LibraryManagerState extends State<_LibraryManager>{
       child:DecoratedBox(decoration:BoxDecoration(
         border:BorderDirectional(end:BorderSide(color:_hairline))),
         child:ListView.builder(key:const ValueKey('home-library-tabs'),
-          padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
+          padding:const EdgeInsets.all(_gap),
           itemCount:desktopCollectionLabels.length+(albums.isEmpty?0:1+albums.length),
           itemBuilder:(_,i){
             if(i<desktopCollectionLabels.length)return item(desktopCollectionKeys[i],
               tr(desktopCollectionLabels[i]),tr(desktopCollectionSemantics[i]),desktopCollectionIcons[i],
               tab==i&&album==null,()=>desktopChooseCollection(i));
             if(i==desktopCollectionLabels.length)return Padding(
-              padding:const EdgeInsetsDirectional.fromSTEB(8,14,8,6),
+              padding:const EdgeInsetsDirectional.fromSTEB(8,16,8,8),
               child:Semantics(header:true,child:Text(tr('Album'),
                 style:theme.textTheme.labelMedium?.copyWith(fontWeight:FontWeight.w600))));
             final name=albums[i-desktopCollectionLabels.length-1];
@@ -1699,11 +1698,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
               label,const SizedBox(height:4),value,
             ]));
       }
-      return AlertDialog(key:const ValueKey('windows-image-metadata'),
-        title:Text(tr('Image metadata')),scrollable:true,
-        titlePadding:const EdgeInsetsDirectional.fromSTEB(20,18,20,8),
-        contentPadding:const EdgeInsetsDirectional.fromSTEB(20,4,20,8),
-        actionsPadding:const EdgeInsetsDirectional.fromSTEB(12,0,16,8),
+      return DesktopFormDialog(key:const ValueKey('windows-image-metadata'),
+        title:tr('Image metadata'),width:wide?520:420,
         content:Align(alignment:AlignmentDirectional.centerStart,widthFactor:1,
           child:SizedBox(width:wide?520:420,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,
             mainAxisSize:MainAxisSize.min,children:[
@@ -1893,7 +1889,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }
     Widget favouriteButton()=>galleryChrome(galleryFavourite(r));
     return _desktopActions(Material(key:ValueKey('record-$id'),color:museumFrame&&!highContrast?const Color(0xfff2ebdd):surface,
-      borderRadius:BorderRadius.circular(museumFrame?2:12),
+      borderRadius:museumFrame?BorderRadius.circular(2):_desktop?_desktopPanelRadius:BorderRadius.circular(12),
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||(gallerySide&&galleryMotion==null)?null:(){
           if(galleryMotion!=null&&!galleryCentred())return;
           final wasGallery=showingGallery;
@@ -2138,7 +2134,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                   final child=tile(list[i],decodeWidth,rowView:view);
                   // Keep card elements mounted through reflow and selection changes.
                   final card=_desktop?DecoratedBox(position:DecorationPosition.foreground,
-                    decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),
+                    decoration:BoxDecoration(borderRadius:_desktop?_desktopPanelRadius:BorderRadius.circular(12),
                       border:cursor==ids[i]&&libraryKeys.hasPrimaryFocus?Border.all(color:_accentInk,width:2):null),
                     child:child):child;
                   return wrap(i,_desktop&&tab!=3?
@@ -2555,7 +2551,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
             final decodeWidth=(width*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
             return Center(child:AnimatedBuilder(animation:pages,
               child:SizedBox(width:width,height:height,child:RepaintBoundary(
-                child:DecoratedBox(decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),
+                child:DecoratedBox(decoration:BoxDecoration(borderRadius:_desktop?_desktopPanelRadius:BorderRadius.circular(12),
                   boxShadow:highContrast?null:const [BoxShadow(
                     color:Color(0x24000000),blurRadius:8,offset:Offset(0,3))]),
                   child:widget.artwork(i,decodeWidth,i==index,()=>focus(i),animate?pages:null)))),

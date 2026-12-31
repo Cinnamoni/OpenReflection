@@ -164,7 +164,7 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
     ];
     if(pane!=null)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:groups);
     return Scaffold(
-      appBar:AppBar(title:Text(tr('Software updates'))),
+      appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Software updates'))),
       body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:groups)));
   }
 }
@@ -184,12 +184,9 @@ class _WindowsAccessDialogState extends State<_WindowsAccessDialog>{
     input.clear();
     Navigator.pop(context,value);
   }
-  @override Widget build(BuildContext context)=>AlertDialog(
+  @override Widget build(BuildContext context)=>DesktopFormDialog(
     key:const ValueKey('windows-release-access-dialog'),
-    scrollable:true,title:Text(tr('Read-only GitHub access')),
-    titlePadding:const EdgeInsetsDirectional.fromSTEB(20,18,20,8),
-    contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,12),
-    actionsPadding:const EdgeInsetsDirectional.fromSTEB(12,0,16,8),
+    width:420,title:tr('Read-only GitHub access'),
     content:Align(alignment:AlignmentDirectional.centerStart,widthFactor:1,
       child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),
         child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[

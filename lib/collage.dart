@@ -583,8 +583,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
   })));
   Duration get choiceMotion=>_visualMotionConserve(context,widget.conserveMotion)?Duration.zero:_motion(context,_Motion.fast);
   Widget stylePicker()=>_collageRail(context,ListView.separated(scrollDirection:Axis.horizontal,
-    padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
-    separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_styles.length,
+    padding:_desktop?const EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:_WinSpace.micro):const EdgeInsets.symmetric(horizontal:10,vertical:6),
+    separatorBuilder:(_,i)=>SizedBox(width:_desktop?_gap:5),itemCount:_styles.length,
     itemBuilder:(_,i)=>_collageLayoutChoice(context,model,i,selected:model.style==i,
       duration:choiceMotion,onTap:()=>edit(()=>model.style=i))));
   Widget spacing(){
@@ -603,8 +603,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
     ]);
   }
   Widget papers()=>_collageRail(context,ListView.separated(scrollDirection:Axis.horizontal,
-    padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
-    separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_papers.length,
+    padding:_desktop?const EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:_WinSpace.micro):const EdgeInsets.symmetric(horizontal:10,vertical:6),
+    separatorBuilder:(_,i)=>SizedBox(width:_desktop?_gap:5),itemCount:_papers.length,
     itemBuilder:(_,i)=>_CollageChoiceTile(label:_papers[i],
       width:_collageChoiceWidth(context,_papers[i],82),
       selected:model.paper==i,duration:choiceMotion,onTap:()=>edit(()=>model.paper=i),
@@ -623,7 +623,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   @override Widget build(BuildContext context){
     final empty=current==null;
     return PopScope(canPop:!busy,child:Scaffold(
-      appBar:AppBar(title:Text(tr('Collage')),actions:[
+      appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Collage')),actions:[
         // Shuffle is a contextual arrangement action, not part of the
         // caption's text width. It must never resize the collage itself.
         if(model.style>=8)IconButton(tooltip:tr('Shuffle'),icon:const _StudioIcon(Icons.shuffle),
@@ -637,7 +637,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       ]),
       // Pointer absorption alone leaves keyboard-focused buttons active.
       // Freeze all collage tools until the native preparation completes.
-      body:SafeArea(child:ExcludeFocus(excluding:busy,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
+      body:SafeArea(child:ExcludeFocus(excluding:busy,child:Padding(padding:_desktop?const EdgeInsets.fromLTRB(12,4,12,12):const EdgeInsets.fromLTRB(12,4,12,10),
         child:LayoutBuilder(builder:(context,box){
           final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight*1.25;
           final hint=tr(empty?'Sample layout · Choose photos to begin':

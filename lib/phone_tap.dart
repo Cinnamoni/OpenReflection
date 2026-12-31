@@ -317,9 +317,9 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       (needsScan?'Scan QR code':'Start NFC');
     final action=!loaded||offline?load:needsScan?scan:start;
     final animate=_operationArtworkEnabled(context);
-    final heading=Padding(padding:const EdgeInsets.fromLTRB(20,16,20,10),
+    final heading=Padding(padding:_desktop?const EdgeInsets.fromLTRB(16,16,16,8):const EdgeInsets.fromLTRB(20,16,20,10),
       child:Text(tr(_desktop?'Send to Skipper':'Windows NFC remote'),style:theme.titleMedium));
-    final contents=Padding(padding:const EdgeInsets.fromLTRB(20,8,20,12),
+    final contents=Padding(padding:_desktop?const EdgeInsets.fromLTRB(16,8,16,12):const EdgeInsets.fromLTRB(20,8,20,12),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
             if(!showCode)...[
               AnimatedSwitcher(duration:animate?const Duration(milliseconds:180):Duration.zero,
@@ -338,12 +338,12 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
             if(detail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(tr(detail),
               textAlign:TextAlign.center,style:theme.bodyMedium?.copyWith(color:_secondaryText,height:1.4))),
             const SizedBox(height:16),
-            if(_desktop&&loaded)Padding(padding:const EdgeInsets.only(bottom:10),child:Column(children:[
+            if(_desktop&&loaded)Padding(padding:const EdgeInsets.only(bottom:_gap),child:Column(children:[
               Text(trFormat('{pairing} · {address} · {speed} Bluetooth',{
                 'pairing':tr(paired?'Pairing configured':'Pairing needed'),
                 'address':selected.isEmpty?tr('Offline'):selected,'speed':tr(fast?'Fast':'Standard')}),
                 key:const ValueKey('windows-connection-summary'),textAlign:TextAlign.center,style:theme.bodySmall),
-              if(running||done)Wrap(alignment:WrapAlignment.center,spacing:10,children:[
+              if(running||done)Wrap(alignment:WrapAlignment.center,spacing:_gap,runSpacing:_gap,children:[
                 for(final stage in const [(TapPhase.waiting,'Tap'),(TapPhase.connecting,'Connect'),
                   (TapPhase.sending,'Send to frame'),(TapPhase.accepted,'Accepted')])
                   Semantics(selected:phase==stage.$1,child:Text(tr(stage.$2),style:theme.labelMedium?.copyWith(
@@ -357,14 +357,14 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
               child:Row(children:[
                 Expanded(child:LinearProgressIndicator(value:seconds/90,minHeight:4,
                   semanticsLabel:tr('Time remaining'),semanticsValue:trFormat('{seconds} seconds',{'seconds':seconds}))),
-                const SizedBox(width:12),
+                SizedBox(width:_desktop?_gap:12),
                 Text('${seconds}s',style:theme.labelLarge),
               ])),
             if(showCode)qr(),
             if(phase==TapPhase.sending&&percent!=null)panel([
               Text('$percent%',style:theme.headlineMedium),
               if(transferStats case final String stats)Text(stats,style:theme.bodySmall),
-              const SizedBox(height:10),
+              SizedBox(height:_desktop?_gap:10),
               TweenAnimationBuilder<double>(tween:Tween(end:percent!/100),
                 duration:animate?const Duration(milliseconds:300):Duration.zero,
                 builder:(_,value,__)=>LinearProgressIndicator(value:value,minHeight:6,

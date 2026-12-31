@@ -340,7 +340,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
     final onSelect=widget.onSelect;
     final ready=widget.a!=null&&widget.b!=null;
     return _desktopActions(Scaffold(
-    appBar:AppBar(title:Text(tr('Compare')),actions:[
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Compare')),actions:[
       PopupMenuButton<int>(tooltip:tr('Compare'),icon:const _StudioIcon(Icons.layers_outlined),
         initialValue:presentation,
         popUpAnimationStyle:widget.conserveMotion||!_decorativeMotionEnabled(context)?
@@ -633,7 +633,7 @@ class _MixerState extends State<_Mixer>{
     Navigator.pop(context,{for(final key in touched)key:edit[key]!});
   }
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text(tr('Mixer')),actions:[
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Mixer')),actions:[
       TextButton(onPressed:loading||failed||image==null?null:apply,child:Text(tr('Apply')))]),
     body:SafeArea(child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box)=>
@@ -643,7 +643,7 @@ class _MixerState extends State<_Mixer>{
               Image.memory(image!,fit:BoxFit.fill,gaplessPlayback:true)))))),
       SizedBox(height:3,child:loading?const LinearProgressIndicator():null),
       ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.49),
-        child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(14,4,14,8),child:Column(children:[
+        child:SingleChildScrollView(padding:_desktop?const EdgeInsets.fromLTRB(12,4,12,8):const EdgeInsets.fromLTRB(14,4,14,8),child:Column(children:[
           Text(tr(warn?'Pink stripes show estimated out-of-gamut colours':'Tap the photo to select a colour'),
             textAlign:TextAlign.center,style:TextStyle(fontSize:13,color:_secondaryText)),
           _MixerSwatches(selected:band,controller:scroll,onSelected:selectBand),

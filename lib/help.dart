@@ -255,7 +255,7 @@ class _HelpDocumentPageState extends State<_HelpDocumentPage> {
     final guide=widget.group.guides[position];
     final hasNext=position+1<widget.group.guides.length;
     return _toolKeys(Scaffold(
-      appBar:AppBar(title:Text(tr('Help'),maxLines:1,overflow:TextOverflow.ellipsis)),
+      appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Help'),maxLines:1,overflow:TextOverflow.ellipsis)),
       body:SafeArea(child:_HelpVisual(
         key:ValueKey(guide.id),guide:guide,chapterDirection:direction,
         hasNextGuide:hasNext,
@@ -278,7 +278,7 @@ class _HelpDetailsPage extends StatelessWidget {
   @override Widget build(BuildContext context){
     final theme=Theme.of(context),text=theme.textTheme;
     return Scaffold(
-      appBar:AppBar(title:Text(tr('Step by step'))),
+      appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Step by step'))),
       body:SafeArea(child:LayoutBuilder(builder:(ctx,box){
         final maxWidth=math.min(700.0,box.maxWidth);
         final inset=math.max(16.0,(box.maxWidth-maxWidth)/2+16);
@@ -305,7 +305,7 @@ class _HelpNote extends StatelessWidget {
   const _HelpNote(this.guide);
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);
-    return Container(padding:const EdgeInsets.all(14),
+    return Container(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(14),
       decoration:BoxDecoration(color:surface,borderRadius:_panelRadius,
         border:Border.all(color:guide.warning?theme.colorScheme.error:_hairline)),
       child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[

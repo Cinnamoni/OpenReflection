@@ -714,9 +714,9 @@ class _ReviewState extends State<Review>
     Widget button(bool favorite){
       final saved=favorite?favorited:profileSaved;
       return OutlinedButton(
-        style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
+        style:_desktop?null:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
           textStyle:_transferKeepLabel(context),
-          minimumSize:const Size(0,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(_desktop?8:16))),
+          minimumSize:const Size(0,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
         onPressed:fileActionPending||saved?null:()=>keepTransfer(favorite),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           _StudioIcon(favorite?(saved?Icons.favorite:Icons.favorite_border):
@@ -729,7 +729,7 @@ class _ReviewState extends State<Review>
       status(),
       if(widget.completionSummary!=null)
         Text(widget.completionSummary!,style:Theme.of(context).textTheme.bodySmall,textAlign:TextAlign.center),
-      const SizedBox(height:6),
+      SizedBox(height:_desktop?_gap:6),
       IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:button(true)),const SizedBox(width:8),Expanded(child:button(false))]))
     ]);
@@ -757,7 +757,7 @@ class _ReviewState extends State<Review>
         animate: animate,child: !_desktop||widget.extra?content:
           Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             _SkipperDestination(onPressed:fileActionPending?null:()=>showPhoneTap(context,conserveMotion:reduced)),
-            const SizedBox(height:10),
+            const SizedBox(height:_gap),
             content,
           ]));
   }
@@ -863,7 +863,7 @@ class _ReviewState extends State<Review>
               leading: locked && (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
                   ? const SizedBox.shrink() : null,
               centerTitle:_desktop?false:null,
-              toolbarHeight:_desktop?math.max(48.0,MediaQuery.textScalerOf(context).scale(20)+16):null,
+              toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,
               title: Text(done
                   ? tr(_desktop?'Saved photo':'Sent photo')
                   : widget.title == 'Review photo'
@@ -1123,7 +1123,7 @@ class _GalleryTransferStage extends StatelessWidget {
         if (wide) {
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(child: frame(context, compact: compact)),
-            SizedBox(width:_desktop?12:16),
+            SizedBox(width:_desktop?_WinSpace.panel:16),
             SizedBox(width: math.min(box.maxWidth * .48, 380),
                 child: dock(context, compact: compact, snug: snugDock,desktopRail:_desktop)),
           ]);

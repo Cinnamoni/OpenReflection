@@ -458,7 +458,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     if(widget.indices==null)Text(tr('Pigment visibility unavailable'))
     else ...[
       analysisNote('Hidden ink pixels appear gray; inspection only.'),
-      Wrap(spacing:6,runSpacing:4,children:[
+      Wrap(spacing:_gap,runSpacing:_gap,children:[
         for(int i=0;i<6;i++)FilterChip(
           key:ValueKey('compare-pigment-$i'),
           label:Text(tr(_DesktopPigmentCoverage.names[i])),
@@ -633,32 +633,32 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     final sample=samplePoint;
     return Material(color:Theme.of(context).colorScheme.surfaceContainerLow,
       child:SingleChildScrollView(key:const ValueKey('compare-inspector'),
-        padding:EdgeInsets.symmetric(horizontal:highContrast?14:12,vertical:highContrast?14:10),
+        padding:highContrast?_WinSpace.pageInsets:_WinSpace.panelInsets,
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(tr('Preview analysis'),style:Theme.of(context).textTheme.titleMedium),
           const SizedBox(height:4),
           analysisNote('Displayed sRGB pixels, including borders.'),
           const SizedBox(height:8),
           pigmentControls(),
-          Divider(height:highContrast?24:18),
+          Divider(height:highContrast?_WinSpace.section:_inset),
           statisticsControls(),
-          Divider(height:highContrast?24:18),
+          Divider(height:highContrast?_WinSpace.section:_inset),
           distributionControls(),
           if(widget.pigments!=null)_DesktopPigmentCoverage(widget.pigments!)
           else Text(tr('Pigment coverage unavailable')),
-          Divider(height:highContrast?24:18),
+          Divider(height:highContrast?_WinSpace.section:_inset),
           if(loadingAnalysis)const LinearProgressIndicator()
           else if(analysisFailed)TextButton.icon(onPressed:loadAnalysis,
             icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry image analysis')))
           else if(data!=null)...[
-            Wrap(spacing:6,runSpacing:4,children:[
+            Wrap(spacing:_gap,runSpacing:_gap,children:[
               ChoiceChip(label:Text(tr('Original')),selected:!histogramRendered,
                 onSelected:(_)=>setState(()=>histogramRendered=false)),
               ChoiceChip(label:Text(tr('Rendered')),selected:histogramRendered,
                 onSelected:(_)=>setState(()=>histogramRendered=true)),
             ]),
             const SizedBox(height:8),
-            Wrap(spacing:6,children:[
+            Wrap(spacing:_gap,runSpacing:_gap,children:[
               ChoiceChip(label:Text('RGB'),selected:!luminanceOnly,
                 onSelected:(_)=>setState(()=>luminanceOnly=false)),
               ChoiceChip(label:Text(tr('Luminance')),selected:luminanceOnly,
@@ -672,7 +672,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
               const Text('0'),Expanded(child:Text(tr(luminanceOnly?'Linear Y · log counts':'RGB · log counts'),
                 textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),const Text('255'),
             ]),
-            Divider(height:highContrast?24:18),
+            Divider(height:highContrast?_WinSpace.section:_inset),
             Text(tr('Clipping endpoints'),style:Theme.of(context).textTheme.titleSmall),
             const SizedBox(height:6),
             _EndpointCount('Full black',data.shadows,data.count,const Color(0xff00a8e5)),
@@ -682,7 +682,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
               selected:showClipping,onSelected:loadingClipping?null:(_)=>toggleClipping()),
             if(clippingFailed)Text(tr('Overlay unavailable. Try again.')),
           ],
-          Divider(height:highContrast?24:18),
+          Divider(height:highContrast?_WinSpace.section:_inset),
           Text(tr('Colour sampler'),style:Theme.of(context).textTheme.titleSmall),
           if(sample==null)analysisNote('Click either image to sample the same pixel in both.')
           else...[
@@ -708,7 +708,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
   });
 
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text(tr('Compare')),actions:[
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Compare')),actions:[
       PopupMenuButton<bool>(key:const ValueKey('compare-detach'),tooltip:tr('Detach comparison snapshot'),
         enabled:!detaching,icon:const _StudioIcon(Icons.open_in_new),onSelected:detach,
         itemBuilder:(_)=>[
@@ -719,9 +719,9 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     body:SafeArea(child:Column(children:[
       SizedBox(width:double.infinity,child:Material(
         key:const ValueKey('compare-toolbar'),color:Theme.of(context).colorScheme.surfaceContainerLow,
-        child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:4),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:_WinSpace.micro),
           child:Wrap(alignment:WrapAlignment.start,crossAxisAlignment:WrapCrossAlignment.center,
-            spacing:6,runSpacing:4,children:[
+            spacing:_gap,runSpacing:_gap,children:[
           PopupMenuButton<_DesktopCompareMode>(key:const ValueKey('compare-mode'),
             tooltip:tr('Comparison layout'),initialValue:mode,
             onSelected:(value)=>setState((){mode=value;divider=.5;}),
@@ -730,28 +730,28 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
             child:Padding(padding:const EdgeInsets.all(8),
               child:Row(mainAxisSize:MainAxisSize.min,children:[
                 const _StudioIcon(Icons.view_column_outlined),const SizedBox(width:8),
-                Text(tr(modeLabels[mode.index])),const _StudioIcon(Icons.arrow_drop_down)]))),
+                Flexible(child:Text(tr(modeLabels[mode.index]))),const _StudioIcon(Icons.arrow_drop_down)]))),
           PopupMenuButton<int>(key:const ValueKey('compare-zoom'),
             tooltip:tr('Zoom presets'),onSelected:(value)=>setZoom(value==0?null:value/100),
             itemBuilder:(_)=>[PopupMenuItem(value:0,child:Text(tr('Fit'))),
               for(final percent in presets)PopupMenuItem(value:percent,child:Text('$percent%'))],
             child:Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisSize:MainAxisSize.min,children:[
-              Text(physicalSize?tr('Physical size'):magnification==null?tr('Fit'):'${(magnification!*100).round()}%'),const _StudioIcon(Icons.arrow_drop_down)]))),
+              Flexible(child:Text(physicalSize?tr('Physical size'):magnification==null?tr('Fit'):'${(magnification!*100).round()}%')),const _StudioIcon(Icons.arrow_drop_down)]))),
           TextButton(key:const ValueKey('compare-fit'),onPressed:()=>setZoom(null),child:Text(tr('Fit'))),
           TextButton(key:const ValueKey('compare-100'),onPressed:()=>setZoom(1),child:const Text('100%')),
           Tooltip(message:tr(physicalCalibration==null?'Calibrate physical size with a ruler first.':'Physical size'),
-            child:FilterChip(key:const ValueKey('compare-physical'),label:Text(tr('Physical size')),
+            child:FilterChip(showCheckmark:highContrast,key:const ValueKey('compare-physical'),label:Text(tr('Physical size')),
               selected:physicalSize,onSelected:calibratingPhysical?null:(value){
                 if(value)unawaited(enablePhysicalSize());else setZoom(null);
               })),
           IconButton(key:const ValueKey('compare-physical-calibrate'),
             tooltip:tr('Calibrate physical size'),icon:const _StudioIcon(Icons.straighten),
             onPressed:calibratingPhysical?null:calibratePhysical),
-          FilterChip(key:const ValueKey('compare-analysis-toggle'),label:Text(tr('Analysis')),
+          FilterChip(showCheckmark:highContrast,key:const ValueKey('compare-analysis-toggle'),label:Text(tr('Analysis')),
             selected:showAnalysis,onSelected:(_)=>toggleAnalysis()),
           if(!showAnalysis&&visibility!=allPigments)
             TextButton(onPressed:()=>setPigmentVisibility(allPigments),child:Text(tr('Show all pigments'))),
-          FilterChip(key:const ValueKey('compare-navigator-toggle'),label:Text(tr('Navigator')),
+          FilterChip(showCheckmark:highContrast,key:const ValueKey('compare-navigator-toggle'),label:Text(tr('Navigator')),
             selected:showNavigator,onSelected:(value)=>setState(()=>showNavigator=value)),
         ])))),
       if(physicalChanged)
