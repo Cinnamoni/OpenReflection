@@ -16,6 +16,7 @@ class _AuditionState extends State<_Audition>{
   final thumbs=<int,Future<Uint8List?>>{};
   late Future<_ProofFrame?> mainPreview;
   bool openingCatalogue=false;
+  bool? desktopList;
   final ScrollController strip=ScrollController(),wideControls=ScrollController();
   final TransformationController view=TransformationController();
   final proofViewKey=GlobalKey();
@@ -140,24 +141,42 @@ class _AuditionState extends State<_Audition>{
   @override Widget build(BuildContext context){
     final displayedId=selected,displayedPreview=mainPreview;
     return Scaffold(
-    appBar:AppBar(title:Text(tr('Try options live')),actions:[
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,
+      centerTitle:_desktop?false:null,title:Text(tr('Try options live')),actions:[
       if(compareDither&&ids.length>1)IconButton(
         key:const ValueKey('dither-compare-swap'),
         tooltip:'${tr("Compare")} · ${name(previous??ids.firstWhere((id)=>id!=selected))}',
         onPressed:openingCatalogue?null:()=>select(previous??ids.firstWhere((id)=>id!=selected)),
         icon:const _StudioIcon(Icons.swap_horiz)),
       IconButton(tooltip:tr('Full catalogue'),onPressed:openingCatalogue?null:catalogue,icon:const _StudioIcon(Icons.grid_view_outlined))]),
-    body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:LayoutBuilder(builder:(context,box){
+    body:SafeArea(child:Padding(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(12),child:LayoutBuilder(builder:(context,box){
       final titleStyle=Theme.of(context).textTheme.titleMedium!;
       final tileStyle=Theme.of(context).textTheme.bodySmall!;
       final scale=MediaQuery.textScalerOf(context).scale(12)/12;
       // A short wide window is best used side by side. Reserving the
       // filmstrip below the photo can leave no proof at large text sizes.
-      final wide=box.maxWidth>=520&&box.maxWidth>box.maxHeight*1.5;
-      final controlsWidth=wide?math.min(420.0,box.maxWidth*.57):box.maxWidth;
+      final listDock=_desktop&&box.maxWidth>=720;
+      final wide=listDock||box.maxWidth>=520&&box.maxWidth>box.maxHeight*1.5;
+      final controlsWidth=listDock?math.min(352.0,box.maxWidth*.45):wide?math.min(420.0,box.maxWidth*.57):box.maxWidth;
       final tileWidth=math.min(controlsWidth,math.min(136.0,92.0*math.max(1.0,scale)));
-      final titleHeight=captionHeight(context,titleStyle,controlsWidth);
+      final titleHeight=captionHeight(context,titleStyle,controlsWidth-(listDock?24:0));
       final tileCaption=captionHeight(context,tileStyle,tileWidth-8);
+      final rowCaption=listDock?captionHeight(context,tileStyle,controlsWidth-104):0.0;
+      final rowHeight=math.max(76.0,rowCaption+16);
+      final stride=(listDock?rowHeight:tileWidth)+8;
+      if(_desktop&&desktopList!=listDock){
+        desktopList=listDock;
+        WidgetsBinding.instance.addPostFrameCallback((_){
+          if(!mounted||desktopList!=listDock||!strip.hasClients||!strip.position.hasContentDimensions)return;
+          final index=ids.indexOf(selected),position=strip.position;
+          if(index<0)return;
+          final start=index*stride,end=start+stride-8;
+          var target=position.pixels;
+          if(start<target)target=start;
+          else if(end>target+position.viewportDimension)target=end-position.viewportDimension;
+          strip.jumpTo(target.clamp(position.minScrollExtent,position.maxScrollExtent).toDouble());
+        });
+      }
       final stripHeight=math.max(math.min(148.0,MediaQuery.sizeOf(context).height*.21),tileCaption+48);
       final duration=_visualMotionConserve(context,browser.conserveMotion)?Duration.zero:_motion(context,_Motion.fast);
       final proof=Center(key:proofViewKey,child:AspectRatio(aspectRatio:.75,child:FutureBuilder<_ProofFrame?>(
@@ -170,33 +189,49 @@ class _AuditionState extends State<_Audition>{
             child:bytes.image(fit:BoxFit.contain));
         })));
       final title=Padding(padding:const EdgeInsets.symmetric(vertical:8),child:SizedBox(height:titleHeight,
-        width:double.infinity,child:Center(child:Text(name(displayedId),
-          maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:titleStyle))));
+        width:double.infinity,child:Align(alignment:_desktop?AlignmentDirectional.centerStart:Alignment.center,
+          child:Text(name(displayedId),maxLines:2,textAlign:_desktop?TextAlign.start:TextAlign.center,
+            overflow:TextOverflow.ellipsis,style:titleStyle))));
       void move(int step){
         if(ids.isEmpty||openingCatalogue)return;
         final index=(ids.indexOf(selected)+step).clamp(0,ids.length-1).toInt();
         select(ids[index]);
-        if(strip.hasClients)strip.jumpTo((index*(tileWidth+8)).clamp(0.0,strip.position.maxScrollExtent).toDouble());
+        if(strip.hasClients)strip.jumpTo((index*stride).clamp(0.0,strip.position.maxScrollExtent).toDouble());
       }
       final filmstrip=_toolKeys(ListView.separated(
-        controller:strip,scrollDirection:Axis.horizontal,itemCount:ids.length,
-        separatorBuilder:(_,__)=>const SizedBox(width:8),itemBuilder:(_,index){
+        key:_desktop?const ValueKey('windows-audition-options'):null,
+        controller:strip,scrollDirection:listDock?Axis.vertical:Axis.horizontal,itemCount:ids.length,
+        separatorBuilder:(_,__)=>listDock?const SizedBox(height:8):const SizedBox(width:8),itemBuilder:(_,index){
           final id=ids[index];
-          return SizedBox(width:tileWidth,child:Semantics(selected:id==selected,button:true,
-            child:Material(animationDuration:duration,color:id==selected?_lilacWash:_interactive,
-              shape:RoundedRectangleBorder(borderRadius:_cardRadius,side:BorderSide(
+          final artwork=FutureBuilder<Uint8List?>(future:thumbs.putIfAbsent(id,()=>preview(id,120)),
+            builder:(_,result)=>result.data!=null?Image.memory(result.data!,fit:BoxFit.contain):
+              _StudioIcon(result.connectionState==ConnectionState.done?Icons.broken_image_outlined:Icons.image_outlined));
+          return SizedBox(key:_desktop?ValueKey('windows-audition-option-$id'):null,
+            width:listDock?null:tileWidth,height:listDock?rowHeight:null,
+            child:Semantics(selected:id==selected,button:true,
+            child:Material(animationDuration:duration,
+              color:listDock?(id==selected?Theme.of(context).colorScheme.secondaryContainer:Theme.of(context).colorScheme.surface):
+                id==selected?_lilacWash:_interactive,
+              shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_cardRadius,side:BorderSide(
                 color:id==selected?_accentInk:_hairline,width:id==selected?2:1)),clipBehavior:Clip.antiAlias,
-              child:InkWell(onHover:_desktop?(hover){if(hover&&!openingCatalogue)select(id);}:null,onTap:()=>select(id),child:Column(children:[
-                Expanded(child:FutureBuilder<Uint8List?>(future:thumbs.putIfAbsent(id,()=>preview(id,120)),
-                  builder:(_,result)=>result.data!=null?Image.memory(result.data!,fit:BoxFit.contain):
-                    _StudioIcon(result.connectionState==ConnectionState.done?Icons.broken_image_outlined:Icons.image_outlined))),
-                Padding(padding:const EdgeInsets.all(4),child:SizedBox(height:tileCaption,
-                  width:tileWidth-8,child:Center(child:Text(name(id),maxLines:2,
-                    overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:tileStyle)))),
-              ])))));
+              child:InkWell(onHover:_desktop?(hover){if(hover&&!openingCatalogue)select(id);}:null,onTap:()=>select(id),
+                child:listDock?Padding(padding:const EdgeInsets.all(_WinSpace.related),child:Row(children:[
+                  SizedBox(width:56,height:rowHeight-16,child:artwork),
+                  const SizedBox(width:_WinSpace.related),
+                  Expanded(child:Text(name(id),maxLines:2,overflow:TextOverflow.ellipsis,style:tileStyle)),
+                ])):Column(children:[
+                  Expanded(child:artwork),
+                  Padding(padding:const EdgeInsets.all(4),child:SizedBox(height:tileCaption,
+                    width:tileWidth-8,child:Center(child:Text(name(id),maxLines:2,
+                      overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:tileStyle)))),
+                ])))));
         }),{
           const SingleActivator(LogicalKeyboardKey.arrowLeft):()=>move(-1),
           const SingleActivator(LogicalKeyboardKey.arrowRight):()=>move(1),
+          if(listDock)...{
+            const SingleActivator(LogicalKeyboardKey.arrowUp):()=>move(-1),
+            const SingleActivator(LogicalKeyboardKey.arrowDown):()=>move(1),
+          },
           const SingleActivator(LogicalKeyboardKey.enter):()async{
             final frame=await displayedPreview;
             if(mounted&&frame!=null&&!openingCatalogue&&selected==displayedId&&
@@ -215,6 +250,20 @@ class _AuditionState extends State<_Audition>{
             Navigator.pop(context,displayedId);
           }:null,
           child:Text(tr('Apply'))))),
+      ]);
+      if(listDock)return Row(children:[
+        Expanded(child:proof),
+        const SizedBox(width:_WinSpace.panel),
+        SizedBox(width:controlsWidth,child:DecoratedBox(
+          key:const ValueKey('windows-audition-dock'),
+          decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,
+            border:BorderDirectional(start:BorderSide(color:Theme.of(context).colorScheme.outlineVariant))),
+          child:Padding(padding:_WinSpace.panelInsets,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            title,const SizedBox(height:_WinSpace.related),
+            Expanded(child:Scrollbar(controller:strip,child:filmstrip)),
+            const SizedBox(height:_WinSpace.related),const Divider(height:1),
+            const SizedBox(height:_WinSpace.related),actions,
+          ])))),
       ]);
       if(wide)return Row(children:[
         Expanded(child:proof),

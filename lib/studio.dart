@@ -985,7 +985,7 @@ double? _desktopToolWidth(Widget page){
   if(page is _Mixer)return 960;
   if(page is ShadowInspector)return 960;
   if(page is _Selective)return 960;
-  if(page is _Audition)return 680;
+  if(page is _Audition)return 960;
   return null;
 }
 
