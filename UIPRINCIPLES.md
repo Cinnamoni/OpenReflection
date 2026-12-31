@@ -105,6 +105,10 @@ Expose named Zoom in, Zoom out and Reset zoom actions on the preview. Scale arou
 
 Use restrained elevation for menus and dialogs. Replace shadows with visible outlines in OLED and high contrast. Keep a strong high-contrast divider. Centre smaller secondary Reset and Help glyphs in their existing 48 dp controls so the adjustment value stays prominent.
 
+### Android 29 · Compare Android themes, artwork and workflow states
+
+Keep the original nine phone checks. Run test/android_visual_matrix_test.dart on the same Flutter runner with Roboto and synthetic test-only artwork. Cover portrait, landscape, tablet, RTL, contrast, transfer failure, Library states and progress at 120 and 240 ms. German is a label fixture. Review the diagnostic image before accepting a changed digest.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
