@@ -237,6 +237,8 @@ public class FlutterHome extends TransferHost {
         colors.add(Skipper.SMOOTH_NAME); // 44
         out.put("Profile",profiles);
         out.put("Color",colors);
+        out.put("archivedProfiles",ArchivedOptions.PROFILES);
+        out.put("archivedColors",ArchivedOptions.COLORS);
         out.put("privatePlus",privatePlus!=null);
         out.put("animeCameraImport",privatePlus!=null&&privatePlus.hasCameraInkCoordinates());
         out.put("derivativeBase",derivativeBase());

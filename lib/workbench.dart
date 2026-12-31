@@ -26,13 +26,13 @@ extension _Workbench on _StudioState {
         final modes=catalog[row['profile']=='Manga'?'Mono':'Dither'] as List;
         final ink=(catalog['Color'] as List).indexOf(row['color']);
         final method=modes.indexOf(index==1?'Adaptive ordered':'Adaptive');
-        presets.add({...values,for(final key in sliders.keys)if(row[key] is num)key:row[key] as num,
+        presets.add(suggestionRecipe(catalog,{...values,for(final key in sliders.keys)if(row[key] is num)key:row[key] as num,
           'Profile':math.max(0,profile),'Dither':index==0?0:math.max(0,method),'PC-98':0,
           if(values['Color']!=0&&ink>=0)'Color':ink,
           if(index==0)'Saturation':100,
           if(index==2&&row['profile']!='Manga')'Saturation':((row['Saturation']??100) as num).toInt()+12,
           if(index==1)...{'Clarity':4,'Sharpness':10,'Strength':100}
-        });
+        }));
       }
       setState((){ideas=presets;suggested=-1;});
       double high=double.negativeInfinity;

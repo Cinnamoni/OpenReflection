@@ -49,7 +49,33 @@ String autoDraftKey(Map<String,num> settings)=>jsonEncode({
   for(final key in settings.keys.toList()..sort())key:settings[key],
 });
 
-// Compare all four methods on the exact selected Skipper table. A stale,
+// Native scene analysis also recognises historical recipes. Resolve those
+// hints only for new suggestions, before applying the user's explicit locks.
+Map<String,num> suggestionRecipe(Map catalog,Map<String,num> draft){
+  if(catalog['archivedProfiles']==null&&catalog['archivedColors']==null)return draft;
+  final profiles=catalog['Profile'] as List;
+  final colours=catalog['Color'] as List;
+  final name=profiles[draft['Profile']!.toInt()];
+  final colour=colours[draft['Color']!.toInt()];
+  if(_archived(catalog,'Profile',name)){
+    if(name=='Manga'){
+      return sceneRecipe(_grayscaleProfile,catalog,draft)??
+        {...draft,'Profile':0,'Color':0,'Dither':0};
+    }
+    final replacement=switch(name){
+      'Anime'||'Cel Shade'||_skipperAnime=>_animeOptimized,
+      'People'||'Nature'||'Seascape'=>_photosOptimized,
+      _=>_skipperRefined,
+    };
+    draft={...draft,'Profile':math.max(0,profiles.indexOf(replacement))};
+  }
+  if(_archived(catalog,'Color',colour)){
+    draft={...draft,'Color':math.max(0,colours.indexOf(_skipperRefined))};
+  }
+  return draft;
+}
+
+// Compare methods on the exact selected Skipper table. A stale,
 // unavailable or incompatible imported calibration is not a Skipper table.
 List<Map<String,num>> skipperAutoDrafts(Map catalog,Map<String,num> base){
   final colours=catalog['Color'] as List? ?? const [];
@@ -60,12 +86,12 @@ List<Map<String,num>> skipperAutoDrafts(Map catalog,Map<String,num> base){
   }
   final drafts=<Map<String,num>>[];
   for(final name in _skipperMethods.keys){
-    if(name==_skipperNightPortrait||_skipperExperimentalTables.containsKey(name)||_neonProfiles.contains(name)||_pastelProfiles.contains(name))continue; // opt-in corrections, never unsolicited Auto drafts
+    if(_archived(catalog,'Profile',name)||name==_skipperNightPortrait||_skipperExperimentalTables.containsKey(name)||_neonProfiles.contains(name)||_pastelProfiles.contains(name))continue; // opt-in corrections, never unsolicited Auto drafts
     final recipe=sceneRecipe(name,catalog,base);
     if(recipe!=null)drafts.add(recipe);
   }
   final official=(catalog['Dither'] as List).indexOf('Official');
-  if(drafts.isNotEmpty&&official>0){
+  if(drafts.isNotEmpty&&official>0&&!_archived(catalog,'Profile','Anime')){
     // Reuse native Anime with calibrated Floyd–Steinberg.
     final anime=(catalog['Profile'] as List).indexOf('Anime');
     if(anime>0)drafts.add({...drafts.first,'Profile':anime,'Dither':official});

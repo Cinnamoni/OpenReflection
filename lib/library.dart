@@ -1204,7 +1204,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         route=ModalRoute.of(ctx);
         return SafeArea(child:ListView(shrinkWrap:true,children:[
           ListTile(title:Text(tr('Prepare favourites')),subtitle:Text(tr('Keep each project’s framing and save new images to Favourites.'))),
-          for(int i=1;i<profiles.length;i++)if(profiles[i]!='')ListTile(title:Text(optionName('Profile',profiles[i],studio.proEdit)),
+          for(final i in catalogOptionIds('Profile',profiles,catalog:studio.catalog))if(i!=0)ListTile(title:Text(optionName('Profile',profiles[i],studio.proEdit)),
             onTap:()=>Navigator.pop(ctx,i))
         ]));
       });

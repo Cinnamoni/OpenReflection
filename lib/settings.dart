@@ -864,7 +864,7 @@ class _WorkspaceState extends State<Workspace>{
   void openLutInspector()=>task(()async{
     final fresh=await bridge.invokeMethod<Map>('catalog');
     if(!mounted)return;
-    if(fresh==null||fresh['Color'] is! List||catalogOptionIds('Color',fresh['Color']).isEmpty)
+    if(fresh==null||fresh['Color'] is! List||catalogOptionIds('Color',fresh['Color'],catalog:fresh).isEmpty)
       throw StateError(tr('Colour tables unavailable'));
     await openPage<void>(context,DesktopLutInspector(fresh),waitForExit:true);
   });
