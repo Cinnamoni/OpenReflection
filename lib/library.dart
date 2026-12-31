@@ -2128,10 +2128,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(failure!=null)Semantics(liveRegion:!_desktop,child:TextButton(
             onPressed:busy?null:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry')))),
         ]);
-        // Keep the filter and collection controls reachable in short Windows
+        // Keep the filter and collection controls reachable in short
         // windows without letting the header consume the entire photo grid.
         // Normal-height headers retain their natural height and do not scroll.
-        final compactHeader=_desktop&&!wide&&box.maxHeight<420+math.max(0.0,MediaQuery.textScalerOf(ctx).scale(24)-24)*3;
+        final scaledExtra=math.max(0.0,MediaQuery.textScalerOf(ctx).scale(24)-24);
+        final compactHeader=!wide&&box.maxHeight<(_desktop?420+scaledExtra*3:360+scaledExtra*5);
         final boundedHeader=compactHeader?ConstrainedBox(
           constraints:BoxConstraints(maxHeight:box.maxHeight*.65),
           child:SingleChildScrollView(primary:false,child:header)):header;

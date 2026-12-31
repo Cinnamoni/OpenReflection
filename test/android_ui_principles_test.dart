@@ -79,7 +79,7 @@ void main() {
       expect(contrast(colors.surface, colors.onSurface), greaterThanOrEqualTo(4.5));
       if (mode == 'OLED') expect(colors.surface, Colors.black);
       final png = onePixelPng();
-      for (final size in [const Size(320,640), const Size(800,420)]) {
+      for (final size in const [Size(320,640), Size(360,780), Size(480,600), Size(800,420), Size(1024,768)]) {
         tester.view.physicalSize = size;
         for (final direction in TextDirection.values) {
           for (final factor in [1.0, 2.0]) {
