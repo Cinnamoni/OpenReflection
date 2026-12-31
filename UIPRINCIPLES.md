@@ -41,6 +41,10 @@ Use flat 16 dp cards, outlined dropdown fields and visible two-pixel focus rings
 
 Use neutral grey around the resting proof and Review frame. Use black in OLED and black or white at high contrast. Preserve the active transfer lighting, image transform and bezel geometry. Reduce the inactive caption gaps.
 
+### Android 13 · Put editor actions on the preferred side
+
+Place Done, the live preview shortcut and adjustment clusters on the chosen physical side. Default follows reading direction. Keep the order of value, Reset and Help, slider direction and translated text independent of hand preference.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles

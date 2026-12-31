@@ -8,6 +8,12 @@ import 'support/image_fixture.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
+  test('Hand preference only overrides explicit physical placement', () {
+    expect(app.androidActionDirection(null), isNull);
+    expect(app.androidActionDirection({'androidLeft': false}), isNull);
+    expect(app.androidActionDirection({'androidLeft': true}), TextDirection.rtl);
+    expect(app.androidActionDirection({'androidRight': true}), TextDirection.ltr);
+  });
   for (final brightness in Brightness.values) {
     testWidgets('Android $brightness interface', (tester) async {
       app.appearance.value = brightness == Brightness.dark ? 'Dark' : 'Light';

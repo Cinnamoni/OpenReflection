@@ -16,6 +16,10 @@ const _appearances=['Dark','Light','OLED'];
 final appearance=ValueNotifier<String>('Dark');
 bool _androidQuiet=false;
 TextDirection? _androidControlDirection;
+// Row direction places the trailing command without overriding child text.
+TextDirection? androidActionDirection(Map? prefs)=>
+    prefs?['androidLeft']==true?TextDirection.rtl:
+    prefs?['androidRight']==true?TextDirection.ltr:null;
 Color? _androidDarkInk,_androidLightInk;
 void _studioHaptic({bool impact=false}){
   if(!_desktop&&_androidQuiet)return;
@@ -24,8 +28,7 @@ void _studioHaptic({bool impact=false}){
 void _readAppearance(Map? prefs){
   if(!_desktop){
     _androidQuiet=prefs?['androidQuiet']==true;
-    _androidControlDirection=prefs?['androidLeft']==true?TextDirection.rtl:
-        prefs?['androidRight']==true?TextDirection.ltr:null;
+    _androidControlDirection=androidActionDirection(prefs);
     Color? ink(String key){
       final raw=prefs?[key];
       return prefs?['androidDynamic']==true&&raw is int?Color(raw):null;
