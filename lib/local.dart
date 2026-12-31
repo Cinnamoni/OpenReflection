@@ -154,12 +154,17 @@ class _SelectiveState extends State<_Selective>{
         // failed refreshes, including when the next stroke supersedes one.
         final progress=SizedBox(height:3,child:loading?const LinearProgressIndicator(minHeight:3):null);
         final status=_SelectiveStatus(tool:tool,failed:failed,onRetry:refresh);
+        final adjustFirst=!_desktop&&MediaQuery.textScalerOf(context).scale(16)>20;
+        final adjustment=_SelectiveAdjustment(tool:tool,property:property,value:edit[key]!,
+            onProperty:(s)=>setState(()=>property=s),
+            onValue:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();});
         final controls=Column(
           crossAxisAlignment:_desktop?CrossAxisAlignment.stretch:CrossAxisAlignment.center,children:[
           if(_desktop)...[
             Text(tr('Tools'),style:Theme.of(context).textTheme.titleSmall),
             const SizedBox(height:_WinSpace.related),
           ],
+          if(adjustFirst)adjustment,
           _SelectiveTools(tool:tool,onSelected:(i){
             if(tool!=i){setState((){cancelStroke();clear();edit['@tool']=i;property='brightness';});refresh();}
           }),
@@ -170,9 +175,7 @@ class _SelectiveState extends State<_Selective>{
             Text(tr('Adjustments'),style:Theme.of(context).textTheme.titleSmall),
             const SizedBox(height:_WinSpace.related),
           ],
-          _SelectiveAdjustment(tool:tool,property:property,value:edit[key]!,
-            onProperty:(s)=>setState(()=>property=s),
-            onValue:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();}),
+          if(!adjustFirst)adjustment,
         ]);
         final controlContent=_desktop?Padding(
           key:const ValueKey('windows-selective-controls'),padding:_WinSpace.panelInsets,child:controls):controls;
@@ -183,12 +186,9 @@ class _SelectiveState extends State<_Selective>{
         // scroll if an exceptionally long translation exceeds its space.
         Widget dock(double height)=>SizedBox(height:height,child:Column(children:[
           progress,
-          ConstrainedBox(constraints:BoxConstraints(maxHeight:math.max(0.0,height-83)),
+          ConstrainedBox(constraints:BoxConstraints(maxHeight:adjustFirst?height*.32:math.max(0.0,height-83)),
             child:SingleChildScrollView(primary:false,child:status)),
-          Expanded(child:SingleChildScrollView(primary:false,
-              // Anchor the selector and slider together as labels wrap.
-              reverse:!_desktop&&MediaQuery.textScalerOf(context).scale(16)>20,
-              child:controlContent)),
+          Expanded(child:SingleChildScrollView(primary:false,child:controlContent)),
         ]));
         final wide=(_desktop&&viewport.maxWidth>=720)||
           viewport.maxWidth>=480&&viewport.maxWidth>viewport.maxHeight*1.35;
