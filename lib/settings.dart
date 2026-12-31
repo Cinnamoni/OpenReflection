@@ -362,7 +362,39 @@ class _WorkspaceState extends State<Workspace>{
     final preferred=preferredOpeningProfile(settings);
     final selected=preferred.startsWith('look:')&&presets.containsKey(preferred.substring(5))
       ?preferred:effectiveOpeningProfile(profileCatalog??widget.catalog,preferred);
-    final next=await _adaptiveTool<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
+    final next=await (_desktop?_motionActionDialog<String>(context,(ctx){
+      final theme=Theme.of(ctx),colors=theme.colorScheme;
+      final secondary=highContrast?colors.onSurface:colors.onSurfaceVariant;
+      Widget option(String value,String label,{bool look=false})=>RadioListTile<String>(
+        key:ValueKey('windows-opening-profile-$value'),value:value,groupValue:selected,selected:selected==value,
+        contentPadding:_WinSpace.rail,title:Text(label),
+        secondary:look?const _StudioIcon(Icons.bookmark_outline,size:_WinSpace.icon):null,
+        onChanged:(value)=>Navigator.pop(ctx,value));
+      Widget choicesPanel(List<Widget> rows)=>DecoratedBox(
+        decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),borderRadius:_desktopPanelRadius),
+        child:Column(mainAxisSize:MainAxisSize.min,children:rows));
+      return DesktopFormDialog(title:tr('Default profile'),width:440,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(tr('Used for new photos only. Saved projects and looks keep their own settings.'),
+            style:theme.textTheme.bodyMedium?.copyWith(color:secondary)),
+          if(preferred!=selected)...[
+            const SizedBox(height:_WinSpace.related),
+            Text(trFormat('The selected profile is unavailable. New photos use {profile} instead.',
+              {'profile':catalogDisplayName('Profile',selected)}),style:theme.textTheme.bodyMedium),
+          ],
+          if(presets.isNotEmpty)...[
+            const SizedBox(height:_WinSpace.group),
+            Text(tr('Saved looks'),style:theme.textTheme.titleSmall),
+            const SizedBox(height:_WinSpace.micro),
+            choicesPanel([for(final name in presets.keys)option('look:$name',name as String,look:true)]),
+          ],
+          const SizedBox(height:_WinSpace.group),
+          Text(tr('Profile'),style:theme.textTheme.titleSmall),
+          const SizedBox(height:_WinSpace.micro),
+          choicesPanel([for(final name in choices)option(name,catalogDisplayName('Profile',name))]),
+        ]),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]);
+    },conserveMotion:conserveMotion):_adaptiveTool<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
       isScrollControlled:true,showDragHandle:true,backgroundColor:surface,
       builder:(ctx)=>FractionallySizedBox(heightFactor:.86,child:SafeArea(
         child:ListView(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
@@ -379,7 +411,7 @@ class _WorkspaceState extends State<Workspace>{
             title:Text(catalogDisplayName('Profile',name)),value:name,groupValue:selected,
             contentPadding:EdgeInsets.zero,
             onChanged:(value)=>Navigator.pop(ctx,value)),
-        ]))));
+        ])))));
     if(!mounted||next==null)return;
     await task(()async{
       if(await bridge.invokeMethod<bool>('setDefaultProfile',next)!=true)
