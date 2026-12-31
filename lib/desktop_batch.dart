@@ -259,7 +259,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final names=widget.catalog['Profile'] as List;
     final allowed=openingProfileChoices(widget.catalog).toSet();
     final current=job.recipe['Profile'];
-    final id=await showDialog<int>(context:context,builder:(ctx){
+    final id=await _motionActionDialog<int>(context,(ctx){
       final colors=Theme.of(ctx).colorScheme;
       return DesktopFormDialog(title:tr('Choose profile'),width:360,
         content:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -274,8 +274,8 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
               onTap:()=>Navigator.pop(ctx,i)),
         ]),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]);
-    });
-    if(!mounted||id==null||!idle||!jobs.contains(job))return;
+    },conserveMotion:widget.studio.motionConserve);
+    if(!mounted||id==null||!idle||!jobs.contains(job)||ModalRoute.isCurrentOf(context)!=true)return;
     // The editor's existing explicit profile resolver is authoritative,
     // including native IDs, per-profile defaults and Manga finish handling.
     final recipe=_selectedProfileEdit(id,widget.catalog,{...widget.recipe,...job.recipe});
@@ -342,7 +342,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
   Future<void> savePreset(DesktopBatchJob job)async{
     if(!idle||!editable(job)||presets.length>=16)return;
     var name='';
-    final selection=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
+    final selection=await _motionActionDialog<String>(context,(ctx)=>StatefulBuilder(builder:(ctx,update){
       final valid=DesktopBatchPreset.validName(name)&&!presets.any((p)=>p.name.toLowerCase()==name.toLowerCase());
       final theme=Theme.of(ctx),colors=theme.colorScheme;
       final secondary=highContrast?colors.onSurface:colors.onSurfaceVariant;
@@ -376,8 +376,8 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         ]),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           FilledButton(onPressed:valid?()=>Navigator.pop(ctx,name):null,child:Text(tr('Save')))]);
-    }));
-    if(!mounted||selection==null||!idle||!jobs.contains(job))return;
+    }),conserveMotion:widget.studio.motionConserve);
+    if(!mounted||selection==null||!idle||!jobs.contains(job)||ModalRoute.isCurrentOf(context)!=true)return;
     final preset=DesktopBatchPreset(selection,job.folder,job.catalogIdentity,job.recipe,
       job.namePattern.isEmpty?DesktopBatchNames.defaultPattern:job.namePattern);
     await saveChanges(jobs,saved:[...presets,preset]);
@@ -387,7 +387,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     bool applicable(DesktopBatchPreset preset)=>preset.catalogIdentity==widget.identity&&jobs.any(editable)&&
       [for(int i=0;i<jobs.length;i++)if(editable(jobs[i]))
         DesktopBatchNames.resolve(preset.namePattern,jobs[i].source,i+1)].every((name)=>name!=null);
-    final action=await showDialog<(bool,int)>(context:context,builder:(ctx){
+    final action=await _motionActionDialog<(bool,int)>(context,(ctx){
       final theme=Theme.of(ctx),colors=theme.colorScheme;
       Widget presetRow(int i){
         final preset=presets[i],enabled=applicable(preset);
@@ -433,8 +433,8 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
               ])),
           ])),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
-    });
-    if(!mounted||action==null||!idle)return;
+    },conserveMotion:widget.studio.motionConserve);
+    if(!mounted||action==null||!idle||ModalRoute.isCurrentOf(context)!=true)return;
     final (apply,id)=action;
     final preset=presets[id];
     if(!apply){
