@@ -618,10 +618,11 @@ extension _Workbench on _StudioState {
       Tooltip(message:desktopCommandTooltip('Manage library','library',enabled:enabled),child:InkWell(
         onTap:enabled?()=>libraryManager():null,
         key:const ValueKey('home-library-heading-action'),
-        // The empty Recent shelf has no separate Manage button. Give
-        // its heading a full touch target without displacing populated art.
+        // Saved shelves have a distinct View all action and no Recent
+        // resume row, leaving room for a full Library heading touch target.
+        // Keep the compact populated Recent artwork position unchanged.
         child:ConstrainedBox(constraints:BoxConstraints(
-          minHeight:!_desktop&&homeShelf==0&&projects.isEmpty?_target:0),
+          minHeight:!_desktop&&(homeShelf!=0||projects.isEmpty)?_target:0),
           child:Row(mainAxisSize:MainAxisSize.min,children:[
             Flexible(child:homeHeading('Library','home-library-heading')),
             const _StudioIcon(Icons.chevron_right,size:20)])))),
