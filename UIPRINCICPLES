@@ -152,3 +152,17 @@ Use the shared settle curve and 80 ms feedback, 140 ms short transitions,
 motion, Off and system restrictions. Never delay input or image work for
 a transition. Compare the loaded and waiting rectangles in
 windows_loading_geometry_test.dart and run the editor placement suite.
+
+## Enforce Windows visual regression checks · WR-200
+
+Run windows_visual_matrix_test.dart with the hierarchy, interaction,
+loading, UI principles, desktop visual, spacing and placement tests.
+Verify Home selection geometry at 100%, 125%, 150% and 200% simulated
+DPI in Light, Dark, OLED and high contrast, in both densities.
+Check a painted selection pixel and the F1 Help layout. Keep workflow
+assertions for Library gutters, Quick and Pro alignment, Auto card size,
+Compare panes, Review and Transfer actions, Batch headers and Settings.
+Measure text scaling separately. Test RTL and keyboard reachability.
+Before release, verify actual Windows monitor transitions, font rendering,
+wheel and trackpad use, system contrast and focus return. Record physical
+results separately from headless checks.

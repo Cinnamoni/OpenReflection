@@ -220,6 +220,7 @@ void main(){
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile,app.tr('Batch processing')));await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar,app.tr('Batch processing')),findsOneWidget);
+    expect(tester.getRect(find.widgetWithText(AppBar,app.tr('Batch processing'))).height,greaterThanOrEqualTo(48));
     final dialog=find.widgetWithText(AlertDialog,app.tr('Batch rename'));
     final pattern=find.byKey(const ValueKey('windows-batch-name-pattern'));
     final panel=find.byKey(const ValueKey('windows-batch-name-preview-panel'));

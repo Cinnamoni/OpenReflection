@@ -27,6 +27,7 @@ void main(){
       final send=find.byKey(const ValueKey('windows-send-skipper'));
       expect(send.hitTestable(),findsOneWidget);
       expect(find.text('Save to file').hitTestable(),findsOneWidget);
+      expect(tester.getRect(send).overlaps(tester.getRect(find.text('Save to file'))),isFalse);
       expect(calls,isEmpty);
       await tester.tap(send);
       await tester.pumpAndSettle();

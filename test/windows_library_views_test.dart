@@ -63,6 +63,7 @@ void main(){
       }else{
         expect(menu,findsOneWidget);
         final standard=geometry().crossAxisCount;
+        expect(geometry().mainAxisSpacing,geometry().crossAxisSpacing);
         // Density is measured against the artwork pane, excluding the navigation rail.
         expect(standard,app.DesktopLibraryThumbnailSize.standard.columns(tester.getSize(grid).width-24,1));
         await tester.tap(sizeMenu);await tester.pumpAndSettle();
