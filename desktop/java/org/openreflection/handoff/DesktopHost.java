@@ -598,6 +598,19 @@ final class DesktopHost extends Context {
             case "pick":{
                 replaceSource(load(selectedFile(m)));return true;
             }
+            case "desktopThumbnailSource":{
+                // Read only. Neither replaceSource nor showSaved is safe in a grid.
+                byte[] png;
+                if(m.arguments instanceof String project){
+                    File file=new Projects(home).file(project,".png");
+                    if(file.length()>48L*1024*1024)throw new IOException("Project image too large");
+                    png=Files.readAllBytes(file.toPath());
+                }else{
+                    byte[] raw=Studio.read(item(m));
+                    png=savedProofPng(Studio.preview(raw,paper()),Photo.W,Photo.H);
+                }
+                return png;
+            }
             case "homeOriginal":{
                 File file=new Projects(home).file((String)m.arguments,".png");
                 try(var stream=javax.imageio.ImageIO.createImageInputStream(file)){
@@ -1825,6 +1838,11 @@ final class DesktopHost extends Context {
     private void verifyDesktopThumbnailAdmission(String project)throws Exception{
         String favorite=library().list(true)[0].getName();
         Map<String,Object> saved=Map.of("name",favorite,"stars",true);
+        byte[] sourcePng=(byte[])action(new MethodCall("desktopThumbnailSource",project));
+        byte[] proofPng=(byte[])action(new MethodCall("desktopThumbnailSource",saved));
+        if(!Arrays.equals(sourcePng,Files.readAllBytes(new Projects(home).file(project,".png").toPath()))||
+                BitmapFactory.decodeByteArray(proofPng,0,proofPng.length)==null)
+            throw new AssertionError("Desktop thumbnail recovery");
         byte[] projectPng=(byte[])action(new MethodCall("projectThumb",project));
         byte[] savedPng=(byte[])action(new MethodCall("thumb",saved));
         if(projectPng==null||savedPng==null||projectPng.length==0||savedPng.length==0)
@@ -2155,7 +2173,7 @@ final class DesktopHost extends Context {
         // Admit only one background saved/project thumbnail at a time, as
         // Android does. Interactive requests already queued on this worker
         // take precedence over the remaining thumbnail backlog.
-        if(name.equals("thumb")||name.equals("projectThumb")||name.equals("homeOriginal"))
+        if(name.equals("thumb")||name.equals("projectThumb")||name.equals("homeOriginal")||name.equals("desktopThumbnailSource"))
             savedThumbnails.offer(task,()->reply(id,null,new IOException("Thumbnail queue closed")));
         else worker.execute(task);
     }

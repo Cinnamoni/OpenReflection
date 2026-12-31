@@ -187,14 +187,16 @@ class _ProjectPreviews{
     return result;
   }
   Widget image(List row,int width,{required bool enabled}){
+    Widget recover(Widget failure)=>_desktop?_DesktopThumbnailSource(row[0],width,failure,
+      key:ValueKey('source/${row[0]}/${row[1]}')):failure;
     Widget preview(Uint8List bytes)=>Image.memory(bytes,fit:BoxFit.contain,cacheWidth:width,
-      excludeFromSemantics:true,errorBuilder:(_,__,___)=>const Center(child:_StudioIcon(Icons.broken_image_outlined)));
+      excludeFromSemantics:true,errorBuilder:(_,__,___)=>recover(const Center(child:_StudioIcon(Icons.broken_image_outlined))));
     if(row.length>2&&row[2] is Uint8List)return preview(row[2]);
-    if(row.length<5||row[4]==0)return const Center(child:_StudioIcon(Icons.photo_outlined));
+    if(row.length<5||row[4]==0)return recover(const Center(child:_StudioIcon(Icons.photo_outlined)));
     final key=keyFor(row);
     return StatefulBuilder(key:ValueKey(key),builder:(_,refresh){
       final entry=load(row);
-      return _SavedPhotoPreview(thumbnail:entry.future,initialBytes:entry.ready,decodeWidth:width,
+      return _SavedPhotoPreview(recoverySource:row[0],thumbnail:entry.future,initialBytes:entry.ready,decodeWidth:width,
         warmDecodeWidth:entry.paintedWidth,onDecoded:(bytes,painted){
           if(identical(entry.ready,bytes))entry.paintedWidth=painted;
         },

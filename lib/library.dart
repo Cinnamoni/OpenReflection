@@ -1494,7 +1494,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       // proof. The larger proof is requested only by this focused route.
       final thumbnail=r['kind']=='project'
         ?studio.projectPreviews.image(r['row'],360,enabled:true)
-        :StatefulBuilder(builder:(_,refresh)=>_SavedPhotoPreview(
+        :StatefulBuilder(builder:(_,refresh)=>_SavedPhotoPreview(recoverySource:{'name':r['id'],'stars':r['kind']=='favorite'},
           thumbnail:photoThumbnail(r),decodeWidth:360,retryKey:const ValueKey('museum-artwork-thumbnail-retry'),
           retry:()=>refresh(()=>thumbnails.remove(thumbnailKey(r)))));
       final choice=await openPage<String>(context,_LibraryPreview.museum(r['name'],
@@ -1655,7 +1655,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
               ?studio.projectPreviews.image(r['row'],140,enabled:true)
               :StatefulBuilder(builder:(_,refresh){
                   final key=thumbnailKey(r);
-                  return _SavedPhotoPreview(thumbnail:photoThumbnail(r),
+                  return _SavedPhotoPreview(recoverySource:{'name':r['id'],'stars':r['kind']=='favorite'},thumbnail:photoThumbnail(r),
                     retry:()=>refresh((){thumbnails.remove(key);}),
                     decodeWidth:140,retryKey:const ValueKey('detail-thumb'));
                 })):null,
@@ -1869,7 +1869,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       artwork=studio.projectPreviews.image(r['row'],decodeWidth,enabled:true);
     }else{
       final hash=thumbnailKey(r),request=photoThumbnail(r);
-      artwork=_SavedPhotoPreview(thumbnail:request,decodeWidth:decodeWidth,retryKey:ValueKey(id),
+      artwork=_SavedPhotoPreview(recoverySource:{'name':r['id'],'stars':r['kind']=='favorite'},thumbnail:request,decodeWidth:decodeWidth,retryKey:ValueKey(id),
         initialBytes:thumbnails.readyBytes(hash),warmDecodeWidth:thumbnails.paintedWidth(hash),
         onDecoded:(bytes,width)=>thumbnails.recordPaint(hash,bytes,width),
         retry:()=>setState(()=>thumbnails.remove(hash)));
