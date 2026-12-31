@@ -134,16 +134,42 @@ class _ProjectPreviewEntry{
   final Future<Uint8List?> future;
   Uint8List? ready;
   int? paintedWidth;
+  bool settled=false;
   _ProjectPreviewEntry(this.future){
     // Keep the exact bytes already held by this bounded future. Rebuilding a
     // photo tile need not display a waiting frame for an already read proof.
-    unawaited(future.then<void>((bytes){if(bytes!=null&&bytes.isNotEmpty)ready=bytes;},
-      onError:(Object _,StackTrace __){}));
+    unawaited(future.then<void>((bytes){
+      if(bytes!=null&&bytes.isNotEmpty)ready=bytes;
+      settled=true;
+    },onError:(Object _,StackTrace __){settled=true;}));
   }
 }
 class _ProjectPreviews{
   final cache=<String,_ProjectPreviewEntry>{};
   String keyFor(List row)=>'${row[0]}/${row[1]}/${row[4]}';
+  Widget homeImage(List row,int width,{required bool enabled}){
+    final key='original/${row[0]}/${row[1]}';
+    final entry=cache.remove(key)??_ProjectPreviewEntry(
+      bridge.invokeMethod<Uint8List>('homeOriginal',row[0]));
+    cache[key]=entry;
+    while(cache.length>40){cache.remove(cache.keys.first);}
+    Widget fallback()=>image(row,width,enabled:enabled);
+    // FutureBuilder starts in waiting even for a completed future. Reuse
+    // the warm fallback immediately when returning from the editor.
+    if(entry.settled&&entry.ready==null)return fallback();
+    // Native workers already bound the longest edge. A width-only decode
+    // would enlarge tall originals and discard detail on wide displays.
+    return FutureBuilder<Uint8List?>(key:ValueKey(key),future:entry.future,
+      initialData:entry.ready,builder:(_,snapshot){
+        final bytes=snapshot.data;
+        if(bytes!=null&&bytes.isNotEmpty){
+          return Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.medium,
+            excludeFromSemantics:true,errorBuilder:(_,__,___)=>fallback());
+        }
+        if(snapshot.connectionState==ConnectionState.done)return fallback();
+        return const SizedBox.expand();
+      });
+  }
   _ProjectPreviewEntry load(List row){
     final key=keyFor(row);
     final cached=cache.remove(key);

@@ -526,7 +526,7 @@ extension _Workbench on _StudioState {
         onPressed:projectEnabled?()=>resumeProject(projects.first[0],fromHome:true):null,
         icon:projects.isEmpty?const _StudioIcon(Icons.play_circle_outline,size:20):
           ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
-            child:projectPreviews.image(projects.first,decodeWidth,enabled:projectEnabled))),
+            child:projectPreviews.homeImage(projects.first,decodeWidth,enabled:projectEnabled))),
         label:Text(tr('Continue editing'))));
     final commands=desktopWide?desktopCommands():const <DesktopCommand>[];
     Widget quick(String id,String label,IconData icon){
@@ -680,7 +680,7 @@ extension _Workbench on _StudioState {
                   Semantics(key:ValueKey('home-open-project-${row[0]}'),
                     label:_projectArtworkLabel(name,starred),button:true,enabled:projectEnabled,explicitChildNodes:true,onTap:open,
                     child:InkWell(onTap:open,onLongPress:projectEnabled?()=>libraryManager(select:'project/${row[0]}'):null,excludeFromSemantics:true,
-                      child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.image(row,decodeWidth,enabled:projectEnabled),starred)))),
+                      child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.homeImage(row,decodeWidth,enabled:projectEnabled),starred)))),
                   Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
                     child:_PhotoActionMenu(key:ValueKey('home-project-actions-${row[0]}'),
                       tooltip:tr('Project options'),enabled:projectEnabled,conserveMotion:motionConserve,
