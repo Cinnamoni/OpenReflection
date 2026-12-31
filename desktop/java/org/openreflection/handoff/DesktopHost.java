@@ -324,6 +324,16 @@ final class DesktopHost extends Context {
         if(librarySync==null)librarySync=new LibrarySyncSession(worker,new LibrarySyncStore(home,prefs()));
         return librarySync;
     }
+    private WindowsTap.Accepted acceptedTap(String snapshot){
+        // The radio listener is not the studio worker. Serialize the accepted
+        // raster with export, Library sync and retention mutations, and wait
+        // for the result so WindowsTap can report a history failure correctly.
+        return raw -> worker.submit(()->{
+            if(prefs().getBoolean("keep",true))
+                library().record(false,raw,new JSONObject(snapshot).put("frame","skipper"));
+            return null;
+        }).get();
+    }
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
             case "librarySyncStatus":return librarySync().status();
@@ -347,12 +357,8 @@ final class DesktopHost extends Context {
             case "tapStartFast":
             case "tapStart": {
                 prefs().edit().putString("syncInterface",(String)m.arguments).apply();
-                String snapshot = editInfo;
                 windowsTap.start(target(false), (String)m.arguments, "tapStartFast".equals(m.method),
-                    prefs().getBoolean("adaptiveBle",false), raw -> {
-                        if (prefs().getBoolean("keep",true))
-                            library().record(false, raw, new JSONObject(snapshot).put("frame","skipper"));
-                    });
+                    prefs().getBoolean("adaptiveBle",false), acceptedTap(editInfo));
                 return true;
             }
             case "tapStatus": return windowsTap.status();
@@ -1034,6 +1040,60 @@ final class DesktopHost extends Context {
         System.out.println("Windows workspace archive: linked media backup/restore rejected, settings-only restore preserved");
     }
 
+    private static void acceptedTapHistorySelfTest(Path base)throws Exception{
+        Path root=Files.createTempDirectory(base,"tap-history-");
+        var host=new DesktopHost(root.toFile());
+        var entered=new CountDownLatch(1);
+        var release=new CountDownLatch(1);
+        Thread tapThread=null;
+        try{
+            host.prefs().edit().putInt("sentLimit",1).commit();
+            byte[] exported=Studio.chart(),accepted=exported.clone();
+            accepted[0]=(byte)(Photo.codes[1]*17);
+            if(Arrays.equals(exported,accepted))throw new AssertionError("Distinct tap fixture");
+            var earlier=host.worker.submit(()->{
+                entered.countDown();
+                if(!release.await(10,TimeUnit.SECONDS))throw new AssertionError("History gate timeout");
+                host.library().record(false,exported,new JSONObject().put("frame","file"));
+                return null;
+            });
+            if(!entered.await(10,TimeUnit.SECONDS))throw new AssertionError("History worker did not reach gate");
+            var callback=new FutureTask<Void>(()->{
+                host.acceptedTap("{\"project\":\"123456789012\"}").record(accepted);
+                return null;
+            });
+            tapThread=new Thread(callback,"TapHistorySelfTest");
+            tapThread.start();
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
+            while(!callback.isDone()&&tapThread.getState()!=Thread.State.WAITING&&System.nanoTime()<deadline)
+                Thread.sleep(1);
+            if(callback.isDone()||tapThread.getState()!=Thread.State.WAITING||host.library().list(false).length!=0)
+                throw new AssertionError("Accepted tap bypassed the occupied studio worker");
+            release.countDown();
+            earlier.get(10,TimeUnit.SECONDS);
+            callback.get(10,TimeUnit.SECONDS);
+            File[] sent=host.library().list(false);
+            if(sent.length!=1||!Arrays.equals(accepted,Studio.read(sent[0])))
+                throw new AssertionError("Accepted tap must retain the latest immutable artwork");
+            JSONObject metadata=LibraryStore.read(LibraryStore.meta(sent[0]));
+            if(!"skipper".equals(metadata.optString("frame"))||!"123456789012".equals(metadata.optString("project")))
+                throw new AssertionError("Accepted tap lost its captured edit identity");
+            host.prefs().edit().putBoolean("keep",false).commit();
+            host.acceptedTap("{}").record(exported);
+            if(host.library().list(false).length!=1||!Arrays.equals(accepted,Studio.read(sent[0])))
+                throw new AssertionError("Disabled Sent history must not record the next tap");
+            System.out.println("Windows tap history: accepted frame recorded after queued library work; history limit and opt-out preserved");
+        }finally{
+            release.countDown();
+            if(tapThread!=null)tapThread.join(10000);
+            host.worker.submit(()->{}).get(10,TimeUnit.SECONDS);
+            host.shutdownWorker();
+            try(var files=Files.walk(root)){
+                for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
+            }
+        }
+    }
+
     private static void damagedHistorySelfTest(Path base)throws Exception{
         Path root=Files.createTempDirectory(base,"damaged-history-");
         try{
@@ -1288,6 +1348,7 @@ final class DesktopHost extends Context {
         malformedPhotoIndexSelfTest(home.toPath());
         damagedTrashManifestSelfTest(home.toPath());
         damagedFavoriteRecoverySelfTest(home.toPath());
+        acceptedTapHistorySelfTest(home.toPath());
         damagedHistorySelfTest(home.toPath());
         android.util.WorkspaceJournal.selfTest(home.toPath());
         WindowsTap.selfTest();
