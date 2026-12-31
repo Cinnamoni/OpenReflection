@@ -125,7 +125,28 @@ void main(){
       final close=find.descendant(of:summary,matching:find.widgetWithText(TextButton,'Close'));
       await tester.ensureVisible(close);await tester.pumpAndSettle();
       expect(close.hitTestable(),findsOneWidget);
-    }else{expect(summary,findsNothing);}
+    }else{
+      expect(summary,findsNothing);
+      final row=find.byKey(const ValueKey('android-storage-row-Projects'));
+      final label=find.descendant(of:row,matching:find.text('Projects'));
+      final value=find.descendant(of:row,matching:find.text('2.0 MB'));
+      await tester.ensureVisible(row);await tester.pumpAndSettle();
+      expect(tester.getCenter(value).dy,closeTo(tester.getCenter(label).dy,1));
+      if(mode=='Full'&&!reduced){
+        tester.view.physicalSize=const Size(320,780);
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(row);await tester.pumpAndSettle();
+        expect(tester.getTopLeft(value).dy,greaterThanOrEqualTo(tester.getBottomLeft(label).dy));
+        expect(tester.getRect(value).right,lessThanOrEqualTo(tester.getRect(row).right));
+        expect(find.byKey(const ValueKey('android-storage-row-invalid')),findsNothing);
+        expect(tester.takeException(),isNull);
+        tester.view.physicalSize=const Size(390,844);
+        tester.platformDispatcher.textScaleFactorTestValue=1;
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(value).dy,closeTo(tester.getCenter(label).dy,1));
+      }
+    }
     bool sheetClosed=false;sheet.completed.then((_)=>sheetClosed=true);
     await capture('sheet');
     final go=find.ancestor(of:find.text('Photo library'),matching:find.byWidgetPredicate((w)=>w is FilledButton));

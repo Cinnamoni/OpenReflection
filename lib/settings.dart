@@ -62,7 +62,15 @@ Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSetti
       child:ListView(shrinkWrap:true,children:[
         ListTile(title:Text(tr('Storage')),subtitle:Text(tr('Shared images count in each collection.'))),
         for(final e in sizes.entries)if(e.value is num)
-          ListTile(title:Text(tr(e.key.toString())),trailing:Text(_memoryLabel(e.value))),
+          LayoutBuilder(builder:(ctx,box){
+            // Long labels and magnified sizes must not compete for the
+            // narrow trailing slot. Keep the normal phone layout compact.
+            final stacked=box.maxWidth<300||MediaQuery.textScalerOf(ctx).scale(16)>20.8;
+            final amount=Text(_memoryLabel(e.value));
+            return ListTile(key:ValueKey('android-storage-row-${e.key}'),
+              title:Text(tr(e.key.toString())),
+              subtitle:stacked?amount:null,trailing:stacked?null:amount);
+          }),
         if(showSettings)Padding(padding:const EdgeInsets.all(16),child:FilledButton.icon(
           onPressed:()=>Navigator.pop(ctx,true),icon:const _StudioIcon(Icons.settings_outlined),
           label:Text(tr('Photo library')))),
