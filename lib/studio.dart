@@ -736,31 +736,75 @@ class _CropSheetState extends State<CropSheet>{
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Widget cropPreview()=>Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+    final scale=box.maxWidth/1200;
+    void move(Offset p){
+      if(busy)return;
+      setState((){
+        x=(p.dx/scale-296).clamp(0.0,608.0);y=(p.dy/scale-240).clamp(0.0,1120.0);
+      });
+    }
+    return GestureDetector(onPanUpdate:busy?null:(d)=>move(d.localPosition),onTapUp:busy?null:(d)=>move(d.localPosition),
+      child:_SheetCropFrame(x:x,y:y,busy:busy,animate:!widget.lightweight,
+        source:Image.memory(widget.image,fit:BoxFit.fill)));
+  })));
+  Widget desktopInstructions(BuildContext context){
+    final theme=Theme.of(context);
+    final secondary=highContrast?theme.colorScheme.onSurface:theme.colorScheme.onSurfaceVariant;
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+      Text(tr('Drag to compare the same crop across six rendering settings.'),style:theme.textTheme.bodyMedium),
+      const SizedBox(height:_WinSpace.related),
+      Text('X ${x.round()}   Y ${y.round()}',key:const ValueKey('windows-sheet-coordinates'),
+        textDirection:TextDirection.ltr, textAlign:TextAlign.start,
+        style:theme.textTheme.titleSmall?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])),
+      const SizedBox(height:_WinSpace.micro),
+      Text('↑ ↓ ← →  ±1 px  ·  Shift ±10 px',textDirection:TextDirection.ltr,
+        textAlign:TextAlign.start,style:theme.textTheme.bodySmall?.copyWith(color:secondary)),
+    ]);
+  }
+  Widget desktopLayout(BuildContext context,BoxConstraints viewport){
+    final action=_SheetBuildAction(busy:busy,onPressed:busy?null:buildSheet,desktop:true);
+    final railWidth=MediaQuery.textScalerOf(context).scale(140).clamp(260.0,320.0).toDouble();
+    if(viewport.maxWidth>=720&&viewport.maxHeight>=300)return Row(
+      key:const ValueKey('windows-sheet-wide'),crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:cropPreview()),
+        const SizedBox(width:_WinSpace.group),
+        SizedBox(width:railWidth,child:DecoratedBox(
+          decoration:BoxDecoration(border:Border.all(color:Theme.of(context).colorScheme.outlineVariant),
+            borderRadius:_desktopPanelRadius),
+          child:Padding(padding:_WinSpace.panelInsets,child:Column(
+            mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Flexible(child:SingleChildScrollView(primary:false,child:desktopInstructions(context))),
+              const SizedBox(height:_WinSpace.group),
+              action,
+            ])))),
+      ]);
+    return Column(key:const ValueKey('windows-sheet-narrow'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      ConstrainedBox(constraints:BoxConstraints(maxHeight:viewport.maxHeight*.30),
+        child:SingleChildScrollView(primary:false,child:desktopInstructions(context))),
+      const SizedBox(height:_WinSpace.related),
+      Expanded(child:cropPreview()),
+      const SizedBox(height:_WinSpace.related),
+      Align(alignment:AlignmentDirectional.centerEnd,child:ConstrainedBox(
+        constraints:const BoxConstraints(maxWidth:320),child:action)),
+    ]);
+  }
   @override Widget build(BuildContext context)=>_toolKeys(PopScope(canPop:!busy,child:Scaffold(
-    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Test sheet'))),body:SafeArea(child:Padding(
-      padding:const EdgeInsets.all(_inset),child:LayoutBuilder(builder:(context,viewport)=>Column(children:[
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Test sheet'))),
+    body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:LayoutBuilder(builder:(context,viewport){
+      if(_desktop)return desktopLayout(context,viewport);
+      return Column(children:[
         // Long translations and accessibility text must not consume the
         // crop. Let the instruction scroll on particularly short screens.
         ConstrainedBox(constraints:BoxConstraints(maxHeight:viewport.maxHeight*.30),
           child:SingleChildScrollView(primary:false,child:Text(
-            _desktop?'X ${x.round()}   Y ${y.round()}   ·   Arrows ±1 px   ·   Shift ±10 px':tr('Drag to compare the same crop across six rendering settings.'),
-            textAlign:TextAlign.center))),
+            tr('Drag to compare the same crop across six rendering settings.'),textAlign:TextAlign.center))),
         const SizedBox(height:8),
-        Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
-          final scale=box.maxWidth/1200;
-          void move(Offset p){
-            if(busy)return;
-            setState((){
-              x=(p.dx/scale-296).clamp(0.0,608.0);y=(p.dy/scale-240).clamp(0.0,1120.0);
-            });
-          }
-          return GestureDetector(onPanUpdate:busy?null:(d)=>move(d.localPosition),onTapUp:busy?null:(d)=>move(d.localPosition),
-            child:_SheetCropFrame(x:x,y:y,busy:busy,animate:!widget.lightweight,
-              source:Image.memory(widget.image,fit:BoxFit.fill)));
-        })))),
+        Expanded(child:cropPreview()),
         const SizedBox(height:8),
         _SheetBuildAction(busy:busy,onPressed:busy?null:buildSheet),
-      ])))))),{
+      ]);
+    }))))),{
     ..._nudgeKeys((d){if(!busy)setState((){
       x=(x+d.dx).clamp(0.0,608.0);y=(y+d.dy).clamp(0.0,1120.0);
     });}),
@@ -823,7 +867,8 @@ class _SheetCropCorners extends CustomPainter{
 class _SheetBuildAction extends StatelessWidget{
   final bool busy;
   final VoidCallback? onPressed;
-  const _SheetBuildAction({required this.busy,required this.onPressed});
+  final bool desktop;
+  const _SheetBuildAction({required this.busy,required this.onPressed,this.desktop=false});
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
     final style=Theme.of(context).filledButtonTheme.style?.textStyle?.resolve({})??
       Theme.of(context).textTheme.labelLarge??DefaultTextStyle.of(context).style;
@@ -835,8 +880,8 @@ class _SheetBuildAction extends StatelessWidget{
     }
     // Like Material's scaled button padding, let the label use the
     // available height at large text while keeping the 52 dp touch target.
-    final vertical=12*(2-MediaQuery.textScalerOf(context).scale(16)/16).clamp(0.0,1.0);
-    final extent=math.max(52.0,math.max(height('Build sheet'),height('Rendering six tiles…'))+2*vertical);
+    final vertical=desktop?6.0:12*(2-MediaQuery.textScalerOf(context).scale(16)/16).clamp(0.0,1.0);
+    final extent=math.max(desktop?_WinSpace.commandHeight(context):52.0,math.max(height('Build sheet'),height('Rendering six tiles…'))+2*vertical);
     return SizedBox(width:double.infinity,height:extent,child:FilledButton(
       style:FilledButton.styleFrom(padding:EdgeInsets.symmetric(horizontal:16,vertical:vertical)),
       onPressed:onPressed,child:Text(tr(busy?'Rendering six tiles…':'Build sheet'),textAlign:TextAlign.center)));
@@ -979,7 +1024,7 @@ double? _desktopToolWidth(Widget page){
   if(page is _HelpDocumentPage||page is _HelpDetailsPage||page is WelcomeTour)return 590;
   if(page is Review||page is _ProofPair||page is _CompareSaved)return 980;
   if(page is _FramePicker)return 520;
-  if(page is CropSheet)return 620;
+  if(page is CropSheet)return 960;
   if(page is LayoutEditor||page is DesktopLutInspector)return 960;
   if(page is _Lab||page is ColourComparison)return 1020;
   if(page is _Mixer)return 960;
