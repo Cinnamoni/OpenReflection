@@ -223,10 +223,10 @@ class _HomeArtworkShelf extends StatefulWidget {
 
 // Windows wheel and trackpad bursts can keep ScrollAwareImageProvider
 // postponing uncached frames. Keep the platform's normal scrolling behaviour.
-class _HomeGridPhysics extends ScrollPhysics {
-  const _HomeGridPhysics({super.parent});
-  @override _HomeGridPhysics applyTo(ScrollPhysics? ancestor)=>
-    _HomeGridPhysics(parent:buildParent(ancestor));
+class _ArtworkGridPhysics extends ScrollPhysics {
+  const _ArtworkGridPhysics({super.parent});
+  @override _ArtworkGridPhysics applyTo(ScrollPhysics? ancestor)=>
+    _ArtworkGridPhysics(parent:buildParent(ancestor));
   @override bool recommendDeferredLoading(double velocity,ScrollMetrics metrics,BuildContext context)=>false;
 }
 
@@ -292,7 +292,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
       return GridView.builder(
         key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),
         controller:scroll,primary:false,
-        physics:_desktop?const _HomeGridPhysics():null,
+        physics:_desktop?const _ArtworkGridPhysics():null,
         cacheExtent:widget.height,
         padding:const EdgeInsetsDirectional.only(end:_WinSpace.panel,bottom:_WinSpace.panel),
         gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
@@ -475,6 +475,66 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
 }
 
 
+// The Windows host reads thumbnails serially. Keep cold requests in the
+// mounted grid until the host has capacity. A skipped row never enters the
+// native FIFO or displaces a completed image from the byte cache.
+class _ThumbnailQueue {
+  // MemoryImage keys compare the byte object by identity. Reuse it while
+  // Flutter still holds a decoded frame without pinning a second RAM cache.
+  final warm=<String,WeakReference<Uint8List>>{};
+  void evicted(String id,Uint8List? bytes){
+    if(!_desktop||bytes==null)return;
+    warm[id]=WeakReference(bytes);
+    while(warm.length>PaintingBinding.instance.imageCache.maximumSize&&warm.isNotEmpty){
+      warm.remove(warm.keys.first);
+    }
+  }
+  final _waiting=<_WaitingThumbnailState>{};
+  bool _busy=false;
+
+  Widget tile(String id,{required bool cached,required Future<Uint8List?> Function() read,
+      required Widget Function(Future<Uint8List?>) paint}){
+    if(!_desktop||cached||warm[id]?.target!=null)return paint(read());
+    return _WaitingThumbnail(key:ValueKey((this,id)),queue:this,read:read,paint:paint);
+  }
+
+  void _pump(){
+    if(_busy||_waiting.isEmpty)return;
+    final tile=_waiting.first;
+    _waiting.remove(tile);
+    _busy=true;
+    final request=Future<Uint8List?>.sync(tile.widget.read);
+    tile.result.complete(request);
+    void release(){_busy=false;_pump();}
+    unawaited(request.then<void>((_)=>release(),onError:(Object _,StackTrace __)=>release()));
+  }
+}
+
+class _WaitingThumbnail extends StatefulWidget{
+  final _ThumbnailQueue queue;
+  final Future<Uint8List?> Function() read;
+  final Widget Function(Future<Uint8List?>) paint;
+  const _WaitingThumbnail({required super.key,required this.queue,required this.read,required this.paint});
+  @override State<_WaitingThumbnail> createState()=>_WaitingThumbnailState();
+}
+
+class _WaitingThumbnailState extends State<_WaitingThumbnail>{
+  var result=Completer<Uint8List?>();
+  void enqueue(){
+    widget.queue._waiting.add(this);
+    widget.queue._pump();
+  }
+  @override void initState(){super.initState();enqueue();}
+  @override void didUpdateWidget(_WaitingThumbnail old){
+    super.didUpdateWidget(old);
+    // A cache hit bypasses this widget. A second miss for an admitted
+    // tile means its entry was evicted or explicitly removed for retry.
+    if(result.isCompleted){result=Completer<Uint8List?>();enqueue();}
+  }
+  @override void dispose(){widget.queue._waiting.remove(this);super.dispose();}
+  @override Widget build(BuildContext context)=>widget.paint(result.future);
+}
+
 /// Keep completed thumbnails at the original cache limits. A short scroll
 /// reversal can also reuse up to eight recently evicted *pending* requests,
 /// without retaining completed preview bytes outside the main cache.
@@ -486,6 +546,7 @@ class _SavedThumbnailRequest {
   _SavedThumbnailRequest(this.future,{this.pending=true,this.bytes});
 }
 class _SavedThumbnailCache {
+  final queue=_ThumbnailQueue();
   final int limit;
   _SavedThumbnailCache(this.limit);
   final _entries=<String,_SavedThumbnailRequest>{};
@@ -510,7 +571,11 @@ class _SavedThumbnailCache {
   }
   Future<Uint8List?> load(String name,bool stars,{String? identity}){
     final key=identity??name;
+    final bytes=queue.warm.remove(key)?.target;
     var entry=_entries.remove(key)??_evicted.remove(key);
+    if(entry==null&&bytes!=null){
+      entry=_SavedThumbnailRequest(Future.value(bytes),pending:false,bytes:bytes);
+    }
     if(entry==null){
       final request=bridge.invokeMethod<Uint8List>('thumb',{'name':name,'stars':stars});
       final created=_SavedThumbnailRequest(request);
@@ -534,18 +599,20 @@ class _SavedThumbnailCache {
     while(_entries.length>limit){
       final key=_entries.keys.first;
       final item=_entries.remove(key)!;
+      queue.evicted(key,item.bytes);
       if(item.pending){
         _evicted[key]=item;
         while(_evicted.length>pendingLimit){_evicted.remove(_evicted.keys.first);}
       }
     }
   }
-  void remove(String name){_entries.remove(name);_evicted.remove(name);}
+  void remove(String name){queue.warm.remove(name);_entries.remove(name);_evicted.remove(name);}
   void retain(Set<String> names){
+    queue.warm.removeWhere((name,_)=>!names.contains(name));
     _entries.removeWhere((name,_)=>!names.contains(name));
     _evicted.removeWhere((name,_)=>!names.contains(name));
   }
-  void clear(){_entries.clear();_evicted.clear();}
+  void clear(){queue.warm.clear();_entries.clear();_evicted.clear();}
 }
 
 // Only mounted failed tiles request a source. Keep full PNGs out of
@@ -783,9 +850,11 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
               child:_desktopActions(InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
                 onLongPress:widget.enabled?()=>widget.onSelect(name):null,
                 excludeFromSemantics:true,
-                child:_SavedPhotoPreview(recoverySource:{'name':name,'stars':widget.stars},thumbnail:widget.cache.thumbnail(name),decodeWidth:decodeWidth,initialBytes:widget.cache.ready[name],
+                child:widget.cache.previews.queue.tile(name,cached:widget.cache.previews.containsKey(name),
+                  read:()=>widget.cache.thumbnail(name),
+                  paint:(request)=>_SavedPhotoPreview(recoverySource:{'name':name,'stars':widget.stars},thumbnail:request,decodeWidth:decodeWidth,initialBytes:widget.cache.previews.readyBytes(name),
                   retryKey:ValueKey('home-retry-thumbnail-$name'),
-                  retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null)),{
+                  retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null))),{
                     if(widget.enabled)'Open':()=>widget.onPhoto(name),
                     if(widget.enabled)'Select':()=>widget.onSelect(name),
                   }))));

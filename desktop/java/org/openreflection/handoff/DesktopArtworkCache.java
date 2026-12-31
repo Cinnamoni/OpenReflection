@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openreflection.handoff;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.nio.file.attribute.*;
+import java.security.*;
+import java.util.*;
+
+/** Disposable Windows artwork only. Source files and workspace archives never live here. */
+final class DesktopArtworkCache {
+    static final List<Integer> BUDGETS=List.of(0,8,32,64,128);
+    static final int DEFAULT=32;
+    private static final long GIB=1L<<30, RESERVE=2*GIB;
+    private static final int MAX_ENTRY=16<<20;
+    private final Path root;
+    private final String workspace;
+    private final long[] used=new long[256];
+    private long perBucket;
+    private int budget;
+
+    DesktopArtworkCache(File cache,File home,int gib){
+        root=cache.toPath().resolve("artwork-v1");
+        workspace=home.toPath().toAbsolutePath().normalize().toString();
+        configure(gib);
+    }
+    private void configure(int gib){
+        if(!BUDGETS.contains(gib))throw new IllegalArgumentException("Invalid disk cache budget");
+        budget=gib;
+        perBucket=gib*GIB/used.length;
+        Arrays.fill(used,-1);
+    }
+    synchronized int budget(){return budget;}
+    private static MessageDigest sha(){
+        try{return MessageDigest.getInstance("SHA-256");}
+        catch(NoSuchAlgorithmException e){throw new AssertionError(e);}
+    }
+    private static byte[] digest(String value){return sha().digest(value.getBytes(StandardCharsets.UTF_8));}
+    private static String hex(byte[] value){return HexFormat.of().formatHex(value);}
+    private static boolean directory(Path path){
+        try{
+            var a=Files.readAttributes(path,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            return a.isDirectory()&&!a.isOther()&&!a.isSymbolicLink();
+        }catch(IOException|SecurityException e){return false;}
+    }
+    private Path bucket(int i){return root.resolve(HexFormat.of().toHexDigits((byte)i));}
+    private record Item(Path path,long bytes,FileTime last){}
+    // Index each shard on first write. Only rescan that shard on eviction.
+    private void trim(int i,long incoming)throws IOException{
+        Path dir=bucket(i);
+        if(!directory(root)||!directory(dir))return;
+        List<Item> entries=new ArrayList<>();
+        long sum=0;
+        try(var files=Files.newDirectoryStream(dir,"*.bin")){
+            for(Path file:files){
+                if(!file.getFileName().toString().matches("[0-9a-f]{64}\\.bin"))continue;
+                var a=Files.readAttributes(file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+                if(!a.isRegularFile())continue;
+                entries.add(new Item(file,a.size(),a.lastModifiedTime()));
+                sum+=a.size();
+            }
+        }
+        if(sum+incoming>perBucket){
+            entries.sort(Comparator.comparing(Item::last));
+            for(Item item:entries){
+                if(sum+incoming<=perBucket)break;
+                Files.deleteIfExists(item.path());
+                sum-=item.bytes();
+            }
+        }
+        used[i]=sum;
+    }
+    synchronized void resize(int gib)throws IOException{
+        int previous=budget;
+        configure(gib);
+        if(gib<previous||gib==0){
+            try{for(int i=0;i<used.length;i++)trim(i,0);}
+            catch(IOException e){configure(previous);throw e;}
+        }
+    }
+    synchronized void clear()throws IOException{
+        int previous=budget;
+        try{resize(0);}finally{configure(previous);}
+    }
+
+    // One stable slot per source. Revision and calibration are verified in
+    // the checksum so an updated file replaces its old preview in place.
+    Entry preview(File file,String variant){
+        try{
+            var a=Files.readAttributes(file.toPath(),BasicFileAttributes.class);
+            if(!a.isRegularFile())return null;
+            String slot="preview/"+file.getAbsolutePath();
+            return new Entry(slot,variant+"/"+a.fileKey()+"/"+a.creationTime()+"/"+
+                a.lastModifiedTime()+"/"+a.size(),0);
+        }catch(IOException|SecurityException unavailable){return null;}
+    }
+    void forget(File file){new Entry("preview/"+file.getAbsolutePath(),"",0).remove();}
+    Entry render(String recipe,int size,byte[] source){
+        return new Entry("render/"+hex(source)+"/"+recipe,"",size);
+    }
+    Entry option(String project,Map<Object,Object> settings,int[] inks){
+        if(project==null||!project.matches("[0-9]{12,20}"))throw new IllegalArgumentException("Invalid project");
+        return new Entry("option/"+project+"/"+Arrays.toString(inks)+new TreeMap<>(settings),"",9600);
+    }
+
+    final class Entry {
+        private final int index,length;
+        private final Path file;
+        private final byte[] key;
+        Entry(String slot,String revision,int length){
+            byte[] id=digest(workspace+"\n"+slot);
+            index=id[0]&255;
+            file=bucket(index).resolve(hex(id)+".bin");
+            key=digest(hex(id)+"\n"+revision);
+            this.length=length;
+        }
+        private byte[] checksum(byte[] bytes){
+            MessageDigest d=sha();d.update(key);return d.digest(bytes);
+        }
+        private boolean present(){
+            return directory(root)&&directory(file.getParent())&&Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS);
+        }
+        byte[] load(){
+            synchronized(DesktopArtworkCache.this){
+                try{
+                    if(budget==0||!present())return null;
+                    long n=Files.size(file)-32;
+                    if(n<=0||n>MAX_ENTRY||length!=0&&n!=length)return null;
+                    try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))){
+                        byte[] bytes=new byte[(int)n],tag=new byte[32];
+                        in.readFully(bytes);in.readFully(tag);
+                        if(in.read()!=-1||!MessageDigest.isEqual(tag,checksum(bytes)))return null;
+                        Files.setLastModifiedTime(file,FileTime.fromMillis(System.currentTimeMillis()));
+                        return bytes;
+                    }
+                }catch(IOException|SecurityException ignored){return null;}
+            }
+        }
+        void remove(){
+            synchronized(DesktopArtworkCache.this){
+                try{if(present()){Files.deleteIfExists(file);used[index]=-1;}}
+                catch(IOException|SecurityException ignored){used[index]=-1;}
+            }
+        }
+        void write(byte[] bytes){
+            synchronized(DesktopArtworkCache.this){
+                if(budget==0||bytes==null||bytes.length==0||bytes.length>MAX_ENTRY||
+                    length!=0&&length!=bytes.length||bytes.length+32>perBucket)return;
+                Path tmp=null;
+                try{
+                    if(!Files.exists(root,LinkOption.NOFOLLOW_LINKS))Files.createDirectory(root);
+                    if(!directory(root))return;
+                    Path dir=file.getParent();
+                    if(!Files.exists(dir,LinkOption.NOFOLLOW_LINKS))Files.createDirectory(dir);
+                    if(!directory(dir)||dir.toFile().getUsableSpace()<RESERVE+bytes.length+32)return;
+                    if(present()){Files.delete(file);used[index]=-1;}
+                    long incoming=bytes.length+32L;
+                    if(used[index]<0||used[index]+incoming>perBucket)trim(index,incoming);
+                    tmp=Files.createTempFile(dir,"art-",".tmp");
+                    try(var out=Files.newOutputStream(tmp)){out.write(bytes);out.write(checksum(bytes));}
+                    Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+                    used[index]+=incoming;
+                }catch(IOException|SecurityException ignored){used[index]=-1;}
+                finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(IOException|SecurityException ignored){}}
+            }
+        }
+    }
+
+    static void selfTest()throws Exception{
+        Path temp=Files.createTempDirectory("artwork-test-");
+        try{
+            File root=temp.toFile(),src=temp.resolve("photo").toFile();
+            Files.writeString(src.toPath(),"original");
+            var store=new DesktopArtworkCache(root,root,32);
+            byte[] data={1,2,3,4};
+            var slot=store.preview(src,"test");
+            slot.write(data);
+            var again=new DesktopArtworkCache(root,root,32);
+            if(!Arrays.equals(data,again.preview(src,"test").load()))throw new AssertionError("Cold restart");
+            if(again.preview(src,"other").load()!=null)throw new AssertionError("Wrong palette");
+            Files.writeString(src.toPath(),"new revision");
+            if(again.preview(src,"test").load()!=null)throw new AssertionError("Stale artwork");
+            slot=again.preview(src,"test");
+            slot.write(data);
+            Files.write(slot.file,new byte[36]);
+            if(slot.load()!=null)throw new AssertionError("Corrupt artwork");
+            slot.write(data);
+            again.forget(src);
+            if(slot.load()!=null)throw new AssertionError("Removed artwork");
+            var proof=again.render("proof",4,data);
+            proof.write(data);
+            if(!Arrays.equals(data,proof.load()))throw new AssertionError("Proof parity");
+            again.perBucket=16;
+            again.trim(proof.index,0);
+            if(proof.load()!=null)throw new AssertionError("Disk trim");
+            again.resize(32);
+            slot.write(data);
+            again.clear();
+            if(slot.load()!=null||again.budget()!=32)throw new AssertionError("Clear");
+            again.resize(0);
+            slot.write(data);
+            if(Files.exists(slot.file)||!Files.readString(src.toPath()).equals("new revision"))
+                throw new AssertionError("Disabled cache or altered source");
+        }finally{
+            try(var paths=Files.walk(temp)){
+                for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);
+            }
+        }
+    }
+}

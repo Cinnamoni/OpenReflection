@@ -1868,11 +1868,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }else if(r['kind']=='project'){
       artwork=studio.projectPreviews.image(r['row'],decodeWidth,enabled:true);
     }else{
-      final hash=thumbnailKey(r),request=photoThumbnail(r);
-      artwork=_SavedPhotoPreview(recoverySource:{'name':r['id'],'stars':r['kind']=='favorite'},thumbnail:request,decodeWidth:decodeWidth,retryKey:ValueKey(id),
+      final hash=thumbnailKey(r);
+      artwork=thumbnails.queue.tile(hash,cached:thumbnails.containsKey(hash),read:()=>photoThumbnail(r),
+        paint:(request)=>_SavedPhotoPreview(recoverySource:{'name':r['id'],'stars':r['kind']=='favorite'},thumbnail:request,decodeWidth:decodeWidth,retryKey:ValueKey(id),
         initialBytes:thumbnails.readyBytes(hash),warmDecodeWidth:thumbnails.paintedWidth(hash),
         onDecoded:(bytes,width)=>thumbnails.recordPaint(hash,bytes,width),
-        retry:()=>setState(()=>thumbnails.remove(hash)));
+        retry:()=>setState(()=>thumbnails.remove(hash))));
     }
     double galleryDistance()=>galleryMotion!=null&&galleryIndex!=null&&
       galleryMotion.hasClients&&galleryMotion.position.hasContentDimensions?
@@ -2136,7 +2137,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
             gridColumns=columns;gridStride=height+gap;
             anchors[tab].layout(scrolls[tab],columns,height+gap);
             Widget grid(Widget Function(int,Widget) wrap,bool moving){
-              final body=GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(gridPadding),
+              final body=GridView.builder(key:ValueKey(tab),controller:scrolls[tab],
+                physics:_desktop?const _ArtworkGridPhysics():null,padding:const EdgeInsets.all(gridPadding),
                 gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
                   crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
                 itemCount:list.length,itemBuilder:(_,i){

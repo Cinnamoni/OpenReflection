@@ -83,6 +83,23 @@ final class Main {
         raise ValueError('Expected one shared budget settings read')
     shared=shared.replace(budget_read,budget_read+'\n            opts.put("desktopCpuBudget",desktopCpuStatus());',1)
     shared=shared.replace(budget_read,budget_read+'\n            opts.put("desktopRecoveryStatus",storage==null?"":storage.recoveryStatus);',1)
+    # Use desktop storage for generated previews without changing the Android worker.
+    def desktop_only(old,new):
+        nonlocal shared
+        if shared.count(old)!=1:
+            raise ValueError('Expected one shared cache hook: '+old)
+        shared=shared.replace(old,new,1)
+    desktop_only(budget_read,budget_read+'\n            opts.put("desktopDiskGiB",artwork.budget());')
+    desktop_only('case "thumb":return savedThumbnail(Studio.read(item(m)));',
+                 'case "thumb":return cachedSavedThumbnail(item(m));')
+    desktop_only('FileMemo disk=option','DesktopArtworkCache.Entry disk=option')
+    desktop_only('new FileMemo(getCacheDir(),','artwork.option(')
+    desktop_only('RenderDisk persistent=null;', 'DesktopArtworkCache.Entry persistent=null;')
+    desktop_only('new RenderDisk(getCacheDir(),','artwork.render(')
+    desktop_only('library().trash("project",id);','desktopTrash("project",id);')
+    desktop_only('library().trash("project",(String)m.arguments);','desktopTrash("project",(String)m.arguments);')
+    desktop_only('case "libraryTrash":return library().trash(', 'case "libraryTrash":return desktopTrash(')
+    desktop_only('case "remove":return library().trash(', 'case "remove":return desktopTrash(')
     # These Android values affect caches/diagnostics only.
     shared=shared.replace('getApplicationInfo().sourceDir','DesktopHost.class.getProtectionDomain().getCodeSource().getLocation().toString()')
     template=(DESKTOP / PACKAGE / 'DesktopHost.java').read_text(encoding='utf-8')

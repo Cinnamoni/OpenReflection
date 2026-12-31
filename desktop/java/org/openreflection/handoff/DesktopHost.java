@@ -15,6 +15,8 @@ import org.json.*;
 final class DesktopHost extends Context {
     private static final int BATCH_QUEUE_BYTES=4*1024*1024;
     private final File home, cache;
+    private final DesktopArtworkCache artwork;
+    private static final List<Integer> MEMORY_MIB=List.of(16,32,64,128,256,512,1024,2048,4096);
     private final DesktopStorage storage;
     private final SharedPreferences preferences;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -45,6 +47,7 @@ final class DesktopHost extends Context {
     private DesktopHost(File home,File cache,DesktopStorage storage)throws IOException{
         this.home=home;this.cache=cache;this.storage=storage;
         Files.createDirectories(cache.toPath());
+        artwork=new DesktopArtworkCache(cache,home,diskBudget());
         if(storage!=null&&storage.freshDefaultHome){
             File visual=new File(home,"desktop-visual.json");
             if(Files.notExists(visual.toPath(),LinkOption.NOFOLLOW_LINKS)){
@@ -334,6 +337,33 @@ final class DesktopHost extends Context {
             return null;
         }).get();
     }
+    private int diskBudget(){
+        File file=new File(home,"desktop-disk-gib.txt");
+        if(!file.isFile())return DesktopArtworkCache.DEFAULT;
+        try{
+            if(file.length()<=16){
+                int gib=Integer.parseInt(Files.readString(file.toPath()));
+                if(DesktopArtworkCache.BUDGETS.contains(gib))return gib;
+            }
+        }catch(IOException|NumberFormatException ignored){}
+        return 0;
+    }
+    private byte[] cachedSavedThumbnail(File file)throws Exception{
+        var slot=artwork.preview(file,"saved-v1/"+Arrays.toString(paper()));
+        byte[] png=slot==null?null:slot.load();
+        if(png!=null)return png;
+        png=savedThumbnail(Studio.read(file));
+        if(slot!=null)slot.write(png);
+        return png;
+    }
+    private String desktopTrash(String kind,String id)throws Exception{
+        String token=library().trash(kind,id);
+        if(token!=null){
+            if("project".equals(kind))artwork.forget(new Projects(home).file(id,".png"));
+            else artwork.forget(new File(dir("favorite".equals(kind)),id));
+        }
+        return token;
+    }
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
             case "librarySyncStatus":return librarySync().status();
@@ -465,16 +495,27 @@ final class DesktopHost extends Context {
                 writeWorkspace(desktopCpuFile(),Integer.toString(value).getBytes(StandardCharsets.UTF_8));
                 desktopCpuLimit=value;refreshBudget();return desktopCpuStatus();
             }
+            case "clearDesktopDiskCache":artwork.clear();return true;
+            case "saveDesktopDiskGiB":{
+                if(!(m.arguments instanceof Integer value)||!DesktopArtworkCache.BUDGETS.contains(value))
+                    throw new IllegalArgumentException("Invalid disk cache size");
+                int previous=artwork.budget();
+                artwork.resize(value);
+                try{writeWorkspace(new File(home,"desktop-disk-gib.txt"),Integer.toString(value).getBytes(StandardCharsets.UTF_8));}
+                catch(IOException e){artwork.resize(previous);throw e;}
+                return true;
+            }
             case "desktopCacheMiB":{
                 File file=new File(home,"desktop-cache-budget.txt");
+                if(!file.exists())return 512;
                 if(!file.isFile()||file.length()>16)return 32;
                 try{
                     int value=Integer.parseInt(Files.readString(file.toPath()));
-                    return List.of(16,32,64,128).contains(value)?value:32;
+                    return MEMORY_MIB.contains(value)?value:32;
                 }catch(IOException|NumberFormatException invalid){return 32;}
             }
             case "saveDesktopCacheMiB":{
-                if(!(m.arguments instanceof Integer value)||!List.of(16,32,64,128).contains(value))
+                if(!(m.arguments instanceof Integer value)||!MEMORY_MIB.contains(value))
                     throw new IllegalArgumentException("Invalid desktop cache budget");
                 writeWorkspace(new File(home,"desktop-cache-budget.txt"),Integer.toString(value).getBytes(StandardCharsets.UTF_8));
                 return true;
@@ -613,8 +654,13 @@ final class DesktopHost extends Context {
             }
             case "homeOriginal":{
                 File file=new Projects(home).file((String)m.arguments,".png");
+                var slot=artwork.preview(file,"original-640-v1");
+                byte[] hit=slot==null?null:slot.load();
+                if(hit!=null)return hit;
                 try(var stream=javax.imageio.ImageIO.createImageInputStream(file)){
-                    return bitmapPng(decodePhoto(stream,1,640));
+                    byte[] png=bitmapPng(decodePhoto(stream,1,640));
+                    if(slot!=null)slot.write(png);
+                    return png;
                 }
             }
             case "pickClipboard":{
@@ -1388,9 +1434,17 @@ final class DesktopHost extends Context {
         testDesktopRenderStages();
         DesktopPreviewReply.selfTest(DesktopHost::encode);
         verifyPreviewReplyWire();
-        if(!Integer.valueOf(32).equals(action(new MethodCall("desktopCacheMiB",null))))
+        DesktopArtworkCache.selfTest();
+        for(int gib:new int[]{8,64,128,0,32}){
+            if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopDiskGiB",gib)))||
+                diskBudget()!=gib||artwork.budget()!=gib)throw new AssertionError("Disk budget round trip");
+        }
+        try{action(new MethodCall("saveDesktopDiskGiB",129));throw new AssertionError("Disk budget accepted");}
+        catch(IllegalArgumentException expected){}
+        action(new MethodCall("clearDesktopDiskCache",null));
+        if(!Integer.valueOf(512).equals(action(new MethodCall("desktopCacheMiB",null))))
             throw new AssertionError("Default desktop cache budget");
-        for(int mib:new int[]{16,32,64,128}){
+        for(int mib:new int[]{256,512,1024,2048,4096,16,32,64,128}){
             if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopCacheMiB",mib)))||
                 !Integer.valueOf(mib).equals(action(new MethodCall("desktopCacheMiB",null))))
                 throw new AssertionError("Desktop cache budget round trip");
