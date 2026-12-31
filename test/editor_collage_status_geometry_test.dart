@@ -19,6 +19,9 @@ void main(){
     (false,'nb',const Size(320,640),2.0),
     (false,'en',const Size(390,844),1.0),
     (true,'ar',const Size(640,360),2.0),
+    (true,'en',const Size(1100,760),1.0),
+    (true,'ar',const Size(1400,800),2.0),
+    (false,'en',const Size(1100,760),1.0),
   ])testWidgets('Collage board stays fixed through Shuffle and preparing status ($desktop,$code,$size,$scale)',(tester)async{
     debugDefaultTargetPlatformOverride=desktop?TargetPlatform.windows:TargetPlatform.android;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
@@ -78,6 +81,19 @@ void main(){
     await chooseLayout('Grid',forward:false);
     final initial=tester.getRect(board),initialAction=tester.getRect(action);
     expect(initial.shortestSide,greaterThan(100));
+    final desktopPanel=find.byKey(const ValueKey('windows-collage-tool-panel'));
+    if(desktop&&size.width>=1000){
+      expect(desktopPanel,findsOneWidget);
+      final panel=tester.getRect(desktopPanel);
+      expect(panel.width,closeTo(scale==1?360:640,1));
+      expect(initial.width/initial.height,closeTo(.75,.001));
+      if(scale==1)expect(initial.width,greaterThan((size.width-36)*.4),
+        reason:'Desktop artwork can use more than the old 40% allocation');
+      expect(initial.overlaps(panel),isFalse);
+      expect(action.hitTestable(),findsOneWidget);
+    }else{
+      expect(desktopPanel,findsNothing,reason:'Android and small Windows layouts retain their original split');
+    }
     Future<void> capture(String phase)async{
       final dir=Platform.environment['OPENREFLECTION_COLLAGE_STATUS_CAPTURE'];
       if(dir==null||code=='nb')return;
