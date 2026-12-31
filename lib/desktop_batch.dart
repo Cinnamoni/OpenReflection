@@ -198,11 +198,11 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     }
     // A native destination chooser must not appear under the confirmation's
     // closing route or start if the batch workspace has since been left.
-    final confirmed=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
-      title:Text(tr('Import image folder')),
+    final confirmed=await _motionActionDialog<bool>(context,(ctx)=>DesktopFormDialog(
+      title:tr('Import image folder'),width:400,
       content:Text('${sources.length} ${tr("Photos")} · ${tr("Choose an output folder to add these photos to the batch queue.")}'),
       actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Choose folder'))),
       ]),conserveMotion:widget.studio.motionConserve);
     if(mounted&&confirmed==true&&ModalRoute.isCurrentOf(context)==true)await add(sources:sources);
