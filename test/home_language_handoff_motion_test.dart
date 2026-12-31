@@ -73,9 +73,9 @@ void main(){
       if(next=='ar')await capture('settled');
     }
     await select('ar','العربية');
-    await select('en','English');
+    await select('en','English (UK)');
     // Same choice and dismissal must not change the persisted language.
-    await openPicker();await tester.tap(find.widgetWithText(ListTile,'English'));await tester.pumpAndSettle();
+    await openPicker();await tester.tap(find.widgetWithText(ListTile,'English (UK)'));await tester.pumpAndSettle();
     expect(writes(),['ar','en']);
     await openPicker();await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(sheet,findsNothing);expect(writes(),['ar','en']);
