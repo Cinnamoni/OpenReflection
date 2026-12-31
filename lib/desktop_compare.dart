@@ -879,43 +879,54 @@ class _PhysicalCalibrationDialog extends StatefulWidget {
   @override State<_PhysicalCalibrationDialog> createState()=>_PhysicalCalibrationDialogState();
 }
 class _PhysicalCalibrationDialogState extends State<_PhysicalCalibrationDialog> {
-  String length='',diagonal='';
+  final length=TextEditingController(),diagonal=TextEditingController();
   double? measuredWidth;
   double? number(String input)=>double.tryParse(input.trim().replaceAll(',','.'));
-  @override Widget build(BuildContext context)=>AlertDialog(
-    title:Text(tr('Calibrate physical size')),
-    content:SingleChildScrollView(child:SizedBox(width:340,
-      child:LayoutBuilder(builder:(context,box){
-        final ruler=math.min(240.0,math.max(0.0,box.maxWidth-8));
-        final result=measuredWidth==ruler?DesktopPhysicalCalibration.measure(
-          monitor:widget.monitor,dpr:widget.dpr,logicalRulerPixels:ruler,
-          measuredMm:number(length)??double.nan,activeDiagonalInches:number(diagonal)??double.nan):null;
-        return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(tr('Measure the distance between the end marks with a physical ruler.')),
-          const SizedBox(height:12),
-          Center(child:SizedBox(key:const ValueKey('compare-physical-ruler'),
-            width:ruler+8,height:32,child:CustomPaint(painter:_PhysicalRulerPainter(Theme.of(context).colorScheme.onSurface)))),
-          const SizedBox(height:12),
-          TextField(key:const ValueKey('compare-physical-measured'),
-            keyboardType:const TextInputType.numberWithOptions(decimal:true),
-            decoration:InputDecoration(labelText:tr('Measured length (mm)')),
-            onChanged:(value)=>setState((){length=value;measuredWidth=ruler;})),
-          const SizedBox(height:12),
-          TextField(key:const ValueKey('compare-physical-diagonal'),
-            keyboardType:const TextInputType.numberWithOptions(decimal:true),
-            decoration:InputDecoration(labelText:tr('Active panel diagonal (inches)')),
-            onChanged:(value)=>setState(()=>diagonal=value)),
-          const SizedBox(height:8),
-          Text(tr('Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.')),
-          if(length.isNotEmpty&&diagonal.isNotEmpty&&result==null)
-            Text(tr('Check measurements or measure the ruler again.'),style:TextStyle(color:Theme.of(context).colorScheme.error)),
-          const SizedBox(height:12),
+  @override void dispose(){length.dispose();diagonal.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>DesktopFormDialog(
+    title:tr('Calibrate physical size'),width:340,
+    content:LayoutBuilder(builder:(context,box){
+      final theme=Theme.of(context),colors=theme.colorScheme;
+      // The measured distance remains based on the actual laid-out ruler.
+      final ruler=math.min(240.0,math.max(0.0,box.maxWidth-8));
+      final result=measuredWidth==ruler?DesktopPhysicalCalibration.measure(
+        monitor:widget.monitor,dpr:widget.dpr,logicalRulerPixels:ruler,
+        measuredMm:number(length.text)??double.nan,activeDiagonalInches:number(diagonal.text)??double.nan):null;
+      return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(tr('Measure the distance between the end marks with a physical ruler.'),style:theme.textTheme.bodyMedium),
+        const SizedBox(height:_WinSpace.panel),
+        Center(child:DecoratedBox(decoration:BoxDecoration(
+          color:colors.surfaceContainerLow,borderRadius:_desktopPanelRadius),
+          child:SizedBox(key:const ValueKey('compare-physical-ruler'),
+            width:ruler+8,height:32,child:CustomPaint(painter:_PhysicalRulerPainter(colors.onSurface))))),
+        const SizedBox(height:_WinSpace.group),
+        TextField(key:const ValueKey('compare-physical-measured'),controller:length,
+          keyboardType:const TextInputType.numberWithOptions(decimal:true),
+          decoration:InputDecoration(labelText:tr('Measured length (mm)')),
+          onChanged:(_)=>setState(()=>measuredWidth=ruler)),
+        const SizedBox(height:_WinSpace.related),
+        TextField(key:const ValueKey('compare-physical-diagonal'),controller:diagonal,
+          keyboardType:const TextInputType.numberWithOptions(decimal:true),
+          decoration:InputDecoration(labelText:tr('Active panel diagonal (inches)')),
+          onChanged:(_)=>setState((){})),
+        const SizedBox(height:_WinSpace.related),
+        Text(tr('Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.'),
+          style:theme.textTheme.bodySmall?.copyWith(color:highContrast?colors.onSurface:colors.onSurfaceVariant)),
+        if(length.text.isNotEmpty&&diagonal.text.isNotEmpty&&result==null)Padding(
+          padding:const EdgeInsets.only(top:_WinSpace.micro),
+          child:Text(tr('Check measurements or measure the ruler again.'),style:theme.textTheme.bodySmall?.copyWith(color:colors.error))),
+        const SizedBox(height:_WinSpace.group),
+        // Keep the action with the ruler-dependent validity calculation.
+        // Both buttons remain in the same scrolling form on short windows.
+        Wrap(alignment:WrapAlignment.end,spacing:_WinSpace.related,runSpacing:_WinSpace.related,children:[
           FilledButton(key:const ValueKey('compare-physical-apply'),
             onPressed:result==null?null:()=>Navigator.pop(context,result),
             child:Text(tr('Use physical size'))),
-        ]);
-      }))),
-    actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))],
+          TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel'))),
+        ]),
+      ]);
+    }),
+    actions:const [],
   );
 }
 class _PhysicalRulerPainter extends CustomPainter {

@@ -95,6 +95,32 @@ void main(){
     final diagonal=find.byKey(const ValueKey('compare-physical-diagonal'));
     final apply=find.byKey(const ValueKey('compare-physical-apply'));
     expect(monitorReads,0);expect(actual,findsNothing);
+    // The actual measurement dialog uses the shared form and retains the
+    // measured text through a short RTL desktop layout. Cancel must not
+    // select physical size or issue a render.
+    await tester.tap(physical);await tester.pumpAndSettle();
+    final form=find.byKey(const ValueKey('windows-form-dialog'));
+    expect(form,findsOneWidget);
+    final beforeWidth=tester.getSize(ruler).width;
+    await tester.enterText(measured,((beforeWidth-8)/4).toString());
+    await tester.enterText(diagonal,'13.3');await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(apply).onPressed,isNotNull);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(()=>app.selectAppLanguage('en'));
+    app.selectAppLanguage('ar');tester.view.physicalSize=const Size(560,390);
+    tester.platformDispatcher.textScaleFactorTestValue=2;await tester.pumpAndSettle();
+    expect(Directionality.of(tester.element(form)),TextDirection.rtl);
+    expect(tester.getSize(ruler).width,beforeWidth);
+    expect(tester.widget<TextField>(measured).controller!.text,((beforeWidth-8)/4).toString());
+    expect(tester.widget<TextField>(diagonal).controller!.text,'13.3');
+    await tester.ensureVisible(apply);await tester.pumpAndSettle();expect(apply.hitTestable(),findsOneWidget);
+    final cancel=find.descendant(of:form,matching:find.byType(TextButton));
+    await tester.ensureVisible(cancel);await tester.pumpAndSettle();expect(cancel.hitTestable(),findsOneWidget);
+    await tester.tap(cancel);await tester.pumpAndSettle();
+    expect(actual,findsNothing);expect(renders,count);
+    expect(tester.takeException(),isNull);
+    app.selectAppLanguage('en');tester.view.physicalSize=const Size(1280,900);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();await tester.pumpAndSettle();
     Future<double> calibrate({bool keyboard=false})async{
       await tester.tap(physical);await tester.pumpAndSettle();
       expect(ruler,findsOneWidget);expect(tester.widget<FilledButton>(apply).onPressed,isNull);
