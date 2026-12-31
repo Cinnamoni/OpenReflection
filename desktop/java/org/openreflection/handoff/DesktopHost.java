@@ -131,6 +131,9 @@ final class DesktopHost extends Context {
         }
     }
     private static Bitmap decodePhoto(javax.imageio.stream.ImageInputStream stream,int orientation)throws IOException{
+            return decodePhoto(stream,orientation,3200);
+    }
+    private static Bitmap decodePhoto(javax.imageio.stream.ImageInputStream stream,int orientation,int limit)throws IOException{
             if(stream==null)throw new IOException("Could not open photo");
             var readers=javax.imageio.ImageIO.getImageReaders(stream);
             if(!readers.hasNext())throw new IOException("Unsupported photo format");
@@ -140,11 +143,11 @@ final class DesktopHost extends Context {
                 int w=reader.getWidth(0),h=reader.getHeight(0);
                 if(w<=0||h<=0)throw new IOException("Invalid image size");
                 var params=reader.getDefaultReadParam();
-                int skip=Math.max(1,Math.max(w,h)/3200);
+                int skip=Math.max(1,Math.max(w,h)/limit);
                 params.setSourceSubsampling(skip,skip,0,0);
                 var decoded=reader.read(0,params);
                 w=decoded.getWidth();h=decoded.getHeight();
-                double scale=Math.min(1,3200.0/Math.max(w,h));
+                double scale=Math.min(1,(double)limit/Math.max(w,h));
                 Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
                 bitmap.setPixels(decoded.getRGB(0,0,w,h,null,0,w),0,w,0,0,w,h);
                 return JpegOrientation.apply(Bitmap.createScaledBitmap(bitmap,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true),orientation);
@@ -343,7 +346,7 @@ final class DesktopHost extends Context {
             case "tapForget": automaticSync(false);librarySync().stop();windowsTap.forget(); return true;
             case "tapStartFast":
             case "tapStart": prefs().edit().putString("syncInterface",(String)m.arguments).apply();windowsTap.start(target(false).clone(), (String)m.arguments,
-                "tapStartFast".equals(m.method)); return true;
+                "tapStartFast".equals(m.method),prefs().getBoolean("adaptiveBle",false)); return true;
             case "tapStatus": return windowsTap.status();
             case "tapStop": windowsTap.stop(); return true;
             case "desktopStorageInfo":
@@ -580,6 +583,12 @@ final class DesktopHost extends Context {
             }
             case "pick":{
                 replaceSource(load(selectedFile(m)));return true;
+            }
+            case "homeOriginal":{
+                File file=new Projects(home).file((String)m.arguments,".png");
+                try(var stream=javax.imageio.ImageIO.createImageInputStream(file)){
+                    return bitmapPng(decodePhoto(stream,1,640));
+                }
             }
             case "pickClipboard":{
                 if(!(m.arguments instanceof byte[] data)||data.length==0||data.length>64*1024*1024)
@@ -1242,6 +1251,9 @@ final class DesktopHost extends Context {
         var host=new DesktopHost(root.toFile());
         try{
             var fresh=(Map<?,?>)host.action(new MethodCall("settings",null));
+            if(!Boolean.FALSE.equals(fresh.get("adaptiveBle")) ||
+                !Boolean.TRUE.equals(host.action(new MethodCall("setting",Map.of("key","adaptiveBle","value",true)))))
+                throw new AssertionError("Adaptive pacing must be opt-in");
             if(!Boolean.FALSE.equals(fresh.get("fast"))||host.prefs().contains("fast"))
                 throw new AssertionError("Fast Bluetooth must default to reliable writes");
             if(!Boolean.TRUE.equals(host.action(new MethodCall("setting",Map.of("key","fast","value",true)))))
@@ -1250,6 +1262,8 @@ final class DesktopHost extends Context {
             try{
                 if(!Boolean.TRUE.equals(((Map<?,?>)reopened.action(new MethodCall("settings",null))).get("fast")))
                     throw new AssertionError("Fast Bluetooth enable did not survive restart");
+                if(!Boolean.TRUE.equals(((Map<?,?>)reopened.action(new MethodCall("settings",null))).get("adaptiveBle")))
+                    throw new AssertionError("Adaptive pacing did not survive restart");
                 if(!Boolean.TRUE.equals(reopened.action(new MethodCall("setting",Map.of("key","fast","value",false)))))
                     throw new AssertionError("Fast Bluetooth preference disable");
             }finally{reopened.shutdownWorker();}
@@ -1713,6 +1727,10 @@ final class DesktopHost extends Context {
                 !Arrays.equals(damagedMetadata,Files.readAllBytes(sidecar.toPath())))
                 throw new AssertionError("Damaged sidecar hid Library images or was overwritten");
         }finally{Files.write(sidecar.toPath(),originalMetadata);}
+        byte[] originalPreview=(byte[])action(new MethodCall("homeOriginal",id));
+        Bitmap previewCheck=BitmapFactory.decodeByteArray(originalPreview,0,originalPreview.length);
+        if(previewCheck==null||Math.max(previewCheck.getWidth(),previewCheck.getHeight())>640)
+            throw new AssertionError("Invalid Home source preview");
         verifyDesktopThumbnailAdmission(id);
         for(boolean enabled:new boolean[]{true,false}){
             if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopNotifications",enabled)))||
@@ -2068,7 +2086,7 @@ final class DesktopHost extends Context {
         // Admit only one background saved/project thumbnail at a time, as
         // Android does. Interactive requests already queued on this worker
         // take precedence over the remaining thumbnail backlog.
-        if(name.equals("thumb")||name.equals("projectThumb"))
+        if(name.equals("thumb")||name.equals("projectThumb")||name.equals("homeOriginal"))
             savedThumbnails.offer(task,()->reply(id,null,new IOException("Thumbnail queue closed")));
         else worker.execute(task);
     }

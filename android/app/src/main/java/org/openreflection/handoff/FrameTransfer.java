@@ -55,6 +55,7 @@ final class FrameTransfer implements FrameSender.Host {
         try {
             if (sender != null) {
                 sender.setFast(host.getSharedPreferences("Main", 0).getBoolean("fast", false));
+                sender.setAdaptive(host.getSharedPreferences("Main", 0).getBoolean("adaptiveBle", false));
                 if (sender.send(false)) return;
             }
             observer.update("Transfer paused", -1);

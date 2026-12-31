@@ -8,6 +8,11 @@ final class Transfer {
   interface Port {
     boolean write(byte[] packet, boolean acknowledged);
 
+    // One completion per group. Only Windows can negotiate this pipe extension.
+    default boolean batches() { return false; }
+    default boolean writeGroup(byte[][] packets) { return false; }
+    default long nanos() { return System.nanoTime(); }
+
     void deadline(int seconds);
 
     void progress(String phase, int percent);
@@ -16,6 +21,37 @@ final class Transfer {
   }
 
   private static final String[] PHASES = {"start", "open", "upload", "commit"};
+  // A successful block reply is the only signal allowed to expand the window.
+  // Slow completions shrink it immediately, without replaying any submitted write.
+  static final class Pacing {
+    int interval = 8, peak = 8, backoffs;
+    private int cooldown;
+    private long reference;
+
+    void slow() {
+      interval = 8;
+      cooldown = 2;
+      reference = 0;
+      backoffs++;
+    }
+
+    void confirmed(long nanos, int fragments) {
+      if (fragments < 32) return;
+      long average = Math.max(1, nanos / fragments);
+      if (reference > 0 && average > reference * 3 / 2) {
+        slow();
+        return;
+      }
+      reference = average;
+      if (cooldown > 0) cooldown--;
+      else interval = Math.min(32, interval * 2);
+      peak = Math.max(peak, interval);
+    }
+  }
+
+  final Pacing pacing = new Pacing();
+  private final boolean adaptive;
+  private long started, submitted;
   private final Port port;
   private final int limit;
   private final byte[] image;
@@ -25,6 +61,11 @@ final class Transfer {
   private final ByteArrayOutputStream response = new ByteArrayOutputStream();
 
   Transfer(Port p, int limit, boolean fast, byte[] image) {
+    this(p, limit, fast, image, false);
+  }
+
+  Transfer(Port p, int limit, boolean fast, byte[] image, boolean adaptive) {
+    this.adaptive = adaptive && fast && limit >= 244;
     this.port = p;
     this.limit = limit;
     this.fast = fast;
@@ -44,23 +85,48 @@ final class Transfer {
     pos = index = seq = 0;
     replied = false;
     response.reset();
-    if (stage == 2) percent = Math.max(percent, 0);
+    if (stage == 2) {
+      percent = Math.max(percent, 0);
+      if (adaptive) started = port.nanos();
+    }
     port.progress(PHASES[stage], percent);
     next();
   }
 
-  private void next() {
-    if (ended) return;
+  private boolean reliable(int fragment, int remaining) {
+    return !fast || stage != 2 || fragment == 0 || remaining <= limit - 1
+        || (fragment + 1) % pacing.interval == 0;
+  }
+
+  private byte[] fragment() {
     int n = Math.min(limit - 1, message.length - pos);
     byte[] packet = new byte[n + 1];
     System.arraycopy(message, pos, packet, 1, n);
     pos += n;
     last = pos == message.length;
     packet[0] = (byte) ((index & 7) | (last ? 0 : 32));
-    boolean ack = !fast || stage != 2 || index == 0 || last || index % 8 == 7;
     index++;
+    return packet;
+  }
+
+  private void next() {
+    if (ended) return;
+    boolean ack = reliable(index, message.length - pos);
     local = false;
     port.deadline(stage >= 2 ? 30 : 10);
+    if (adaptive && stage == 2) submitted = port.nanos();
+    if (!ack && adaptive && port.batches()) {
+      int count = 1;
+      while (count < 4 && !reliable(index + count, message.length - pos - count * (limit - 1)))
+        count++;
+      if (count > 1) {
+        byte[][] packets = new byte[count][];
+        for (int i = 0; i < count; i++) packets[i] = fragment();
+        if (!port.writeGroup(packets)) end("write");
+        return;
+      }
+    }
+    byte[] packet = fragment();
     if (!port.write(packet, ack)) {
       if (ack) {
         end("write");
@@ -77,6 +143,8 @@ final class Transfer {
       end("write");
       return;
     }
+    if (adaptive && fast && stage == 2 && port.nanos() - submitted >= 250_000_000L)
+      pacing.slow();
     local = true;
     advance();
   }
@@ -121,6 +189,7 @@ final class Transfer {
       next();
       return;
     }
+    if (adaptive && fast && stage == 2) pacing.confirmed(port.nanos() - started, index);
     if (stage == 0) {
       stage = 1;
       begin(new byte[] {5, 7, 1, 2, 0, 2, 2, 1, 2});

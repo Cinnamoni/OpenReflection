@@ -14,6 +14,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <fcntl.h>
 #include <io.h>
 #include <memory>
@@ -109,7 +110,7 @@ std::shared_ptr<Discovery> discover(Identity id) {
 // The host owns deadlines and can terminate this process if WinRT stalls.
 struct Events {
     std::mutex mutex;
-    bool ready = false, closing = false, failed = false;
+    bool ready = false, closing = false, failed = false, in_group = false;
     void emit(uint16_t word, std::vector<uint8_t> const& payload = {}) {
         write_word(word);
         if (!payload.empty()) require(std::fwrite(payload.data(), 1, payload.size(), stdout) == payload.size());
@@ -124,7 +125,7 @@ struct Events {
         try {
             std::lock_guard<std::mutex> guard(mutex);
             if (closing || failed) return;
-            if (!ready || buffer.Length() < 2 || buffer.Length() > 512) {
+            if (!ready || in_group || buffer.Length() < 2 || buffer.Length() > 512) {
                 fail_locked(); return;
             }
             auto bytes = bytes_of(buffer);
@@ -146,7 +147,7 @@ bool supports(GattCharacteristicProperties properties, GattCharacteristicPropert
     return (static_cast<uint32_t>(properties) & static_cast<uint32_t>(flag)) != 0;
 }
 
-void transfer(Identity const& id) {
+void transfer(Identity const& id, bool adaptive) {
     auto selected = discover(id);
     auto device = BluetoothLEDevice::FromBluetoothAddressAsync(selected->address, selected->type).get();
     require(device != nullptr);
@@ -162,6 +163,7 @@ void transfer(Identity const& id) {
     auto flags = channel.CharacteristicProperties();
     require(supports(flags, GattCharacteristicProperties::Write) && supports(flags, GattCharacteristicProperties::Notify));
     bool fast_supported = supports(flags, GattCharacteristicProperties::WriteWithoutResponse);
+    bool grouped = adaptive && fast_supported;
     auto events = std::make_shared<Events>();
     auto notifications = channel.ValueChanged(auto_revoke, [events](auto const&, auto const& args) {
         events->notification(args.CharacteristicValue());
@@ -182,7 +184,7 @@ void transfer(Identity const& id) {
     {
         std::lock_guard<std::mutex> guard(events->mutex);
         require(!events->failed && device.ConnectionStatus() == BluetoothConnectionStatus::Connected);
-        write_word(static_cast<uint16_t>(limit | (fast_supported ? without_response : 0)));
+        write_word(static_cast<uint16_t>(limit | (fast_supported ? without_response : 0) | (grouped ? 0x4000 : 0)));
         require(std::fputc(selected->extended ? 1 : 0, stdout) != EOF);
         require(std::fflush(stdout) == 0);
         events->ready = true;
@@ -190,24 +192,35 @@ void transfer(Identity const& id) {
     for (;;) {
         uint16_t request = read_word();
         if (request == 0) break;
-        uint16_t size = request & 0x7fff;
+        bool batch = (request & 0x4000) != 0;
         bool quick = (request & without_response) != 0;
-        require(size >= 2 && size <= limit && (!quick || fast_supported));
-        {
-            std::lock_guard<std::mutex> guard(events->mutex);
-            require(!events->failed);
+        int count = batch ? (request & 0x3fff) : 1;
+        require(!quick || fast_supported);
+        require(!batch || (quick && grouped && count >= 2 && count <= 4));
+        std::array<std::vector<uint8_t>, 4> packets;
+        for (int i = 0; i < count; ++i) {
+            int size = batch ? read_word() : (request & 0x7fff);
+            require(size >= 2 && size <= limit);
+            packets[i].resize(size);
+            read_exact(packets[i].data(), packets[i].size());
         }
-        std::vector<uint8_t> packet(size);
-        read_exact(packet.data(), packet.size());
-        DataWriter writer;
-        writer.WriteBytes(packet);
-        require(channel.WriteValueAsync(writer.DetachBuffer(),
-            quick ? GattWriteOption::WriteWithoutResponse : GattWriteOption::WriteWithResponse).get()
-                == GattCommunicationStatus::Success);
         {
             std::lock_guard<std::mutex> guard(events->mutex);
             require(!events->failed);
-            events->emit(0);
+            events->in_group = batch;
+        }
+        for (int i = 0; i < count; ++i) {
+            DataWriter writer;
+            writer.WriteBytes(packets[i]);
+            require(channel.WriteValueAsync(writer.DetachBuffer(),
+                quick ? GattWriteOption::WriteWithoutResponse : GattWriteOption::WriteWithResponse).get()
+                    == GattCommunicationStatus::Success);
+            std::lock_guard<std::mutex> guard(events->mutex);
+            require(!events->failed);
+            if (i + 1 == count) {
+                events->in_group = false;
+                events->emit(0);
+            }
         }
     }
     {
@@ -223,14 +236,14 @@ void transfer(Identity const& id) {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     try {
         require(_setmode(_fileno(stdin), _O_BINARY) != -1);
         require(_setmode(_fileno(stdout), _O_BINARY) != -1);
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         Identity id{};
         read_exact(id.data(), id.size());
-        transfer(id);
+        transfer(id, argc == 2 && std::strcmp(argv[1], "--adaptive") == 0);
         return 0;
     } catch (...) {
         // Never log identifiers, payloads or OS exception details.

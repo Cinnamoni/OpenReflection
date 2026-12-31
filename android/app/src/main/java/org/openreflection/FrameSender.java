@@ -71,6 +71,12 @@ public final class FrameSender {
     return state;
   }
 
+  private boolean adaptive;
+
+  public void setAdaptive(boolean enabled) {
+    if (current == null) adaptive = enabled;
+  }
+
   public void setFast(boolean enabled) {
     if (current == null) fast = enabled;
   }
@@ -541,7 +547,7 @@ public final class FrameSender {
               return;
             }
             transferStart = SystemClock.elapsedRealtime();
-            tx = new Transfer(this, limit, fast && (ch.getProperties() & 4) != 0, image);
+            tx = new Transfer(this, limit, fast && (ch.getProperties() & 4) != 0, image, adaptive);
             tx.start(id, extended, new GregorianCalendar(Locale.ROOT));
           });
     }
@@ -615,12 +621,13 @@ public final class FrameSender {
       reason = terminal;
       if (radioThread != null) radioThread.quit();
       radio = null;
-      if (transferStart != 0) {
+      if (transferStart != 0 && tx != null) {
         long elapsed = SystemClock.elapsedRealtime() - transferStart;
         android.util.Log.i("FrameGatt", "result=" + reason + " prepareMs=" + prepareMs
             + " setupMs=" + (transferStart - scanStart) + " transferMs=" + elapsed
             + " packetLimit=" + limit + " priorityRequested=" + priorityRequested
             + " phyTx=" + txPhy + " phyRx=" + rxPhy + " reliable=" + reliableWrites
+            + " peakInterval=" + tx.pacing.peak + " backoffs=" + tx.pacing.backoffs
             + " fast=" + fastWrites + " encodedBytes=" + image.length
             + ("accepted".equals(reason) ? " KiB/s=" + image.length * 1000L / Math.max(1, elapsed) / 1024 : ""));
       }

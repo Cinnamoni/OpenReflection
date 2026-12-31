@@ -123,3 +123,41 @@ nearest neighbour to 1200 × 1600 and dithered with left-to-right Floyd–
 Steinberg to nearest RGB black, white, yellow, red, blue or green. They
 exercise the codec independently of the app renderer and its colour tables.
 The seeded gradient fixture in tests/frame/Checks.java runs in Java CI.
+
+### Adaptive pacing (experimental)
+
+On Android or Windows, open Settings → Frame & transfer → Transfer. Enable
+Fast Bluetooth transfer, then Adaptive pacing. The second switch is off by
+default, is saved locally and only takes effect with Fast enabled. Use the
+setting on the sending device. For a PC send the phone handles NFC only.
+
+The sender needs write-without-response support and a characteristic limit
+of at least 244 bytes. Windows also requires a helper that advertises the
+group extension. Otherwise existing Fast or reliable pacing applies. Each
+attempt starts fresh. The first and last fragments, commands and block
+replies remain reliable. Only after a confirmed block of at least 32
+fragments may the periodic acknowledgement interval grow from 8 to 16 and
+then 32. Sequence numbers still wrap every eight fragments. A completion
+taking at least 250 ms or a block average rising by more than 50% resets
+the interval to eight with a two-confirmation cooldown. Timing thresholds
+are initial heuristics. No write with uncertain delivery is retried.
+
+Windows can group two to four adjacent interior writes into one pipe
+request. With --adaptive the helper advertises bit 14 alongside bit 15
+(write without response). Group requests set both bits and carry the
+count, then length-prefixed packets. The helper waits for each WinRT
+operation in order, returning one completion only after all succeed.
+There is no change to the BLE frame format or number of BLE writes.
+
+The Java timed fixture sends 600,000 encoded bytes at a 509-byte limit.
+With a stable simulated link, 1,193 writes include 163 acknowledged in
+fixed Fast mode vs 68 adaptive, including three control writes. Windows
+needs 368 pipe requests vs 1,193. This measures operation counts only.
+
+For hardware validation, run five alternating fixed and adaptive Fast
+sends per host using the same photo, range and adapter. Record packet
+limit, peak interval, backoffs, elapsed time, acceptance and physical
+refresh. Compare a six-ink orientation chart and a busy dithered photo.
+Test cancellation mid-block, increased distance and a fresh tap after
+failure. If any image is corrupt, rejected or stalls, disable Adaptive
+pacing and retry with a fresh tap. Disable Fast for fully reliable writes.

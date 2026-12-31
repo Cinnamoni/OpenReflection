@@ -66,15 +66,18 @@ final class WindowsTap {
         status = message;
     }
     synchronized void start(byte[] raster, String ip, boolean fast) throws Exception {
+        start(raster, ip, fast, false);
+    }
+    synchronized void start(byte[] raster, String ip, boolean fast, boolean adaptive) throws Exception {
         if (closed) throw new IOException("Phone tap is closed");
         stop();
         String key = Files.readString(keyPath());
         if (!Arrays.asList(addresses().split(", ")).contains(ip) || ip.isEmpty()) throw new IOException();
         startListener(raster.clone(), new ServerSocket(TapLink.PORT, 4, InetAddress.getByName(ip)),
-            key, InetAddress::isSiteLocalAddress, fast);
+            key, InetAddress::isSiteLocalAddress, fast, fast && adaptive);
     }
     private synchronized void startListener(byte[] raster, ServerSocket server, String key,
-                                            Predicate<InetAddress> allowedPeer, boolean fast) {
+                                            Predicate<InetAddress> allowedPeer, boolean fast, boolean adaptive) {
         long ticket = generation;
         listener = server;
         status = "Waiting for phone tap (90 seconds)";
@@ -120,7 +123,7 @@ final class WindowsTap {
                 server.close();
                 if (id == null) { update(ticket, "Tap timed out. Try again."); return; }
                 update(ticket, "Looking for the tapped frame…");
-                String stats = upload(ticket, id, prepared.get(), fast);
+                String stats = upload(ticket, id, prepared.get(), fast, adaptive);
                 String copy = "Android copy unavailable. Update both apps and keep the remote open.";
                 if (peer != null) {
                     update(ticket, "Skipper accepted the photo. Saving to Android…");
@@ -160,7 +163,7 @@ final class WindowsTap {
             for (boolean shutdown : new boolean[]{false, true}) {
                 try (var server = new ServerSocket(0, 1, loopback);
                      var phone = new Socket()) {
-                    tap.startListener(new byte[0], server, TapLink.newKey(), InetAddress::isLoopbackAddress, false);
+                    tap.startListener(new byte[0], server, TapLink.newKey(), InetAddress::isLoopbackAddress, false, false);
                     phone.connect(new InetSocketAddress(loopback, server.getLocalPort()));
                     phone.setSoTimeout(3000);
                     // The challenge proves the peer is accepted and blocked
@@ -191,15 +194,17 @@ final class WindowsTap {
     }
 
     // A fresh native radio owns each attempt; shared Transfer owns all commands.
-    private String upload(long ticket, byte[] id, WindowsRadio.Prepared prepared, boolean fast) throws Exception {
+    private String upload(long ticket, byte[] id, WindowsRadio.Prepared prepared, boolean fast, boolean adaptive) throws Exception {
         Process radio;
         synchronized (this) {
             if (generation != ticket) throw new IOException();
-            helper = radio = new ProcessBuilder(Path.of("openreflection_ble.exe").toAbsolutePath().toString())
+            ProcessBuilder builder = new ProcessBuilder(Path.of("openreflection_ble.exe").toAbsolutePath().toString());
+            if (adaptive) builder.command().add("--adaptive");
+            helper = radio = builder
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
         }
         try {
-            return WindowsRadio.send(radio, id, prepared, fast, (percent, bytes, elapsedMs) -> {
+            return WindowsRadio.send(radio, id, prepared, fast, adaptive, (percent, bytes, elapsedMs) -> {
                 String metrics = bytes > 0 && elapsedMs > 0 ? "\n" + bytes + " " + elapsedMs : "";
                 update(ticket, percent < 0 ? "Checking frame access…" : "Sending photo · " + percent + "%" + metrics);
             });
