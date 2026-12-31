@@ -273,12 +273,15 @@ void main(){
     expect(writes,1);expect(renders,0);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
-  for(final lang in ['en','ar'])testWidgets('Export presets show full paths and keep unavailable entries manageable ($lang)',(tester)async{
+  for(final lang in ['en','ar'])
+  for(final motion in ['Full','Off','Reduced'])testWidgets('Export presets show full paths and keep unavailable entries manageable ($lang, $motion)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     tester.view.physicalSize=const Size(1280,850);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:motion=='Reduced');
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     addTearDown(()=>app.selectAppLanguage('en'));
     const folder='D:/exports/2026/very-long-session-name/processed/selected/finished-photos';
     const identity='[["Default","Anime"],["Off","Skipper"],["Profile default","Adaptive"],["Profile default"],null,null]';
@@ -292,6 +295,7 @@ void main(){
     ]);
     final original=saved;
     int writes=0,renders=0;
+    bool exited=false,overlap=false;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
@@ -299,10 +303,10 @@ void main(){
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
           'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
           'languageCode':lang,'projectTags':'{}'};
-        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':motion=='Off'?'Off':'Full'};
         case 'projects':case 'list':return [];
         case 'desktopBatchQueue':return saved;
-        case 'saveDesktopBatchQueue':saved=call.arguments as String;writes++;return true;
+        case 'saveDesktopBatchQueue':saved=call.arguments as String;writes++;overlap=overlap||!exited;return true;
         case 'renderBatchItem':renders++;return null;
       }
       return null;
@@ -326,8 +330,25 @@ void main(){
       await tester.ensureVisible(target);await tester.pumpAndSettle();
       expect(target.hitTestable(),findsOneWidget);await tester.tap(target);await tester.pumpAndSettle();
     }
+    void watch(Finder modal){
+      exited=false;
+      final route=ModalRoute.of(tester.element(modal))!;
+      expect(route.transitionDuration,motion=='Full'?greaterThan(Duration.zero):Duration.zero);
+      route.completed.then((_)=>exited=true);
+    }
+    Future<void> closeWithChange(Finder action)async{
+      final before=saved,count=writes;
+      await tester.ensureVisible(action);await tester.pumpAndSettle();
+      await tester.tap(action);await tester.pump();
+      if(motion=='Full'){
+        expect(writes,count,reason:'The underlying batch queue must stay steady while the dialog closes');
+        expect(saved,before);
+      }
+      await tester.pumpAndSettle();expect(exited,isTrue);expect(overlap,isFalse);expect(writes,count+1);
+    }
     Future<void> open()async{
       await tap(find.text(app.tr('Export presets')));expect(dialog,findsOneWidget);
+      watch(dialog);
     }
     await open();
     expect(tester.getSize(list).width,closeTo(520,1));
@@ -346,17 +367,33 @@ void main(){
     expect(tester.takeException(),isNull);
     await tap(inDialog('Close'));expect(saved,original);expect(writes,0);
     await open();
-    await tap(find.descendant(of:row(1),matching:find.byTooltip(app.tr('Delete preset'))));
+    await closeWithChange(find.descendant(of:row(1),matching:find.byTooltip(app.tr('Delete preset'))));
     expect(app.readDesktopBatchPresets(saved).map((p)=>p.name),['Studio export']);
     expect(app.readDesktopBatchQueue(saved).first.folder,'D:/old');
     tester.view.physicalSize=const Size(1280,850);
     tester.platformDispatcher.clearTextScaleFactorTestValue();await tester.pumpAndSettle();
-    await open();await tap(find.descendant(of:row(0),matching:find.text('Studio export')));
+    await open();await closeWithChange(find.descendant(of:row(0),matching:find.text('Studio export')));
     final rows=app.readDesktopBatchQueue(saved);
     expect(rows.first.folder,folder);expect(rows.first.recipe['Profile'],1);
     expect(rows.first.outputStem,'ready-001');
     expect(rows.last.folder,'D:/old');expect(rows.last.output,'D:/old/b.png');
     expect(writes,2);expect(renders,0);expect(tester.takeException(),isNull);
+    // The other two batch-job modals follow the same handoff policy.
+    Future<void> jobAction(String label)async{
+      await tap(find.descendant(of:find.byKey(const ValueKey('windows-batch-job-0')),matching:find.byTooltip(app.tr('Batch job actions'))));
+      await tap(find.text(app.tr(label)).last);
+    }
+    await jobAction('Change profile');
+    watch(find.byKey(const ValueKey('windows-form-dialog')));
+    await closeWithChange(find.byKey(const ValueKey('windows-batch-profile-0')));
+    expect(app.readDesktopBatchQueue(saved).first.recipe['Profile'],0);
+    await jobAction('Save export preset');
+    watch(find.byKey(const ValueKey('windows-form-dialog')));
+    await tester.enterText(find.byKey(const ValueKey('windows-batch-preset-name')),'New export');await tester.pumpAndSettle();
+    await closeWithChange(find.widgetWithText(FilledButton,app.tr('Save')));
+    expect(app.readDesktopBatchPresets(saved).last.name,'New export');
+    expect(app.readDesktopBatchPresets(saved).last.recipe['Profile'],0);
+    expect(writes,4);expect(renders,0);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
   testWidgets('Windows batch pauses, restores, retries and cancels without losing committed output',(tester)async{
