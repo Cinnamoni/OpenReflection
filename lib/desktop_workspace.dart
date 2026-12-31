@@ -1193,7 +1193,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         IconButton(key:const ValueKey('windows-full-preview'),tooltip:desktopCommandTooltip('Full screen preview','preview',enabled:canOpen),
           icon:const _StudioIcon(Icons.open_in_full),onPressed:canOpen?()=>fullPreview(immersive:true):null),
       ]))),PositionedDirectional(start:0,end:0,top:0,child:IgnorePointer(
-        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:SizedBox(height:rule)))),
+        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:SizedBox(height:desktopRuleWidth(MediaQuery.devicePixelRatioOf(ctx)))))),
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
