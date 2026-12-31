@@ -6,6 +6,7 @@ package org.openreflection.handoff;
 final class DisplayNames {
     static String label(int tab,String name){
         if(tab==1)switch(name){
+            case "1-bit Colour":return "Retro 1-bit";
             case "Default":return "Classic";
             case "Anime":return "Anime Classic";
             case AnimePreset.NAME:return "Anime";

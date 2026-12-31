@@ -3,6 +3,7 @@ part of 'main.dart';
 // Display labels only. Catalogue names remain the stable bridge, recipe and preference keys.
 const _catalogNames={
   'Profile':{
+    '1-bit Colour':'Retro 1-bit',
     'Neon Balance':'Neon',
     'Pastel Balance':'Pastel Balanced',
     'Default':'Classic',

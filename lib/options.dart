@@ -8,12 +8,13 @@ const _grayscaleProfile='Grayscale';
 const _oneBitProfile='1-bit Colour';
 const _grayDither='Grayscale Diffusion';
 const _oneBitDither='1-bit Colour';
+const _retroDither='Pocket 1-bit';
 const _binaryInkNames=['Black','Red','Yellow','Green','Blue'];
 const _binaryThresholdNames=['Photo','Manga threshold','Line art'];
 const _binaryThresholdTips=['Preserve smooth photographic tones.','Clean pale paper and retain mid-tone screens.','Keep strokes dark and suppress faint background texture.'];
 bool binaryThresholdDither(String method)=>method==_oneBitDither;
 String binaryThresholdName(num? value)=>_binaryThresholdNames[(value??0).round().clamp(0,2).toInt()];
-bool binaryInkDither(String method)=>method==_oneBitDither||method=='Pocket 1-bit';
+bool binaryInkDither(String method)=>method==_oneBitDither||method==_retroDither;
 String binaryInkName(num? value)=>_binaryInkNames[(value??0).round().clamp(0,_binaryInkNames.length-1).toInt()];
 const _skipperAnime='Skipper Anime';
 const _skipperBalanced='Skipper Balanced';
@@ -88,7 +89,10 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
   }
   if(name==_grayscaleProfile||name==_oneBitProfile){
     final profile=(catalog['Profile'] as List).indexOf(name);
-    final mode=(catalog['Dither'] as List).indexOf(name==_grayscaleProfile?_grayDither:_oneBitDither);
+    final dithers=catalog['Dither'] as List;
+    // Older catalogues without Retro can still use the original binary finish.
+    final mode=dithers.indexOf(name==_grayscaleProfile?_grayDither:
+      dithers.contains(_retroDither)?_retroDither:_oneBitDither);
     if(profile<1||mode<1)return null;
     return {...base,'Profile':profile,'Color':0,'Dither':mode,'PC-98':0,
       'Saturation':0,'Contrast':100,'Brightness':0,'Clarity':0,
