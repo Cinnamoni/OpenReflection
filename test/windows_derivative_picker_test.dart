@@ -73,7 +73,9 @@ void main(){
     expect(find.descendant(of:dialog,matching:find.text(fallback)),findsNothing);
     expect(tester.widget<RadioListTile<String>>(quality).selected,isTrue);
     await tap(quality);expect(writes,['Ideal'],reason:'Reselecting the unchanged parent is a no-op');
-    await open();await tap(automatic);
+    // A selected non-toggleable radio stays selected and does not pop.
+    expect(dialog,findsOneWidget);
+    await tap(automatic);
     expect(writes,['Ideal','Automatic']);expect(base,'Skipper');
     expect(current,before);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
