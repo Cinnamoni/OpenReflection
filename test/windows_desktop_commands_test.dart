@@ -738,6 +738,10 @@ void main(){
         await gesture.removePointer();await tester.pumpAndSettle();
       }
       expect(lastRecipe,recipe);expect(renders,count);
+      if(desktop){
+        await tester.tap(find.byKey(const ValueKey('windows-section-Frame')));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text('Fill'));await tester.pumpAndSettle();
       expect(find.byTooltip(desktop?'Undo (Ctrl+Shift+E)':'Undo').hitTestable(),findsOneWidget);
       if(desktop)expect(find.byTooltip('Undo'),findsNothing);

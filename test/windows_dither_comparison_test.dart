@@ -198,6 +198,10 @@ void main(){
     for(final e in baseline.entries)if(e.key!='Color')expect(renders.last[e.key],e.value,reason:e.key);
     final fullRenders=renders.length;
     final simulation=find.byKey(const PageStorageKey('windows-paper-simulation'));
+    final inspector=find.byKey(const PageStorageKey('windows-adjustment-list'));
+    await tester.scrollUntilVisible(simulation,150,
+      scrollable:find.descendant(of:inspector,matching:find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
     await tap(find.descendant(of:simulation,matching:find.text('Frame simulation')));
     await tap(find.byKey(const ValueKey('windows-paper-light-1')));
     expect(refreshes.last['paper'],1);expect(refreshes.last['light'],1);

@@ -429,7 +429,7 @@ void main(){
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     app.main();await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pumpAndSettle();
-    await tester.tap(find.text('Adjust'));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('windows-section-Adjust')));await tester.pumpAndSettle();
     final before=Map.of(recipe!),count=renders;
     final artwork=find.byWidgetPredicate((w)=>w is Texture&&w.textureId==1200);
     final viewport=find.ancestor(of:artwork,matching:find.byWidgetPredicate(

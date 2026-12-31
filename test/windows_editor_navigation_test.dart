@@ -15,7 +15,7 @@ void main(){
         'narrow'=>'F6 is safe when the menu bar is absent',
         'localizedNb'=>'Compact Windows editor labels use Norwegian',
         'localizedJa'=>'Compact Windows editor labels use Japanese',
-        _=>'Quick and Pro share keyboard, mouse and inspector navigation'},(tester)async{
+        _=>'Unified Editor supports keyboard, mouse and inspector navigation'},(tester)async{
     final customF6=mode=='customF6';
     final language=mode=='localizedNb'?'nb':mode=='localizedJa'?'ja':'en';
     addTearDown(()=>app.selectAppLanguage('en'));
@@ -26,9 +26,12 @@ void main(){
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGMMKF/MwMDAwMDAxAAD2FgANjEBci055h0AAAAASUVORK5CYII=');
     int renders=0,drafts=0,snapshots=0;
     bool pro=false;
+    Map? savedLayout;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
+        case 'saveDesktopLayout':savedLayout=jsonDecode(call.arguments as String) as Map;return true;
+        case 'desktopLayout':return mode=='customF6'?jsonEncode({'groups':{'Profile':false,'Rendering':true}}):null;
         case 'setting':
           if(call.arguments['key']=='proEdit')pro=call.arguments['value'] as bool;
           return true;
@@ -74,16 +77,19 @@ void main(){
       await tester.sendKeyUpEvent(modifier);
       await tester.pumpAndSettle();
     }
-    expect(by('quick-selectors'),findsOneWidget);
+    expect(by('mode-quick'),findsNothing);
     expect(by('pro-tool-options'),findsNothing);
-    for(final key in ['Profile','Color','Dither'])expect(by('editor-choice-$key'),findsOneWidget);
+    expect(by('mode-pro'),findsNothing);
+    expect(by('editor-choice-Profile'),customF6?findsNothing:findsOneWidget);
+    expect(by('editor-choice-Dither'),customF6?findsOneWidget:findsNothing);
+    expect(tester.widget<ListTile>(by('section-Adjust')).selected,isTrue);
     if(language!='en'){
       expect(app.currentLanguage.code,language);
       final labels=language=='nb'
         ?const ['Enkel','Avansert','Sammenlign rastrering','Eget visningsvindu','Zoom inn','Zoom ut']
         :const ['クイック','プロ','ディザー比較','別ウィンドウで表示','拡大','縮小'];
       for(final (key,label) in [
-        ('mode-quick',labels[0]),('mode-pro',labels[1]),('side-compareDither',labels[2]),('side-detachPreview',labels[3]),
+        ('side-compareDither',labels[2]),('side-detachPreview',labels[3]),
       ])expect(find.descendant(of:by(key),matching:find.text(label)),findsOneWidget,reason:'$language $key');
       await tap('section-Adjust');
       expect(tester.widget<IconButton>(by('zoom-in')).tooltip,'${labels[4]} (Ctrl++)');
@@ -144,6 +150,19 @@ void main(){
     expect(tester.widget<ListTile>(by('section-Adjust')).selected,isTrue);
     expect(by('history-list'),findsNothing);
     final before=(renders,drafts,snapshots);
+    expect(tester.widget<CheckboxListTile>(by('legacy-profiles')).value,isFalse);
+    await tap('legacy-profiles');
+    expect(savedLayout?['groups']['Legacy'],isTrue);
+    await tap('legacy-profiles');
+    expect(savedLayout?['groups']['Legacy'],isFalse);
+    final profile=find.byKey(const PageStorageKey('windows-group-Profile'));
+    final heading=find.descendant(of:profile,matching:find.byType(ListTile)).first;
+    await tester.tap(heading);await tester.pumpAndSettle();
+    expect(savedLayout?['groups']['Profile'],isFalse);
+    expect(by('editor-choice-Profile'),findsNothing);
+    await tester.tap(heading);await tester.pumpAndSettle();
+    expect(savedLayout?['groups']['Profile'],isTrue);
+    expect((renders,drafts,snapshots),before);
     await chord(LogicalKeyboardKey.controlLeft,LogicalKeyboardKey.equal);
     expect(find.descendant(of:by('canvas-zoom'),matching:find.text('1.5×')),findsOneWidget);
     await tap('zoom-out');
@@ -165,9 +184,7 @@ void main(){
     await tester.pumpAndSettle();
     expect(tester.widget<Slider>(slider).value,value+1);
     final edited=(renders,drafts,snapshots);
-    await tap('mode-pro');
-    expect(pro,isTrue);
-    expect(by('quick-selectors'),findsNothing);
+    expect(pro,isFalse);
     expect(by('pro-tool-options'),findsNothing);
     await tester.tap(find.widgetWithText(SubmenuButton,'Tools'));await tester.pumpAndSettle();
     final options=find.widgetWithText(MenuItemButton,'Options');
@@ -186,9 +203,9 @@ void main(){
     expect(by('editor-choice-Texture'),findsOneWidget);
     await tap('section-Color');
     expect(by('pro-mixer'),findsOneWidget);
-    await tap('mode-quick');
+    await tap('section-Adjust');
     expect(pro,isFalse);
-    expect(by('quick-selectors'),findsOneWidget);
+    expect(by('mode-quick'),findsNothing);
     expect((renders,drafts,snapshots),edited);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });

@@ -44,12 +44,9 @@ void main() {
       }
 
       final original = header();
-      final quick = bounds('mode-quick'), advanced = bounds('mode-pro');
-      expect(quick.size, advanced.size);
-      expect(quick.top, advanced.top);
-      expect(advanced.left - quick.right, 8);
-      expect(quick.left, bounds('section-Adjust').left);
-      expect(advanced.right, bounds('section-Adjust').right);
+      expect(by('mode-quick'), findsNothing);
+      expect(by('mode-pro'), findsNothing);
+      expect(bounds('section-Frame').width, bounds('section-Adjust').width);
       final zoom = bounds('canvas-zoom');
       expect(zoom.left, bounds('zoom-out').right);
       expect(zoom.right, bounds('zoom-in').left);
@@ -77,7 +74,8 @@ void main() {
       expect(canRedo(), isFalse);
       expect(header(), original);
       if (!pro) {
-        await tester.tap(by('section-Looks'));
+        final rendering = find.descendant(of: find.byKey(const PageStorageKey('windows-group-Rendering')), matching: find.byType(ListTile)).first;
+        await tester.tap(rendering);
         await tester.pumpAndSettle();
         final first = bounds('editor-choice-Profile');
         for (final choice in ['Profile', 'Color', 'Dither']) {

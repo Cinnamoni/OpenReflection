@@ -162,6 +162,7 @@ void main(){
     await tap(find.text('Detach live preview'));
     final session=(nativeCalls.single.arguments as Map)['liveToken'];
     expect(session,isA<String>());
+    await tap(find.byKey(const ValueKey('windows-section-Frame')));
     final grip=find.byKey(const ValueKey('windows-crop-handle-1-1'));
     expect(grip,findsOneWidget);
     final mouse=await tester.startGesture(tester.getCenter(grip),kind:PointerDeviceKind.mouse);

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -58,6 +59,13 @@ void main(){
     app.main();await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
+    if(desktop){
+      // Open Frame from the snapped workspace with its tools rail collapsed.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+    }
     final id=savedId;
     // Change the current crop but don't wait for the debounce write.
     await tester.tap(find.text('Fill'));await tester.pump();

@@ -237,7 +237,7 @@ extension _Station on _StudioState {
         onPressed:()=>setState(()=>stationCatalog=null),icon:const Icon(Icons.close),label:Text(tr('Show adjustments')))),
       Expanded(child:AbsorbPointer(absorbing:locked||!ready,child:ExcludeFocus(excluding:locked||!ready,
         child:_OptionBrowser(category,names,base[category]!.toInt(),candidate,
-          key:ValueKey((category,ticket,id,proEdit)),shelf:shelf,pro:proEdit,shared:optionCache,
+          key:ValueKey((category,ticket,id,cataloguePro(category))),shelf:shelf,pro:cataloguePro(category),shared:optionCache,
           recommendation:recommendedOption(category),conserveMotion:motionConserve,
           derivativeBase:catalog['derivativeBase'] as String?,
           dockSelect:(index)async{

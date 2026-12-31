@@ -666,7 +666,14 @@ extension _DesktopStudioWorkspace on _StudioState{
         final decoded=jsonDecode(raw);
         if(decoded is Map&&decoded['custom'] is Map)stationCustom=DesktopWorkspaceLayout.fromJson(decoded['custom']);
         final next=DesktopWorkspaceLayout.fromJson(decoded);
-        setState(()=>desktopLayout=next);
+        setState((){
+          desktopLayout=next;
+          if(decoded is Map&&decoded['groups'] is Map){
+            for(final entry in (decoded['groups'] as Map).entries){
+              if(entry.key is String&&entry.value is bool)desktopGroups[entry.key]=entry.value;
+            }
+          }
+        });
       }
     }catch(_){/* A missing or corrupted local preference must not block editing. */}
   }
@@ -676,7 +683,7 @@ extension _DesktopStudioWorkspace on _StudioState{
   void saveDesktopLayout(){
     // The backend serialises these small writes in order. This file is
     // separate from projects, Android settings, profiles and workspace export.
-    unawaited(bridge.invokeMethod<bool>('saveDesktopLayout',jsonEncode({...desktopLayout.toJson(),if(stationCustom!=null)'custom':stationCustom!.toJson()})).then<void>((_){}).catchError((Object _){}));
+    unawaited(bridge.invokeMethod<bool>('saveDesktopLayout',jsonEncode({...desktopLayout.toJson(),if(desktopGroups.isNotEmpty)'groups':desktopGroups,if(stationCustom!=null)'custom':stationCustom!.toJson()})).then<void>((_){}).catchError((Object _){}));
   }
 
   void desktopStopLivePreview(){
@@ -889,13 +896,10 @@ extension _DesktopStudioWorkspace on _StudioState{
 
   Widget desktopOptionSelector(String key,bool enabled){
     final label=sectionName(key),name=currentName(key);
-    return desktopChoiceRow(label,Tooltip(message:'$label · $name',child:OutlinedButton(
+    return desktopChoiceRow(key=='Profile'?tr('Current'):label,Tooltip(message:'$label · $name',child:OutlinedButton(
         key:ValueKey('windows-editor-choice-$key'),
         style:OutlinedButton.styleFrom(padding:_WinSpace.rail),
-        onPressed:enabled?(){
-          setState(()=>tab=key);
-          browse();
-        }:null,
+        onPressed:enabled?()=>browse(category:key):null,
         child:Row(children:[
           Expanded(child:Text(name,softWrap:true)),
           const _StudioIcon(Icons.expand_more,size:16),
@@ -905,9 +909,25 @@ extension _DesktopStudioWorkspace on _StudioState{
         onPressed:enabled?()=>setState(()=>stationCatalog=key):null));
   }
 
+  void rememberDesktopGroup(String id,bool expanded){
+    setState((){
+      desktopGroups[id]=expanded;
+      desktopLayoutRevision++;
+    });
+    saveDesktopLayout();
+  }
+
+  Widget desktopGroup(String id,String label,List<Widget> children,{bool open=false})=>
+    ExpansionTile(key:PageStorageKey('windows-group-$id'),dense:true,
+      tilePadding:_WinSpace.inspectorLabel,title:Text(tr(label),style:Theme.of(context).textTheme.titleSmall),
+      initiallyExpanded:desktopGroups[id]??open,
+      expansionAnimationStyle:AnimationStyle(duration:motionConserve||highContrast?Duration.zero:_motion(context,_Motion.normal),curve:_Motion.settle),
+      onExpansionChanged:(value)=>rememberDesktopGroup(id,value),children:children);
+
   Widget desktopSectionControls(BuildContext ctx,bool enabled){
     final group=section;
     final keys=commands(group);
+    const extra={'Exposure','S-curve','Lab range','Text protection'};
     Widget unavailable(String key)=>ListTile(dense:true,contentPadding:_WinSpace.inspectorLabel,enabled:false,
       title:Text(sectionName(key)),subtitle:Text(tr(reason(key)!)));
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -925,10 +945,9 @@ extension _DesktopStudioWorkspace on _StudioState{
         TextButton(onPressed:enabled&&modified(group)?()=>resetSection(group):null,
           child:Text(tr('Reset section'))),
       ]else...[
-        if(proEdit)
-          for(final key in keys.where((key)=>const ['Profile','Filter','Texture','Color','Dither'].contains(key)))
-            desktopOptionSelector(key,enabled),
-        for(final key in keys)
+        for(final key in keys.where((key)=>const ['Filter','Texture','Color','Dither'].contains(key)))
+          desktopOptionSelector(key,enabled),
+        for(final key in keys.where((key)=>!extra.contains(key)))
           if(sliders.containsKey(key)&&reason(key)!=null)unavailable(key)
           else if(sliders.containsKey(key)&&reason(key)==null&&
               !(group=='Dither'&&const ['Edge damping','Sharpening'].contains(key)))
@@ -952,10 +971,15 @@ extension _DesktopStudioWorkspace on _StudioState{
               if(v==true&&key=='Sharpening'&&values['Sharpness']==0&&values['Adaptive sharpening']==0)
                 'Adaptive sharpening':5,
               if(v==true&&key=='Edge damping'&&(values['Edges']??-1)<=0)'Edges':70}):null),
-        if(proEdit&&group=='Adjust')desktopCommandHint('Selective','selective',TextButton.icon(
+        if(group=='Adjust')desktopGroup('Advanced','Advanced adjustments',[
+          for(final key in keys.where(extra.contains))
+            if(sliders.containsKey(key)&&reason(key)!=null)unavailable(key)
+            else if(sliders.containsKey(key))precision(key,desktopInline:true),
+        ]),
+        if(group=='Adjust')desktopCommandHint('Selective','selective',TextButton.icon(
           key:const ValueKey('windows-pro-selective'),onPressed:enabled&&ready?local:null,
           icon:const _StudioIcon(Icons.adjust,size:16),label:Text(tr('Selective'))),enabled:enabled),
-        if(proEdit&&group=='Color')TextButton.icon(key:const ValueKey('windows-pro-mixer'),
+        if(group=='Color')TextButton.icon(key:const ValueKey('windows-pro-mixer'),
           onPressed:enabled&&ready?mixer:null,icon:const _StudioIcon(Icons.color_lens_outlined,size:16),label:Text(tr('Mixer'))),
         // Let longer translated captions wrap onto separate rows rather
         // than squeezing the Options icon into an impossibly narrow button.
@@ -1005,26 +1029,12 @@ extension _DesktopStudioWorkspace on _StudioState{
           label:tr('Auto progress'),value:autoWidth==0?tr('Analysing colours'):'$autoProgressPercent%'):
           busy||picking?_windowsRenderProgress(ctx,motionConserve):null),
       ]);
+      final activeSection=section;
       final inspectorDensity=stationComfort?VisualDensity.standard:VisualDensity.compact;
       Widget navigation=ListTileTheme(
         shape:_desktopControlShape,
         child:ListView(key:const PageStorageKey("windows-editor-navigation"),primary:false,padding:_WinSpace.rail,children:[
 
-        Padding(padding:const EdgeInsets.symmetric(vertical:_gap),child:Row(children:[
-          for(final pro in [false,true])...[
-          if(pro)const SizedBox(width:_gap),
-          Expanded(child:Tooltip(
-            message:tr(pro?'Pro Edit':'Quick Edit'),
-            child:TextButton(
-              key:ValueKey(pro?'windows-mode-pro':'windows-mode-quick'),
-              style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4),
-                backgroundColor:proEdit==pro?_lilacWash:null,
-                shape:_desktopControlShape),
-              onPressed:locked||dragging||proEdit==pro?null:switchEditorMode,
-              child:Semantics(selected:proEdit==pro,child:FittedBox(fit:BoxFit.scaleDown,
-                child:Text(tr(pro?'Pro':'Quick'),style:TextStyle(color:proEdit==pro?_accentInk:null))))))),
-          ],
-        ])),
         for(final key in _sections)desktopCommandHint(railName(key),'section-$key',ListTile(
           key:ValueKey('windows-section-$key'),leading:_StudioIcon(categories[key],size:_WinSpace.icon),
           title:Text(railName(key),maxLines:2,overflow:TextOverflow.ellipsis),
@@ -1052,13 +1062,11 @@ extension _DesktopStudioWorkspace on _StudioState{
           }),maxLines:2,overflow:TextOverflow.ellipsis),
           enabled:item.$4&&!locked&&!dragging,onTap:item.$4&&!locked&&!dragging?item.$5:null),
           enabled:item.$4&&!locked&&!dragging),
-        if(proEdit)...[
-          const Divider(height:12),
+        const Divider(height:12),
           ListTile(key:const ValueKey('windows-pro-lab'),dense:!stationComfort,visualDensity:inspectorDensity,
             contentPadding:_WinSpace.rail,minLeadingWidth:_WinSpace.icon,horizontalTitleGap:_gap,
             leading:const _StudioIcon(Icons.science_outlined,size:_WinSpace.icon),title:Text(tr('Lab')),
             onTap:canOpen&&!dragging?laboratory:null),
-        ],
 
       ]));
       final historyAction=IconButton(key:const ValueKey('windows-history-toggle'),
@@ -1084,27 +1092,39 @@ extension _DesktopStudioWorkspace on _StudioState{
             primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
               if(desktopHistoryVisible)desktopHistoryPanel(locked) else ...[
                 if(stationChanges)stationDiff(!locked&&!dragging) else ...[
-                _EditorTrayReveal(tab:section=='Frame'?section:'$section/$proEdit',
+                desktopGroup('Profile','Profile',[
+                  desktopOptionSelector('Profile',canOpen&&!dragging),
+                  if(options('Profile').any((name)=>_legacyProfiles.contains(name)))
+                    CheckboxListTile(key:const ValueKey('windows-legacy-profiles'),
+                      title:Text(tr('Legacy profiles')),dense:true,contentPadding:_WinSpace.inspectorLabel,
+                      value:includeLegacyProfiles,onChanged:canOpen&&!dragging?
+                        (value)=>rememberDesktopGroup('Legacy',value==true):null),
+                ],open:true),
+                if(section!='Color'&&section!='Dither')
+                  desktopGroup('Rendering','Colour and dithering',[
+                    for(final key in ['Color','Dither'])desktopOptionSelector(key,canOpen&&!dragging),
+                  ]),
+                _EditorTrayReveal(tab:section,
                   revealKey:const ValueKey('windows-adjustment-section-reveal'),
                   animate:!locked&&!dragging&&!motionConserve&&!highContrast,
                   child:ExpansionTile(key:PageStorageKey('windows-adjustments-$section'),
                     expansionAnimationStyle:AnimationStyle(
                       duration:dragging||motionConserve?Duration.zero:_motion(ctx,_Motion.normal),
                       curve:_Motion.settle),
-                    initiallyExpanded:true,maintainState:true,dense:true,
-                    tilePadding:const EdgeInsets.symmetric(horizontal:8),
+                    initiallyExpanded:desktopGroups[section]??true,maintainState:true,dense:true,
+                    onExpansionChanged:(value)=>rememberDesktopGroup(activeSection,value),
+                    tilePadding:_WinSpace.inspectorLabel,
                     collapsedBackgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
-                    title:Text(railName(section)),children:[
+                    title:Text(railName(section),style:Theme.of(ctx).textTheme.titleSmall),children:[
                       desktopSectionControls(ctx,!locked&&!dragging),
                       Padding(padding:const EdgeInsets.all(_gap),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
                     ])),
                 stationMap(),
                 stationDiff(!locked&&!dragging),
-                if(!proEdit)Column(key:const ValueKey('windows-quick-selectors'),
-                  children:[for(final key in ['Profile','Color','Dither'])
-                    desktopOptionSelector(key,canOpen&&!dragging)]),
                 ExpansionTile(key:const PageStorageKey('windows-paper-simulation'),
-                  title:Text(tr('Frame simulation')),tilePadding:const EdgeInsets.symmetric(horizontal:8),
+                  initiallyExpanded:desktopGroups['Simulation']??false,
+                  onExpansionChanged:(value)=>rememberDesktopGroup('Simulation',value),
+                  title:Text(tr('Frame simulation'),style:Theme.of(ctx).textTheme.titleSmall),tilePadding:_WinSpace.inspectorLabel,
                   dense:true,backgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
                   children:[
                     SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('E Ink preview')),
@@ -1224,8 +1244,8 @@ extension _DesktopStudioWorkspace on _StudioState{
         children:[Expanded(child:canvas),status]);
       final theme=Theme.of(ctx);
       final layout=intermediate?desktopLayout.copyWith(navigationVisible:desktopSnapNavigation):desktopLayout;
-      return DesktopWorkspaceShell(layout:layout,navigationTitle:proEdit?'Tools':'Navigation',
-        inspectorTitle:proEdit?'Properties':'Adjustments',
+      return DesktopWorkspaceShell(layout:layout,navigationTitle:'Tools',
+        inspectorTitle:'Editor',
         navigation:FocusScope(node:desktopToolFocus,child:navigation),
         inspector:FocusScope(node:desktopPropertyFocus,child:Theme(
           data:theme.copyWith(visualDensity:inspectorDensity,

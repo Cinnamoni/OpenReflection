@@ -272,7 +272,8 @@ extension _Workbench on _StudioState {
         future..clear()..addAll(loaded.redo);
         reference=loaded.reference;referenceSettings=loaded.pin;ideas=[];miniatures.clear();
         split=loaded.split;
-        editing=true;folded=false;tab='Frame';texture=null;proof=null;
+        editing=true;folded=false;tab=_desktop?'Adjust':'Frame';texture=null;proof=null;
+        if(_desktop)sliderSection='Adjust';
         if(presentation!=null)restoreAndroidPresentation(presentation);
         render(immediate:true);
         savedSuggestions=autoResults=loaded.suggestions;

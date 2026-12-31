@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
@@ -67,6 +68,13 @@ void main(){
       await tester.tap(f.last);await tester.pumpAndSettle();
     }
     await tap(find.byKey(const ValueKey('home-choose-photo')));
+    if(desktop){
+      // Open Frame from the snapped workspace with its tools rail collapsed.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+    }
     await tap(find.text('Fit'));
     final before=Map.of(last);
     await tap(find.text('Pin A'));await waitDecode();

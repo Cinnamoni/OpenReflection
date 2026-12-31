@@ -67,7 +67,7 @@ void main(){
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     if(search.evaluate().isEmpty)await tester.scrollUntilVisible(search,-140,scrollable:find.byType(Scrollable).first);
     await tester.ensureVisible(search);await tester.pumpAndSettle();
-    await tester.enterText(search,app.tr('Quick Edit and advanced tools'));await tester.pumpAndSettle();
+    await tester.enterText(search,app.tr('Editor'));await tester.pumpAndSettle();
     await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-pro')));
     await f.readDetails(tester,app.tr(pro),title:app.tr('Use specialist tools when needed'));
     if(code!='en')for(final key in [summary,title,body,tip,pro]){

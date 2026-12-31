@@ -139,7 +139,6 @@ void main(){
       await tester.tap(target);await tester.pumpAndSettle();
     }
     await tap(find.byKey(const ValueKey('home-choose-photo')));
-    await tap(find.byKey(const ValueKey('windows-mode-pro')));
     await tap(find.byKey(const ValueKey('windows-section-Color')));
     final mixer=find.byKey(const ValueKey('windows-pro-mixer'));
     if(mixer.evaluate().isEmpty){
