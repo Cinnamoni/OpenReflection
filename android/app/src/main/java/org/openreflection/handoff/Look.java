@@ -618,6 +618,11 @@ class Look {
    }
    if(wash())InkWash.filter(pixels,smoothing);
    Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp),sharpeningCutoff());
+   // Smooth's camera RGB table carries its own six-ink selector and feedback.
+   // Keep serpentine diffusion in that calibration instead of remapping to paper RGB.
+   if(!auto&&mode==1&&strength>0&&profile!=Profile.MANGA&&map!=null&&
+       calibration==SpectraLooks.slot(Skipper.SMOOTH))
+    return map.raster(pixels,strength,edges());
    if(!auto&&map!=null&&map.spectraCoordinates()){
     // Native diffusion uses the actual spectral coordinates. Other
     // methods operate on a nominal RGB equivalent of calibrated ink
