@@ -81,6 +81,7 @@ void main(){
       expect(tester.getSize(cards.first).width,greaterThanOrEqualTo(200));
       final firstCard=tester.getRect(cards.first),secondCard=tester.getRect(cards.at(1));
       expect(secondCard.top,firstCard.top);
+      expect(secondCard.size,firstCard.size);
       expect(secondCard.left-firstCard.right,greaterThanOrEqualTo(12));
       expect(tester.takeException(),isNull);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

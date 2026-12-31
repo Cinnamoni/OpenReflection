@@ -1,4 +1,4 @@
-# Windows development roadmap (199 improvements)
+# Windows development roadmap (200 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -260,6 +260,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 197 | 9 | Align Windows typography and icon columns (#941) | Physical checks pending | test/windows_hierarchy_test.dart and full CI. Verify Windows DPI and input on hardware. |
 | 198 | 9 | Unify Windows interaction colours and list density (#941) | Physical checks pending | test/windows_interaction_palette_test.dart and full CI. Verify Windows DPI and input on hardware. |
 | 199 | 9 | Stabilise Windows Home loading and editor save feedback (#941) | Physical checks pending | test/windows_loading_geometry_test.dart and full CI. Verify Windows DPI and input on hardware. |
+| 200 | 9 | Enforce Windows visual regression checks (#941) | Physical checks pending | test/windows_visual_matrix_test.dart and full CI. Verify Windows DPI and input on hardware. |
 
 ## Phase 9 verification
 

@@ -43,6 +43,7 @@ void main(){
     await tester.pumpAndSettle();
     final railRect=tester.getRect(rail),detailRect=tester.getRect(detail);
     expect(railRect.width,360);
+    expect(railRect.overlaps(detailRect),isFalse);
     expect(detailRect.width,greaterThanOrEqualTo(560));
     expect(lang=='ar'?railRect.left-detailRect.right:detailRect.left-railRect.right,closeTo(1,1));
     expect(frame.hitTestable(),findsOneWidget);
