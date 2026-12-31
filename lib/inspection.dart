@@ -35,7 +35,12 @@ class _ColourComparisonState extends State<ColourComparison>{
     return future;
   }
   void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
-  Widget selector(bool first)=>Expanded(child:_desktop?LayoutBuilder(builder:(_,box)=>DropdownMenu<int>(
+  Widget tableLabel(int id,bool stacked){
+    final name=catalogDisplayName('Color',widget.names[id]);
+    return Tooltip(message:name,excludeFromSemantics:true,
+      child:Text(name,maxLines:stacked?2:1,overflow:TextOverflow.ellipsis));
+  }
+  Widget selector(bool first,{bool stacked=false})=>_desktop?LayoutBuilder(builder:(_,box)=>DropdownMenu<int>(
     key:ValueKey(first?'colour-a':'colour-b'),width:box.maxWidth,initialSelection:first?a:b,
     label:Text(first?'A':'B'),enableFilter:true,requestFocusOnTap:true,menuHeight:300,
     dropdownMenuEntries:[for(final id in available)DropdownMenuEntry<int>(
@@ -43,13 +48,37 @@ class _ColourComparisonState extends State<ColourComparison>{
     onSelected:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});})):
     DropdownButtonFormField<int>(
     key:ValueKey(first?'colour-a':'colour-b'),isExpanded:true,value:first?a:b,
+    isDense:!stacked,itemHeight:stacked?null:kMinInteractiveDimension,
     decoration:InputDecoration(labelText:first?'A':'B',border:const OutlineInputBorder(),isDense:true),
-    items:[for(final id in available)DropdownMenuItem(value:id,
-      child:Text(catalogDisplayName('Color',widget.names[id]),maxLines:1,overflow:TextOverflow.ellipsis))],
-    onChanged:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});}));
+    items:[for(final id in available)DropdownMenuItem(value:id,child:tableLabel(id,stacked))],
+    onChanged:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});});
+  bool stackMobileSelectors(BuildContext context,double width){
+    if(_desktop||MediaQuery.textScalerOf(context).scale(16)<=20.8)return false;
+    final style=Theme.of(context).textTheme.titleMedium!;
+    final painter=TextPainter(textDirection:Directionality.of(context),
+      textScaler:MediaQuery.textScalerOf(context),maxLines:1);
+    // Measure the complete catalogue, not the currently selected IDs. A
+    // different table or an in-flight proof never changes header geometry.
+    double longest=0;
+    for(final id in available){
+      painter.text=TextSpan(text:catalogDisplayName('Color',widget.names[id]),style:style);
+      painter.layout();
+      longest=math.max(longest,painter.width);
+    }
+    painter.dispose();
+    // Reserve the outline's insets and the dropdown affordance first.
+    return 2*(longest+56)+8>width;
+  }
   Widget header(bool loading)=>Stack(children:[
     Padding(padding:const EdgeInsets.fromLTRB(12,4,12,8),
-      child:Row(children:[selector(true),const SizedBox(width:8),selector(false)])),
+      child:LayoutBuilder(builder:(context,box){
+        if(stackMobileSelectors(context,box.maxWidth))return Column(
+          crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            selector(true,stacked:true),const SizedBox(height:8),selector(false,stacked:true),
+          ]);
+        return Row(children:[Expanded(child:selector(true)),const SizedBox(width:8),
+          Expanded(child:selector(false))]);
+      })),
     // Use the header's existing bottom inset for progress. Growing the
     // selector row during a refresh moves the zoomed artwork and divider.
     if(loading)const Positioned(left:12,right:12,bottom:2,height:4,
