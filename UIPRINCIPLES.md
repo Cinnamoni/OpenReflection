@@ -53,6 +53,10 @@ Restore adjustment menu scroll positions per project, editor mode and section. O
 
 Use 80 ms feedback on icon, filled, outlined and text actions. Keep the pressed colour but skip ripples and transitions when decorative motion is suppressed. Respect quiet editing and retain the existing single selection haptic.
 
+### Android 16 · Distinguish waiting, empty and failed Library states
+
+Keep existing artwork on refresh and the progress gutter stationary. Announce initial loading and empty results. Offer Clear filters for unmatched items without changing sort. Show Retry on failure instead of claiming the collection is empty.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
