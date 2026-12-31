@@ -1517,7 +1517,7 @@ class _WorkspaceState extends State<Workspace>{
         }
         return Scaffold(
         appBar:AppBar(toolbarHeight:headingHeight,
-          title:Text(heading,maxLines:flexibleHeading?null:1,softWrap:flexibleHeading,
+          title:Text(heading,maxLines:flexibleHeading?null:1,softWrap:flexibleHeading?true:null,
             overflow:flexibleHeading?TextOverflow.clip:TextOverflow.ellipsis,
             textScaler:flexibleHeading?scaler:null,textAlign:flexibleHeading?TextAlign.center:null),
           leading:page!=null?BackButton(onPressed:waiting?null:backToIndex):null),
