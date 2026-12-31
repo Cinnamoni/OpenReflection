@@ -59,6 +59,44 @@ class _HelpUiExample extends StatelessWidget {
     contentPadding:const EdgeInsets.symmetric(horizontal:4),
     secondary:_StudioIcon(glyph,color:_accentInk),title:Text(tr(label)),subtitle:detail==null?null:Text(tr(detail)),
     value:value,onChanged:(_){});
+  // The Windows send dialog uses a trailing action bar, with the same
+  // secondary-before-primary order when enlarged text requires a stack.
+  Widget phoneActions({String? secondary,String? primary})=>LayoutBuilder(builder:(ctx,box){
+    final actions=<Widget>[
+      if(secondary!=null)TextButton(onPressed:_noop,child:Text(tr(secondary))),
+      if(primary!=null)FilledButton(onPressed:_noop,child:Text(tr(primary))),
+    ];
+    final stacked=box.maxWidth<340||MediaQuery.textScalerOf(ctx).scale(16)>20.8;
+    return stacked?Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
+      children:[for(int i=0;i<actions.length;i++)...[if(i>0)const SizedBox(height:8),actions[i]]]):
+      Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:actions);
+  });
+  Widget phoneTransferStages(BuildContext ctx,String selected){
+    final theme=Theme.of(ctx),colors=theme.colorScheme;
+    return Container(
+      padding:const EdgeInsets.all(10),
+      decoration:BoxDecoration(color:colors.surfaceContainerLow,borderRadius:_desktopPanelRadius,
+        border:Border.all(color:colors.outlineVariant)),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(trFormat('{pairing} · {address} · {speed} Bluetooth',{
+          'pairing':tr('Pairing configured'),'address':'192.168.1.10','speed':tr('Standard')}),
+          textAlign:TextAlign.center,style:theme.textTheme.bodySmall),
+        const SizedBox(height:8),
+        Wrap(alignment:WrapAlignment.center,spacing:4,runSpacing:4,children:[
+          for(final stage in ['Tap','Connect','Send to frame','Accepted'])
+            Semantics(key:ValueKey('help-phone-stage-$stage'),selected:stage==selected,
+              child:DecoratedBox(decoration:BoxDecoration(
+                color:stage==selected?colors.secondaryContainer:colors.surface,
+                border:Border.all(color:highContrast?colors.onSurface:colors.outlineVariant),
+                borderRadius:_desktopControlRadius),
+                child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+                  child:Text(tr(stage),textAlign:TextAlign.center,
+                    style:theme.textTheme.labelMedium?.copyWith(
+                      color:stage==selected?colors.onSecondaryContainer:highContrast?colors.onSurface:colors.onSurfaceVariant,
+                      fontWeight:stage==selected?FontWeight.w600:FontWeight.normal))))),
+        ]),
+      ]));
+  }
   Widget search(String label)=>TextField(readOnly:true,decoration:InputDecoration(
     prefixIcon:const _StudioIcon(Icons.search),hintText:tr(label),isDense:true));
   Widget choices(List<String> labels,String selected)=>Wrap(spacing:_desktop?_gap:6,runSpacing:_desktop?_gap:4,children:[
@@ -598,7 +636,13 @@ class _HelpUiExample extends StatelessWidget {
           Center(child:_StudioIcon(Icons.devices,size:44,color:_accentInk)),
           const SizedBox(height:8),
           Text(tr('Pair your phone'),textAlign:TextAlign.center),
-          button('Pair and wait for tap'),
+          // Show the expanded connection field, without generating a real QR or selecting a network.
+          Text(tr('Transfer options'),style:Theme.of(ctx).textTheme.titleSmall),
+          DropdownButtonFormField<String>(key:const ValueKey('help-phone-address'),
+            value:'192.168.1.10',isExpanded:true,decoration:InputDecoration(labelText:tr('PC address')),
+            items:const [DropdownMenuItem(value:'192.168.1.10',child:Text('192.168.1.10',textDirection:TextDirection.ltr))],
+            onChanged:(_){}),
+          phoneActions(secondary:'Close',primary:'Pair and wait for tap'),
           const Divider(),
           Text(tr('Scan with Android'),textAlign:TextAlign.center),
           const Center(child:_StudioIcon(Icons.qr_code_2,size:80)),
@@ -623,33 +667,53 @@ class _HelpUiExample extends StatelessWidget {
         return screen(ctx,'Send to Skipper',[
           Center(child:_StudioIcon(Icons.bluetooth,size:34,color:_accentInk)),
           Text(tr('Sending photo'),textAlign:TextAlign.center),
-          Text(trFormat('{pairing} · {address} · {speed} Bluetooth',{
-            'pairing':tr('Pairing configured'),'address':'192.168.1.10','speed':tr('Fast')}),
-            textAlign:TextAlign.center),
-          Wrap(alignment:WrapAlignment.center,spacing:8,children:[
-            for(final stage in ['Tap','Connect','Send to frame','Accepted'])
-              Text(tr(stage),style:Theme.of(ctx).textTheme.labelMedium?.copyWith(
-                color:stage=='Send to frame'?_accentInk:_secondaryText, fontWeight:stage=='Send to frame'?FontWeight.bold:FontWeight.normal)),
-          ]),
+          phoneTransferStages(ctx,'Send to frame'),
           const SizedBox(height:8),const Text('54%',textAlign:TextAlign.center),
           Text(trFormat('{bytes} bytes written · {rate} KiB/s · ~{seconds} s left',
             {'bytes':2048,'rate':'1.0','seconds':2}),textAlign:TextAlign.center),
           const SizedBox(height:8),const LinearProgressIndicator(value:.54),
           const SizedBox(height:8),
-          TextButton(onPressed:_noop,child:Text(tr('Stop and close'))),
+          phoneActions(secondary:'Stop and close'),
         ]);
       case ('phone-tap',3):
         return screen(ctx,'Send to Skipper',[
           const Center(child:_StudioIcon(Icons.check_circle_outline,size:32)),
           Text(tr('Photo accepted'),textAlign:TextAlign.center),
+          phoneTransferStages(ctx,'Accepted'),
+          const SizedBox(height:8),
           Row(mainAxisAlignment:MainAxisAlignment.center,children:[
             const _StudioIcon(Icons.computer,size:38),
             const Padding(padding:EdgeInsets.symmetric(horizontal:8),child:_StudioIcon(Icons.bluetooth,size:22)),
             artwork(ctx,height:70),
           ]),
           const SizedBox(height:8),
-          FilledButton(onPressed:_noop,child:Text(tr('Done'))),
-          TextButton(onPressed:_noop,child:Text(tr('Send again'))),
+          phoneActions(secondary:'Send again',primary:'Done'),
+        ]);
+      case ('phone-tap',4):
+        return screen(ctx,'Windows NFC remote',[
+          Center(child:_StudioIcon(Icons.nfc_outlined,size:36,color:_accentInk)),
+          Text(tr('Ready to tap'),textAlign:TextAlign.center),
+          toggle('Listen while locked',Icons.notifications_active_outlined,value:true,
+            detail:'Get a notification from your paired PC. Unlock to tap Skipper. Uses battery and Wi-Fi.'),
+          const SizedBox(height:8),
+          DecoratedBox(decoration:BoxDecoration(color:_interactive,borderRadius:_cardRadius,
+            border:Border.all(color:_hairline)),child:Padding(padding:const EdgeInsets.all(10),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Row(children:[const _StudioIcon(Icons.notifications_outlined),const SizedBox(width:8),
+                  Expanded(child:Text(tr('Tap Skipper'),style:Theme.of(ctx).textTheme.titleSmall))]),
+                const SizedBox(height:4),
+                Text(tr('Unlock and open the NFC remote to continue.')),
+              ]))),
+          const SizedBox(height:8),
+          DecoratedBox(decoration:BoxDecoration(color:_interactive,borderRadius:_cardRadius,
+            border:Border.all(color:_hairline)),child:Padding(padding:const EdgeInsets.all(10),
+              child:Row(children:[
+                const _StudioIcon(Icons.wifi_tethering),const SizedBox(width:8),
+                Expanded(child:Text(tr('Listening for paired PC requests'))),
+                TextButton(onPressed:_noop,child:Text(tr('Stop'))),
+              ]))),
+          const SizedBox(height:8),
+          button('Start NFC'),
         ]);
       case ('first',0):
       case ('home',0):
@@ -1230,8 +1294,11 @@ class _HelpUiExample extends StatelessWidget {
         return settings(ctx,'Frame & transfer','Transfer',[toggle('Confirm before sending',Icons.check_circle_outline,
           detail:'Review the image before sending it to the frame.')]);
       case ('frameprefs',2):
-        return settings(ctx,'Frame & transfer','Transfer',[toggle('Fast Bluetooth transfer',Icons.bluetooth,
-          detail:'Use the faster transfer mode when available.')]);
+        return settings(ctx,'Frame & transfer','Transfer',[
+          toggle('Fast Bluetooth transfer',Icons.bluetooth,value:true,detail:'Use the faster transfer mode when available.'),
+          toggle('Adaptive pacing (experimental)',Icons.speed,value:false,
+            detail:'Try fewer Bluetooth acknowledgements on stable links. Turn off if sending stalls.'),
+        ]);
       case ('frameprefs',3):
         return settings(ctx,'Frame & transfer','Transfer',[
           tile('NFC tap vibration',Icons.vibration,detail:'Medium vibration'),
