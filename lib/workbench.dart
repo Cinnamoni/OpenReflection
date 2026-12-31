@@ -532,14 +532,24 @@ extension _Workbench on _StudioState {
       // authoritative index now, retaining the existing retry behavior.
       await refreshProjects();
     }
+    final VoidCallback? continueProject=projectEnabled&&projects.isNotEmpty?
+      ()=>resumeProject(projects.first[0],fromHome:true):null;
+    final resumeButton=TextButton.icon(
+      key:const ValueKey('home-continue-project'),
+      onPressed:continueProject,
+      icon:projects.isEmpty?const _StudioIcon(Icons.play_circle_outline,size:20):
+        ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
+          child:projectPreviews.homeImage(projects.first,decodeWidth,enabled:projectEnabled))),
+      label:Text(tr('Continue editing')));
     final resume=Align(alignment:AlignmentDirectional.centerStart,
-      child:TextButton.icon(
-        key:const ValueKey('home-continue-project'),
-        onPressed:projectEnabled?()=>resumeProject(projects.first[0],fromHome:true):null,
-        icon:projects.isEmpty?const _StudioIcon(Icons.play_circle_outline,size:20):
-          ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
-            child:projectPreviews.homeImage(projects.first,decodeWidth,enabled:projectEnabled))),
-        label:Text(tr('Continue editing'))));
+      // A thumbnail cannot identify the latest project to TalkBack.
+      // Keep the short painted label and name its actual destination.
+      child:_desktop?resumeButton:Semantics(
+        key:const ValueKey('android-home-continue-semantics'),
+        container:true,button:true,enabled:continueProject!=null,
+        label:projects.isEmpty?tr('Continue editing'):
+          '${tr('Continue editing')}: ${_projectTitle(projects.first,tags)}',
+        excludeSemantics:true,onTap:continueProject,child:resumeButton));
     final commands=desktopWide?desktopCommands():const <DesktopCommand>[];
     Widget quick(String id,String label,IconData icon){
       final command=commands.firstWhere((entry)=>entry.id==id);
