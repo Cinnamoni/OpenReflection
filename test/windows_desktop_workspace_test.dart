@@ -174,6 +174,7 @@ void main(){
       expect(find.byKey(const ValueKey('home-choose-photo')).hitTestable(),findsOneWidget);
       expect(tester.takeException(),isNull);
     }
+    tester.view.devicePixelRatio=1;
     tester.view.physicalSize=const Size(1280,800);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-choose-photo')));
@@ -242,6 +243,7 @@ void main(){
       expect(renders,count);
       expect(tester.takeException(),isNull);
     }
+    tester.view.devicePixelRatio=1;
     tester.view.physicalSize=const Size(1280,800);
     await tester.pumpAndSettle();
     await tester.tap(focus);await tester.pumpAndSettle();
