@@ -337,6 +337,29 @@ extension _AutoUI on _StudioState {
   ]);});
 
   Widget autoButton({bool denseHeader=false})=>LayoutBuilder(builder:(ctx,box){
+    if(!_desktop){
+      // The editor header has a narrow, changing title slot. Measure the
+      // actual translated label rather than estimating English characters.
+      final label=tr('Auto');
+      final labelStyle=TextButtonTheme.of(ctx).style?.textStyle
+          ?.resolve(const <WidgetState>{})??Theme.of(ctx).textTheme.labelLarge!;
+      final painter=TextPainter(text:TextSpan(text:label,style:labelStyle),
+        textScaler:MediaQuery.textScalerOf(ctx),textDirection:Directionality.of(ctx),
+        locale:Localizations.maybeLocaleOf(ctx),maxLines:1)..layout();
+      final labelWidth=painter.width.ceilToDouble()+8;
+      painter.dispose();
+      final showLabel=box.maxWidth>=labelWidth;
+      final showIcon=!showLabel||box.maxWidth>=labelWidth+23;
+      final button=TextButton(key:const ValueKey('android-editor-auto'),
+        onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,
+        onLongPress:autoLocked?null:timing,
+        style:TextButton.styleFrom(minimumSize:const Size(48,48),padding:EdgeInsets.zero),
+        child:showLabel?Row(mainAxisSize:MainAxisSize.min,children:[
+          if(showIcon)...[const _StudioIcon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
+          Flexible(child:Text(label,style:labelStyle,maxLines:1,softWrap:false)),
+        ]):const _StudioIcon(Icons.auto_awesome_outlined,size:20));
+      return showLabel?button:Tooltip(message:label,child:button);
+    }
     final style=TextButton.styleFrom(
       minimumSize:denseHeader?_WinSpace.editorButton:_desktop?null:const Size(42,48),
       visualDensity:denseHeader?VisualDensity.standard:null,padding:EdgeInsets.zero);
