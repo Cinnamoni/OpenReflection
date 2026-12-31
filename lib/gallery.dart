@@ -12,19 +12,20 @@ extension _Gallery on _StudioState {
       required IconData icon,required VoidCallback? onTap,bool primary=false,String? command}){
       final enabled=onTap!=null;
       final tinted=primary&&!highContrast&&!_oled;
-      final foreground=enabled?_regularAccentInk:scheme.onSurfaceVariant;
+      final foreground=enabled&&(_desktop||primary)?_regularAccentInk:scheme.onSurfaceVariant;
+      final quiet=!_desktop&&!primary&&!highContrast;
       final tile=Material(
         key:ValueKey(key),
         color:tinted?_regularWash:surface,
         shape:RoundedRectangleBorder(borderRadius:_artworkRadius,
-          side:BorderSide(color:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_regularHairline)),
+          side:BorderSide(color:quiet?Colors.transparent:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_regularHairline)),
         clipBehavior:Clip.antiAlias,
         child:InkWell(onTap:onTap,child:ConstrainedBox(
           constraints:const BoxConstraints(minHeight:72),
           child:Padding(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(10),
             child:Row(children:[
               Container(width:34,height:34,alignment:Alignment.center,
-                decoration:BoxDecoration(color:primary&&enabled?scheme.primary:_interactive,
+                decoration:BoxDecoration(color:quiet?Colors.transparent:primary&&enabled?scheme.primary:_interactive,
                   borderRadius:_desktop?_desktopControlRadius:BorderRadius.circular(11)),
                 child:_StudioIcon(icon,color:primary&&enabled?scheme.onPrimary:foreground,size:22)),
               const SizedBox(width:8),
@@ -33,7 +34,7 @@ extension _Gallery on _StudioState {
                   Text(tr(label),style:theme.titleSmall?.copyWith(
                     color:enabled?scheme.onSurface:scheme.onSurfaceVariant)),
                   const SizedBox(height:2),
-                  Text(tr(detail),style:theme.bodySmall?.copyWith(fontSize:12)),
+                  Text(tr(detail),style:_desktop?theme.bodySmall?.copyWith(fontSize:12):theme.bodySmall),
                 ])),
             ])))),
 
@@ -64,7 +65,7 @@ extension _Gallery on _StudioState {
           painter.dispose();
           return result;
         }
-        final detail=theme.bodySmall?.copyWith(fontSize:12);
+        final detail=theme.bodySmall;
         return fits('Choose photo',theme.titleSmall)&&fits('Create collage',theme.titleSmall)&&
           fits('Single photo',detail)&&fits('2–12 photos',detail);
       }

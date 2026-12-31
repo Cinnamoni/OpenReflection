@@ -29,6 +29,10 @@ translations, RTL, 200% text, light, dark, OLED and high contrast. Measure
 full hit rectangles. Run flutter test and record physical TalkBack, gesture,
 haptic and frame transfer checks separately.
 
+### Android 10 · Clarify primary and secondary Home actions
+
+Reserve the strong accent for Choose photo. Keep collage available with a neutral icon and surface. Keep high-contrast outlines and measure secondary labels with the same style used for painting.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
