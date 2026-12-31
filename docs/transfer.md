@@ -57,8 +57,11 @@ A lost reply or asynchronous write failure is never retried. After confirmed
 commit, the helper releases the connection; a forced-close fallback is
 available. Acceptance is distinct from panel refresh and Android save.
 
-Windows defaults to acknowledged writes. The existing fast option is
-experimental: enable only after reliable mode has passed on the physical frame.
+Windows defaults to acknowledged writes. The **Fast Bluetooth transfer**
+switch in **Settings → Frame & transfer → Transfer** and the send dialog's
+**Transfer options** share the same saved preference. It applies to the next
+send and survives app restarts. Fast mode is experimental: enable only after
+reliable mode has passed on the physical frame.
 An adapter without Write Without Response stays in reliable mode; no fallback
 is attempted after a WinRT operation fails asynchronously.
 

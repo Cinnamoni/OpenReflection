@@ -1237,8 +1237,32 @@ final class DesktopHost extends Context {
             }finally{reopened.shutdownWorker();}
         }finally{host.shutdownWorker();}
     }
+    private void testFastBluetoothPreference()throws Exception{
+        Path root=Files.createTempDirectory(home.toPath(),"fast-bluetooth-settings-");
+        var host=new DesktopHost(root.toFile());
+        try{
+            var fresh=(Map<?,?>)host.action(new MethodCall("settings",null));
+            if(!Boolean.FALSE.equals(fresh.get("fast"))||host.prefs().contains("fast"))
+                throw new AssertionError("Fast Bluetooth must default to reliable writes");
+            if(!Boolean.TRUE.equals(host.action(new MethodCall("setting",Map.of("key","fast","value",true)))))
+                throw new AssertionError("Fast Bluetooth preference save");
+            var reopened=new DesktopHost(root.toFile());
+            try{
+                if(!Boolean.TRUE.equals(((Map<?,?>)reopened.action(new MethodCall("settings",null))).get("fast")))
+                    throw new AssertionError("Fast Bluetooth enable did not survive restart");
+                if(!Boolean.TRUE.equals(reopened.action(new MethodCall("setting",Map.of("key","fast","value",false)))))
+                    throw new AssertionError("Fast Bluetooth preference disable");
+            }finally{reopened.shutdownWorker();}
+            var disabled=new DesktopHost(root.toFile());
+            try{
+                if(!Boolean.FALSE.equals(((Map<?,?>)disabled.action(new MethodCall("settings",null))).get("fast")))
+                    throw new AssertionError("Reliable mode did not survive restart");
+            }finally{disabled.shutdownWorker();}
+        }finally{host.shutdownWorker();}
+    }
     private void selfTest()throws Exception{
         testStartupPreferences();
+        testFastBluetoothPreference();
         malformedPhotoIndexSelfTest(home.toPath());
         damagedTrashManifestSelfTest(home.toPath());
         damagedFavoriteRecoverySelfTest(home.toPath());

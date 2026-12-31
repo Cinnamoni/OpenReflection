@@ -60,8 +60,22 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       final ips=await bridge.invokeMethod<String>('tapAddresses')??'';
       addresses=ips.split(', ').where((s)=>s.isNotEmpty).toSet().toList();
       if(!addresses.contains(selected))selected=addresses.isEmpty?'':addresses.first;
+      // Share Android's persisted transfer preference with Windows Settings.
+      // A missing value keeps acknowledged writes as the reliable default.
+      final prefs=await bridge.invokeMethod<Object?>('settings');
+      fast=prefs is Map&&prefs['fast']==true;
     }
     loaded=true;
+  }
+  Future<void> setFast(bool value) async {
+    if(busy||running||done)return;
+    setState(()=>busy=true);
+    try{
+      if(await bridge.invokeMethod<bool>('setting',{'key':'fast','value':value})!=true)
+        throw StateError(tr('Could not save preferences'));
+      if(mounted)setState(()=>fast=value);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>busy=false);}
   }
   @override
   void dispose(){
@@ -189,7 +203,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
           onChanged:busy?null:(ip)=>setState(()=>selected=ip!)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Fast Bluetooth transfer')),
           subtitle:Text(tr('Turn off if sending stalls.')),value:fast,
-          onChanged:busy?null:(value)=>setState(()=>fast=value)),
+          onChanged:busy?null:setFast),
         if(paired&&selected.isNotEmpty)TextButton.icon(icon:const _StudioIcon(Icons.qr_code),
           onPressed:busy?null:()=>perform(()async{
             secret=await bridge.invokeMethod<String>('tapShowCode')??'';
