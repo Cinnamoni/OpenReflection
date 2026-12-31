@@ -482,7 +482,13 @@ extension _Workbench on _StudioState {
     final enabled=(homeVisualReady||(!picking&&!busy&&!homeAwaitingProof))&&!catalog.isEmpty&&(!returningHome||homeReturnPrepared);
     final projectEnabled=enabled&&!projectsLoading&&!projectsFailed;
     final scale=MediaQuery.textScalerOf(context).scale(16)/16;
-    final desktopWide=_desktop&&box.maxWidth>=920&&box.maxHeight>=420&&scale<=1.3;
+    // A wide Windows window still has room for its two-pane workspace at
+    // larger text sizes. Grow the navigation rail, reserving artwork width,
+    // rather than replacing the entire grid with the compact horizontal shelf.
+    final largeText=math.max(0.0,scale-1.3);
+    final desktopRailWidth=272.0+160*largeText;
+    final desktopWide=_desktop&&math.min(box.maxWidth,2400.0)>=920+160*largeText&&
+      box.maxHeight>=420+140*largeText;
     final expandedTouch=!_desktop&&box.maxWidth>=840&&box.maxHeight>=420&&scale<=1.3;
     final cap=desktopWide?2400.0:expandedTouch?1200.0:700.0;
     final inset=math.max(0.0,(box.maxWidth-cap)/2);
@@ -491,7 +497,7 @@ extension _Workbench on _StudioState {
     // rather than making users scroll past them to reach the library.
     final splitLayout=desktopWide||expandedTouch||width>=620&&box.maxHeight<520&&
       MediaQuery.textScalerOf(context).scale(16)<=20.8;
-    final railWidth=math.min(desktopWide?272.0:224.0,width*.34);
+    final railWidth=desktopWide?desktopRailWidth:math.min(224.0,width*.34);
     final libraryWidth=splitLayout?width-railWidth-16:width;
     // Always fit complete portrait cards; avoid a clipped third/fourth
     // picture at wider sizes and overflow at very narrow sizes.
@@ -588,9 +594,14 @@ extension _Workbench on _StudioState {
     final heading=Wrap(spacing:8,runSpacing:_desktop?_gap:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
       Tooltip(message:desktopCommandTooltip('Manage library','library',enabled:enabled),child:InkWell(
         onTap:enabled?()=>libraryManager():null,
-        child:Row(mainAxisSize:MainAxisSize.min,children:[
-          Flexible(child:homeHeading('Library','home-library-heading')),
-          const _StudioIcon(Icons.chevron_right,size:20)]))),
+        key:const ValueKey('home-library-heading-action'),
+        // The empty Recent shelf has no separate Manage button. Give
+        // its heading a full touch target without displacing populated art.
+        child:ConstrainedBox(constraints:BoxConstraints(
+          minHeight:!_desktop&&homeShelf==0&&projects.isEmpty?_target:0),
+          child:Row(mainAxisSize:MainAxisSize.min,children:[
+            Flexible(child:homeHeading('Library','home-library-heading')),
+            const _StudioIcon(Icons.chevron_right,size:20)])))),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
       if(homeShelf==2&&hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),
@@ -617,19 +628,19 @@ extension _Workbench on _StudioState {
         if(mounted&&launch){await libraryManager(select:selection);}
         else if(mounted&&revision!=savedShelfVersion){await load();}
       }:null,child:Text(tr('View all')));
+    final librarySize=desktopWide?PopupMenuButton<DesktopLibraryThumbnailSize>(
+      key:const ValueKey('windows-home-size'),tooltip:tr('Size'),enabled:enabled,
+      icon:const _StudioIcon(Icons.grid_view_outlined),initialValue:size,
+      onSelected:(value)=>setState(()=>sizes![homeShelf]=value),
+      itemBuilder:(_)=>[for(final option in DesktopLibraryThumbnailSize.values)
+        CheckedPopupMenuItem(value:option,checked:size==option,child:Text(tr(option.label)))]):null;
     final library=<Widget>[
-      if(libraryWidth<300||MediaQuery.textScalerOf(context).scale(16)>20.8)
-        Wrap(spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
-          heading,if(libraryAction!=null)libraryAction,
+      if(libraryWidth<300||scale>1.3)
+        Wrap(spacing:8,runSpacing:_desktop?_gap:0,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          heading,if(librarySize!=null)librarySize,if(libraryAction!=null)libraryAction,
         ])
       else Row(children:[Expanded(child:heading),
-        if(desktopWide)PopupMenuButton<DesktopLibraryThumbnailSize>(
-          key:const ValueKey('windows-home-size'),tooltip:tr('Size'),enabled:enabled,
-          icon:const _StudioIcon(Icons.grid_view_outlined),initialValue:size,
-          onSelected:(value)=>setState(()=>sizes![homeShelf]=value),
-          itemBuilder:(_)=>[for(final option in DesktopLibraryThumbnailSize.values)
-            CheckedPopupMenuItem(value:option,checked:size==option,child:Text(tr(option.label)))]),
-        if(libraryAction!=null)libraryAction]),
+        if(librarySize!=null)librarySize,if(libraryAction!=null)libraryAction]),
         _HomeLibraryTabs(selected:homeShelf,enabled:enabled,homePalette:true,
           animate:!motionConserve,onSelected:(index){
             if(homeShelf!=index){_studioHaptic();setState(()=>homeShelf=index);}
@@ -699,7 +710,9 @@ extension _Workbench on _StudioState {
                         ('name','Rename'),('album','Set album'),('star',starred?'Unfavourite':'Favourite'),
                         ('copy','Duplicate'),('delete','Delete')]))),
                 ])));
-              if(!desktopWide||open==null)return tile;
+              // A compact Windows window still supports secondary click and
+              // keyboard context actions. Only the layout changes at the breakpoint.
+              if(!_desktop||open==null)return tile;
               return _desktopActions(tile,{
                 'Open':open,
                 'Rename':()=>projectAction(row[0],'name'),
@@ -786,18 +799,23 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
       fontWeight:FontWeight.w600,fontSize:14);
     final scaler=MediaQuery.textScalerOf(context);
     final direction=Directionality.of(context);
+    // Desktop Home is a command selector, not a touch-first pill bar.
+    // Keep the larger mobile targets and other routes' existing geometry.
+    final desktopHome=_desktop&&widget.homePalette;
+    final minimum=desktopHome?_WinSpace.commandHeight(context):_target;
+    final segmentRadius=desktopHome?_desktopControlRadius:BorderRadius.circular(14);
     return Material(
       key:const ValueKey('home-library-tabs'),
-      color:surface,borderRadius:BorderRadius.circular(18),clipBehavior:Clip.antiAlias,
+      color:surface,borderRadius:desktopHome?_desktopPanelRadius:BorderRadius.circular(18),clipBehavior:Clip.antiAlias,
       child:Padding(padding:const EdgeInsets.all(4),
         child:LayoutBuilder(builder:(ctx,box){
           final minimumWidths=<double>[];
-          var height=48.0;
+          var height=minimum;
           for(final label in _labels){
             final measure=TextPainter(text:TextSpan(text:tr(label),style:style),
               textDirection:direction,textScaler:scaler,maxLines:1)..layout();
-            minimumWidths.add(math.max(48.0,measure.width+16));
-            height=math.max(height,measure.height+20);
+            minimumWidths.add(math.max(minimum,measure.width+16));
+            height=math.max(height,measure.height+(desktopHome?12:20));
             measure.dispose();
           }
           final available=box.maxWidth;
@@ -823,14 +841,14 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
                 curve:Curves.easeOutCubic,start:start,width:widths[widget.selected],top:0,bottom:0,
                 child:DecoratedBox(decoration:BoxDecoration(
                   color:highContrast?(widget.homePalette?_regularAccentInk:_accentInk):(widget.homePalette?_regularWash:_lilacWash),
-                  borderRadius:BorderRadius.circular(14)))),
+                  borderRadius:segmentRadius))),
               Row(children:[
                 for(var index=0;index<3;index++) SizedBox(width:widths[index],height:height,
                   child:Semantics(key:ValueKey(_keys[index]),label:tr(_full[index]),
                     button:true,selected:index==widget.selected,enabled:widget.enabled,
                     excludeSemantics:true,onTap:widget.enabled?()=>widget.onSelected(index):null,
                     child:InkWell(
-                      borderRadius:BorderRadius.circular(14),
+                      borderRadius:segmentRadius,
                       onTap:widget.enabled?()=>widget.onSelected(index):null,
                       child:Center(child:Text(tr(_labels[index]),maxLines:1,
                         style:style.copyWith(color:index==widget.selected

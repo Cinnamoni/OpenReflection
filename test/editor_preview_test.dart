@@ -606,7 +606,7 @@ void main(){
     final pinned=Map.of(last);
     await tester.tap(find.byTooltip('Tools'));await tester.pumpAndSettle();
     await tap('Switch to Pro Edit');
-    await tap('Color');await options('Color');
+    await tap(app.tr('Color'));await options(app.tr('Color'));
     await panelTap('Advanced colour','Color');
     await panelTap('Mixer','Color');
     await tester.tap(find.byType(Image).last);await tester.pumpAndSettle();

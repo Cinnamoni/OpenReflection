@@ -46,8 +46,29 @@ extension _Gallery on _StudioState {
     final collage=action(key:'home-create-collage',label:'Create collage',detail:'2–12 photos',
       icon:Icons.dashboard_outlined,command:'collage',onTap:(!homeVisualReady&&(picking||busy))||(returningHome&&!homeReturnPrepared)||catalog.isEmpty?null:createCollage);
     return LayoutBuilder(builder:(context,constraints){
-      final scale=MediaQuery.textScalerOf(context).scale(17)/17;
-      if(constraints.maxWidth<300||scale>1.3){
+      final scaler=MediaQuery.textScalerOf(context);
+      final scale=scaler.scale(17)/17;
+      // Keep the normal phone and Windows layouts unchanged. Enlarged
+      // Android labels normally need a vertical pair, but avoid spending
+      // two rows on creation when a wider touch viewport can fit both.
+      bool expandedPairFits(){
+        if(_desktop||constraints.maxWidth<300*scale)return false;
+        // Same horizontal padding, icon and gap as the actual action tile.
+        final textWidth=(constraints.maxWidth-_artworkGap)/2-20-34-8;
+        final defaults=DefaultTextStyle.of(context).style;
+        bool fits(String label,TextStyle? style){
+          final painter=TextPainter(text:TextSpan(text:tr(label),style:defaults.merge(style)),
+            textDirection:Directionality.of(context),textScaler:scaler,
+            locale:Localizations.maybeLocaleOf(context),maxLines:2)..layout(maxWidth:textWidth);
+          final result=!painter.didExceedMaxLines;
+          painter.dispose();
+          return result;
+        }
+        final detail=theme.bodySmall?.copyWith(fontSize:12);
+        return fits('Choose photo',theme.titleSmall)&&fits('Create collage',theme.titleSmall)&&
+          fits('Single photo',detail)&&fits('2–12 photos',detail);
+      }
+      if(constraints.maxWidth<300||(scale>1.3&&!expandedPairFits())){
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           photo,const SizedBox(height:8),collage,
         ]);
@@ -289,7 +310,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final stride=widget.tileWidth+gap;
     if(widget.columns>0){
-      return GridView.builder(
+      final grid=GridView.builder(
         key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),
         controller:scroll,primary:false,
         physics:_desktop?const _ArtworkGridPhysics():null,
@@ -299,6 +320,20 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
           crossAxisCount:widget.columns,mainAxisExtent:widget.height,
           mainAxisSpacing:gap,crossAxisSpacing:gap),
         itemCount:widget.count,itemBuilder:widget.itemBuilder);
+      if(!_desktop)return grid;
+      // A long artwork shelf needs a persistent, draggable scroll cue, even
+      // before the first wheel movement. The existing 12 px trailing gutter
+      // keeps the thumb off the artwork; own exactly one scrollbar rather
+      // than also asking desktop ScrollBehavior to build its automatic one.
+      return Scrollbar(
+        key:ValueKey(widget.projects?'windows-home-project-scrollbar':'windows-home-saved-scrollbar'),
+        controller:scroll,thumbVisibility:true,interactive:true,
+        thickness:8,radius:const Radius.circular(4),
+        scrollbarOrientation:Directionality.of(ctx)==TextDirection.rtl?
+          ScrollbarOrientation.left:ScrollbarOrientation.right,
+        child:ScrollConfiguration(
+          behavior:ScrollConfiguration.of(ctx).copyWith(scrollbars:false),
+          child:grid));
     }
     final maxOffset=math.max(0.0,widget.count*stride-gap-box.maxWidth);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -841,10 +876,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
         tileWidth:widget.tileWidth,height:widget.tileWidth*4/3,
         itemBuilder:(_,i){
           final name=files[i];
-          return SizedBox(key:ValueKey('home-saved-photo-$name'),width:widget.tileWidth,child:Material(color:surface,
-            shape:RoundedRectangleBorder(borderRadius:_artworkRadius,side:BorderSide(color:_regularHairline)),
-            clipBehavior:Clip.antiAlias,
-            child:Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
+          final photo=Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
               enabled:widget.enabled,explicitChildNodes:true,
               onTap:widget.enabled?()=>widget.onPhoto(name):null,
               child:_desktopActions(InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
@@ -857,7 +889,21 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
                   retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null))),{
                     if(widget.enabled)'Open':()=>widget.onPhoto(name),
                     if(widget.enabled)'Select':()=>widget.onSelect(name),
-                  }))));
+                  }));
+          // A long press still works, but mobile users need a visible,
+          // independently accessible route to selecting one saved photo.
+          // Keep the glyph small and the actual touch target full-size.
+          return SizedBox(key:ValueKey('home-saved-photo-$name'),width:widget.tileWidth,child:Material(color:surface,
+            shape:RoundedRectangleBorder(borderRadius:_artworkRadius,side:BorderSide(color:_regularHairline)),
+            clipBehavior:Clip.antiAlias,
+            child:_desktop?photo:Stack(fit:StackFit.expand,children:[
+              photo,
+              PositionedDirectional(end:0,top:0,child:SizedBox.square(dimension:48,
+                child:IconButton(key:ValueKey('home-select-saved-$name'),
+                  tooltip:'${tr('Select')}: ${tr('Saved photo')} ${i+1}',
+                  icon:_projectActionIcon(Icons.check_circle_outline),
+                  onPressed:widget.enabled?()=>widget.onSelect(name):null))),
+            ])));
         });
     if(widget.stars)return shelf;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

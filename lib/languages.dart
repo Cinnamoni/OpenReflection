@@ -15,13 +15,14 @@ class AppLanguage {
     return AppLanguage(code,name,direction,Map<String,String>.unmodifiable(raw.cast<String,String>()));
   }
   Locale get locale{
+    if(code=='en')return const Locale('en','GB');
     final parts=code.split('-');
     return Locale.fromSubtags(languageCode:parts.first,
       scriptCode:parts.length==2&&parts.last.length==4?parts.last:null,
       countryCode:parts.length==2&&parts.last.length==2?parts.last.toUpperCase():null);
   }
 }
-const _englishFallback=AppLanguage('en','English',false,{});
+const _englishFallback=AppLanguage('en','English (UK)',false,{});
 Map<String,AppLanguage> _languagePacks={'en':_englishFallback};
 final _reverseLanguageKeys=<String,Set<String>>{};
 final appLanguageCode=ValueNotifier<String>('en');
@@ -30,7 +31,7 @@ bool _languagePacksLoaded=false;
 AppLanguage get currentLanguage=>_languagePacks[appLanguageCode.value]??_englishFallback;
 List<AppLanguage> get availableLanguages{
   final values=_languagePacks.values.toList();
-  int rank(String code)=>code=='en'?0:code=='nb'?1:2;
+  int rank(String code)=>code=='en'?0:code=='en-US'?1:code=='nb'?2:3;
   values.sort((a,b){final order=rank(a.code).compareTo(rank(b.code));return order==0?a.code.compareTo(b.code):order;});
   return values;
 }

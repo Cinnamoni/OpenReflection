@@ -59,7 +59,7 @@ void main(){
     final before=Map.of(labProofs.firstWhere((p)=>p['labIndex']==0));
     expect(before['PC-98'],1);expect(before['Pixel size'],6);
     await tap(find.byType(DropdownButton<int>).at(1));
-    await tap(find.text('Color · ${app.catalogDisplayName("Color","Amber Light")}'));
+    await tap(find.text('Colour · ${app.catalogDisplayName("Color","Amber Light")}'));
     final colour=Map.of(labProofs.last);
     expect(colour['labIndex'],0);expect(colour['Color'],2);
     // Selecting a colour table must be the only change, as when using the

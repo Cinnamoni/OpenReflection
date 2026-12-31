@@ -31,13 +31,13 @@ void main(){
       final overflow=tester.state<ScrollableState>(scroll).position.maxScrollExtent;
       debugPrint('success overflow $size: $overflow');
       expect(overflow,closeTo(0,.1),reason:'The complete success action box must fit on an ordinary phone.');
-      for(final label in ['Photo sent','Your frame is refreshing.','Add to Favorites','Save as Profile','Done']){
+      for(final label in ['Photo sent','Your frame is refreshing.','Add to Favourites','Save as Profile','Done']){
         expect(find.text(label).hitTestable(),findsOneWidget);
       }
       expect(tester.getRect(art),before);
-      await tester.tap(find.text('Add to Favorites'));await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to Favourites'));await tester.pumpAndSettle();
       await tester.tap(find.text('Save as Profile'));await tester.pumpAndSettle();
-      expect(find.text('Added to Favorites').hitTestable(),findsOneWidget);
+      expect(find.text('Added to Favourites').hitTestable(),findsOneWidget);
       expect(find.text('Profile saved').hitTestable(),findsOneWidget);
       expect(tester.state<ScrollableState>(scroll).position.maxScrollExtent,closeTo(0,.1));
       expect(tester.getRect(art),before);
@@ -113,7 +113,7 @@ void main(){
     final primary=find.byKey(const ValueKey('transfer-primary'));
     await tester.tap(primary);await tester.pumpAndSettle();
     final doneRect=tester.getRect(primary);
-    for(final label in ['Photo sent','Add to Favorites','Save as Profile']){
+    for(final label in ['Photo sent','Add to Favourites','Save as Profile']){
       await tester.ensureVisible(find.text(label));await tester.pumpAndSettle();
       expect(find.text(label).hitTestable(),findsOneWidget);
       expect(primary.hitTestable(),findsOneWidget);

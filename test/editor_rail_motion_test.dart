@@ -43,7 +43,7 @@ void main(){
         w is SingleChildScrollView&&w.scrollDirection==Axis.horizontal));
       expect(rail,findsOneWidget);
       final visible=tester.getRect(rail);
-      final section=find.widgetWithText(TextButton,large?'Color':'Dither');
+      final section=find.widgetWithText(TextButton,large?app.tr('Color'):'Dither');
       final adjust=find.widgetWithText(TextButton,'Adjust');
       final button=tester.getRect(section);
       expect(button.left,lessThan(visible.right));

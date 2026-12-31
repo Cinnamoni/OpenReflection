@@ -56,7 +56,7 @@ void main(){
       });
       app.main();await tester.pumpAndSettle();
       await tester.tap(find.text('Choose photo'));await tester.pumpAndSettle();
-      final color=find.text('Color').last;
+      final color=find.text(app.tr('Color')).last;
       await tester.ensureVisible(color);await tester.tap(color);await tester.pumpAndSettle();
       expect(last['Brightness'],0);
       await tester.tap(find.text('Auto'));await tester.pump();await tester.pump(const Duration(milliseconds:50));
@@ -79,7 +79,7 @@ void main(){
           await tester.pump(const Duration(milliseconds:50));
         }
       }
-      await tap(find.byTooltip('Color options'));
+      await tap(find.byTooltip('Colour options'));
       final panel=find.byKey(const ValueKey('option-panel-Color'));
       for(final label in ['Advanced colour','Mixer']){
         final target=find.text(label);

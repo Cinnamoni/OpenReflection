@@ -43,7 +43,7 @@ void main(){
         final frame=find.byTooltip('Frame options'),rotate=find.byTooltip('Rotate');
         expect(frame.hitTestable(),findsOneWidget);
         expect(rotate,findsOneWidget);
-        final color=find.widgetWithText(TextButton,'Color'),dither=find.widgetWithText(TextButton,'Dither');
+        final color=find.widgetWithText(TextButton,app.tr('Color')),dither=find.widgetWithText(TextButton,'Dither');
         final beforeRenders=renders,beforeDrafts=drafts,beforeSaves=saved.length;
         final dock=tester.getRect(frame);
         final reveal=find.byKey(const ValueKey('editor-options-reveal'));
@@ -55,7 +55,7 @@ void main(){
         expect(frame,findsNothing,reason:'The outgoing control must not remain mounted or accessible');
         expect(rotate,findsNothing);
         expect(find.bySemanticsLabel('Frame options'),findsNothing);
-        final colorOptions=find.byTooltip('Color options');
+        final colorOptions=find.byTooltip('Colour options');
         expect(colorOptions.hitTestable(),findsOneWidget);
         expect(tester.getRect(colorOptions),dock);
         if(reduced||power||contrast)expect(opacity(),1);
@@ -74,7 +74,7 @@ void main(){
         final visible=tester.getRect(rail),target=tester.getRect(dither);
         await tester.tapAt(target.intersect(visible).center);await tester.pump();
         expect(colorOptions,findsNothing);
-        expect(find.bySemanticsLabel('Color options'),findsNothing);
+        expect(find.bySemanticsLabel('Colour options'),findsNothing);
         final finish=find.byTooltip('Dither options');
         expect(finish.hitTestable(),findsOneWidget);
         expect(tester.getRect(finish),dock);

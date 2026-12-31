@@ -72,13 +72,13 @@ void main(){
     expect(last['Color'],0);
     final winner=Map.of(last);
     // Enter the actual Color table picker only after Auto finishes.
-    final colorRail=find.text('Color').last;
+    final colorRail=find.text(app.tr('Color')).last;
     await tester.ensureVisible(colorRail);
     await tester.pump(const Duration(milliseconds:100));
     expect(colorRail.hitTestable(),findsOneWidget);
     await tester.tap(colorRail);
     await tester.pump(const Duration(milliseconds:250));
-    final options=find.byTooltip('Color options');
+    final options=find.byTooltip('Colour options');
     await tester.ensureVisible(options);
     await tester.pump(const Duration(milliseconds:100));
     expect(options.hitTestable(),findsOneWidget);

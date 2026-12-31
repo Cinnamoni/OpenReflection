@@ -29,12 +29,15 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
     setState(()=>accessBusy=true);
     try{
       if(remove){
-        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-          title:Text(tr('Remove GitHub access')),
+        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>DesktopFormDialog(
+          key:const ValueKey('windows-remove-release-access-dialog'),
+          width:420,title:tr('Remove GitHub access'),
           content:Text(tr('This removes the saved token for all OpenReflection copies under this Windows account.')),
           actions:[
-            TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Remove'))),
+            TextButton(key:const ValueKey('windows-remove-release-access-cancel'),
+              onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(key:const ValueKey('windows-remove-release-access-confirm'),
+              onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Remove'))),
           ]));
         if(confirmed!=true||!mounted)return;
         if(!await WindowsReleaseAccess.remove())throw StateError('remove');

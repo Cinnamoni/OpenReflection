@@ -53,7 +53,7 @@ void main(){
       final group=tool=='Try options live'?'Looks':'Color';
       Future<Finder> action({required bool panelOpen})async{
         if(!panelOpen){
-          await tap(find.text(group));await tap(find.byTooltip('$group options'));
+          await tap(find.text(app.tr(group)));await tap(find.byTooltip('${app.tr(group)} options'));
         }
         if(catalogue){
           await tap(find.byKey(const ValueKey('option-choice-Profile')));

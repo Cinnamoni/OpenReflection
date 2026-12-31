@@ -69,16 +69,40 @@ void main(){
       expect(writes().length,before+1);expect(writes().last,next);
       expect(direction(),next=='ar'?TextDirection.rtl:TextDirection.ltr);
       expect(find.descendant(of:choose,matching:find.text(app.tr('Choose photo'))),findsOneWidget);
+      // At 200% the Home title now grows instead of being ellipsised.
+      // Verify the selected shelf even when it begins below the fold.
+      final dashboard=find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first;
+      final position=tester.state<ScrollableState>(dashboard).position;
+      final offset=position.pixels;
+      if(recent.evaluate().isEmpty){
+        await tester.scrollUntilVisible(recent,140,scrollable:dashboard);
+        await tester.pumpAndSettle();
+      }
       expect(tester.widget<Semantics>(recent).properties.selected,isTrue);
+      if(position.pixels!=offset){
+        position.jumpTo(offset);await tester.pumpAndSettle();
+      }
       if(next=='ar')await capture('settled');
     }
     await select('ar','العربية');
-    await select('en','English');
+    await select('en','English (UK)');
     // Same choice and dismissal must not change the persisted language.
-    await openPicker();await tester.tap(find.widgetWithText(ListTile,'English'));await tester.pumpAndSettle();
+    await openPicker();await tester.tap(find.widgetWithText(ListTile,'English (UK)'));await tester.pumpAndSettle();
     expect(writes(),['ar','en']);
     await openPicker();await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(sheet,findsNothing);expect(writes(),['ar','en']);
+    // Combined integration of UK/US language selection and the enlarged
+    // Android Home layout: switch direction, choose US, restart and retain it.
+    if(large&&!desktop){
+      await select('en-US','English (US)');
+      expect(writes(),['ar','en','en-US']);
+      await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+      app.main();await tester.pumpAndSettle();
+      expect(app.currentLanguage.code,'en-US');
+      expect(direction(),TextDirection.ltr);
+      expect(app.tr('Colours'),'Colors');
+      expect(writes(),['ar','en','en-US']);
+    }
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     if(desktop)debugDefaultTargetPlatformOverride=null;
