@@ -699,7 +699,9 @@ extension _Workbench on _StudioState {
                         ('name','Rename'),('album','Set album'),('star',starred?'Unfavourite':'Favourite'),
                         ('copy','Duplicate'),('delete','Delete')]))),
                 ])));
-              if(!desktopWide||open==null)return tile;
+              // A compact Windows window still supports secondary click and
+              // keyboard context actions. Only the layout changes at the breakpoint.
+              if(!_desktop||open==null)return tile;
               return _desktopActions(tile,{
                 'Open':open,
                 'Rename':()=>projectAction(row[0],'name'),
