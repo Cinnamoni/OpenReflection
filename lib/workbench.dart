@@ -691,6 +691,9 @@ extension _Workbench on _StudioState {
               final String name=_projectTitle(row,tags);
               final starred=tags[row[0]]?['star']==true;
               final VoidCallback? open=projectEnabled?()=>resumeProject(row[0],fromHome:true):null;
+              // Match the trailing touch action on saved artwork in either
+              // reading direction. Keep desktop context-menu geometry intact.
+              final menuOnRight=_desktop||Directionality.of(ctx)==TextDirection.ltr;
               final tile=SizedBox(width:tileWidth,child:Material(color:surface,
                 shape:RoundedRectangleBorder(borderRadius:_artworkRadius,side:BorderSide(color:_regularHairline)),
                 clipBehavior:Clip.antiAlias,
@@ -699,7 +702,8 @@ extension _Workbench on _StudioState {
                     label:_projectArtworkLabel(name,starred),button:true,enabled:projectEnabled,explicitChildNodes:true,onTap:open,
                     child:InkWell(onTap:open,onLongPress:projectEnabled?()=>libraryManager(select:'project/${row[0]}'):null,excludeFromSemantics:true,
                       child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.homeImage(row,decodeWidth,enabled:projectEnabled),starred)))),
-                  Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
+                  Positioned(left:menuOnRight?null:0,right:menuOnRight?0:null,bottom:0,
+                    child:SizedBox.square(dimension:48,
                     child:_PhotoActionMenu(key:ValueKey('home-project-actions-${row[0]}'),
                       tooltip:tr('Project options'),enabled:projectEnabled,conserveMotion:motionConserve,
                       icon:_projectActionIcon(Icons.more_vert),
