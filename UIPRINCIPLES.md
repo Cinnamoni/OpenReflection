@@ -45,6 +45,10 @@ Use neutral grey around the resting proof and Review frame. Use black in OLED an
 
 Place Done, the live preview shortcut and adjustment clusters on the chosen physical side. Default follows reading direction. Keep the order of value, Reset and Help, slider direction and translated text independent of hand preference.
 
+### Android 14 · Remember Android editor menu positions
+
+Restore adjustment menu scroll positions per project, editor mode and section. Open the general Tools launcher at the top so its first commands remain visible after a handoff. Clear the in-memory bucket when the project changes. Test reopening Adjust in English and Arabic.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles

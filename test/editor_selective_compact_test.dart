@@ -65,6 +65,19 @@ void main(){
     Future<void> openSelective()async{
       await tap(find.text(app.tr('Adjust')));
       await tap(find.byTooltip('${app.tr('Adjust')} options'));
+      final menu=find.byKey(const PageStorageKey<String>('editor-menu-true-Adjust'));
+      final scroll=find.descendant(of:menu,matching:find.byType(Scrollable)).first;
+      ScrollPosition position()=>tester.state<ScrollableState>(scroll).position;
+      expect(position().maxScrollExtent,greaterThan(0));
+      position().jumpTo(position().maxScrollExtent/2);
+      await tester.pumpAndSettle();
+      final saved=position().pixels;
+      Navigator.of(tester.element(menu)).pop();
+      await tester.pumpAndSettle();
+      await tap(find.byTooltip('${app.tr('Adjust')} options'));
+      expect(position().pixels,closeTo(saved,1));
+      position().jumpTo(0);
+      await tester.pumpAndSettle();
       final item=find.text(app.tr('Selective'));
       if(item.hitTestable().evaluate().isEmpty){
         await tester.scrollUntilVisible(item,150,scrollable:find.byType(Scrollable).last);

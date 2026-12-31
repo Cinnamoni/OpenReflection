@@ -137,12 +137,18 @@ extension _Navigation on _StudioState {
       return;
     }
     final general=group=='Tools';
+    if(!_desktop&&menuProject!=project){
+      menuProject=project;
+      menuPositions=PageStorageBucket();
+    }
+    final menuKey='editor-menu-$proEdit-$group';
     final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset',if(!_desktop)'Settings']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
     final sourceProject=project;
     ModalRoute<dynamic>? menuRoute;
     Widget menu(BuildContext ctx){
         menuRoute=ModalRoute.of(ctx);
-        return SafeArea(child:ListView(
+        final list=SafeArea(child:ListView(
+        key:_desktop||general?null:PageStorageKey<String>(menuKey),
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
           Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
@@ -194,6 +200,7 @@ extension _Navigation on _StudioState {
               onPressed:ready?()=>Navigator.pop(ctx,'jump/Auto'):null),
           ]),
         ]));
+        return _desktop||general?list:PageStorage(bucket:menuPositions,child:list);
     }
     final selection=await (_desktop?
       _desktopToolDialog<String>(context,menu,conserveMotion:motionConserve,width:500):

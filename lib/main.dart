@@ -232,6 +232,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool openingSelective=false,openingReport=false;
   int historyVisit=0;
   String sliderSection='Adjust';
+  String menuProject='';
+  PageStorageBucket menuPositions=PageStorageBucket();
   String memoryProject='';
   final adjustmentMemory=<(bool,String),String>{};
   // Session-only UI preferences; never part of an edit or renderer request.
