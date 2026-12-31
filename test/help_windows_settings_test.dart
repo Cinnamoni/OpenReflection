@@ -37,9 +37,13 @@ void main(){
     await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-settings')));
     final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-settings')));
     expect(pager.childrenDelegate.estimatedChildCount,7);
+    pager.controller!.jumpToPage(1);await tester.pumpAndSettle();
+    final themes=find.byKey(const ValueKey('help-example-settings-0'));
+    expect(find.descendant(of:themes,matching:find.text(app.tr('System'))),findsNothing);
     pager.controller!.jumpToPage(2);await tester.pumpAndSettle();
     final appearance=find.byKey(const ValueKey('help-example-settings-1'));
     expect(find.descendant(of:appearance,matching:find.text(app.tr('Windows appearance'))),findsOneWidget);
+    expect(find.descendant(of:appearance,matching:find.text(app.tr('Prefer Android Photo Picker'))),findsNothing);
     pager.controller!.jumpToPage(4);await tester.pumpAndSettle();
     final animation=find.byKey(const ValueKey('help-example-settings-3'));
     final startupSwitch=find.descendant(of:animation,matching:find.byType(SwitchListTile));

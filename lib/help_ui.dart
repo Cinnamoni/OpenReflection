@@ -1176,7 +1176,7 @@ class _HelpUiExample extends StatelessWidget {
         return settings(ctx,'Colour tables','Imported LUT',[tile('Import .bin LUT',Icons.file_open_outlined,detail:'EI41 v1 · 64³')]);
       case ('settings',0):
         return bottomSheet(ctx,'Theme',[
-          for(final mode in ['Light','Dark','OLED'])ListTile(
+          for(final mode in _desktop?const ['Light','Dark','OLED']:[..._appearances,'System'])ListTile(
             leading:Container(width:42,height:42,decoration:BoxDecoration(
               borderRadius:BorderRadius.circular(12),border:Border.all(color:_hairline),
               color:mode=='Light'?const Color(0xfff6f4fa):mode=='OLED'?Colors.black:const Color(0xff302c3b)),
@@ -1189,6 +1189,12 @@ class _HelpUiExample extends StatelessWidget {
       case ('settings',1):
         return settings(ctx,'Appearance','Display',[tile('Theme',Icons.palette_outlined,detail:appearance.value),
           if(_desktop)tile('Windows appearance',Icons.desktop_windows_outlined,detail:'${tr(_desktopVisual.style)} · ${tr(_desktopVisual.density)}'),
+          if(!_desktop)...[
+            toggle('Use wallpaper colours',Icons.color_lens_outlined,value:false),
+            toggle('Disable editing haptics',Icons.vibration,value:false),
+            toggle('Prefer Android Photo Picker',Icons.photo_library_outlined,value:false,
+              detail:'Turn off to use Files. Older devices always use Files.'),
+          ],
           toggle('High contrast',Icons.contrast,detail:'Increase contrast for text and controls.')]);
       case ('settings',2):
         return settings(ctx,'Editor & rendering','Rendering budget',
@@ -1199,6 +1205,10 @@ class _HelpUiExample extends StatelessWidget {
           ..._animationModeRows('Adaptive',(_){}),
         ],description:_animationModeDescription);
       case ('settings',4):
+        if(!_desktop)return settings(ctx,'Appearance','Control placement',[
+          for(final choice in const {'default':'Default','left':'Left-handed controls','right':'Right-handed controls'}.entries)
+            RadioListTile<String>(title:Text(tr(choice.value)),value:choice.key,groupValue:'default',onChanged:(_){}),
+        ]);
         return settings(ctx,'Editor & rendering','Desktop CPU utilisation',[
           ListTile(leading:const _StudioIcon(Icons.memory),title:Text(tr('Effective render thread limit')),
             subtitle:Text(tr(_desktopCpuLabels[4]!))),
