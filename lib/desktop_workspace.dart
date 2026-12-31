@@ -1053,10 +1053,10 @@ extension _DesktopStudioWorkspace on _StudioState{
               Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:drawerHeader(allowFold:false)),
               const Divider(height:1),
             ],
-            Expanded(child:_InspectorPosition(
-              slot:desktopHistoryVisible?'timeline/$project':
-                stationChanges?'changes/$project':'inspector/$section/$proEdit',
-              builder:(controller)=>ListView(controller:controller,key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
+            Expanded(child:KeyedSubtree(
+              key:PageStorageKey(desktopHistoryVisible?'timeline/$project':
+                stationChanges?'changes/$project':'inspector/$project'),
+              child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
             primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
               if(desktopHistoryVisible)desktopHistoryPanel(locked) else ...[
                 if(stationChanges)stationDiff(!locked&&!dragging) else ...[
@@ -1332,36 +1332,4 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
           child:Text(widget.title(id),maxLines:1,overflow:TextOverflow.ellipsis))]),
     ]);
   });
-}
-
-
-// Keep the reveal state mounted when a new section takes over the same list.
-class _InspectorPosition extends StatefulWidget{
-  final String slot;
-  final Widget Function(ScrollController) builder;
-  const _InspectorPosition({required this.slot,required this.builder});
-  @override State<_InspectorPosition> createState()=>_InspectorPositionState();
-}
-class _InspectorPositionState extends State<_InspectorPosition>{
-  final controller=ScrollController(keepScrollOffset:false);
-  final offsets=<String,double>{};
-  int revision=0;
-  @override void didUpdateWidget(_InspectorPosition old){
-    super.didUpdateWidget(old);
-    if(widget.slot==old.slot)return;
-    if(controller.hasClients){
-      offsets.remove(old.slot);
-      offsets[old.slot]=controller.offset;
-      if(offsets.length>48)offsets.remove(offsets.keys.first);
-    }
-    final ticket=++revision;
-    WidgetsBinding.instance.addPostFrameCallback((_){
-      if(!mounted||ticket!=revision||!controller.hasClients)return;
-      final position=controller.position;
-      final target=(offsets[widget.slot]??0.0).clamp(0.0,position.maxScrollExtent).toDouble();
-      if((position.pixels-target).abs()>.01)controller.jumpTo(target);
-    });
-  }
-  @override Widget build(BuildContext context)=>widget.builder(controller);
-  @override void dispose(){controller.dispose();super.dispose();}
 }
