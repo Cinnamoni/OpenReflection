@@ -161,7 +161,12 @@ const _derivedColours={'Portrait Soft','Landscape','Cel Colour','Pastel Wash',
   'Night Glow','Adaptive','Reduced','Amber Light','Leaf Green','Petal Pink',
   'Shadow Detail','Neon Contrast','Poster Colour','Skin Natural'};
 
-String optionDescription(String category,String name,{String? derivativeBase}){
+String optionDescription(String category,String name,{String? derivativeBase,Map? catalog,Map? edit}){
+  if(catalog!=null&&edit!=null){
+    final finish=_specialisedFinish(category,name,catalog,edit);
+    if(finish=='Six-pigment coverage')return tr(_profileDetails[_skipperRefined]!.features);
+    if(finish=='Scene-aware diffusion')return tr(_profileDetails[_skipperIdeal]!.features);
+  }
   final note=_optionNote(category,name);
   if(category=='Color'&&_derivedColours.contains(name)&&derivativeBase!=null&&derivativeBase.isNotEmpty){
     final origin=tr('Based on {table}').replaceAll('{table}',catalogDisplayName('Color',derivativeBase));

@@ -44,6 +44,11 @@ void main(){
       }
       expect(rows['Color table'],app.catalogDisplayName('Color',c['Color'][edit['Color']]));
       expect(rows['Dithering'],isNotEmpty);
+      if(['Skipper Refined','Photos','Anime Optimized','Skipper Ideal'].contains(name)){
+        final note=app.optionDescription('Dither','Skipper Balanced',catalog:c,edit:edit);
+        final key=name=='Skipper Ideal'?'Skipper Ideal':'Skipper Refined';
+        expect(note,app.tr(app.catalogDetails('Profile',key)!.features));
+      }
       expect(rows['Strength'],'${edit["Strength"]}%');
       expect(rows['Saturation'],'${edit["Saturation"]}%');
       expect(rows['Contrast'],'${edit["Contrast"]}%');

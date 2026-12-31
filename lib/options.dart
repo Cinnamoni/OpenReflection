@@ -292,12 +292,9 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
   String label(int id)=>widget.label(id);
   String note(int id){
     final name=widget.names[id] as String;
-    if(widget.category=='Dither'&&name==_skipperBalanced&&widget.catalog!=null){
-      final finish=_specialisedFinish('Dither',name,widget.catalog!,widget.settings(id));
-      if(finish=='Six-pigment coverage')return tr(_profileDetails[_skipperRefined]!.features);
-      if(finish=='Scene-aware diffusion')return tr(_profileDetails[_skipperIdeal]!.features);
-    }
-    return optionDescription(widget.category,name,derivativeBase:widget.derivativeBase);
+    final hybrid=widget.category=='Dither'&&name==_skipperBalanced;
+    return optionDescription(widget.category,name,derivativeBase:widget.derivativeBase,
+      catalog:widget.catalog,edit:hybrid?widget.settings(id):null);
   }
   String query='';
   static final _viewPreferences=<String,int>{};
@@ -757,6 +754,10 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
             final visual=const ['Profile','Color','Dither'].contains(widget.category);
             final n=scale>1.4||box.maxWidth<300?1:_desktop&&box.maxWidth>=620?(box.maxWidth/(200*scale)).floor().clamp(2,6).toInt():compactTiles?3:2;
             final w=(box.maxWidth-24-(n-1)*8)/n;
+            // Allow a final word to wrap at the painted font's line height.
+            final spareLine=visual&&!compactTiles
+                ?math.max(16.0,_linesHeight(context,'Ag',_cardDetail,w-26).ceilToDouble()+4)
+                :16.0;
             double caption=0;
             for(final id in ids){
               final detail=visual&&!compactTiles?note(id):'';
@@ -767,7 +768,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
               cacheExtent:145,padding:const EdgeInsets.fromLTRB(12,10,12,26),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:n,
-                crossAxisSpacing:8,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption.ceil()+34),
+                crossAxisSpacing:8,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption.ceil()+18+spareLine),
               itemCount:ids.length,itemBuilder:(_,i){
                 final id=ids[i];
                 return _OptionTile(key:ValueKey(id),owner:this,id:id);

@@ -94,7 +94,7 @@ Map<String,String> profileRecipeRows(Map catalog,Map<String,num> edit){
     'Sharpening':setting('Sharpening'),
     if(value('Sharpening')==1)...{
       'Sharpness':'${value("Sharpness")}',
-      'Adaptive sharpening':'${value("Adaptive sharpening")}',
+      'Adaptive sharpening':'${value("Adaptive sharpening")}%',
     },
     'Edge damping':setting('Edge damping'),
     if(value('Edge damping')!=0&&value('Edges')>=0)'Edges':'${value("Edges")}',
