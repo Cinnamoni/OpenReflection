@@ -25,6 +25,24 @@ void _studioHaptic({bool impact=false}){
   if(!_desktop&&_androidQuiet)return;
   if(impact){HapticFeedback.mediumImpact();}else{HapticFeedback.selectionClick();}
 }
+Color _androidSelection(Color ink, bool dark, bool oled)=>Color.alphaBlend(
+    ink.withAlpha(dark?26:20),dark?(oled?Colors.black:const Color(0xff222225)):Colors.white);
+
+Color? androidReadableAccent(Color? ink,Brightness brightness){
+  if(ink==null||ink.alpha!=255)return null;
+  final dark=brightness==Brightness.dark;
+  final luminance=ink.computeLuminance()+.05;
+  for(final background in [
+    dark?Colors.black:Colors.white,
+    dark?const Color(0xff222225):const Color(0xfff5f5f7),
+    dark?const Color(0xff313136):const Color(0xffeeeef2),
+    _androidSelection(ink,dark,false),
+  ]){
+    final base=background.computeLuminance()+.05;
+    if((dark?luminance/base:base/luminance)<4.5)return null;
+  }
+  return ink;
+}
 void _readAppearance(Map? prefs){
   if(!_desktop){
     _androidQuiet=prefs?['androidQuiet']==true;
@@ -33,8 +51,8 @@ void _readAppearance(Map? prefs){
       final raw=prefs?[key];
       return prefs?['androidDynamic']==true&&raw is int?Color(raw):null;
     }
-    _androidLightInk=ink('androidAccentLight');
-    _androidDarkInk=ink('androidAccentDark');
+    _androidLightInk=androidReadableAccent(ink('androidAccentLight'),Brightness.light);
+    _androidDarkInk=androidReadableAccent(ink('androidAccentDark'),Brightness.dark);
   }
   final name=prefs?['appearance'];
   appearance.value=(!_desktop&&name=='System'||_appearances.contains(name))?name as String:'Dark';
@@ -53,7 +71,8 @@ Color get _canvas=>_fluentDesktop&&!highContrast?(_light?const Color(0xfff3f3f3)
 Color get _interactive=>_fluentDesktop&&!highContrast?(_light?const Color(0xffe9e9e9):const Color(0xff323232)):_light?const Color(0xffeeeef2):_oled?const Color(0xff111014):const Color(0xff313136);
 Color get _primaryText=>_light?const Color(0xff1d1924):const Color(0xfffaf9ff);
 Color get _secondaryText=>highContrast?_primaryText:_light?const Color(0xff51485e):const Color(0xffc1bbcd);
-Color get _regularWash=>_fluentDesktop?Color.alphaBlend(_regularAccentInk.withAlpha(38),surface):_light?const Color(0xffe5d5ff):_oled?const Color(0xff231832):const Color(0xff403253);
+Color get _regularWash=>!_desktop&&!highContrast&&(_light?_androidLightInk:_androidDarkInk)!=null?
+    _androidSelection(_regularAccentInk,!_light,_oled):_fluentDesktop?Color.alphaBlend(_regularAccentInk.withAlpha(38),surface):_light?const Color(0xffe5d5ff):_oled?const Color(0xff231832):const Color(0xff403253);
 Color get _lilacWash=>_proEditorActive.value
     ?(_light?const Color(0xffd2eee7):_oled?const Color(0xff122e2a):const Color(0xff203e3a)):_regularWash;
 Color get _regularHairline=>highContrast?_primaryText:_light?const Color(0x30313136):_oled?const Color(0x55ceadff):const Color(0x33ffffff);
@@ -65,12 +84,8 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
 
   final dark=brightness==Brightness.dark;
   final iconSize=_desktop?23.0:24.0;
-  final systemInk=_desktop||highContrast||proEditor?null:
+  final dynamicInk=_desktop||highContrast||proEditor?null:
       dark?_androidDarkInk:_androidLightInk;
-  // Keep both the surface and the filled command label legible.
-  final dynamicInk=systemInk!=null &&
-      (dark?systemInk.computeLuminance()>=0.25:systemInk.computeLuminance()<=0.18)
-      ?systemInk:null;
   final primary=dynamicInk??(proEditor?(dark?_proDarkAccent:_proLightAccent)
       :_fluentDesktop?_fluentAccent(brightness):dark?accent:const Color(0xff6436a1));
   final base=ColorScheme.fromSeed(seedColor:_fluentDesktop?_fluentAccent(brightness):(dynamicInk??accent),brightness:brightness);
