@@ -290,7 +290,15 @@ class _OptionBrowser extends StatefulWidget {
 
 class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProviderStateMixin{
   String label(int id)=>widget.label(id);
-  String note(int id)=>optionDescription(widget.category,widget.names[id],derivativeBase:widget.derivativeBase);
+  String note(int id){
+    final name=widget.names[id] as String;
+    if(widget.category=='Dither'&&name==_skipperBalanced&&widget.catalog!=null){
+      final finish=_specialisedFinish('Dither',name,widget.catalog!,widget.settings(id));
+      if(finish=='Six-pigment coverage')return tr(_profileDetails[_skipperRefined]!.features);
+      if(finish=='Scene-aware diffusion')return tr(_profileDetails[_skipperIdeal]!.features);
+    }
+    return optionDescription(widget.category,name,derivativeBase:widget.derivativeBase);
+  }
   String query='';
   static final _viewPreferences=<String,int>{};
   late int view=widget.marked!=null?0:_viewPreferences[widget.category]??
@@ -469,6 +477,8 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
         final description=Column(mainAxisSize:MainAxisSize.min,children:[
           if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
             note(id),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+          if(widget.category=='Profile'&&widget.catalog!=null)
+            _ProfileRecipe(widget.catalog!,widget.settings(id)),
           if(details!=null)...[
             const SizedBox(height:12),
             for(final (heading,body) in [('Key features',details.features),('Best for',details.bestFor),

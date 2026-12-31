@@ -113,17 +113,25 @@ Map<String,num> profileEdit(int id,Map catalog,Map<String,num> base){
   final previous=(base['Profile']??0).toInt();
   final fromMono=previous>=0&&previous<profiles.length&&
       const [_grayscaleProfile,_oneBitProfile,'Manga'].contains(profiles[previous]);
-  final zeroedByPreset=fromMono&&profiles[previous]!='Manga'&&base['Saturation']==0;
+  final defaults=editorDefaults(catalog['defaultColor'] as int? ?? 40);
   if(id==0){
     // Classic preserves a manual calibration opt-out, not a monochrome preset's Off.
-    return {...editorDefaults(catalog['defaultColor'] as int? ?? 40),
+    return {...defaults,
       for(final field in _framing)if(base.containsKey(field))field:base[field]!,
+      for(final e in base.entries)if(e.key.startsWith('@'))e.key:e.value,
       if(!fromMono&&base['Color']==0)'Color':0};
   }
-  final input=<String,num>{...base,'PC-98':0,
-    if(zeroedByPreset)'Saturation':100};
+  // Start the controls owned by a profile from the same values as a new
+  // photo. Keep framing, local edits, mixer, ink and imported-table choices.
+  // Auto and saved projects do not enter this explicit selection path.
+  final input=<String,num>{...base,
+    for(final key in const ['Filter','Texture','PC-98','Saturation','Contrast',
+      'Brightness','Clarity','Strength','Smart strength','Edge damping','Edges',
+      'Sharpening','Sharpness','Adaptive sharpening','Ideal softening'])
+      key:defaults[key]!,
+  };
   final recipe=sceneRecipe(name,catalog,input,applySceneTable:true);
-  if(recipe!=null)return recipe;
+  if(recipe!=null)return _profileTableLevel(recipe,defaults);
   // A native full-palette entry uses its own palette and the current calibration.
   // Honour that capability even if a legacy catalogue reuses a profile title.
   final full=catalog['full']?.contains(id)==true;
@@ -132,10 +140,21 @@ Map<String,num> profileEdit(int id,Map catalog,Map<String,num> base){
   final startOff=!fromMono&&catalog['defaultColor']==0&&base['Color']==0;
   final table=full||startOff?null:_nativeProfileTables[name];
   final colour=table==null?-1:(catalog['Color'] as List?)?.indexOf(table)??-1;
-  return {...input,'Profile':id,'Dither':0,
+  return _profileTableLevel({...input,'Profile':id,'Dither':0,
     if(colour>=0)'Color':colour,
     if(full)'Strength':85,
-    if(name=='Cel Shade')'Strength':100};
+    if(name=='Cel Shade')'Strength':100},defaults);
+}
+
+// Only initialise the selected built-in table. Leave custom calibration
+// settings and inactive table levels available for manual comparisons.
+Map<String,num> _profileTableLevel(Map<String,num> edit,Map<String,num> defaults){
+  final id=edit['Color']?.toInt();
+  if(id!=null&&id!=35&&id!=39){
+    final key=tableBrightnessKey(id);
+    if(defaults.containsKey(key))edit[key]=defaults[key]!;
+  }
+  return edit;
 }
 
 Map<String,num> openingPhotoDefaults(Map catalog,String profile,{Map<String,num>? look}){

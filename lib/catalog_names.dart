@@ -118,6 +118,11 @@ String catalogDisplayName(String category,String name){
 // Only the active recipe can distinguish the special renderers behind the
 // shared Hybrid picker entry. Keep the stored method and search aliases intact.
 String recipeLabel(String category,String name,Map catalog,Map edit){
+  final special=_specialisedFinish(category,name,catalog,edit);
+  return special==null?catalogDisplayName(category,name):tr(special);
+}
+
+String? _specialisedFinish(String category,String name,Map catalog,Map edit){
   if(category=='Dither'&&name==_skipperBalanced&&edit['PC-98']!=1&&
       (edit['Strength']??100)>=70){
     String? entry(String key){
@@ -128,12 +133,12 @@ String recipeLabel(String category,String name,Map catalog,Map edit){
     final colour=edit['Color'];
     if(colour is int&&(edit[tableBrightnessKey(colour)]??0)==0){
       if(table==_skipperRefined&&const [_skipperRefined,_photosOptimized,_animeOptimized].contains(profile)){
-        return tr('Six-pigment coverage');
+        return 'Six-pigment coverage';
       }
-      if(table=='Ideal'&&profile==_skipperIdeal)return tr('Scene-aware diffusion');
+      if(table=='Ideal'&&profile==_skipperIdeal)return 'Scene-aware diffusion';
     }
   }
-  return catalogDisplayName(category,name);
+  return null;
 }
 
 bool optionMatches(String category,String name,String query){
@@ -223,5 +228,5 @@ const _ditherDetails={
   'Star Tone':'Repeating five-pointed stars.',
   'Sakura':'Five rounded cherry blossom petals.',
   'Truchet':'Interlocking quarter-circle tiles with curved shading.',
-  'Pocket 1-bit':'Chunky black-and-white pixels with 4 × 4 shading.',
+  'Pocket 1-bit':'Groups pixels into blocks and shades them with a 4 × 4 pattern.',
 };

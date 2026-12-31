@@ -2,7 +2,7 @@ part of 'main.dart';
 
 const _colourGuides={
   'Ideal':'Experimental optical colour model. Use the Skipper Quality profile for its scene-aware finish. Bypassed for Manga and PC-98.',
-  'Skipper Smooth':'Spectra 6 Warm with serpentine Floyd–Steinberg.',
+  'Skipper Smooth':'Warmer midtones and smooth gradients.',
   'Skipper Refined':'Experimental spectral colour table for hue and brightness. Choose the Skipper Balanced profile for its dedicated finish.',
   'My Frame':'Personal camera measurements. Change measurements in Settings.',
   'Skipper':'Independent Skipper camera calibration with smoother gradients and preserved midtone detail.',

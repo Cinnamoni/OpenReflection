@@ -87,7 +87,7 @@ const _helpGroups=<_HelpGroup>[
       ],[
         _HelpStep(_HelpText("Choose a profile"),_HelpText("Open Profile in Quick Edit or Looks in Pro Edit. A profile combines existing settings for a type of image. Skipper Balanced is a good general starting point; try Skipper Illustration for drawn art, Portrait for people or Landscape for scenery.")),
         _HelpStep(_HelpText("Grayscale"),_HelpText("Smooth black-and-white tones without coloured specks.")),
-        _HelpStep(_HelpText("Retro 1-bit"),_HelpText("White paper and one selected physical ink.")),
+        _HelpStep(_HelpText("Retro 1-bit"),_HelpText("Blocky pixels in one ink on white.")),
         _HelpStep(_HelpText("1-bit Colour"),_HelpText("Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.")),
         _HelpStep(_HelpText("Photos"),_HelpText("Natural colour and fine texture for real photographs.")),
         _HelpStep(_HelpText("Anime"),_HelpText("Fine-grain colour and clean outlines for anime artwork.")),
@@ -115,7 +115,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Ideal softening"),Icons.blur_on,"ideal-softening"),
       ],[
         _HelpStep(_HelpText("What dithering means"),_HelpText("Dithering places small dots of the available inks next to one another, so your eye sees additional colours at a distance. The diagrams are illustrative, not actual output from the named algorithms.")),
-        _HelpStep(_HelpText("Try a finish"),_HelpText("In Dithering, select Automatic for the profile’s method. Try Regional Diffusion for outlines, Adaptive Screen for smooth fills, Gradient Diffusion or Jarvis–Judice–Ninke for broad gradients, or Hybrid Diffusion with Skipper Legacy.")),
+        _HelpStep(_HelpText("Try a finish"),_HelpText("In Dithering, select Official-like for the profile’s method. Try Regional Diffusion for outlines, Adaptive Screen for smooth fills, Gradient Diffusion or Jarvis–Judice–Ninke for broad gradients, or Hybrid Diffusion with Skipper Legacy.")),
         _HelpStep(_HelpText("Control the dot strength"),_HelpText("The Strength slider changes how much dithering is applied. Lower it if visible grain is distracting, but check for bands or lost detail. Nearest Ink uses solid pigments. Calibrated Floyd–Steinberg uses a fixed full-strength recipe without edge damping or sharpening.")),
         _HelpStep(_HelpText("Only use special controls when needed"),_HelpText("The Dithering options show controls supported by the chosen method: Shadow cutoff, Softness, Smoothing, Pattern size, Edge damping and Sharpening. Other patterns and Experimental methods are opt-in. Try one, compare, and return to Automatic if unsure.")),
         _HelpStep(_HelpText("Ideal softening"),_HelpText("Choose the Skipper Quality profile, then open Image finish (Dither in Pro Edit) and its options. Ideal softening appears with the Skipper Quality colour table, Hybrid Diffusion and PC-98 off. Start at 20% and check fine outlines; 0% leaves the original render unchanged. Softening blends source colours before dithering, not after.")),
