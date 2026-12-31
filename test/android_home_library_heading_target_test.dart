@@ -58,7 +58,8 @@ void main(){
     expect(f.calls.where((c)=>c.method=='libraryIndex'),isNotEmpty);
     expect(find.byKey(ValueKey(record)),findsOneWidget);
     expect(dashboard,findsNothing);
-    await tester.pageBack();await tester.pumpAndSettle();
+    // Use Android's system back rather than the English tooltip finder.
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await reveal(tab);
     expect(tester.widget<Semantics>(tab).properties.selected,isTrue);
     expect(f.calls.where((c)=>const ['openProject','pick','draft','render','saveProject','projectTags','remove','removeProject','libraryTrash','libraryPurge'].contains(c.method)),isEmpty);
