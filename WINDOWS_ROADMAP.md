@@ -1,4 +1,4 @@
-# Windows development roadmap (196 improvements)
+# Windows development roadmap (197 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -257,6 +257,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 194 | 9 | Windows editor control sizes and placement (#861) | Physical checks pending | windows_editor_placement_test.dart checks Quick/Pro header targets, tab stability through Undo and Redo, selector columns, zoom and rail bounds from 760 to 1440 logical pixels. Verify pointer and keyboard targeting on mixed-DPI Windows displays. |
 | 195 | 9 | Home and Library scroll reversal (#868) | Physical checks pending | windows_thumbnail_return_test.dart checks decoded artwork with stalled reads across 240 projects or saved photos. Home discoverability follow-up #892 adds one idle interactive thumb in the existing trailing artwork gutter, with a shared controller and no duplicate automatic scrollbar. `windows_home_scrollbar_test.dart` covers mouse drag, wheel reversal, short and compact shelves, simulated DPI and RTL; physical wheel and scrollbar verification pending. |
 | 196 | 9 | Windows artwork storage and memory settings (#868) | Physical checks pending | DesktopArtworkCache and windows_cache_budget_test.dart cover persistent previews, render caching, clearing, disk limits and decoded RAM settings. Measure warm scrolling and low disk space on Windows. |
+| 197 | 9 | Align Windows typography and icon columns (#941) | Physical checks pending | test/windows_hierarchy_test.dart and full CI. Verify Windows DPI and input on hardware. |
 
 ## Phase 9 verification
 

@@ -165,7 +165,10 @@ ThemeData _desktopTheme(ThemeData base) {
   final density=compact ? const VisualDensity(horizontal:-1,vertical:-1) : VisualDensity.standard;
   final edge = highContrast ? colors.onSurface : colors.outlineVariant;
   final label = base.textTheme.labelLarge!.copyWith(fontSize:14);
-  final title = base.dialogTheme.titleTextStyle!;
+  final title = base.dialogTheme.titleTextStyle!.copyWith(fontSize:18,height:1.25);
+  final body=base.textTheme.bodyMedium!.copyWith(fontSize:14,height:1.35,fontWeight:FontWeight.w400);
+  final detail=base.textTheme.bodySmall!.copyWith(fontSize:12,height:1.35,color:colors.onSurfaceVariant);
+  final group=base.textTheme.titleSmall!.copyWith(fontSize:14,height:1.3,fontWeight:FontWeight.w600);
   final icon = base.iconTheme.copyWith(size:_WinSpace.icon);
   const panel = RoundedRectangleBorder(borderRadius:_desktopPanelRadius);
   const field = OutlineInputBorder(borderRadius:_desktopControlRadius);
@@ -188,7 +191,13 @@ ThemeData _desktopTheme(ThemeData base) {
     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     iconTheme: icon,
     primaryIconTheme: base.primaryIconTheme.copyWith(size:_WinSpace.icon),
-    textTheme: base.textTheme.copyWith(titleLarge:title,labelLarge:label),
+    dialogTheme:base.dialogTheme.copyWith(titleTextStyle:title),
+    textTheme:base.textTheme.copyWith(
+      headlineSmall:base.textTheme.headlineSmall!.copyWith(fontSize:24,height:1.2,fontWeight:FontWeight.w600),
+      titleLarge:title,titleMedium:title,titleSmall:group,labelLarge:label,
+      bodyMedium:body,bodySmall:detail,labelSmall:detail,
+      labelMedium:body.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])),
+
     appBarTheme: base.appBarTheme.copyWith(
       centerTitle:false,toolbarHeight:_WinSpace.toolbar,titleTextStyle:title,iconTheme:icon,actionsIconTheme:icon),
     filledButtonTheme: FilledButtonThemeData(style:command),
@@ -200,8 +209,10 @@ ThemeData _desktopTheme(ThemeData base) {
       padding:const EdgeInsets.all(6)).copyWith(side:focusRing)),
     listTileTheme: base.listTileTheme.copyWith(
       dense:compact,shape:_desktopControlShape,
-      titleTextStyle:base.listTileTheme.titleTextStyle?.copyWith(fontSize:14),
-      subtitleTextStyle:base.listTileTheme.subtitleTextStyle?.copyWith(fontSize:13)),
+      titleAlignment:ListTileTitleAlignment.center,
+      minLeadingWidth:_WinSpace.icon,
+      titleTextStyle:body,
+      subtitleTextStyle:detail),
     inputDecorationTheme: base.inputDecorationTheme.copyWith(
       isDense:true,border:field,
       enabledBorder:field.copyWith(borderSide:BorderSide(color:highContrast?colors.onSurface:colors.outline)),
