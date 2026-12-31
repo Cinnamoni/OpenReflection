@@ -101,7 +101,10 @@ final class Main {
     desktop_only('case "libraryTrash":return library().trash(', 'case "libraryTrash":return desktopTrash(')
     desktop_only('case "remove":return library().trash(', 'case "remove":return desktopTrash(')
     # These Android values affect caches/diagnostics only.
-    shared=shared.replace('getApplicationInfo().sourceDir','DesktopHost.class.getProtectionDomain().getCodeSource().getLocation().toString()')
+    # An installed update retains the JAR path. Use the content fingerprint
+    # for the catalogue/Auto identity and persistent render recipe.
+    desktop_only('getApplicationInfo().sourceDir.hashCode()', 'DesktopArtworkCache.engineIdentity()')
+    desktop_only('getApplicationInfo().sourceDir', 'DesktopArtworkCache.engineIdentity()')
     template=(DESKTOP / PACKAGE / 'DesktopHost.java').read_text(encoding='utf-8')
     if template.count('// SHARED_EDITOR')!=1:
         raise ValueError('Missing shared editor insertion point')

@@ -15,15 +15,43 @@ final class DesktopArtworkCache {
     private static final long GIB=1L<<30, RESERVE=2*GIB;
     private static final int MAX_ENTRY=16<<20;
     private final Path root;
-    private final String workspace;
+    private final String workspace,engine;
+    private static final String ENGINE_IDENTITY=installedEngineIdentity();
     private final long[] used=new long[256];
     private long perBucket;
     private int budget;
 
     DesktopArtworkCache(File cache,File home,int gib){
+        this(cache,home,gib,engineIdentity());
+    }
+    private DesktopArtworkCache(File cache,File home,int gib,String engine){
         root=cache.toPath().resolve("artwork-v1");
         workspace=home.toPath().toAbsolutePath().normalize().toString();
+        this.engine=engine;
         configure(gib);
+    }
+    // An installer replaces the JAR at the same pathname. Hash its actual
+    // bytes once per process, including render code and bundled LUTs, rather
+    // than mistaking an unchanged path for an unchanged renderer.
+    static String engineIdentity(){return ENGINE_IDENTITY;}
+    private static String installedEngineIdentity(){
+        try{
+            return fingerprint(Path.of(DesktopArtworkCache.class.getProtectionDomain()
+                .getCodeSource().getLocation().toURI()));
+        }catch(Exception unavailable){
+            // A class directory or unreadable binary cannot safely reuse a
+            // persistent render produced by an unknown engine.
+            return "session-"+UUID.randomUUID();
+        }
+    }
+    private static String fingerprint(Path binary)throws IOException{
+        if(!Files.isRegularFile(binary))throw new IOException("Renderer binary unavailable");
+        MessageDigest d=sha();
+        try(var in=Files.newInputStream(binary)){
+            byte[] block=new byte[65536];
+            for(int n;(n=in.read(block))!=-1;)d.update(block,0,n);
+        }
+        return hex(d.digest());
     }
     private void configure(int gib){
         if(!BUDGETS.contains(gib))throw new IllegalArgumentException("Invalid disk cache budget");
@@ -97,11 +125,11 @@ final class DesktopArtworkCache {
     }
     void forget(File file){new Entry("preview/"+file.getAbsolutePath(),"",0).remove();}
     Entry render(String recipe,int size,byte[] source){
-        return new Entry("render/"+hex(source)+"/"+recipe,"",size);
+        return new Entry("render/"+hex(source)+"/"+recipe,engine,size);
     }
     Entry option(String project,Map<Object,Object> settings,int[] inks){
         if(project==null||!project.matches("[0-9]{12,20}"))throw new IllegalArgumentException("Invalid project");
-        return new Entry("option/"+project+"/"+Arrays.toString(inks)+new TreeMap<>(settings),"",9600);
+        return new Entry("option/"+project+"/"+Arrays.toString(inks)+new TreeMap<>(settings),engine,9600);
     }
 
     final class Entry {
@@ -188,6 +216,35 @@ final class DesktopArtworkCache {
             slot.write(data);
             again.forget(src);
             if(slot.load()!=null)throw new AssertionError("Removed artwork");
+            // Simulate replacing an installed JAR in place. The identical
+            // logical recipe and source must not resurrect a previous
+            // engine's full raster or option thumbnail; same binary is warm.
+            Path binary=temp.resolve("installed.jar");
+            Files.writeString(binary,"engine A");
+            String versionA=fingerprint(binary);
+            var oldEngine=new DesktopArtworkCache(root,root,32,versionA);
+            byte[] tile=new byte[9600];Arrays.fill(tile,(byte)1);
+            var settings=Map.<Object,Object>of("Profile",1);
+            int[] inks={1,2,3};
+            oldEngine.render("unchanged recipe",4,data).write(data);
+            oldEngine.option("123456789012",settings,inks).write(tile);
+            var warmEngine=new DesktopArtworkCache(root,root,32,fingerprint(binary));
+            if(!Arrays.equals(data,warmEngine.render("unchanged recipe",4,data).load())||
+                !Arrays.equals(tile,warmEngine.option("123456789012",settings,inks).load()))
+                throw new AssertionError("Same installed renderer must retain its cache");
+            Files.writeString(binary,"engine B");
+            String versionB=fingerprint(binary);
+            if(versionA.equals(versionB))throw new AssertionError("Same-path update identity");
+            var newEngine=new DesktopArtworkCache(root,root,32,versionB);
+            if(newEngine.render("unchanged recipe",4,data).load()!=null||
+                newEngine.option("123456789012",settings,inks).load()!=null)
+                throw new AssertionError("Stale previous-engine artwork");
+            newEngine.render("unchanged recipe",4,data).write(data);
+            newEngine.option("123456789012",settings,inks).write(tile);
+            if(!Arrays.equals(data,newEngine.render("unchanged recipe",4,data).load())||
+                !Arrays.equals(tile,newEngine.option("123456789012",settings,inks).load()))
+                throw new AssertionError("New renderer cache must remain usable");
+            System.out.println("Windows artwork cache: same-path engine change invalidates raw and option previews; same engine remains warm");
             var proof=again.render("proof",4,data);
             proof.write(data);
             if(!Arrays.equals(data,proof.load()))throw new AssertionError("Proof parity");
