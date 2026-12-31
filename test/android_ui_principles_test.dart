@@ -46,6 +46,11 @@ void main() {
         }
         expect(feedback.filledButtonTheme.style!.minimumSize!.resolve({})!.height,52);
       }
+      final readable=brightness==Brightness.light?Colors.black:Colors.white;
+      expect(app.androidReadableAccent(readable,brightness),readable);
+      expect(app.androidReadableAccent(readable.withAlpha(128),brightness),isNull);
+      expect(app.androidReadableAccent(const Color(0xff808080),brightness),isNull);
+      expect(app.androidReadableAccent(null,brightness),isNull);
       expect(theme.iconTheme.size, 24);
       expect(theme.appBarTheme.iconTheme!.size, 24);
       expect(theme.textTheme.bodyMedium!.fontSize, 16);

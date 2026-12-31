@@ -61,6 +61,10 @@ Keep existing artwork on refresh and the progress gutter stationary. Announce in
 
 Bound the Library header in short windows and retain at least 35% of the content area for browsing. Use available pane width for tablet Settings. Keep the fold-aware single-pane fallback. Exercise Review at 320 × 640, 360 × 780, 480 × 600, 800 × 420 and 1024 × 768.
 
+### Android 18 · Validate Android accents against the surfaces they touch
+
+Check system accents once on import. Require opaque colours and at least 4.5 to 1 contrast on the button, field, surface and tinted selection. Apply the same validated ink to themed and custom controls. Preserve high contrast, OLED and Pro overrides.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
