@@ -217,7 +217,23 @@ class _WorkspaceState extends State<Workspace>{
   });
   Future<void> chooseTheme()async{
     ModalRoute<dynamic>? pickerRoute;
-    final next=await _adaptiveTool<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
+    final next=await (_desktop?_motionActionDialog<String>(context,(ctx)=>DesktopFormDialog(
+      title:tr('Theme'),width:320,
+      content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        for(final mode in _appearances)ListTile(
+          key:ValueKey('windows-theme-$mode'),contentPadding:EdgeInsets.zero,
+          leading:Container(width:32,height:32,decoration:BoxDecoration(
+            borderRadius:BorderRadius.circular(6),border:Border.all(color:Theme.of(ctx).colorScheme.outline),
+            color:mode=='Light'?const Color(0xfff6f4fa):mode=='OLED'?Colors.black:const Color(0xff302c3b)),
+            child:_StudioIcon(mode=='Light'?Icons.light_mode_outlined:mode=='Dark'?Icons.dark_mode_outlined:Icons.contrast,
+              size:_WinSpace.icon,color:mode=='Light'?const Color(0xff63329e):const Color(0xfff6f4fa))),
+          title:Text(tr(mode)),selected:appearance.value==mode,
+          subtitle:mode=='OLED'?Text(tr('Pure black backgrounds'),style:Theme.of(ctx).textTheme.bodySmall):null,
+          trailing:appearance.value==mode?_StudioIcon(Icons.check_rounded,color:_accentInk,size:_WinSpace.icon):null,
+          onTap:()=>Navigator.pop(ctx,mode)),
+      ]),
+      actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]),
+      conserveMotion:conserveMotion):_adaptiveTool<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
       builder:(ctx){
         pickerRoute=ModalRoute.of(ctx);
         return SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
@@ -233,7 +249,7 @@ class _WorkspaceState extends State<Workspace>{
           subtitle:mode=='OLED'?Text(tr('Pure black backgrounds')):null,
           trailing:appearance.value==mode?_StudioIcon(Icons.check_rounded,color:_accentInk):null,
           onTap:()=>Navigator.pop(ctx,mode)),
-      ]));});
+      ]));}));
     if(!mounted||next==null||next==appearance.value)return;
     // Keep the picker and its scrim in the old theme until the exit has
     // finished. Recolouring the moving sheet causes a full-screen flash.
