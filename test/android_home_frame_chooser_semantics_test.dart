@@ -35,7 +35,11 @@ void main(){
         await tester.pumpAndSettle();
         expect(find.text(app.tr('Frame hardware')),findsOneWidget);
         final selected=find.byWidgetPredicate((w)=>w is RadioListTile<String>&&w.value==hardware);
-        expect(selected,findsOneWidget);
+        // At enlarged text Other lies below the lazy chooser viewport.
+        if(selected.evaluate().isEmpty)await tester.scrollUntilVisible(selected,120,
+          scrollable:find.byType(Scrollable).first);
+        await tester.ensureVisible(selected);await tester.pumpAndSettle();
+        expect(selected.hitTestable(),findsOneWidget);
         expect(tester.widget<RadioListTile<String>>(selected).groupValue,hardware);
         await tester.binding.handlePopRoute();await tester.pumpAndSettle();
         expect(control,findsOneWidget);
