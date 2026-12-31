@@ -185,7 +185,10 @@ class _SelectiveState extends State<_Selective>{
           progress,
           ConstrainedBox(constraints:BoxConstraints(maxHeight:math.max(0.0,height-83)),
             child:SingleChildScrollView(primary:false,child:status)),
-          Expanded(child:SingleChildScrollView(primary:false,child:controlContent)),
+          Expanded(child:SingleChildScrollView(primary:false,
+              // Anchor the selector and slider together as labels wrap.
+              reverse:!_desktop&&MediaQuery.textScalerOf(context).scale(16)>20,
+              child:controlContent)),
         ]));
         final wide=(_desktop&&viewport.maxWidth>=720)||
           viewport.maxWidth>=480&&viewport.maxWidth>viewport.maxHeight*1.35;
