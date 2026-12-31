@@ -130,3 +130,14 @@ Use 14 px regular bodyMedium for controls, labelLarge for commands,
 labelMedium for 14 px tabular values and 12 px bodySmall for supporting text.
 Keep the 20 px leading icon column centred on the text block. Let rows
 grow with text scale. Check windows_hierarchy_test.dart with the UI suites.
+
+## Unify Windows interaction colours and list density · WR-198
+
+Reserve a filled action for the primary task. Use outlined alternatives
+and plain secondary commands. Use onSurface for essential labels and
+onSurfaceVariant for supporting text and idle icons. Pair a selected
+surface with a check or selected semantics. Give disabled state priority
+over press, focus and hover, in that order. Keep the 2 px focus outline.
+Use 8 px between list icons and labels, with 12 px Compact or 16 px
+Comfortable edges. Group related rows under one heading and omit redundant
+borders and repeated labels. Run windows_interaction_palette_test.dart.

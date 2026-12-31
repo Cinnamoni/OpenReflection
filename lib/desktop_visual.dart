@@ -166,7 +166,7 @@ ThemeData _desktopTheme(ThemeData base) {
   final edge = highContrast ? colors.onSurface : colors.outlineVariant;
   final label = base.textTheme.labelLarge!.copyWith(fontSize:14);
   final title = base.dialogTheme.titleTextStyle!.copyWith(fontSize:18,height:1.25);
-  final body=base.textTheme.bodyMedium!.copyWith(fontSize:14,height:1.35,fontWeight:FontWeight.w400);
+  final body=base.textTheme.bodyMedium!.copyWith(fontSize:14,height:1.35,fontWeight:FontWeight.w400,color:colors.onSurface);
   final detail=base.textTheme.bodySmall!.copyWith(fontSize:12,height:1.35,color:colors.onSurfaceVariant);
   final group=base.textTheme.titleSmall!.copyWith(fontSize:14,height:1.3,fontWeight:FontWeight.w600);
   final icon = base.iconTheme.copyWith(size:_WinSpace.icon);
@@ -178,7 +178,16 @@ ThemeData _desktopTheme(ThemeData base) {
     states.contains(WidgetState.focused) && !states.contains(WidgetState.disabled)
       ? BorderSide(color:colors.onSurface, width:2, strokeAlign:BorderSide.strokeAlignOutside)
       : null);
+  // Use the corresponding foreground for ink on solid and surface actions.
+  WidgetStateProperty<Color?> ink(Color color)=>WidgetStateProperty.resolveWith<Color?>((states){
+    if(states.contains(WidgetState.disabled))return Colors.transparent;
+    if(states.contains(WidgetState.pressed))return color.withAlpha(highContrast?92:46);
+    if(states.contains(WidgetState.focused))return color.withAlpha(highContrast?76:36);
+    if(states.contains(WidgetState.hovered))return color.withAlpha(highContrast?56:24);
+    return null;
+  });
   final command = ButtonStyle(
+    overlayColor:ink(colors.primary),
     side: focusRing,
     shape: const WidgetStatePropertyAll(_desktopControlShape),
     minimumSize: const WidgetStatePropertyAll(Size(0,_WinSpace.command)),
@@ -200,15 +209,19 @@ ThemeData _desktopTheme(ThemeData base) {
 
     appBarTheme: base.appBarTheme.copyWith(
       centerTitle:false,toolbarHeight:_WinSpace.toolbar,titleTextStyle:title,iconTheme:icon,actionsIconTheme:icon),
-    filledButtonTheme: FilledButtonThemeData(style:command),
+    filledButtonTheme: FilledButtonThemeData(style:command.copyWith(overlayColor:ink(colors.onPrimary))),
     outlinedButtonTheme: OutlinedButtonThemeData(style:command),
     textButtonTheme: TextButtonThemeData(style:command),
     elevatedButtonTheme: ElevatedButtonThemeData(style:command),
     iconButtonTheme: IconButtonThemeData(style:IconButton.styleFrom(
       visualDensity:density,shape:_desktopControlShape,iconSize:_WinSpace.icon,minimumSize:const Size.square(_WinSpace.command),
-      padding:const EdgeInsets.all(6)).copyWith(side:focusRing)),
+      padding:const EdgeInsets.all(6)).copyWith(side:focusRing,overlayColor:ink(colors.onSurface))),
     listTileTheme: base.listTileTheme.copyWith(
       dense:compact,shape:_desktopControlShape,
+      iconColor:colors.onSurfaceVariant,selectedColor:colors.onSurface,
+      selectedTileColor:Color.alphaBlend(colors.primary.withAlpha(highContrast?54:28),colors.surface),
+      horizontalTitleGap:_WinSpace.related,
+      contentPadding:EdgeInsets.symmetric(horizontal:compact?_WinSpace.panel:_WinSpace.group),
       titleAlignment:ListTileTitleAlignment.center,
       minLeadingWidth:_WinSpace.icon,
       titleTextStyle:body,
