@@ -49,7 +49,7 @@ void main(){
     final artworkWidth=tester.getRect(dashboard).width;
     expect(artworkWidth,closeTo(viewport.width-32,1));
     expect(art.width,closeTo(artworkWidth,1));
-    expect(art.height,closeTo((artworkWidth-10)/2*4/3,1));
+    expect(art.height,closeTo((artworkWidth-8)/2*4/3,1));
     if(scale==1)expect(art.bottom,lessThanOrEqualTo(viewport.height));
     expect(art.top,greaterThanOrEqualTo(tester.getRect(heading).bottom));
     f.calls.clear();

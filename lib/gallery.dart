@@ -1,8 +1,8 @@
 part of 'main.dart';
 
 // The shelf, its placeholder, decode size and scroll anchor share one stride.
-double get _artworkGap=>_desktop?_WinSpace.gutter:10.0;
-BorderRadius get _artworkRadius=>_desktop?_desktopPanelRadius:_panelRadius;
+double get _artworkGap=>_desktop?_WinSpace.gutter:_gap;
+BorderRadius get _artworkRadius=>_desktop?_desktopPanelRadius:_cardRadius;
 
 extension _Gallery on _StudioState {
   Widget homeActions(BuildContext ctx){
@@ -745,14 +745,13 @@ class _HomeLibraryMessage extends StatelessWidget{
     final content=Container(padding:EdgeInsets.all(_desktop?_WinSpace.panel:14),
     decoration:BoxDecoration(color:surface,border:Border.all(color:_regularHairline),borderRadius:_artworkRadius),
     child:Row(children:[
-      _StudioIcon(icon,size:24,color:_desktop&&error?colors.error:colors.onSurfaceVariant),const SizedBox(width:12),
-      Expanded(child:Column(mainAxisSize:_desktop?MainAxisSize.min:MainAxisSize.max,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      _StudioIcon(icon,size:24,color:error?colors.error:colors.onSurfaceVariant),const SizedBox(width:12),
+      Expanded(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
         const SizedBox(height:3),Text(tr(detail),style:Theme.of(context).textTheme.bodySmall),
         if(retry!=null)TextButton(onPressed:retry,child:Text(tr('Retry'))),
       ])),
     ]));
-    if(!_desktop)return content;
     return Semantics(liveRegion:true,container:true,
       child:SingleChildScrollView(primary:false,child:content));
   }
@@ -784,7 +783,7 @@ class _HomeShelfLoading extends StatelessWidget{
             icon:const _StudioIcon(Icons.history),label:Text(tr('Last sent'))))),
           Expanded(child:grid)]):grid);
     }
-    return Semantics(label:tr(label),excludeSemantics:true,
+    return Semantics(liveRegion:true,label:tr(label),excludeSemantics:true,
     child:SizedBox(height:height,child:LayoutBuilder(builder:(ctx,box){
       final width=math.min(tileWidth,box.maxWidth);
       final cards=math.max(1,((box.maxWidth+_artworkGap+.01)/(width+_artworkGap)).floor());
@@ -793,7 +792,7 @@ class _HomeShelfLoading extends StatelessWidget{
           if(index!=0)SizedBox(width:_artworkGap),
           Container(width:width,decoration:BoxDecoration(color:surface,
             borderRadius:_artworkRadius,border:Border.all(color:_regularHairline)),
-            child:Center(child:index==0?
+            child:Center(child:index==0&&_decorativeMotionEnabled(ctx)?
               const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)):
               _StudioIcon(Icons.photo_outlined,color:Theme.of(context).colorScheme.onSurfaceVariant))),
         ],
