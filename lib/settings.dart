@@ -1495,8 +1495,31 @@ class _WorkspaceState extends State<Workspace>{
             return desktopSettings(waiting,railWidth);
           }
         }
+        final heading=tr(page==null?'Settings':categoryTitle(page));
+        final scaler=MediaQuery.textScalerOf(ctx);
+        final flexibleHeading=!_desktop&&scaler.scale(20)>26;
+        double? headingHeight;
+        if(flexibleHeading){
+          // Match the real safe title slot: the existing Back target and
+          // the normal 16px title spacing stay intact. Use the full Android
+          // accessibility scaler rather than AppBar's default 134% cap.
+          final theme=Theme.of(ctx);
+          final hasLeading=page!=null||Navigator.canPop(ctx);
+          final spacing=theme.appBarTheme.titleSpacing??16.0;
+          final width=math.max(1.0,box.maxWidth-MediaQuery.paddingOf(ctx).horizontal-
+            (hasLeading?56:0)-2*spacing);
+          final style=theme.appBarTheme.titleTextStyle??theme.textTheme.titleLarge??const TextStyle(fontSize:20);
+          final text=TextPainter(text:TextSpan(text:heading,style:style),
+            textDirection:Directionality.of(ctx),textScaler:scaler,
+            textAlign:TextAlign.center)..layout(maxWidth:width);
+          headingHeight=math.max(kToolbarHeight,text.height.ceilToDouble()+8);
+          text.dispose();
+        }
         return Scaffold(
-        appBar:AppBar(title:Text(tr(page==null?'Settings':categoryTitle(page)),maxLines:1,overflow:TextOverflow.ellipsis),
+        appBar:AppBar(toolbarHeight:headingHeight,
+          title:Text(heading,maxLines:flexibleHeading?null:1,softWrap:flexibleHeading,
+            overflow:flexibleHeading?TextOverflow.clip:TextOverflow.ellipsis,
+            textScaler:flexibleHeading?scaler:null,textAlign:flexibleHeading?TextAlign.center:null),
           leading:page!=null?BackButton(onPressed:waiting?null:backToIndex):null),
         body:SafeArea(child:Column(children:[
           if(loading||initialLoading)const LinearProgressIndicator(),
