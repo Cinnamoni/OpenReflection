@@ -28,6 +28,35 @@ public final class ArtProfileCheck {
                 Ultra.rgb(40+y%20,90+x%80,140+y%50);
         }
         source[0]=0xff000000;source[1]=0xffffffff;
+        int tonedSlot=SpectraLooks.slot(Skipper.TONED);
+        Panel[] tonedBank=new DerivedTableBank(null,null).bank(tonedSlot,false).panels;
+        assert tonedBank[tonedSlot]==Skipper.refined();
+        assert "Skipper Toned".equals(SpectraLooks.label(tonedSlot,tonedBank));
+        Look toned=new Look();Look.frameDefault(toned,true);
+        int serpentine=0;
+        while(ExtraDither.colour[serpentine]!=1)serpentine++;
+        toned.selectEditorProfile(52,serpentine);
+        toned.selectTable(tonedSlot);
+        toned.strength=100;toned.setEdges(0);toned.adaptiveSharp=0;
+        toned.smartStrength=false;toned.finishControls(0,false);
+        assert toned.profile==Profile.STANDARD&&!toned.auto&&toned.mode==1;
+        int[] expected=source.clone(),preview=source.clone();
+        Skipper.refined().raster(expected,100,0);
+        byte[] packed=toned.renderColor(preview,tonedBank,Studio.PAPER);
+        assert Arrays.equals(preview,Studio.unpack(packed,Photo.palette));
+        for(int i=0;i<expected.length;i++){
+            int c=expected[i];
+            int rgb=source[i];
+            int y=(54*(rgb>>16&255)+183*(rgb>>8&255)+19*(rgb&255)+128)>>8;
+            assert preview[i]==(c==0xff000000&&y>=32?0xffff0000:c==0xffffffff&&y<=200?0xffffff00:c);
+        }
+        byte[] all={0x00,0x11,0x01,0x10,0x23,0x56};
+        int[] swatches=Studio.unpack(all,Photo.palette);
+        int[] grays={31,32,200,201,0,255,0,255,100,100,100,100};
+        for(int i=0;i<grays.length;i++)grays[i]=Ultra.rgb(grays[i],grays[i],grays[i]);
+        Skipper.tone(swatches,all,Skipper.luminance(grays));
+        assert Arrays.equals(all,new byte[]{0x03,0x21,0x01,0x23,0x23,0x56});
+        assert Arrays.equals(swatches,Studio.unpack(all,Photo.palette));
         Look art=new Look();Look.frameDefault(art,true);
         art.selectEditorProfile(MonochromePreset.rendererProfile(PhotosPreset.rendererProfile(AnimePreset.rendererProfile(ArtPreset.ID))),MonochromePreset.rendererDither(ArtPreset.ID,official));
         assert art.profile==Profile.STANDARD&&!art.auto&&art.officialDither();
