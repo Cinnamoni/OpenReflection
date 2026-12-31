@@ -21,6 +21,9 @@ void main(){
       SemanticsNode actionNode(String label){
         final nodes=<SemanticsNode>[];
         void walk(SemanticsNode n){
+          // visitChildren includes implementation nodes merged into their
+          // parent. Only count the nodes actually exported to accessibility.
+          if(n.isMergedIntoParent)return;
           nodes.add(n);n.visitChildren((child){walk(child);return true;});
         }
         walk(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
