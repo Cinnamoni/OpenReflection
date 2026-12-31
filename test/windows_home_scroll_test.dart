@@ -53,8 +53,18 @@ void main(){
     await tester.pumpAndSettle();
     final tile=find.byKey(const ValueKey('home-open-project-a'));
     await expectDecoded(tester,tile);
+    final preview=find.descendant(of:tile,matching:find.byWidgetPredicate(
+      (w)=>w is Image&&w.image is ResizeImage));
+    expect(preview,findsOneWidget);
     pending.complete(fixture.png);
     await tester.pumpAndSettle();
+    // The fallback stays mounted inside the original's frameBuilder while
+    // the engine decodes. A decoded fallback alone cannot prove handoff.
+    for(int i=0;i<40&&preview.evaluate().isNotEmpty;i++){
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:25)));
+      await tester.pump();
+    }
+    expect(preview,findsNothing);
     await expectDecoded(tester,tile);
     expect(tester.widget<Image>(find.descendant(of:tile,matching:find.byType(Image))).image,
       isA<MemoryImage>());
