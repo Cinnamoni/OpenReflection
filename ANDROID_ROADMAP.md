@@ -72,7 +72,7 @@ Implemented means the source changes for the approved scope merged with successf
 | AUI-03 | 2 | Touch-first Quick Edit workspace | Critical | Implemented · Quick rail and profile actions · [#794](https://github.com/Cinnamoni/OpenReflection/pull/794) | AUI-01, AUI-02, AUI-08, AUI-09 |
 | AUI-07 | 2 | Discoverable Quick/Pro entry | High | Implemented · Mode indication and direct switching · [#794](https://github.com/Cinnamoni/OpenReflection/pull/794), [#820](https://github.com/Cinnamoni/OpenReflection/pull/820) | AUI-08, AUI-03 |
 | AUI-10 | 2 | Faster profile/preset access | High | Implemented · Current, recent, favourites and saved looks · [#794](https://github.com/Cinnamoni/OpenReflection/pull/794) | AUI-03 |
-| AUI-04 | 3 | Purpose-built Pro Edit workspace | Critical | Implemented · Expanded Pro tools · [#797](https://github.com/Cinnamoni/OpenReflection/pull/797) | AUI-02, AUI-07 |
+| AUI-04 | 3 | Purpose-built Pro Edit workspace | Critical | Implemented · Expanded Pro tools · [#797](https://github.com/Cinnamoni/OpenReflection/pull/797); accessible Mixer adjustment labels follow-up · [claim #907](https://github.com/Cinnamoni/OpenReflection/issues/907) | AUI-02, AUI-07 |
 | AUI-11 | 3 | Dithering-method comparisons | High | Implemented · Native A/B, retry and guarded apply · [#812](https://github.com/Cinnamoni/OpenReflection/pull/812) | AUI-04 |
 | AUI-12 | 3 | Consistent proof gestures and loupe | High | Implemented · Inspection gestures, zoom retention and pin resize · [#797](https://github.com/Cinnamoni/OpenReflection/pull/797), [#812](https://github.com/Cinnamoni/OpenReflection/pull/812), [#818](https://github.com/Cinnamoni/OpenReflection/pull/818), [#825](https://github.com/Cinnamoni/OpenReflection/pull/825) | AUI-04 |
 | AUI-05 | 4 | Safe landscape and resizing | Critical | Implemented · Portrait resize, landscape deferred · [#800](https://github.com/Cinnamoni/OpenReflection/pull/800), [#818](https://github.com/Cinnamoni/OpenReflection/pull/818) | AUI-12; enablement gate AUI-13, AUI-20 |
@@ -329,7 +329,7 @@ AUI-05/06/13/20 are closely coupled. Develop them in compatible small PRs; AUI-0
 
 **Acceptance:** No hidden controls, keyboard-overlap, unreadable system-bar icons, doubled inset or lost exit across gesture/three-button navigation, cutout, rotation and large text. Back cancels/returns according to current safeguards. Actual device/system navigation validation required.
 
-**Regression:** `test/editor_fullscreen_controls_test.dart`, `test/editor_save_keyboard_lock_test.dart`, `test/editor_option_precision_layout_test.dart`, `test/transfer_layout_test.dart`, `test/settings_category_motion_test.dart`; add mock viewPadding/viewInsets and PopScope cases, device checks for gesture/three-button nav.
+**Regression:** `test/editor_fullscreen_controls_test.dart`, `test/editor_save_keyboard_lock_test.dart`, `test/editor_option_precision_layout_test.dart`, `test/transfer_layout_test.dart`, `test/settings_category_motion_test.dart`; Home title scaling and simulated cutout/navigation-bar geometry are covered by `test/android_home_header_test.dart`. Extend mock viewPadding/viewInsets and PopScope cases beyond Home; device checks for gesture/three-button nav remain pending.
 
 **Maintainer decision.** Retain portrait orientation and defer outstanding Phase 4 device checks. Phases 5 and 6 may proceed.
 
@@ -384,6 +384,8 @@ AUI-05/06/13/20 are closely coupled. Develop them in compatible small PRs; AUI-0
 **Acceptance:** Preference changes apply and persist without changing edit or Windows controls; haptic off prevents app-generated optional vibration; system settings respected. Both handedness choices remain usable and no gesture overlap or inaccessible primary actions.
 
 **Regression:** `test/editor_accessibility_test.dart`, `test/editor_rail_motion_test.dart`, `test/animation_settings_test.dart`, `test/editor_mode_handoff_motion_test.dart`, `test/home_language_test.dart`; add captured platform haptic call and handedness/RTL geometry tests.
+
+**Scoped follow-up ([claim #897](https://github.com/Cinnamoni/OpenReflection/issues/897)).** The Android editor Auto command measures its localised label against the available header width; its icon-only fallback retains the localised accessible name and a 48 dp command target. The Japanese and Arabic RTL widget regression `test/android_auto_header_accessibility_test.dart` exercises regular and enlarged text with resize and no edit/render side effects. Windows header geometry is unchanged. Physical TalkBack and device geometry remain pending.
 
 #### AUI-19 — Android Photo Picker alongside document selection
 

@@ -66,6 +66,10 @@ void main(){
     expect(calls.where((c)=>c.method=='tapStart').single.arguments,'192.168.0.22');
     final stop=find.widgetWithText(TextButton,app.tr('Stop and close'));
     await tap(stop);
+    expect(calls.where((c)=>c.method=='tapStop'),hasLength(1));
+    final count=calls.length;
+    await tester.pump(const Duration(milliseconds:800));await tester.pumpAndSettle();
+    expect(calls.length,count,reason:'No status polling may continue after dismissal');
     expect(calls.last.method,'tapStop');
     expect(calls.where((c)=>c.method=='tapForget'),isEmpty);
     expect(find.byType(Dialog),findsNothing);expect(tester.takeException(),isNull);

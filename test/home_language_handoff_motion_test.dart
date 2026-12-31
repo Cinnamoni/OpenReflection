@@ -69,7 +69,19 @@ void main(){
       expect(writes().length,before+1);expect(writes().last,next);
       expect(direction(),next=='ar'?TextDirection.rtl:TextDirection.ltr);
       expect(find.descendant(of:choose,matching:find.text(app.tr('Choose photo'))),findsOneWidget);
+      // At 200% the Home title now grows instead of being ellipsised.
+      // Verify the selected shelf even when it begins below the fold.
+      final dashboard=find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first;
+      final position=tester.state<ScrollableState>(dashboard).position;
+      final offset=position.pixels;
+      if(recent.evaluate().isEmpty){
+        await tester.scrollUntilVisible(recent,140,scrollable:dashboard);
+        await tester.pumpAndSettle();
+      }
       expect(tester.widget<Semantics>(recent).properties.selected,isTrue);
+      if(position.pixels!=offset){
+        position.jumpTo(offset);await tester.pumpAndSettle();
+      }
       if(next=='ar')await capture('settled');
     }
     await select('ar','العربية');

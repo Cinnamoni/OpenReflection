@@ -55,6 +55,20 @@ void main(){
     }finally{semantics.dispose();}
   });
   }
+  for(final (viewport,scale,code) in [(const Size(393,851),1.0,'en'),(const Size(320,780),2.0,'ar')]){
+    testWidgets('Empty Home Library heading has a full touch target at $viewport / $scale ($code)',(tester)async{
+      size(tester,viewport,scale:scale);mock(recent:false,code:code);app.main();await tester.pumpAndSettle();
+      final heading=find.byKey(const ValueKey('home-library-heading-action'));
+      await tester.ensureVisible(heading);await tester.pumpAndSettle();
+      final bounds=tester.getRect(heading);
+      expect(bounds.width,greaterThanOrEqualTo(48));
+      expect(bounds.height,greaterThanOrEqualTo(48));
+      expect(tester.getSize(find.byKey(const ValueKey('home-recent'))).height,greaterThanOrEqualTo(48));
+      await tester.tapAt(Offset(bounds.center.dx,bounds.bottom-3));await tester.pumpAndSettle();
+      expect(fixtures.calls.any((call)=>call.method=='libraryIndex'),isTrue);
+      expect(tester.takeException(),isNull);
+    });
+  }
   testWidgets('Existing creation actions and two complete image cards are preserved',(tester)async{
     size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
     expect(find.text('Create'),findsOneWidget);expect(find.text('Choose photo'),findsOneWidget);
@@ -100,7 +114,13 @@ void main(){
       final recent=find.byKey(const ValueKey('home-recent'));
       final favourites=find.byKey(const ValueKey('home-favourites'));
       final sent=find.byKey(const ValueKey('home-sent'));
-      if(!recent.hitTestable().evaluate().isNotEmpty)await tester.scrollUntilVisible(recent,100);
+      if(recent.hitTestable().evaluate().isEmpty){
+        // A fully scaled Home title can push the shelf below the fold.
+        // Scroll the vertical dashboard, not its horizontal artwork shelf.
+        await tester.scrollUntilVisible(recent,100,scrollable:find.descendant(
+          of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+        await tester.ensureVisible(recent);await tester.pumpAndSettle();
+      }
       final a=tester.getRect(recent),b=tester.getRect(favourites),c=tester.getRect(sent);
       expect(a.top,b.top);expect(b.top,c.top);expect(a.bottom,b.bottom);expect(b.bottom,c.bottom);
       expect(a.right,b.left);expect(b.right,c.left);

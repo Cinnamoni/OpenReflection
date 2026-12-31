@@ -145,10 +145,16 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         'Turn on NFC and check the pairing details.';
     } finally{if(mounted)setState(()=>busy=false);}
   }
+  bool remoteCurrent()=>mounted&&(!_desktop||ModalRoute.isCurrentOf(context)==true);
+  void dismiss(){
+    if(_desktop){epoch++;poll?.cancel();}
+    Navigator.pop(context);
+  }
   Future<void> refresh(int ticket) async {
+    if(_desktop&&(!remoteCurrent()||ticket!=epoch||!running))return;
     try {
       final text=await bridge.invokeMethod<String>('tapStatus');
-      if(!mounted||ticket!=epoch||!running)return;
+      if(!remoteCurrent()||ticket!=epoch||!running)return;
       if(text==null)throw StateError('Missing status');
       final remaining=(90-waiting.elapsed.inSeconds).clamp(0,90).toInt();
       if(message!=text||(phase==TapPhase.waiting&&seconds!=remaining)){
@@ -162,7 +168,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         });
       }
     } catch(_){
-      if(!mounted||ticket!=epoch)return;
+      if(!remoteCurrent()||ticket!=epoch)return;
       setState((){
         phase=TapPhase.failed;
         secret='';
@@ -170,7 +176,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       });
       try{await bridge.invokeMethod<bool>('tapStop');}catch(_){}
     }
-    if(mounted&&ticket==epoch&&running){
+    if(remoteCurrent()&&ticket==epoch&&running){
       poll=Timer(const Duration(milliseconds:400),()=>refresh(ticket));
     }
   }
@@ -430,9 +436,9 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
             ],
       ]));
     final primary=FilledButton(
-      onPressed:busy?null:done?()=>Navigator.pop(context):()=>perform(action),
+      onPressed:busy?null:done?dismiss:()=>perform(action),
       child:Text(tr(label)));
-    final close=TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr(running?'Stop and close':'Close')));
+    final close=TextButton(onPressed:dismiss,child:Text(tr(running?'Stop and close':'Close')));
     final again=TextButton(onPressed:busy?null:()=>perform(start),child:Text(tr('Send again')));
     final actions=_desktop?Padding(padding:_WinSpace.panelInsets,child:LayoutBuilder(builder:(ctx,box){
       final stacked=box.maxWidth<340||MediaQuery.textScalerOf(ctx).scale(16)>20.8;

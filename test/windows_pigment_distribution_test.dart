@@ -147,6 +147,39 @@ void main(){
         expect(tester.widget<Text>(total).data,endsWith('1920000'));
         expect(value(4),'106600 · 5.55%');
         expect(tester.getRect(original),originalRect);expect(tester.getRect(rendered),renderedRect);
+        // Large text should get a wider rail, not tiny shrunken percentage
+        // labels. At a narrower window the complete grid moves below art.
+        final rail=find.byKey(const ValueKey('compare-analysis-rail'));
+        expect(tester.getSize(rail).width,300);
+        await tester.ensureVisible(picker);await tester.pump();await tester.tap(picker);await tester.pump();await tester.pump(const Duration(milliseconds:350));
+        await tester.tap(find.text('Black').hitTestable().last);await tester.pump();await tester.pump(const Duration(milliseconds:350));
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pump(const Duration(milliseconds:400));await tester.pump();
+        expect(tester.getSize(rail).width,480);
+        final cell0=find.byKey(const ValueKey('compare-distribution-cell-0'));
+        await tester.ensureVisible(cell0);await tester.pump(const Duration(milliseconds:400));await tester.pump();
+        final rect=tester.getRect(cell0);
+        expect(rect.height,greaterThan(52));
+        expect(rect.width,greaterThan(110));
+        final cell1=find.byKey(const ValueKey('compare-distribution-cell-1'));
+        final cell3=find.byKey(const ValueKey('compare-distribution-cell-3'));
+        expect(tester.getRect(cell1).left-rect.right,8);
+        expect(tester.getRect(cell3).top-rect.bottom,8);
+        final fullPercent=find.descendant(of:cell0,
+          matching:find.text('100.00%'));
+        // The fitted percentage actually paints at its measured full size.
+        expect(tester.getRect(fullPercent).width,closeTo(tester.getSize(fullPercent).width,1));
+        await tester.tap(cell0);await tester.pump(const Duration(milliseconds:400));await tester.pump();
+        expect(tester.widget<Text>(total).data,endsWith('213600'));
+        tester.view.physicalSize=const Size(1024,800);
+        await tester.pump(const Duration(milliseconds:400));await tester.pump();
+        expect(rail,findsNothing);
+        expect(find.byKey(const ValueKey('compare-analysis-bottom')),findsOneWidget);
+        await tester.ensureVisible(cell);await tester.pump(const Duration(milliseconds:400));await tester.pump();
+        expect(cell.hitTestable(),findsOneWidget);
+        await tester.tap(cell);await tester.pump(const Duration(milliseconds:400));await tester.pump();
+        expect(tester.widget<Text>(total).data,endsWith('213200'));
       }
       expect(renders,count);expect(lastRecipe,recipe);expect(indices,distributionFixture());
       expect(tester.takeException(),isNull);
