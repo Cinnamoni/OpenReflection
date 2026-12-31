@@ -986,7 +986,41 @@ extension _EditingTools on _StudioState {
     if(!isCurrent()||!foreground||!editing||returningHome||openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
     final marked=bookmark(all[choice]);
     ModalRoute<dynamic>? actionRoute;
-    final action=await _adaptiveTool<String>(context:context,showDragHandle:true,
+    final action=_desktop?await _motionActionDialog<String>(context,(ctx){
+      actionRoute=ModalRoute.of(ctx);
+      final theme=Theme.of(ctx),colors=theme.colorScheme;
+      Widget command(String id,IconData icon,String label)=>ListTile(
+        key:ValueKey('windows-history-action-$id'),
+        contentPadding:_WinSpace.rail,minLeadingWidth:_WinSpace.icon,
+        horizontalTitleGap:_WinSpace.related,
+        leading:_StudioIcon(icon,size:_WinSpace.icon),title:Text(tr(label)),
+        onTap:()=>Navigator.pop(ctx,id));
+      return DesktopFormDialog(title:tr('History'),width:460,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Container(key:const ValueKey('windows-history-action-stage'),
+            padding:_WinSpace.panelInsets,
+            decoration:BoxDecoration(border:Border.all(color:colors.outline),
+              borderRadius:_desktopPanelRadius),
+            child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Text(labels[choice],style:theme.textTheme.titleSmall),
+              if(choice==current)...[
+                const SizedBox(height:_WinSpace.micro),
+                Text(tr('Current'),style:theme.textTheme.bodySmall),
+              ],
+            ])),
+          const SizedBox(height:_WinSpace.related),
+          if(choice!=current)...[
+            command('restore',Icons.history_outlined,'Restore'),
+            command('compare',Icons.compare_outlined,'Compare with current'),
+            const Divider(height:1),
+          ],
+          command('branch',Icons.content_copy_outlined,'Branch into new project'),
+          command('bookmark',marked<0?Icons.bookmark_add_outlined:Icons.bookmark_remove_outlined,
+            marked<0?'Bookmark':'Remove bookmark'),
+        ]),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]);
+      },conserveMotion:motionConserve)
+      :await _adaptiveTool<String>(context:context,showDragHandle:true,
       sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx){
       actionRoute=ModalRoute.of(ctx);
       return SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[

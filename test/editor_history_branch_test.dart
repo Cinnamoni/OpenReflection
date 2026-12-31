@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
@@ -117,4 +118,84 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for(final language in ['en','ar'])testWidgets('Windows history action form shows the chosen stage and preserves edits until Restore ($language)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,900);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final png=onePixelPng(),recipes=<Map>[],saves=<Map>[],copies=<Map>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':language,'projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off','languageCode':language};
+        case 'projects':case 'list':return [];
+        case 'pick':return true;
+        case 'saveProject':saves.add(Map.of(call.arguments as Map));return true;
+        case 'copyProject':copies.add(Map.of(call.arguments as Map));return true;
+        case 'source':return [77,800,1000,1];
+        case 'optionPreview':case 'snapshot':return png;
+        case 'draft':return {'texture':300};
+        case 'render':recipes.add(Map.of(call.arguments as Map));return {'texture':1200,'thumb':png};
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    Future<void> tap(Finder target)async{
+      await tester.ensureVisible(target);await tester.pumpAndSettle();
+      expect(target.hitTestable(),findsOneWidget);
+      await tester.tap(target);await tester.pumpAndSettle();
+    }
+    await tap(find.byKey(const ValueKey('home-choose-photo')));
+    final before=Map.of(recipes.last);
+    await tap(find.byKey(const ValueKey('windows-section-Adjust')));
+    await tap(find.byTooltip('${app.tr('Brightness')} +1'));
+    final edited=Map.of(recipes.last);
+    expect(edited['Brightness'],isNot(before['Brightness']));
+    final dialog=find.byKey(const ValueKey('windows-form-dialog'));
+    final stage=find.byKey(const ValueKey('windows-history-action-stage'));
+    Finder action(String id)=>find.byKey(ValueKey('windows-history-action-$id'));
+    Future<void> openStage()async{
+      final tools=find.widgetWithText(TextButton,app.tr('History tools'));
+      if(tools.evaluate().isEmpty){
+        await tap(find.widgetWithText(SubmenuButton,app.tr('View')));
+        await tap(find.widgetWithText(MenuItemButton,app.tr('Adjustment history')));
+      }
+      await tap(tools);
+      await tap(find.text('1 · ${app.tr('Start')}'));
+      expect(dialog,findsOneWidget);
+      expect(find.descendant(of:stage,matching:find.text('1 · ${app.tr('Start')}')),findsOneWidget);
+    }
+    await openStage();
+    expect(tester.getRect(action('restore')).left,closeTo(tester.getRect(stage).left,1));
+    expect(tester.getRect(action('branch')).width,closeTo(tester.getRect(stage).width,1));
+    tester.view.physicalSize=const Size(560,640);tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();expect(tester.takeException(),isNull);
+    for(final id in ['restore','compare','branch','bookmark']){
+      await tester.ensureVisible(action(id));await tester.pumpAndSettle();
+      expect(action(id).hitTestable(),findsOneWidget);
+    }
+    final renderCount=recipes.length,saveCount=saves.length;
+    await tap(find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Cancel'))));
+    expect(recipes.length,renderCount);
+    expect(saves.length,saveCount);
+    expect(copies,isEmpty);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    tester.view.physicalSize=const Size(1280,900);await tester.pumpAndSettle();
+    await openStage();
+    await tap(action('restore'));
+    expect(recipes.last['Brightness'],before['Brightness']);
+    expect(copies,isEmpty);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+    app.selectAppLanguage('en');
+  });
+
 }
