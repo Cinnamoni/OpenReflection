@@ -113,6 +113,33 @@ void main(){
         await edit('project/$a','Colour label',find.byKey(const ValueKey('library-colour-blue')));
         expect(metadata['project/$a'],{'rating':5,'label':'blue'});
         expect(find.byTooltip('5 stars · Blue'),findsOneWidget);
+        // Reopen the actual classification chooser: it follows the shared
+        // desktop form and highlights only the persisted value. At short
+        // heights / 200% the entire form, including Cancel, can scroll.
+        await tap(record('project/$a'));await chooseAction('Star rating');
+        final form=find.byKey(const ValueKey('windows-form-dialog'));
+        final selectedRating=find.byKey(const ValueKey('library-rating-5'));
+        expect(form,findsOneWidget);
+        expect(tester.widget<RadioListTile<int>>(selectedRating).selected,isTrue);
+        expect(tester.widget<RadioListTile<int>>(find.byKey(const ValueKey('library-rating-4'))).selected,isFalse);
+        final priorWrites=writes.length;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        addTearDown(()=>app.selectAppLanguage('en'));
+        app.selectAppLanguage('ar');
+        tester.view.physicalSize=const Size(560,390);
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('windows-form-dialog')),findsOneWidget);
+        expect(Directionality.of(tester.element(form)),TextDirection.rtl);
+        await tester.ensureVisible(selectedRating);await tester.pumpAndSettle();
+        expect(selectedRating.hitTestable(),findsOneWidget);
+        expect(tester.takeException(),isNull);
+        final cancel=find.descendant(of:form,matching:find.byType(TextButton));
+        await tap(cancel);
+        expect(writes.length,priorWrites);
+        expect(metadata['project/$a'],{'rating':5,'label':'blue'});
+        app.selectAppLanguage('en');tester.view.physicalSize=const Size(1280,900);
+        tester.platformDispatcher.clearTextScaleFactorTestValue();await tester.pumpAndSettle();
         await edit('project/$b','Star rating',find.byKey(const ValueKey('library-rating-2')));
         // Set a colour for two selected records without changing stars.
         await tester.longPress(record('project/$a'));await tester.pumpAndSettle();

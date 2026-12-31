@@ -1733,25 +1733,34 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(ids.isEmpty||!ids.every(DesktopLibraryClassification.validKey))return;
     final values=list.map(classification).toList();
     final current=rating?values.map((v)=>v.rating).toSet():values.map((v)=>v.label).toSet();
-    final choice=await showDialog<Object>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr(rating?'Star rating':'Colour label')),
-      content:SizedBox(width:360,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        if(rating)for(int n=0;n<=5;n++)
-          RadioListTile<int>(key:ValueKey('library-rating-$n'),value:n,
-            groupValue:current.length==1?current.first as int:null,
-            title:Text(tr(DesktopLibraryClassification.ratingNames[n])),
-            secondary:_StudioIcon(n==0?Icons.star_outline:Icons.star,color:n==0?null:Colors.amber),
-            onChanged:(value)=>Navigator.pop(ctx,value))
-        else for(final label in DesktopLibraryClassification.labelNames.entries)
-          RadioListTile<String>(key:ValueKey('library-colour-${label.key}'),value:label.key,
-            groupValue:current.length==1?current.first as String:null,
-            title:Text(tr(label.value)),
-            secondary:label.key.isEmpty?const _StudioIcon(Icons.label_off_outlined):
-              CircleAvatar(radius:10,backgroundColor:DesktopLibraryClassification.labelColors[label.key]),
-            onChanged:(value)=>Navigator.pop(ctx,value)),
-      ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))],
-    ));
+    final choice=await showDialog<Object>(context:context,builder:(ctx){
+      final colors=Theme.of(ctx).colorScheme;
+      final selectedValue=current.length==1?current.first:null;
+      const rowPadding=EdgeInsetsDirectional.fromSTEB(_WinSpace.related,0,_WinSpace.related,0);
+      return DesktopFormDialog(
+        title:tr(rating?'Star rating':'Colour label'),width:360,
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          if(rating)for(int n=0;n<=5;n++)
+            RadioListTile<int>(key:ValueKey('library-rating-$n'),value:n,
+              groupValue:selectedValue as int?,selected:selectedValue==n,
+              selectedTileColor:colors.secondaryContainer,activeColor:colors.onSecondaryContainer,
+              contentPadding:rowPadding,
+              title:Text(tr(DesktopLibraryClassification.ratingNames[n])),
+              secondary:_StudioIcon(n==0?Icons.star_outline:Icons.star,color:n==0?null:Colors.amber),
+              onChanged:(value)=>Navigator.pop(ctx,value))
+          else for(final label in DesktopLibraryClassification.labelNames.entries)
+            RadioListTile<String>(key:ValueKey('library-colour-${label.key}'),value:label.key,
+              groupValue:selectedValue as String?,selected:selectedValue==label.key,
+              selectedTileColor:colors.secondaryContainer,activeColor:colors.onSecondaryContainer,
+              contentPadding:rowPadding,
+              title:Text(tr(label.value)),
+              secondary:label.key.isEmpty?const _StudioIcon(Icons.label_off_outlined):
+                CircleAvatar(radius:10,backgroundColor:DesktopLibraryClassification.labelColors[label.key]),
+              onChanged:(value)=>Navigator.pop(ctx,value)),
+        ]),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))],
+      );
+    });
     if(choice==null||!mounted||!currentLibrary||busy||pinning)return;
     setState(()=>busy=true);
     try{
