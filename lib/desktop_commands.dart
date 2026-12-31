@@ -39,7 +39,7 @@ Widget _desktopActions(Widget child,Map<String,VoidCallback> actions,{VoidCallba
       final overlay=Overlay.of(ctx).context.findRenderObject() as RenderBox;
       final choice=await showMenu<String>(context:ctx,
         position:RelativeRect.fromSize(overlay.globalToLocal(point)&Size.zero,overlay.size),
-        items:desktopContextItems(actions.keys)]);
+        items:desktopContextItems(actions.keys));
       if(!ctx.mounted)return;
       if(choice!=null){actions[choice]?.call();return;}
       if(previous?.context?.mounted==true&&previous!.canRequestFocus&&route?.isCurrent==true&&

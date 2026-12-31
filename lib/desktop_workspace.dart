@@ -111,7 +111,7 @@ class _DesktopHoverSurfaceState extends State<DesktopHoverSurface>{
     final colors=Theme.of(context).colorScheme;
     final contrast=MediaQuery.highContrastOf(context)||highContrast;
     return MouseRegion(
-      cursor:interactive?SystemMouseCursors.click:SystemMouseCursors.defer,
+      cursor:interactive?SystemMouseCursors.click:MouseCursor.defer,
       onEnter:(_){if(!hovered)setState(()=>hovered=true);},onExit:(_){if(hovered)setState(()=>hovered=false);},
       child:_DesktopFeedback(highlighted:hovered&&interactive,
         animate:interactive&&_decorativeMotionEnabled(context),
