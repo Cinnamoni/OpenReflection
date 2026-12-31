@@ -349,17 +349,53 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     bool applicable(DesktopBatchPreset preset)=>preset.catalogIdentity==widget.identity&&jobs.any(editable)&&
       [for(int i=0;i<jobs.length;i++)if(editable(jobs[i]))
         DesktopBatchNames.resolve(preset.namePattern,jobs[i].source,i+1)].every((name)=>name!=null);
-    final action=await showDialog<(bool,int)>(context:context,builder:(ctx)=>AlertDialog(
-      scrollable:true,title:Text(tr('Export presets')),content:Column(mainAxisSize:MainAxisSize.min,children:[
-        Text(tr('Apply a preset to pending images with the active catalogue.')),
-        for(int i=0;i<presets.length;i++)ListTile(
-          title:Text(presets[i].name),subtitle:Text([presets[i].folder,
-            if(presets[i].catalogIdentity!=widget.identity)tr('Catalogue changed')].join('\n'),maxLines:2,overflow:TextOverflow.ellipsis),
-          enabled:applicable(presets[i]),onTap:applicable(presets[i])?()=>Navigator.pop(ctx,(true,i)):null,
+    final action=await showDialog<(bool,int)>(context:context,builder:(ctx){
+      final theme=Theme.of(ctx),colors=theme.colorScheme;
+      Widget presetRow(int i){
+        final preset=presets[i],enabled=applicable(preset);
+        final disabledColor=theme.disabledColor;
+        return ListTile(
+          key:ValueKey('windows-batch-preset-row-$i'),
+          contentPadding:const EdgeInsetsDirectional.fromSTEB(8,4,4,4),
+          horizontalTitleGap:8,
+          title:Text(preset.name,style:theme.textTheme.titleSmall?.copyWith(
+            color:enabled?colors.onSurface:disabledColor)),
+          subtitle:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+            const SizedBox(height:2),
+            Text(preset.folder,key:ValueKey('windows-batch-preset-folder-$i'),
+              textDirection:TextDirection.ltr,softWrap:true,
+              style:theme.textTheme.bodySmall?.copyWith(
+                color:enabled?colors.onSurfaceVariant:disabledColor)),
+            if(preset.catalogIdentity!=widget.identity)Padding(
+              padding:const EdgeInsets.only(top:4),
+              child:Text(tr('Catalogue changed'),style:theme.textTheme.labelMedium?.copyWith(color:colors.onSurfaceVariant))),
+          ]),
+          enabled:enabled,onTap:enabled?()=>Navigator.pop(ctx,(true,i)):null,
           trailing:IconButton(tooltip:tr('Delete preset'),onPressed:()=>Navigator.pop(ctx,(false,i)),
             icon:const _StudioIcon(Icons.delete_outline)),
-        ),
-      ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
+        );
+      }
+      return AlertDialog(
+        insetPadding:const EdgeInsets.symmetric(horizontal:16,vertical:16),
+        contentPadding:const EdgeInsetsDirectional.fromSTEB(20,12,20,12),
+        scrollable:true,title:Text(tr('Export presets')),
+        content:SizedBox(width:520,child:Column(
+          key:const ValueKey('windows-batch-preset-list'),
+          mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text(tr('Apply a preset to pending images with the active catalogue.'),
+              style:theme.textTheme.bodyMedium),
+            const SizedBox(height:12),
+            DecoratedBox(decoration:BoxDecoration(
+              border:Border.all(color:colors.outlineVariant),borderRadius:BorderRadius.circular(8)),
+              child:Column(mainAxisSize:MainAxisSize.min,children:[
+                for(int i=0;i<presets.length;i++)...[
+                  if(i>0)Divider(height:1,color:colors.outlineVariant),
+                  presetRow(i),
+                ],
+              ])),
+          ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
+    });
     if(!mounted||action==null||!idle)return;
     final (apply,id)=action;
     final preset=presets[id];

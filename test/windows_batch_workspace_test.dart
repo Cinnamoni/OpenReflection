@@ -273,6 +273,91 @@ void main(){
     expect(writes,1);expect(renders,0);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
+  for(final lang in ['en','ar'])testWidgets('Export presets show full paths and keep unavailable entries manageable ($lang)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,850);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(()=>app.selectAppLanguage('en'));
+    const folder='D:/exports/2026/very-long-session-name/processed/selected/finished-photos';
+    var saved=app.encodeDesktopBatchQueue([
+      app.DesktopBatchJob('C:/photos/a.png','D:/old','catalog',{'Profile':0}),
+      app.DesktopBatchJob('C:/photos/b.png','D:/old','catalog',{'Profile':0},
+        state:'Completed',output:'D:/old/b.png'),
+    ],presets:[
+      app.DesktopBatchPreset('Studio export',folder,'catalog',{'Profile':1},'ready-[index]'),
+      app.DesktopBatchPreset('Previous catalogue','D:/archive','old-catalog',{'Profile':0},'archive-[index]'),
+    ]);
+    final original=saved;
+    int writes=0,renders=0;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
+          'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+          'languageCode':lang,'projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'desktopBatchQueue':return saved;
+        case 'saveDesktopBatchQueue':saved=call.arguments as String;writes++;return true;
+        case 'renderBatchItem':renders++;return null;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),app.tr('Batch processing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile,app.tr('Batch processing')));await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar,app.tr('Batch processing')),findsOneWidget);
+    final dialog=find.widgetWithText(AlertDialog,app.tr('Export presets'));
+    final list=find.byKey(const ValueKey('windows-batch-preset-list'));
+    Finder row(int i)=>find.byKey(ValueKey('windows-batch-preset-row-$i'));
+    Finder path(int i)=>find.byKey(ValueKey('windows-batch-preset-folder-$i'));
+    Finder inDialog(String label)=>find.descendant(of:dialog,matching:find.text(app.tr(label)));
+    Future<void> tap(Finder target)async{
+      await tester.ensureVisible(target);await tester.pumpAndSettle();
+      expect(target.hitTestable(),findsOneWidget);await tester.tap(target);await tester.pumpAndSettle();
+    }
+    Future<void> open()async{
+      await tap(find.text(app.tr('Export presets')));expect(dialog,findsOneWidget);
+    }
+    await open();
+    expect(tester.getSize(list).width,closeTo(520,1));
+    expect(tester.widget<Text>(path(0)).data,folder);
+    expect(tester.widget<Text>(path(0)).textDirection,TextDirection.ltr);
+    expect(tester.widget<Text>(path(0)).maxLines,isNull);
+    expect(tester.widget<ListTile>(row(0)).enabled,isTrue);
+    expect(tester.widget<ListTile>(row(1)).enabled,isFalse);
+    expect(inDialog('Catalogue changed'),findsOneWidget);
+    tester.view.physicalSize=const Size(560,640);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(path(0));await tester.pumpAndSettle();
+    expect(path(0).hitTestable(),findsOneWidget);
+    expect(tester.getSize(list).width,lessThan(520));
+    expect(tester.takeException(),isNull);
+    await tap(inDialog('Close'));expect(saved,original);expect(writes,0);
+    await open();
+    await tap(find.descendant(of:row(1),matching:find.byTooltip(app.tr('Delete preset'))));
+    expect(app.readDesktopBatchPresets(saved).map((p)=>p.name),['Studio export']);
+    expect(app.readDesktopBatchQueue(saved).first.folder,'D:/old');
+    tester.view.physicalSize=const Size(1280,850);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();await tester.pumpAndSettle();
+    await open();await tap(find.descendant(of:row(0),matching:find.text('Studio export')));
+    final rows=app.readDesktopBatchQueue(saved);
+    expect(rows.first.folder,folder);expect(rows.first.recipe['Profile'],1);
+    expect(rows.first.outputStem,'ready-001');
+    expect(rows.last.folder,'D:/old');expect(rows.last.output,'D:/old/b.png');
+    expect(writes,2);expect(renders,0);expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+  });
   testWidgets('Windows batch pauses, restores, retries and cancels without losing committed output',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
