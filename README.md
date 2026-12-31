@@ -1,6 +1,6 @@
 # OpenReflection
 
-OpenReflection is a free, open-source Android app for sending photos, artwork and book pages to a Reflection Frame. Crop and preview your picture on your phone, then tap the frame to send it. Local photos can be edited and sent offline. You don’t need the manufacturer’s app.
+OpenReflection is a free, open-source app for preparing photos, artwork and book pages for a Reflection Frame. Crop and preview on Android, then tap the frame to send. On Windows, edit your artwork and send it with the help of a paired Android phone. On Android, local photos can be edited and sent offline; you don’t need the manufacturer’s app.
 
 [**Download for Android**](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Send your first photo](#send-your-first-photo) · [Troubleshooting](#troubleshooting) · [Release notes](https://github.com/Cinnamoni/OpenReflection/releases)
 
@@ -8,7 +8,9 @@ OpenReflection is a free, open-source Android app for sending photos, artwork an
 
 Installed Windows builds can check releases in **Settings → Software updates**. Turn off **Automatic updates** for manual control; portable ZIP copies update manually. When an update is ready to install on exit (3.73 or later), close all OpenReflection windows and wait for Setup to finish before reopening. For private releases, older installed copies may need one manual update using the official Setup. From 3.76, **Set up private release access** lets you use a fine-grained GitHub token limited to this repository with read-only Contents permission. Windows Credential Manager stores it.
 
-With matching Android and Windows builds (3.71 or later), choose **File → Send to Skipper via phone NFC** on the PC (or **Send to Skipper** next to the finished preview from 3.73), then **Pair and wait for tap**. On Android Home, open **Windows NFC remote**, scan the private QR code on the same trusted Wi-Fi network, choose **Start NFC** and tap Skipper. The PC sends the photo over Bluetooth. Wait for **Photo accepted**, then check the physical frame. With both apps updated, the phone can disconnect after confirming the tap. Windows saves accepted photos to Sent when **Keep sent photos** is enabled. Library Sync handles cross-device copies. For lock-screen alerts, enable **Listen while locked** in the Android remote and allow notifications. Unlock and open the notification to scan. On 3.72 or later, **Send again** repeats the same photo with a new phone tap. See [Windows usage and hardware testing](docs/windows.md).
+With matching Android and Windows builds (3.71 or later), choose **File → Send to Skipper via phone NFC** on the PC (or **Send to Skipper** next to the finished preview from 3.73), then **Pair and wait for tap**. On Android Home, open **Windows NFC remote**, scan the private QR code on the same trusted Wi-Fi network, choose **Start NFC** and tap Skipper. The PC sends the photo over Bluetooth. Wait for **Photo accepted**, then check the physical frame. On 3.72 or later, **Send again** repeats the same photo with a new phone tap. See [Windows usage and hardware testing](docs/windows.md).
+
+**With both apps on 3.82 or later:** After pairing, **Wait for tap** on Windows automatically opens the NFC remote when the Android app is open. For screen-off alerts, enable **Listen while locked** in the Android remote and allow notifications. Tap the alert, unlock and tap Skipper. Deep sleep may delay alerts; open the app and restart the Windows request if needed. Once the tap is confirmed, you can close the remote. Windows saves accepted photos in Sent when **Keep sent photos** is enabled; Library sync handles copies between devices. On matching 3.73–3.81 builds, keep the Android remote open until it confirms the finished copy instead.
 
 [![Android build](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml/badge.svg)](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml)
 
@@ -19,7 +21,7 @@ With matching Android and Windows builds (3.71 or later), choose **File → Send
 
 1. On your phone, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest) and download the **ARM64 APK** under **Assets**. If the repository is private, sign in to a GitHub account that has access. You don’t need the source ZIP.
 2. Open the APK and follow Android’s prompts. Turn on **NFC** and **Bluetooth**.
-3. Open OpenReflection and pick your frame model. You can change it later in Settings. On 2.77 or later, tap the globe on Home to choose among nine languages. The language packs work offline.
+3. Open OpenReflection and pick your frame model. You can change it later in Settings. On 2.77 or later, tap the globe on Home to choose your language. Language packs work offline. From 3.86, English (UK) is the default English variant and English (US) is also available.
 
 Already installed? Open **Settings → Software updates**, then tap **Check for updates**. If there’s a new release, tap **Download update**, then **Install update** and confirm in Android. For private releases, use **Read-only GitHub access** in **Software updates** on 2.75 or later, or sign in to the repository in GitHub and install the matching signed ARM64 APK over your existing app. A normal update keeps your projects and calibrations. If Android refuses the update, don’t uninstall to get around it; see the [signing and upgrade notes](docs/signing.md).
 
@@ -71,12 +73,13 @@ On 2.74 or later, open **Settings → Help** and use **Search help** to find off
 | Problem | What to try |
 | --- | --- |
 | The phone doesn’t detect the frame | Wait for the tap prompt, check NFC, and move the back of the phone slowly over the frame’s NFC corner. |
-| The tap works but sending stalls | Check Bluetooth and **Nearby devices** permission. Tap **Retry**, then tap the frame again. |
+| The tap works but sending stalls | Check Bluetooth and **Nearby devices** permission. On 3.82 or later, turn off **Adaptive pacing (experimental)** or **Fast Bluetooth transfer** in Settings → Frame & transfer → Transfer if enabled. Tap **Retry**, then tap the frame again. |
 | The previous photo is still visible | Wait for the transfer and the display refresh to finish. |
 | Android’s photo picker doesn’t show the file you want (3.77 or later) | In **Settings → Appearance**, turn off **Prefer Android Photo Picker** to use Files instead. |
+| Windows is low on disk space (3.85 or later) | In **Settings → Editor & rendering → Disk cache**, reduce the 32 GiB default limit, choose **Clear disk cache**, or select **Off**. This removes generated previews, not your originals. |
 | Android won’t install an update | See [signing and upgrades](docs/signing.md). A different signing key can prevent an in-place update. Uninstalling or clearing app storage can erase local work. |
 
-Still stuck? [Report a problem](https://github.com/Cinnamoni/OpenReflection/issues/new/choose) with your phone model, Android and app versions, and the last message you saw. Leave out personal photos and device identifiers.
+Still stuck? [Report a problem](https://github.com/Cinnamoni/OpenReflection/issues/new/choose) with your app version, Android phone model or Windows version, and the last message you saw. Leave out personal photos and device identifiers.
 
 ## Advanced guide
 
