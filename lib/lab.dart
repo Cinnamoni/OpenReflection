@@ -559,8 +559,8 @@ class _DesktopLutInspectorState extends State<DesktopLutInspector>{
     final title=input?'Input RGB':data?.coordinates==true?'Ink coordinates (false colour)':'RGB target';
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
-      if(data?.adaptive==true)Text(tr('Adaptive base grid · scene-dependent rendering may differ')),
-      const SizedBox(height:6),
+      if(!_desktop&&data?.adaptive==true)Text(tr('Adaptive base grid · scene-dependent rendering may differ')),
+      SizedBox(height:_desktop?_WinSpace.related:6),
       AspectRatio(aspectRatio:1,child:GridView.count(crossAxisCount:9,
         physics:const NeverScrollableScrollPhysics(),padding:EdgeInsets.zero,
         children:[for(int i=0;i<81;i++)Builder(builder:(_){
@@ -572,7 +572,15 @@ class _DesktopLutInspectorState extends State<DesktopLutInspector>{
         })])),
       const SizedBox(height:8),
       SelectableText(input?hex(DesktopLutSlice.input(axis,level,cell)):
-        data!.coordinates?tuple(data.targets[cell]):hex(data.targets[cell])),
+        data!.coordinates?tuple(data.targets[cell]):hex(data.targets[cell]),
+        textDirection:_desktop?TextDirection.ltr:null,
+        style:_desktop?Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontFeatures:const [ui.FontFeature.tabularFigures()]):null),
+      if(_desktop&&data?.adaptive==true)...[
+        const SizedBox(height:_WinSpace.micro),
+        Text(tr('Adaptive base grid · scene-dependent rendering may differ'),
+          style:Theme.of(context).textTheme.bodySmall),
+      ],
     ]);
   }
   Widget picker(int selected,ValueChanged<int> onChange,String label)=>DropdownButtonFormField<int>(
@@ -580,32 +588,85 @@ class _DesktopLutInspectorState extends State<DesktopLutInspector>{
     decoration:InputDecoration(labelText:label),
     items:[for(final id in ids)DropdownMenuItem(value:id,child:Text(name(id),overflow:TextOverflow.ellipsis))],
     onChanged:(v){if(v!=null&&v!=selected){setState(()=>onChange(v));refresh();}});
+  Widget axisChooser()=>Wrap(spacing:_desktop?_WinSpace.related:6,
+    runSpacing:_desktop?_WinSpace.related:0,children:[
+      for(int i=0;i<3;i++)ChoiceChip(label:Text(['R','G','B'][i]),
+        selected:axis==i,onSelected:(_){if(axis!=i){setState(()=>axis=i);refresh();}}),
+    ]);
+  Widget levelChooser()=>DropdownButton<int>(key:const ValueKey('lut-slice-level'),value:level,
+    items:[for(final v in <int>{0,32,64,96,128,160,192,224,255})DropdownMenuItem(value:v,child:Text('${['R','G','B'][axis]} = $v'))],
+    onChanged:(v){if(v!=null&&v!=level){setState(()=>level=v);refresh();}});
+  Widget desktopPanel(String id,Widget child)=>Container(
+    key:ValueKey('windows-lut-$id'),
+    padding:_WinSpace.panelInsets,
+    decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,
+      borderRadius:_desktopPanelRadius,
+      border:Border.all(color:Theme.of(context).colorScheme.outline)),
+    child:child);
+  Widget desktopControls()=>desktopPanel('controls',LayoutBuilder(builder:(ctx,box){
+    final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+    final first=picker(a,(v)=>a=v,'A'),second=picker(b,(v)=>b=v,'B');
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if(box.maxWidth>=480*scale)Row(children:[
+        Expanded(child:first),const SizedBox(width:_WinSpace.related),Expanded(child:second),
+      ])else...[
+        first,const SizedBox(height:_WinSpace.related),second,
+      ],
+      const SizedBox(height:_WinSpace.panel),
+      Wrap(spacing:_WinSpace.group,runSpacing:_WinSpace.related,
+        crossAxisAlignment:WrapCrossAlignment.center,children:[axisChooser(),levelChooser()]),
+    ]);
+  }));
+  Widget comparisons()=>LayoutBuilder(builder:(ctx,box){
+    final cards=[grid(null,input:true),grid(left,input:false),grid(right,input:false)];
+    if(_desktop){
+      final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+      final panels=[for(int i=0;i<cards.length;i++)desktopPanel('grid-$i',cards[i])];
+      if(box.maxWidth>=math.max(720,600*scale))return Row(
+        crossAxisAlignment:CrossAxisAlignment.start,children:[
+          for(int i=0;i<panels.length;i++)...[
+            if(i>0)const SizedBox(width:_WinSpace.related),Expanded(child:panels[i]),
+          ],
+        ]);
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        for(final panel in panels)Padding(padding:const EdgeInsets.only(bottom:_WinSpace.related),
+          child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:panel))),
+      ]);
+    }
+    if(box.maxWidth<570)return Column(children:[for(final card in cards)Padding(padding:const EdgeInsets.only(bottom:16),child:card)]);
+    return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      for(final card in cards)Expanded(child:Padding(padding:const EdgeInsets.all(8),child:card)),
+    ]);
+  });
+  List<Widget> readings()=>[
+    Text('${tr('Selected input')}: ${tuple(DesktopLutSlice.input(axis,level,cell))}'),
+    Text('A · ${name(a)}: ${tuple(left!.targets[cell])}'),
+    Text('B · ${name(b)}: ${tuple(right!.targets[cell])}'),
+    if(left!.meanAbsoluteDifference(right!) case final double delta)
+      Text('${tr('Mean absolute RGB channel difference on this slice')}: ${delta.toStringAsFixed(2)} / 255'),
+  ];
   @override Widget build(BuildContext context)=>_toolKeys(Scaffold(
-    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('LUT comparison and analysis'))),
-    body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:[
-      Text(tr('Explore a 9 × 9 input slice through the actual native colour tables. Targets are before dithering; false colours encode ink coordinates, not measured appearance.')),
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,
+      centerTitle:_desktop?false:null,title:Text(tr('LUT comparison and analysis'))),
+    body:SafeArea(child:ListView(key:const ValueKey('lut-inspector-scroll'),padding:_desktop?_WinSpace.pageInsets:const EdgeInsets.all(16),children:[
+      Text(tr('Explore a 9 × 9 input slice through the actual native colour tables. Targets are before dithering; false colours encode ink coordinates, not measured appearance.'),
+        style:_desktop?Theme.of(context).textTheme.bodyMedium:null),
       const SizedBox(height:12),
-      picker(a,(v)=>a=v,'A'),picker(b,(v)=>b=v,'B'),
-      Wrap(spacing:_desktop?_gap:6,runSpacing:_desktop?_gap:0,children:[for(int i=0;i<3;i++)ChoiceChip(label:Text(['R','G','B'][i]),
-        selected:axis==i,onSelected:(_){if(axis!=i){setState(()=>axis=i);refresh();}})]),
-      DropdownButton<int>(key:const ValueKey('lut-slice-level'),value:level,
-        items:[for(final v in <int>{0,32,64,96,128,160,192,224,255})DropdownMenuItem(value:v,child:Text('${['R','G','B'][axis]} = $v'))],
-        onChanged:(v){if(v!=null&&v!=level){setState(()=>level=v);refresh();}}),
+      if(_desktop)...[
+        desktopControls(),const SizedBox(height:_WinSpace.panel),
+      ]else...[
+        picker(a,(v)=>a=v,'A'),picker(b,(v)=>b=v,'B'),axisChooser(),levelChooser(),
+      ],
       if(busy)const LinearProgressIndicator(),
       if(failed)TextButton(onPressed:refresh,child:Text(tr('Retry'))),
-      if(left!=null&&right!=null)LayoutBuilder(builder:(ctx,box){
-        final cards=[grid(null,input:true),grid(left,input:false),grid(right,input:false)];
-        if(box.maxWidth<570)return Column(children:[for(final card in cards)Padding(padding:const EdgeInsets.only(bottom:16),child:card)]);
-        return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          for(final card in cards)Expanded(child:Padding(padding:const EdgeInsets.all(8),child:card)),
-        ]);
-      }),
+      if(left!=null&&right!=null)comparisons(),
       if(left!=null&&right!=null)...[
-        Text('${tr('Selected input')}: ${tuple(DesktopLutSlice.input(axis,level,cell))}'),
-        Text('A · ${name(a)}: ${tuple(left!.targets[cell])}'),
-        Text('B · ${name(b)}: ${tuple(right!.targets[cell])}'),
-        if(left!.meanAbsoluteDifference(right!) case final double delta)
-          Text('${tr('Mean absolute RGB channel difference on this slice')}: ${delta.toStringAsFixed(2)} / 255'),
+        if(_desktop)...[
+          const SizedBox(height:_WinSpace.panel),
+          desktopPanel('readings',Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            for(final reading in readings())Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),child:reading),
+          ])),
+        ]else...readings(),
         ExpansionTile(title:const Text('81 samples'),children:[Builder(builder:(_){
           final ids=List.generate(81,(i)=>i);
           int value(int i,int column)=>switch(column){
