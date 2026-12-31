@@ -301,7 +301,7 @@ extension _Navigation on _StudioState {
           padding:const EdgeInsets.symmetric(horizontal:2,vertical:6),
           child:Semantics(selected:key==section,child:TextButton(
             style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:1),
-              minimumSize:const Size(48,60),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16)),
+              minimumSize:const Size(_target,60),shape:const RoundedRectangleBorder(borderRadius:_cardRadius),
               backgroundColor:Colors.transparent,
               foregroundColor:key==section?_accentInk:_primaryText),
             onLongPress:()=>helpFor(key),onPressed:()=>selectSection(key),

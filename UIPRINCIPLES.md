@@ -73,6 +73,10 @@ Use synthetic input on the pinned Flutter runner. Compare full RGBA screenshots 
 
 Load the pinned Flutter SDK’s Roboto family in isolated tests. Check proportional advances, centred labels and containment at double scale. Use shipped English, Norwegian and Arabic strings and a German length fixture. Arabic glyph fallback and OEM fonts still require device review.
 
+### Android 21 · Audit local Android style overrides
+
+Report colour, type, radius, icon and button overrides in the Flutter test logs. Review each match in context. Help illustrations, theme samples and pigment swatches have intentional colours. Use the shared card and tap dimensions on editor tabs and Auto actions.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles

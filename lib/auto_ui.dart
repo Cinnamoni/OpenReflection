@@ -353,7 +353,7 @@ extension _AutoUI on _StudioState {
       final button=TextButton(key:const ValueKey('android-editor-auto'),
         onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,
         onLongPress:autoLocked?null:timing,
-        style:TextButton.styleFrom(minimumSize:const Size(48,48),padding:EdgeInsets.zero),
+        style:TextButton.styleFrom(minimumSize:const Size.square(_target),padding:EdgeInsets.zero),
         child:showLabel?Row(mainAxisSize:MainAxisSize.min,children:[
           if(showIcon)...[const _StudioIcon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
           Flexible(child:Text(label,style:labelStyle,maxLines:1,softWrap:false)),
