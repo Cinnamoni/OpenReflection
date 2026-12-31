@@ -78,6 +78,7 @@ void main(){
               'settings/4':['Animations','Startup animation','Off','Minimal','Adaptive','Full'],
               'settings/5':['Control placement','Default','Left-handed controls','Right-handed controls'],
               'frameprefs/2':['Confirm before sending'],
+              'frameprefs/3':['Fast Bluetooth transfer','Adaptive pacing (experimental)'],
               'frameprefs/4':['NFC tap vibration','Off','Gentle vibration','Medium vibration','Strong vibration'],
               'updates/1':['Check for updates'],
             }['$id/$panel']??const [];

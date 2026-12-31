@@ -11,15 +11,16 @@ import 'support/help_fixture.dart';
 void main(){
   final f=HelpFixture();
   const title='Send from Windows with a phone tap';
-  const summary='Use Android for NFC; Windows sends the photo to Skipper.';
+  const summary='Windows sends to Skipper; Android handles NFC and opens the paired remote automatically when active.';
   const warning='Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.';
   const bodies=[
     'Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.',
     'On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.',
-    'If enabled, vibration confirms the NFC tap, not delivery. Move the phone away when the app confirms the tap and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.',
-    'Wait for Photo accepted, then check the physical panel. Choose Done to finish or Send again to repeat the same photo with a new phone tap. To send a different photo, open it in the editor first.',
+    'If enabled, vibration confirms the NFC tap, not delivery. After the tap, you can close the phone remote; follow Sending photo on Windows. Speed and written bytes show transfer activity, not panel refresh. If sending stalls, switch off Fast Bluetooth transfer and choose Try again.',
+    'Wait for Photo accepted, then check the physical panel. Choose Done or Send again with a new tap. Windows saves accepted photos in Sent when Keep sent photos is enabled. Library sync handles copies between devices.',
+    'For later sends, Wait for tap opens the paired remote when Android is active. For screen-off alerts, enable Listen while locked and allow notifications. Tap the alert, unlock and tap Skipper. Deep sleep may delay alerts; open the app and retry on Windows. Stop the listener from its ongoing notification.',
   ];
-  for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed)
+  for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi','en-US'].indexed)
   testWidgets('Windows phone tap guide is localized and read-only ($code)',(tester)async{
     final desktop=i.isEven;
     debugDefaultTargetPlatformOverride=desktop?TargetPlatform.windows:TargetPlatform.android;
@@ -35,20 +36,20 @@ void main(){
     await f.visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
     final calls=f.calls.length;
     final search=find.byKey(const ValueKey('help-search'));
-    for(final phrase in [title,summary,warning,'Pair Windows','Pair and tap with Android','Follow Windows transfer progress','Check Windows and the frame',...bodies]){
+    for(final phrase in [title,summary,warning,'Pair Windows','Pair and tap with Android','Follow Windows transfer progress','Check Windows and the frame','Receive paired requests',...bodies]){
       expect(app.currentLanguage.strings.containsKey(phrase),isTrue);
-      if(code!='en')expect(app.tr(phrase),isNot(phrase));
+      if(code!='en'&&code!='en-US')expect(app.tr(phrase),isNot(phrase));
     }
     await tester.enterText(search,app.tr(title));await tester.pumpAndSettle();
     await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-phone-tap')));
     expect(find.byKey(const ValueKey('help-title-phone-tap')),findsOneWidget);
     expect(find.text(app.tr(summary)),findsOneWidget);
     expect(find.text(app.tr(warning)),findsOneWidget);
-    for(int i=0;i<4;i++){
+    for(int i=0;i<5;i++){
       await f.visibleTap(tester,find.byKey(const ValueKey('help-next-slide')));
       final example=find.byKey(ValueKey('help-example-phone-tap-$i'));
       expect(example,findsOneWidget);
-      final labels=[['Pair and wait for tap','Scan with Android'],['Scan QR code','Start NFC','Tap sent to Windows'],['Sending photo','54%',app.tr('Send to frame'),app.trFormat('{bytes} bytes written · {rate} KiB/s · ~{seconds} s left',{'bytes':2048,'rate':'1.0','seconds':2})],['Photo accepted','Done',app.tr('Send again')]][i];
+      final labels=[['PC address','Pair and wait for tap','Scan with Android'],['Scan QR code','Start NFC','Tap sent to Windows'],['Sending photo','54%',app.tr('Send to frame'),app.trFormat('{bytes} bytes written · {rate} KiB/s · ~{seconds} s left',{'bytes':2048,'rate':'1.0','seconds':2})],['Photo accepted','Done',app.tr('Send again')],['Ready to tap','Listen while locked','Tap Skipper','Listening for paired PC requests','Start NFC','Stop']][i];
       for(final label in labels){
         final control=find.descendant(of:example,matching:find.text(app.tr(label)));
         expect(control,findsOneWidget);
@@ -56,6 +57,24 @@ void main(){
         final scroll=find.byKey(PageStorageKey('help-slide-scroll-phone-tap-${i+1}'));
         expect(tester.getRect(scroll).contains(tester.getCenter(control)),isTrue,
           reason:'The actual dialog label remains readable at large text sizes');
+      }
+      if(i==0){
+        final address=find.descendant(of:example,matching:find.byKey(const ValueKey('help-phone-address')));
+        expect(address,findsOneWidget);
+        expect(address.hitTestable(),findsNothing);
+      }
+      if(i==2||i==3){
+        for(final stage in ['Tap','Connect','Send to frame','Accepted']){
+          final badge=find.descendant(of:example,matching:find.byKey(ValueKey('help-phone-stage-$stage')));
+          expect(badge,findsOneWidget);
+          expect(tester.widget<Semantics>(badge).properties.selected,i==2?stage=='Send to frame':stage=='Accepted');
+        }
+      }
+      if(i==4){
+        final toggles=find.descendant(of:example,matching:find.byType(SwitchListTile));
+        expect(toggles,findsOneWidget);
+        expect(tester.widget<SwitchListTile>(toggles).value,isTrue);
+        expect(toggles.hitTestable(),findsNothing);
       }
       expect(find.descendant(of:example,matching:find.byType(FilledButton)).hitTestable(),findsNothing);
       expect(tester.takeException(),isNull);
