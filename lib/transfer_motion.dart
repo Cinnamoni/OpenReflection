@@ -987,11 +987,14 @@ class _GalleryTransferStage extends StatelessWidget {
   Widget frame(BuildContext context, {bool compact = false}) => Column(children: [
         if (!compact) ...[
           hardwareBadge(context),
-          SizedBox(height:_desktop?8:12),
+          const SizedBox(height:_gap),
         ],
         Expanded(
             child: _OperationRoom(active: spotlight, animate: animateSpotlight,
-              child: Center(
+              child: Container(
+                key:_desktop?null:const ValueKey('review-artwork-mat'),
+                color:_desktop?null:spotlight?Colors.transparent:_androidArtworkMat,
+                alignment:Alignment.center,
                 child: AspectRatio(
                     aspectRatio: .75,
                     child: Stack(fit: StackFit.expand,

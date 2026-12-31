@@ -44,6 +44,8 @@ Color get _accentInk=>_proEditorActive.value
     ?(_light?_proLightAccent:_proDarkAccent):_regularAccentInk;
 Color get _onAccent=>_light?Colors.white:Colors.black;
 Color get surface=>_fluentDesktop&&!highContrast?(_light?const Color(0xfff9f9f9):const Color(0xff202020)):_light?Colors.white:_oled||highContrast?Colors.black:const Color(0xff222225);
+Color get _androidArtworkMat=>highContrast?(_light?Colors.white:Colors.black):
+    _oled?Colors.black:_light?const Color(0xffe8e8e8):const Color(0xff242424);
 Color get _canvas=>_fluentDesktop&&!highContrast?(_light?const Color(0xfff3f3f3):const Color(0xff161616)):_light?const Color(0xfff5f5f7):_oled||highContrast?Colors.black:const Color(0xff101012);
 Color get _interactive=>_fluentDesktop&&!highContrast?(_light?const Color(0xffe9e9e9):const Color(0xff323232)):_light?const Color(0xffeeeef2):_oled?const Color(0xff111014):const Color(0xff313136);
 Color get _primaryText=>_light?const Color(0xff1d1924):const Color(0xfffaf9ff);
