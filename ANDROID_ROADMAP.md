@@ -385,6 +385,8 @@ AUI-05/06/13/20 are closely coupled. Develop them in compatible small PRs; AUI-0
 
 **Regression:** `test/editor_accessibility_test.dart`, `test/editor_rail_motion_test.dart`, `test/animation_settings_test.dart`, `test/editor_mode_handoff_motion_test.dart`, `test/home_language_test.dart`; add captured platform haptic call and handedness/RTL geometry tests.
 
+**Scoped follow-up ([claim #897](https://github.com/Cinnamoni/OpenReflection/issues/897)).** The Android editor Auto command measures its localised label against the available header width; its icon-only fallback retains the localised accessible name and a 48 dp command target. The Japanese and Arabic RTL widget regression `test/android_auto_header_accessibility_test.dart` exercises regular and enlarged text with resize and no edit/render side effects. Windows header geometry is unchanged. Physical TalkBack and device geometry remain pending.
+
 #### AUI-19 — Android Photo Picker alongside document selection
 
 **Baseline / paths:** `android/app/src/main/java/org/openreflection/handoff/FlutterHome.java`, `android/app/src/main/java/org/openreflection/handoff/ShareImport.java`, `lib/workbench.dart`, `lib/gallery.dart`, `lib/collage.dart`.
