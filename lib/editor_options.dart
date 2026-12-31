@@ -230,10 +230,12 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         ]);
         if(stacked)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           title,const SizedBox(height:4),
-          Align(alignment:AlignmentDirectional.centerEnd,
+          Align(alignment:_desktop||_androidControlDirection==null?AlignmentDirectional.centerEnd:
+              _androidControlDirection==TextDirection.rtl?Alignment.centerLeft:Alignment.centerRight,
             child:Wrap(alignment:WrapAlignment.end,crossAxisAlignment:WrapCrossAlignment.center,children:actions)),
         ]);
-        return Row(children:[Expanded(child:title),...actions]);
+        return Row(textDirection:_desktop?null:_androidControlDirection,children:[
+          Expanded(child:title),Row(mainAxisSize:MainAxisSize.min,children:actions)]);
       }),
       Slider(key:ValueKey('option-slider-$key'),min:range.first.toDouble(),max:range[1].toDouble(),
         divisions:range[1]-range.first,value:value.clamp(range.first,range[1]).toDouble(),
@@ -363,7 +365,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     ];
     final tabs=KeyedSubtree(key:tabSurface,child:_optionGroupTabs(
       selected:group,animate:!editor.motionConserve,onSelected:selectGroup));
-    final actions=Row(crossAxisAlignment:_desktop?CrossAxisAlignment.center:CrossAxisAlignment.stretch,children:[
+    final actions=Row(textDirection:_desktop?null:_androidControlDirection,crossAxisAlignment:_desktop?CrossAxisAlignment.center:CrossAxisAlignment.stretch,children:[
       Expanded(child:OutlinedButton(onPressed:reset.entries.any((e)=>editor.values[e.key]!=e.value)?()=>change(reset):null,
         child:Text(tr('Reset adjustments'),textAlign:TextAlign.center))),
       const SizedBox(width:8),Expanded(child:FilledButton(key:const ValueKey('option-done'),
@@ -375,7 +377,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     return FractionallySizedBox(heightFactor:_desktop?1:MediaQuery.sizeOf(context).height<500 ? 0.92 : 0.69,
       child:SafeArea(top:false,child:Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),child:LayoutBuilder(
         builder:(ctx,box){
-          final header=Row(children:[Expanded(child:Text('${groupLabel(group)} · ${tr('Options')}',
+          final header=Row(textDirection:_desktop?null:_androidControlDirection,children:[Expanded(child:Text('${groupLabel(group)} · ${tr('Options')}',
             style:Theme.of(context).textTheme.titleLarge)),IconButton(tooltip:tr('Try options live'),
               onPressed:()=>action('Try options live'),icon:_StudioIcon(Icons.slideshow_outlined,color:_accentInk))]);
           final compact=box.maxHeight<260||MediaQuery.textScalerOf(ctx).scale(16)>26;
