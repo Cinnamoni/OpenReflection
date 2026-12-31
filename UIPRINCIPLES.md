@@ -35,3 +35,12 @@ Follow the [Windows UI principles and regression matrix](UIPRINCICPLES)
 for desktop dimensions, density, commands, keyboard, pointer and native
 windows. Follow the [roadmap claim process](WINDOWS_ROADMAP.md#required-work-declarations)
 for Windows work. Check both platforms when changing shared controls.
+
+### Windows · Refine Windows chrome and filmstrip badges · WR-221–225
+
+Centre 16 px status glyphs in 20 px directional slots and keep tabular
+values aligned. Use 4 px inset corners, 6 px controls and 8 px panels.
+Use one outline colour for workspace separators and menu borders. Round
+painted workspace rule thickness to whole device pixels without changing
+hit areas. Keep panels flat, menus at elevation 4 and dialogs at 8.
+Use strong edges and zero overlay elevation in high contrast.
