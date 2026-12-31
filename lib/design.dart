@@ -97,12 +97,21 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
     splashFactory:InkRipple.splashFactory,
     progressIndicatorTheme:ProgressIndicatorThemeData(color:colors.primary,
       linearTrackColor:colors.primary.withAlpha(36),linearMinHeight:4),
-    sliderTheme:SliderThemeData(thumbColor:colors.primary,activeTrackColor:colors.primary,
+    segmentedButtonTheme:_desktop?null:SegmentedButtonThemeData(
+      style:SegmentedButton.styleFrom(minimumSize:const Size(_target,_target),
+        tapTargetSize:MaterialTapTargetSize.padded,
+        selectedBackgroundColor:colors.primaryContainer,
+        selectedForegroundColor:colors.onPrimaryContainer)),
+    sliderTheme:SliderThemeData(
+      trackHeight:_desktop?null:4,
+      overlayShape:_desktop?null:const RoundSliderOverlayShape(overlayRadius:_target/2),
+      thumbColor:colors.primary,activeTrackColor:colors.primary,
       inactiveTrackColor:colors.primary.withAlpha(60),overlayColor:colors.primary.withAlpha(32)),
     iconButtonTheme:IconButtonThemeData(style:IconButton.styleFrom(
       minimumSize:const Size.square(_target),padding:const EdgeInsets.all(_gap))),
     outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(
-      minimumSize:const Size(0,_target),shape:const StadiumBorder())),
+      minimumSize:Size(_desktop?0:_target,_target),
+      textStyle:_desktop?null:const TextStyle(fontSize:16,fontWeight:FontWeight.w600),shape:const StadiumBorder())),
     dialogTheme:_desktop?DialogTheme(
       backgroundColor:colors.surface,surfaceTintColor:Colors.transparent,elevation:8,
       shape:RoundedRectangleBorder(borderRadius:_desktopPanelRadius,
@@ -144,7 +153,7 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
     snackBarTheme:const SnackBarThemeData(behavior:SnackBarBehavior.floating,
       shape:RoundedRectangleBorder(borderRadius:_panelRadius)),
     filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
-      minimumSize:const Size(0,52),shape:const StadiumBorder(),
+      minimumSize:Size(_desktop?0:_target,52),shape:const StadiumBorder(),
       textStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:16,fontWeight:FontWeight.w600))));
   return _desktop ? _desktopTheme(shared) : shared;
 }
