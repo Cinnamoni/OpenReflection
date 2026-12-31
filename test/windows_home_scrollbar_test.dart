@@ -34,7 +34,7 @@ void main(){
           code=='ar'?ScrollbarOrientation.left:ScrollbarOrientation.right);
         expect(scrollbar.controller,tester.widget<GridView>(grid).controller);
         expect(find.descendant(of:bar,matching:find.byWidgetPredicate((w)=>w is RawScrollbar)),
-          findsNothing,reason:'The platform must not add a second scrollbar.');
+          findsOneWidget,reason:'Material builds one internal RawScrollbar; do not also add an automatic scrollbar.');
         final pos=scrollbar.controller!.position;
         expect(pos.maxScrollExtent,greaterThan(0));
         expect(pos.pixels,0);
