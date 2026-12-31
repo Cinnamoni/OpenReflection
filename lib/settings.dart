@@ -290,28 +290,42 @@ class _WorkspaceState extends State<Workspace>{
     var enabled=DesktopNotifications.enabled;
     final capability=DesktopNotifications.capability();
     final applied=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
-      builder:(ctx,update)=>DesktopFormDialog(title:tr('Windows notifications'),
-        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-          SwitchListTile(key:const ValueKey('windows-notifications-toggle'),
-            value:enabled,title:Text(tr('Notify when an export or batch finishes')),
-            subtitle:Text(tr('Only when OpenReflection is inactive. Paused or cancelled batches do not notify.')),
-            onChanged:(value)=>update(()=>enabled=value)),
-          const SizedBox(height:8),
-          FutureBuilder<DesktopNotificationStatus>(future:capability,builder:(_,snapshot){
-            final status=snapshot.data;
-            return Text(tr(status==null?'Checking Windows notification availability':
-              status==DesktopNotificationStatus.ready?'Windows notifications available. Delivery depends on Windows settings.':
-              status==DesktopNotificationStatus.blocked?'Windows is currently blocking notifications.':
-              'Windows notifications unavailable. Use the installed app with its Start menu shortcut.'),
-              key:const ValueKey('windows-notifications-status'));
-          }),
-          const SizedBox(height:6),
-          Text(tr('Notifications are generic and never include image names or file paths.')),
-        ]),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-          FilledButton(key:const ValueKey('windows-notifications-apply'),
-            onPressed:()=>Navigator.pop(ctx,enabled),child:Text(tr('Apply')))],
-      )));
+      builder:(ctx,update){
+        final theme=Theme.of(ctx);
+        final supporting=theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant);
+        return DesktopFormDialog(title:tr('Windows notifications'),width:420,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            SwitchListTile(key:const ValueKey('windows-notifications-toggle'),contentPadding:EdgeInsets.zero,
+              value:enabled,title:Text(tr('Notify when an export or batch finishes')),
+              subtitle:Text(tr('Only when OpenReflection is inactive. Paused or cancelled batches do not notify.'),style:supporting),
+              onChanged:(value)=>update(()=>enabled=value)),
+            const SizedBox(height:_WinSpace.panel),
+            const Divider(height:1),
+            const SizedBox(height:_WinSpace.panel),
+            FutureBuilder<DesktopNotificationStatus>(future:capability,builder:(_,snapshot){
+              final status=snapshot.data;
+              return Semantics(liveRegion:true,child:Row(
+                crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  ExcludeSemantics(child:_StudioIcon(
+                    status==null?Icons.hourglass_empty:status==DesktopNotificationStatus.ready?Icons.check_circle_outline:Icons.info_outline,
+                    size:_WinSpace.icon,color:theme.colorScheme.onSurfaceVariant)),
+                  const SizedBox(width:_WinSpace.related),
+                  Expanded(child:Text(tr(status==null?'Checking Windows notification availability':
+                    status==DesktopNotificationStatus.ready?'Windows notifications available. Delivery depends on Windows settings.':
+                    status==DesktopNotificationStatus.blocked?'Windows is currently blocking notifications.':
+                    'Windows notifications unavailable. Use the installed app with its Start menu shortcut.'),
+                    key:const ValueKey('windows-notifications-status'),style:theme.textTheme.bodyMedium)),
+                ]));
+            }),
+            const SizedBox(height:_WinSpace.related),
+            Padding(padding:const EdgeInsetsDirectional.only(start:_WinSpace.icon+_WinSpace.related),
+              child:Text(tr('Notifications are generic and never include image names or file paths.'),style:supporting)),
+          ]),
+          actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(key:const ValueKey('windows-notifications-apply'),
+              onPressed:()=>Navigator.pop(ctx,enabled),child:Text(tr('Apply')))],
+        );
+      }));
     if(!mounted||applied==null)return;
     await task(()async{
       if(!await DesktopNotifications.save(applied,(value)=>bridge.invokeMethod<bool>('saveDesktopNotifications',value)))
