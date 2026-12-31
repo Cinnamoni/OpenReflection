@@ -803,7 +803,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       child:Container(height:roomy?null:48,constraints:const BoxConstraints(minHeight:48),
         padding:roomy?const EdgeInsets.symmetric(horizontal:12,vertical:8):EdgeInsets.zero,
         alignment:Alignment.center,decoration:BoxDecoration(color:_interactive,
-          borderRadius:BorderRadius.circular(24)),child:Text('${tr(_desktop?"Generate variations":"Refine")} ▾',
+          borderRadius:_desktop?_desktopControlRadius:BorderRadius.circular(24)),child:Text('${tr(_desktop?"Generate variations":"Refine")} ▾',
           textAlign:TextAlign.center,maxLines:roomy?2:1,overflow:TextOverflow.ellipsis)));
     Widget applyButton({bool roomy=false})=>FilledButton(style:FilledButton.styleFrom(minimumSize:const Size(0,48)),
       onPressed:working?null:()=>applyHere(index),child:Text(tr('Apply'),

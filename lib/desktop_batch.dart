@@ -522,15 +522,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final eta=desktopBatchRemainingMs(durations,queued,active:jobs.any((j)=>j.state=='Rendering'),
       activeElapsedMs:activeClock?.elapsedMilliseconds??0);
     final theme=Theme.of(context);
-    final toolbarShape=RoundedRectangleBorder(borderRadius:BorderRadius.circular(8));
-    final toolbar=Theme(data:theme.copyWith(
-      filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(
-        minimumSize:const Size(0,38),padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
-        shape:toolbarShape,textStyle:theme.textTheme.labelMedium?.copyWith(fontWeight:FontWeight.w600))),
-      textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(
-        minimumSize:const Size(0,38),padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
-        shape:toolbarShape,textStyle:theme.textTheme.labelMedium?.copyWith(fontWeight:FontWeight.w600))),
-    ),child:Wrap(key:const ValueKey('windows-batch-toolbar'),spacing:6,runSpacing:4,
+    final toolbar=Wrap(key:const ValueKey('windows-batch-toolbar'),spacing:6,runSpacing:4,
         crossAxisAlignment:WrapCrossAlignment.center,children:[
         FilledButton.icon(key:const ValueKey('windows-batch-add'),onPressed:working||loading||problem!=null?null:add,
           icon:const _StudioIcon(Icons.add),label:Text(tr('Choose photos'))),
@@ -546,7 +538,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         TextButton(onPressed:idle&&presets.isNotEmpty?managePresets:null,child:Text(tr('Export presets'))),
         TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued'||j.state=='Paused')?null:clearFinished,
           child:Text(tr('Clear finished'))),
-      ]));
+      ]);
     final queueStatus=Column(key:const ValueKey('windows-batch-status'),
       mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}${failed>0?' · $failed ${tr('Failed')}':''}',

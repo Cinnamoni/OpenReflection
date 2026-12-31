@@ -92,6 +92,8 @@ void main(){
     expect(reads,desktop?1:0);
     if(desktop){
       expect(frames.last,{'mica':true,'dark':false});
+      expect(theme.filledButtonTheme.style!.minimumSize!.resolve({})!.height,38);
+      expect(theme.inputDecorationTheme.contentPadding,const EdgeInsets.symmetric(horizontal:12,vertical:8));
       expect(theme.textTheme.bodyMedium?.fontFamily,'Segoe UI Variable');
       expect(theme.primaryTextTheme.titleLarge?.fontFamily,'Segoe UI Variable');
       expect(theme.listTileTheme.titleTextStyle?.fontFamily,'Segoe UI Variable');

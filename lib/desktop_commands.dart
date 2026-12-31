@@ -611,7 +611,7 @@ extension _DesktopCommands on _StudioState{
       minimumSize:const Size(32,32),padding:const EdgeInsets.symmetric(horizontal:10),
       tapTargetSize:MaterialTapTargetSize.shrinkWrap,
       textStyle:Theme.of(context).textTheme.labelMedium?.copyWith(fontSize:13),
-      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4)));
+      shape:_desktopControlShape);
     return Container(key:const ValueKey('windows-favourite-strip'),height:26,
       decoration:BoxDecoration(color:colors.surface,
         border:Border(bottom:BorderSide(color:colors.outlineVariant))),
@@ -1036,7 +1036,7 @@ extension _DesktopCommands on _StudioState{
     return SizedBox(width:_navButtonWidth,height:_navButtonHeight,
       child:IconButton(key:key,tooltip:tooltip,padding:EdgeInsets.zero,
         style:IconButton.styleFrom(
-          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+          shape:_desktopControlShape,
           disabledBackgroundColor:selected?colors.secondaryContainer:null,
           disabledForegroundColor:selected?colors.onSecondaryContainer:null),
         icon:_StudioIcon(icon,size:_navIconSize),onPressed:onPressed));
@@ -1136,7 +1136,7 @@ extension _DesktopCommands on _StudioState{
       final button=TextButton.styleFrom(minimumSize:Size(0,height),
         tapTargetSize:MaterialTapTargetSize.shrinkWrap,textStyle:type,
         padding:const EdgeInsets.symmetric(horizontal:10),
-        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4)));
+        shape:_desktopControlShape);
       final commands=desktopCommands();
       final menus=showHome?homeMenus:editorMenus;
       final recent=desktopRecentCommands.available(commands);
@@ -1154,10 +1154,7 @@ extension _DesktopCommands on _StudioState{
                   if(menu!='Recent'||recent.isNotEmpty)
                     SubmenuButton(key:menu=='File'?menus.fileKey:null,style:button,
                       controller:menu=='File'?menus.file:null,
-                      menuStyle:MenuStyle(backgroundColor:WidgetStatePropertyAll(colors.surface),
-                        padding:const WidgetStatePropertyAll(EdgeInsets.all(4)),
-                        side:WidgetStatePropertyAll(BorderSide(color:colors.outlineVariant)),
-                        shape:WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)))),
+                      menuStyle:const MenuStyle(padding:WidgetStatePropertyAll(EdgeInsets.all(4))),
                       menuChildren:[
                         for(final command in menu=='Recent'?recent:commands.where((c)=>c.menu==menu))...[
                           if(menu!='Recent'&&const ['folder','save','undo','focus','auto','palette'].contains(command.id))
@@ -1453,7 +1450,6 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
       math.max(54.0,scaled*2.5+14);
     final field=TextField(controller:input,focusNode:focus,autofocus:true,onChanged:filter,
       decoration:InputDecoration(isDense:true,prefixIcon:const _StudioIcon(Icons.search,size:19),
-        border:OutlineInputBorder(borderRadius:BorderRadius.circular(6)),
         hintText:tr('Search commands'),suffixIcon:input.text.isEmpty?null:IconButton(
           tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.clear),
           onPressed:(){input.clear();filter('');focus.requestFocus();})));
@@ -1473,7 +1469,7 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
             selected==index?FontWeight.w600:FontWeight.w500),
           subtitleTextStyle:theme.textTheme.bodySmall,
           selected:selected==index,selectedTileColor:colors.primary.withOpacity(.12),
-          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+          shape:_desktopControlShape,
           title:Tooltip(message:entry.title,excludeFromSemantics:true,
             child:Text(entry.title,maxLines:1,overflow:TextOverflow.ellipsis)),
           subtitle:Text(favourite?tr('Favourites'):history?tr('Recent'):entry.menu,

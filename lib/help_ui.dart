@@ -146,7 +146,7 @@ class _HelpUiExample extends StatelessWidget {
       ])))),
     icon(Icons.tune_rounded,tooltip:'Tools'),
     Flexible(child:TextButton(onPressed:_noop,style:TextButton.styleFrom(backgroundColor:_lilacWash,
-      padding:const EdgeInsets.symmetric(horizontal:6),foregroundColor:_accentInk,shape:const StadiumBorder()),
+      padding:const EdgeInsets.symmetric(horizontal:6),foregroundColor:_accentInk,shape:_desktop?null:const StadiumBorder()),
       child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr('Done'))))),
   ]);
   Widget rail(String selected,{bool pro=false})=>Row(children:[
@@ -192,7 +192,7 @@ class _HelpUiExample extends StatelessWidget {
   Widget slider(String label,double v,{double min=0,double max=100,String suffix='%'})=>Column(children:[
     Row(children:[Expanded(child:Text(tr(label))),
       TextButton(onPressed:_noop,style:TextButton.styleFrom(backgroundColor:_interactive,
-        foregroundColor:_accentInk,shape:const StadiumBorder()),
+        foregroundColor:_accentInk,shape:_desktop?null:const StadiumBorder()),
         child:_EditorValueLabel('${v.round()}$suffix',['${min.round()}$suffix','${max.round()}$suffix'])),
       icon(Icons.restart_alt_outlined,tooltip:'Reset'),icon(Icons.info_outline,tooltip:'Help'),
     ]),
@@ -215,7 +215,7 @@ class _HelpUiExample extends StatelessWidget {
           ]))),
         Tooltip(message:'$label · ${tr('Enter value')}',child:TextButton(onPressed:_noop,
           style:TextButton.styleFrom(foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,
-            shape:const StadiumBorder(),side:BorderSide(color:_hairline),
+            shape:_desktop?null:const StadiumBorder(),side:BorderSide(color:_hairline),
             padding:const EdgeInsets.symmetric(horizontal:14)),
           child:_EditorValueLabel('$value',['-60','60'],duration:Duration.zero,
             style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700)))),
@@ -486,7 +486,7 @@ class _HelpUiExample extends StatelessWidget {
         ],
       ]),
       action:FilledButton.icon(onPressed:_noop,icon:const _StudioIcon(Icons.save_alt_rounded),
-        style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
+        style:_desktop?_desktopSaveStyle():FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
         label:Text(tr('Save to file'),textAlign:TextAlign.center)));
     return screen(ctx,'Save photo',[
       SizedBox(height:artKind=='collage-output'?310:178,child:stage.frame(ctx)),
@@ -876,7 +876,7 @@ class _HelpUiExample extends StatelessWidget {
               ]))])),
             content:Text(tr('Final render ready'),style:Theme.of(ctx).textTheme.titleMedium),
             action:FilledButton.icon(
-              style:FilledButton.styleFrom(minimumSize:const Size(0,56),
+              style:_desktop?_desktopSaveStyle():FilledButton.styleFrom(minimumSize:const Size(0,56),
                 shape:const StadiumBorder(),padding:const EdgeInsets.symmetric(horizontal:16,vertical:12)),
               onPressed:_noop,icon:_StudioIcon(_desktop?Icons.save_alt_rounded:Icons.nfc_outlined),
               label:Text(_desktop?tr('Save to file'):_sendToFrame('skipper'),textAlign:TextAlign.center)),

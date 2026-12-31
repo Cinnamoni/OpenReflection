@@ -268,7 +268,7 @@ extension _Precision on _StudioState {
         _desktopActions(Tooltip(message:'$label · ${tr("Enter value")}',child:GestureDetector(onDoubleTap:reset,
           child:TextButton(onPressed:()=>exactValue(key),style:TextButton.styleFrom(
             foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,
-            shape:const StadiumBorder(),side:BorderSide(color:_hairline),
+            shape:_desktop?null:const StadiumBorder(),side:BorderSide(color:_hairline),
             padding:const EdgeInsets.symmetric(horizontal:14)),
             child:_EditorValueLabel(shown,[format(range.first),format(range[1])],
               duration:dragging||motionConserve?Duration.zero:_motion(context,_Motion.instant),

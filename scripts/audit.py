@@ -117,7 +117,7 @@ for name in tracked:
                              'desktop/windows/openreflection_notifications.h',
                              'desktop/windows/openreflection_notifications_test.cpp'}
     require(p.suffix in {'.java','.xml','.dart','.gradle','.sh','.py','.properties','.md','.yaml',
-                         '.yml','.toml','.sha256','.bat'} or name in {'.gitignore','android/gradlew','docs/Gradle-NOTICE.txt'} or language is not None or native_source,
+                         '.yml','.toml','.sha256','.bat'} or name in {'UIPRINCICPLES','.gitignore','android/gradlew','docs/Gradle-NOTICE.txt'} or language is not None or native_source,
             'Unexpected asset ' + name)
     source = p.read_text()
     require('\0' not in source, 'Binary data ' + name)

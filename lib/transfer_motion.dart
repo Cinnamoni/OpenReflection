@@ -784,9 +784,7 @@ class _ReviewState extends State<Review>
     const inset = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
     if (_desktop) {
       return FilledButton.icon(key:const ValueKey('transfer-primary'),
-        style:FilledButton.styleFrom(minimumSize:const Size(0,44),
-          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
-          padding:const EdgeInsets.symmetric(horizontal:12,vertical:8)),
+        style:_desktopSaveStyle(),
         icon:_StudioIcon(done?Icons.check_rounded:Icons.save_alt_rounded,size:20),
         onPressed:fileActionPending?null:done?()=>Navigator.pop(context,true):saveDesktop,
         label:Text(tr(done?'Done':fileActionPending?'Preparing…':'Save to file')));
