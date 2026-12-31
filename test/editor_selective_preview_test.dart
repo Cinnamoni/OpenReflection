@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
@@ -132,4 +133,84 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for(final language in ['en','ar'])testWidgets('Windows Selective uses an aligned desktop dock and retains the mask on reflow ($language)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,900);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final png=onePixelPng(),previews=<Map>[],renders=<Map>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':language,'projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off','proEdit':true,'languageCode':language};
+        case 'projects':case 'list':return [];
+        case 'pick':case 'saveProject':return true;
+        case 'source':return [77,800,1000,1];
+        case 'snapshot':return png;
+        case 'optionPreview':
+          final args=Map.of(call.arguments as Map);
+          if(args['previewChannel']=='selective')previews.add(args);
+          return png;
+        case 'draft':return {'texture':300};
+        case 'render':renders.add(Map.of(call.arguments as Map));return {'texture':1200,'thumb':png};
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    Future<void> tap(Finder target)async{
+      await tester.ensureVisible(target);await tester.pumpAndSettle();
+      expect(target.hitTestable(),findsOneWidget);
+      await tester.tap(target);await tester.pumpAndSettle();
+    }
+    await tap(find.byKey(const ValueKey('home-choose-photo')));
+    await tap(find.byKey(const ValueKey('windows-mode-pro')));
+    await tap(find.byKey(const ValueKey('windows-section-Adjust')));
+    final selective=find.byKey(const ValueKey('windows-pro-selective'));
+    if(selective.evaluate().isEmpty){
+      final inspector=find.descendant(of:find.byKey(const PageStorageKey('windows-adjustment-list')),
+        matching:find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(selective,200,scrollable:inspector);
+    }
+    await tap(selective);
+    final route=find.widgetWithText(AppBar,app.tr('Selective'));
+    final dock=find.byKey(const ValueKey('windows-selective-dock'));
+    final controls=find.byKey(const ValueKey('windows-selective-controls'));
+    final proof=find.byType(Image).last;
+    expect(route,findsOneWidget);
+    tester.view.physicalSize=const Size(900,800);await tester.pumpAndSettle();
+    expect(dock,findsOneWidget);
+    expect(tester.getRect(dock).overlaps(tester.getRect(proof)),isFalse);
+    expect(tester.getRect(controls).width,closeTo(tester.getRect(dock).width,1));
+    final rectangle=tester.getRect(proof);
+    await tester.dragFrom(rectangle.center,const Offset(25,25));await tester.pumpAndSettle();
+    expect(previews,isNotEmpty);
+    final verified=Map.of(previews.last);
+    expect(verified['@count'],greaterThan(0));
+    final count=previews.length,renderCount=renders.length;
+    tester.view.physicalSize=const Size(560,640);tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();expect(tester.takeException(),isNull);
+    expect(controls,findsOneWidget);
+    expect(dock,findsNothing);
+    expect(previews.length,count);
+    expect(renders.length,renderCount);
+    final brush=find.widgetWithText(ChoiceChip,app.tr('Brush'));
+    await tester.ensureVisible(brush);await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(brush).selected,isTrue);
+    await tap(find.widgetWithText(TextButton,app.tr('Apply')));
+    expect(route,findsNothing);
+    expect(renders.last['@count'],verified['@count']);
+    for(final key in verified.keys.where((k)=>k is String&&k.startsWith('@')))
+      expect(renders.last[key],verified[key],reason:'Reflow cannot alter mask coordinate $key');
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
+  });
+
 }
