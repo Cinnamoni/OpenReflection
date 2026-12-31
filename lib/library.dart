@@ -10,7 +10,7 @@ class AndroidLibraryStatus extends StatelessWidget {
     primary:false,padding:const EdgeInsets.all(_gap),
     child:Column(mainAxisSize:MainAxisSize.min,children:[
       ExcludeSemantics(child:_StudioIcon(busy?Icons.hourglass_empty_rounded:
-        clear!=null?Icons.search_off:Icons.photo_library_outlined,
+        clear!=null?Icons.search_off:Icons.inbox_outlined,
         color:Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height:_gap),
       Semantics(liveRegion:true,child:Text(busy?tr('Loading photos'):label,
