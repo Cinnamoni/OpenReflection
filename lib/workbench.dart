@@ -876,7 +876,39 @@ extension _EditingTools on _StudioState {
     // Auto can finish while this sheet is open. Only return the display
     // settings, never an older copy of the whole image edit.
     final selected=<String,num>{'light':values['light']??0,'distanceSim':values['distanceSim']??0};
-    final choice=await _adaptiveTool<_Edit>(context:context,showDragHandle:true,useSafeArea:true,
+    final choice=_desktop?await _motionActionDialog<_Edit>(context,(ctx)=>StatefulBuilder(builder:(ctx,update){
+      final theme=Theme.of(ctx),colors=theme.colorScheme;
+      Widget group(String key,String title,List<String> options)=>Container(
+        key:ValueKey('windows-simulation-$key'),padding:_WinSpace.panelInsets,
+        decoration:BoxDecoration(borderRadius:_desktopPanelRadius,
+          border:Border.all(color:colors.outline)),
+        child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(tr(title),style:theme.textTheme.titleSmall),
+          const SizedBox(height:_WinSpace.related),
+          Wrap(spacing:_WinSpace.related,runSpacing:_WinSpace.related,children:[
+            for(int k=0;k<options.length;k++)ChoiceChip(
+              key:ValueKey('windows-simulation-$key-$k'),label:Text(tr(options[k])),
+              selected:(selected[key]??0)==k,onSelected:(_)=>update(()=>selected[key]=k)),
+          ]),
+        ]));
+      return DesktopFormDialog(title:tr('Frame simulation'),width:460,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(tr(_frames[hardware]??''),style:theme.textTheme.titleSmall),
+          const SizedBox(height:_WinSpace.micro),
+          Text(tr('Preview only · Uses camera measurements when available'),
+            style:theme.textTheme.bodyMedium?.copyWith(color:highContrast?colors.onSurface:colors.onSurfaceVariant)),
+          const SizedBox(height:_WinSpace.group),
+          group('light','Lighting',['Daylight','Warm','Cool','Dim']),
+          const SizedBox(height:_WinSpace.related),
+          group('distanceSim','Viewing distance',['Pixels','60 cm','1 m','2 m']),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          OutlinedButton(onPressed:()=>Navigator.pop(ctx,{...selected,'paper':0}),child:Text(tr('Turn off'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,{...selected,'paper':1}),child:Text(tr('Preview on frame'))),
+        ]);
+      }),conserveMotion:motionConserve)
+      :await _adaptiveTool<_Edit>(context:context,showDragHandle:true,useSafeArea:true,
       sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx)=>StatefulBuilder(builder:(_,update)=>SingleChildScrollView(
         padding:const EdgeInsets.fromLTRB(18,0,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
