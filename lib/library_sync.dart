@@ -98,13 +98,15 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
   };
 
   Future<void> allowReimport(String key)async{
-    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Allow reimport?')),
-      content:Text(tr('The next sync may restore this record from the paired device.')),
-      actions:[
+    final accepted=await showDialog<bool>(context:context,builder:(ctx){
+      final actions=<Widget>[
         TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Allow reimport'))),
-      ]));
+      ];
+      final content=Text(tr('The next sync may restore this record from the paired device.'));
+      return _desktop?DesktopFormDialog(title:tr('Allow reimport?'),content:content,actions:actions):
+        AlertDialog(title:Text(tr('Allow reimport?')),content:content,actions:actions);
+    });
     if(accepted!=true||!mounted)return;
     setState(()=>pending=true);
     try{
@@ -114,62 +116,128 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
     finally{if(mounted)setState(()=>pending=false);}
   }
 
+  Widget? historyAction(Map r)=>r['outcome']=='conflict'&&r['local'] is String&&!running?
+    IconButton(tooltip:tr('Review copy'),icon:const _StudioIcon(Icons.open_in_new),
+      onPressed:()=>Navigator.pop(context,r['local'] as String)):
+    r['outcome']=='suppressed'&&r['lineage'] is String&&!running?
+      TextButton(onPressed:pending?null:()=>allowReimport(r['lineage'] as String),child:Text(tr('Allow reimport'))):null;
+
+  String historyDetail(Map r)=>[
+    if(r['date'] is int)_dateLabel(r['date'] as int),
+    if(r['outcome']=='conflict')'${r['lineage']} → ${r['local']}',
+    if(r['outcome']=='suppressed'||r['outcome']=='reimport allowed')'${r['lineage']}'
+  ].join('\n');
+
+  Widget desktopHistoryRow(Map r){
+    final theme=Theme.of(context),action=historyAction(r);
+    final details=historyDetail(r);
+    final text=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Text(tr(outcome(r['outcome'])),style:theme.textTheme.titleSmall),
+      if(details.isNotEmpty)...[
+        const SizedBox(height:_WinSpace.micro),
+        SelectableText(details,style:theme.textTheme.bodySmall),
+      ],
+    ]);
+    // DesktopFormDialog can use intrinsic measurement. Its bounded
+    // content width is known without a LayoutBuilder inside the dialog.
+    final width=math.min(560.0,MediaQuery.sizeOf(context).width-56);
+    final stacked=width<380||MediaQuery.textScalerOf(context).scale(16)>20.8;
+    return Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.related),
+      child:stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        text,if(action!=null)...[
+          const SizedBox(height:_WinSpace.related),
+          Align(alignment:AlignmentDirectional.centerEnd,child:action),
+        ],
+      ]):Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:text),if(action!=null)...[const SizedBox(width:_WinSpace.related),action],
+      ]));
+  }
+
+  Widget desktopStatus(String? last){
+    final theme=Theme.of(context);
+    final icon=switch(phase){
+      'success'=>Icons.check_circle_outline,
+      'cancelled'=>Icons.cancel_outlined,
+      'error'=>Icons.error_outline,
+      'waiting'||'connecting'||'syncing'=>Icons.sync,
+      _=>paired?Icons.link:Icons.link_off,
+    };
+    return Container(key:const ValueKey('windows-library-sync-status'),
+      padding:_WinSpace.panelInsets,
+      decoration:BoxDecoration(borderRadius:_desktopPanelRadius,
+        border:Border.all(color:theme.colorScheme.outlineVariant)),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          _StudioIcon(icon),const SizedBox(width:_WinSpace.related),
+          Expanded(child:Text(tr(statusLabel),style:theme.textTheme.titleMedium)),
+        ]),
+        if(running)...[const SizedBox(height:_WinSpace.related),const LinearProgressIndicator()],
+        if(phase!='idle')...[
+          const SizedBox(height:_WinSpace.related),Text(syncCounts(),style:theme.textTheme.bodyMedium),
+        ],
+        if(last!=null)...[const SizedBox(height:_WinSpace.related),Text(last,style:theme.textTheme.bodySmall)],
+      ]));
+  }
+  String syncCounts()=>trFormat('{imported} imported · {sent} sent · {skipped} skipped · {conflicts} conflicts',{
+    'imported':status['imported']??0,'sent':status['sent']??0,
+    'skipped':status['skipped']??0,'conflicts':status['conflicts']??0
+  });
+
   @override Widget build(BuildContext context){
+    final theme=Theme.of(context);
     final successes=history.where((r)=>r['outcome']=='success'&&r['date'] is int);
     final success=successes.isEmpty?null:successes.first;
+    final last=success==null?null:'${tr('Last successful sync')}: ${_dateLabel(success['date'] as int)}';
     final conflictCount=history.where((r)=>r['outcome']=='conflict').length;
-    return AlertDialog(
-      title:Text(tr('Library sync')),
-      scrollable:true,
-      content:SizedBox(width:460,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
-        if(loading)const LinearProgressIndicator()
-        else if(unavailable)Text(tr('Library sync is unavailable on this version.'))
-        else ...[
-          Text(tr(statusLabel),style:Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height:8),
-          if(!paired)Text(tr('Pair Android and Windows using the NFC remote first.'))
-          else Text(tr(_desktop?'Start Sync on this PC, then start Sync on Android.':'Start Sync on Windows first. Both devices must be on the same private Wi-Fi.')),
-          if(_desktop&&paired&&addresses.isNotEmpty)
-            DropdownButton<String>(isExpanded:true,value:selected,onChanged:running||pending?null:(v){if(v!=null)setState(()=>selected=v);},
-              items:[for(final address in addresses)DropdownMenuItem(value:address,child:Text(address))]),
-          const SizedBox(height:8),
-          Text(tr('Deletions stay local. Different versions are kept as separate copies.')),
-          if(running)...[const SizedBox(height:12),const LinearProgressIndicator()],
-          if(phase!='idle')...[
-            const SizedBox(height:12),
-            Text(trFormat('{imported} imported · {sent} sent · {skipped} skipped · {conflicts} conflicts',{
-              'imported':status['imported']??0,'sent':status['sent']??0,
-              'skipped':status['skipped']??0,'conflicts':status['conflicts']??0
-            })),
-          ],
-          if(success!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text(
-            '${tr('Last successful sync')}: ${_dateLabel(success['date'] as int)}')),
-          if(history.isNotEmpty)...[
-            const Divider(height:24),
-            Text('${tr('History')} · ${trFormat('{count} conflicts',{'count':conflictCount})}',
-              style:Theme.of(context).textTheme.titleSmall),
-            for(final r in history.take(100))
-              ListTile(dense:true,contentPadding:EdgeInsets.zero,
-                title:Text(tr(outcome(r['outcome']))),
-                subtitle:Text([
-                  if(r['date'] is int)_dateLabel(r['date'] as int),
-                  if(r['outcome']=='conflict')'${r['lineage']} → ${r['local']}',
-                  if(r['outcome']=='suppressed'||r['outcome']=='reimport allowed')'${r['lineage']}'
-                ].join('\n')),
-                trailing:r['outcome']=='conflict'&&r['local'] is String&&!running?
-                  IconButton(tooltip:tr('Review copy'),icon:const _StudioIcon(Icons.open_in_new),
-                    onPressed:()=>Navigator.pop(context,r['local'] as String)):
-                  r['outcome']=='suppressed'&&r['lineage'] is String&&!running?
-                    TextButton(onPressed:pending?null:()=>allowReimport(r['lineage'] as String),child:Text(tr('Allow reimport'))):null),
-          ],
+    final content=Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+      if(loading)const LinearProgressIndicator()
+      else if(unavailable)Text(tr('Library sync is unavailable on this version.'))
+      else ...[
+        if(_desktop)desktopStatus(last)
+        else Text(tr(statusLabel),style:theme.textTheme.titleMedium),
+        const SizedBox(height:8),
+        if(!paired)Text(tr('Pair Android and Windows using the NFC remote first.'))
+        else Text(tr(_desktop?'Start Sync on this PC, then start Sync on Android.':'Start Sync on Windows first. Both devices must be on the same private Wi-Fi.'),
+          style:_desktop?theme.textTheme.bodyMedium:null),
+        if(_desktop&&paired&&addresses.isNotEmpty)...[
+          const SizedBox(height:_WinSpace.group),
+          DropdownButtonFormField<String>(key:const ValueKey('windows-library-sync-address'),
+            decoration:InputDecoration(labelText:tr('PC address')),
+            isExpanded:true,value:selected,onChanged:running||pending?null:(v){if(v!=null)setState(()=>selected=v);},
+            items:[for(final address in addresses)DropdownMenuItem(value:address,
+              child:Text(address,textDirection:TextDirection.ltr))]),
         ],
-      ])),
-      actions:[
-        TextButton(onPressed:pending?null:()=>Navigator.pop(context),child:Text(tr('Close'))),
-        if(running)TextButton(onPressed:pending?null:cancel,child:Text(tr('Cancel')))
-        else FilledButton(onPressed:loading||pending||unavailable||!paired||_desktop&&addresses.isEmpty?null:start,
-          child:Text(tr('Sync now'))),
+        SizedBox(height:_desktop?_WinSpace.group:8),
+        Text(tr('Deletions stay local. Different versions are kept as separate copies.'),
+          style:_desktop?theme.textTheme.bodySmall:null),
+        if(!_desktop)...[
+          if(running)...[const SizedBox(height:12),const LinearProgressIndicator()],
+          if(phase!='idle')...[const SizedBox(height:12),Text(syncCounts())],
+          if(last!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text(last)),
+        ],
+        if(history.isNotEmpty)...[
+          if(_desktop)...[
+            const SizedBox(height:_WinSpace.group),const Divider(height:1),
+            const SizedBox(height:_WinSpace.related),
+          ]else const Divider(height:24),
+          Text('${tr('History')} · ${trFormat('{count} conflicts',{'count':conflictCount})}',
+            style:theme.textTheme.titleSmall),
+          for(final r in history.take(100))
+            if(_desktop)desktopHistoryRow(r)
+            else ListTile(dense:true,contentPadding:EdgeInsets.zero,
+              title:Text(tr(outcome(r['outcome']))),
+              subtitle:Text(historyDetail(r)),trailing:historyAction(r)),
+        ],
       ],
-    );
+    ]);
+    final actions=<Widget>[
+      TextButton(onPressed:pending?null:()=>Navigator.pop(context),child:Text(tr('Close'))),
+      if(running)TextButton(onPressed:pending?null:cancel,child:Text(tr('Cancel')))
+      else FilledButton(onPressed:loading||pending||unavailable||!paired||_desktop&&addresses.isEmpty?null:start,
+        child:Text(tr('Sync now'))),
+    ];
+    return _desktop?DesktopFormDialog(title:tr('Library sync'),width:560,content:content,actions:actions):
+      AlertDialog(title:Text(tr('Library sync')),scrollable:true,
+        content:SizedBox(width:460,child:content),actions:actions);
   }
 }
