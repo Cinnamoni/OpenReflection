@@ -716,8 +716,11 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           PopupMenuItem(value:true,child:Text(tr('Detach comparison to another display'))),
         ]),
     ]),
-    body:SafeArea(child:Column(children:[
-      SizedBox(width:double.infinity,child:Material(
+    body:SafeArea(child:LayoutBuilder(builder:(context,box)=>Column(children:[
+      // A wrapped toolbar can exceed the available height at magnified
+      // text sizes. Scroll its commands independently and preserve artwork.
+      ConstrainedBox(constraints:BoxConstraints(maxHeight:math.max(1.0,box.maxHeight*.5)),
+        child:SingleChildScrollView(child:SizedBox(width:double.infinity,child:Material(
         key:const ValueKey('compare-toolbar'),color:Theme.of(context).colorScheme.surfaceContainerLow,
         child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:_WinSpace.micro),
           child:Wrap(alignment:WrapAlignment.start,crossAxisAlignment:WrapCrossAlignment.center,
@@ -753,7 +756,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
             TextButton(onPressed:()=>setPigmentVisibility(allPigments),child:Text(tr('Show all pigments'))),
           FilterChip(showCheckmark:highContrast,key:const ValueKey('compare-navigator-toggle'),label:Text(tr('Navigator')),
             selected:showNavigator,onSelected:(value)=>setState(()=>showNavigator=value)),
-        ])))),
+        ])))))),
       if(physicalChanged)
         Text(tr('Monitor or display scaling changed. Calibrate again.'),
           key:const ValueKey('compare-physical-invalidated'),textAlign:TextAlign.center)
@@ -764,7 +767,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
       Padding(padding:const EdgeInsets.fromLTRB(12,2,12,8),
         child:Text(tr('Scroll to zoom · Drag either view to pan · Double-click for 100%'),
           textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),
-    ])));
+    ]))));
 }
 
 class _DesktopCompareClip extends CustomClipper<Rect> {

@@ -118,6 +118,12 @@ void main(){
     await tester.ensureVisible(cancel);await tester.pumpAndSettle();expect(cancel.hitTestable(),findsOneWidget);
     await tester.tap(cancel);await tester.pumpAndSettle();
     expect(actual,findsNothing);expect(renders,count);
+    // Magnification also applies to the comparison behind the modal.
+    // The toolbar has an independent scrolling extent and leaves artwork.
+    final navigatorToggle=find.byKey(const ValueKey('compare-navigator-toggle'));
+    await tester.ensureVisible(navigatorToggle);await tester.pumpAndSettle();
+    expect(navigatorToggle.hitTestable(),findsOneWidget);
+    expect(tester.getSize(rendered).shortestSide,greaterThan(0));
     expect(tester.takeException(),isNull);
     app.selectAppLanguage('en');tester.view.physicalSize=const Size(1280,900);
     tester.platformDispatcher.clearTextScaleFactorTestValue();await tester.pumpAndSettle();
