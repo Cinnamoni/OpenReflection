@@ -284,7 +284,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     // Keep both actions accessible at full touch size, using their localized
     // labels as tooltips instead of overflowing or clipping the toolbar.
     final compact=width<340||width<440*scale&&scale>1.25||
-      currentLanguage.code!='en'&&width<440;
+      currentLanguage.locale.languageCode!='en'&&width<440;
     final across=_desktop&&singleRow;
     return _toolKeys(Scaffold(appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr(widget.colourOnly?'Compare colour tables':widget.ditherOnly?'Compare dithering methods':'Lab')),actions:[
       if(_desktop)IconButton(tooltip:across?'2 × 2':'1 × 4',icon:Icon(across?Icons.grid_view:Icons.view_column),

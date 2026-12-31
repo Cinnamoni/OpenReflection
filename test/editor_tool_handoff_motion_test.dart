@@ -55,7 +55,7 @@ void main(){
       final overlaps=<bool>[];
       final sheetDurations=<Duration>[],pageDurations=<Duration>[];
       Future<void> openPanel(String group)async{
-        await tap(find.text(group));await tap(find.byTooltip('$group options'));
+        await tap(find.text(app.tr(group)));await tap(find.byTooltip('${app.tr(group)} options'));
         final sheet=find.byType(BottomSheet);
         sheetDurations.add(tester.widget<BottomSheet>(sheet).animationController!.duration!);
       }

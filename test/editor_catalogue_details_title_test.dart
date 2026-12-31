@@ -52,7 +52,7 @@ void main(){
       }
       await tap(find.byKey(const ValueKey('home-choose-photo')));
       final category=color?'Color':'Profile',display=color?'Skipper Quality':'Skipper Balanced';
-      await tap(find.text(category));await tap(find.byTooltip('$category options'));
+      await tap(find.text(app.tr(category)));await tap(find.byTooltip('${app.tr(category)} options'));
       await tap(find.byKey(ValueKey('option-choice-$category')));
       await tester.enterText(find.byType(TextField),color?'Ideal':'Skipper Refined');await tester.pumpAndSettle();
       final option=find.text(display);

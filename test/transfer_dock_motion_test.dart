@@ -74,7 +74,7 @@ void main(){
       if(find.text('Photo sent').evaluate().isEmpty)await tester.pump();
       expect(find.text('Photo sent'),findsOneWidget);
       expect(find.text('Done').hitTestable(),findsOneWidget);
-      expect(find.text('Add to Favorites').hitTestable(),findsOneWidget);
+      expect(find.text('Add to Favourites').hitTestable(),findsOneWidget);
       expect(find.text('Save as Profile').hitTestable(),findsOneWidget);
       expect(tester.getRect(art),artwork);expect(tester.getRect(primary),action);
       expect(tester.state(dock),same(stateAtReady));
@@ -86,10 +86,10 @@ void main(){
       else{expect(returning,isNot(active));expect(returning,isNot(idle));}
       await tester.pumpAndSettle();expect(border(),idle);
       expect(tester.getRect(art),artwork);expect(tester.getRect(primary),action);
-      await tester.tap(find.text('Add to Favorites'));await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to Favourites'));await tester.pumpAndSettle();
       await tester.tap(find.text('Save as Profile'));await tester.pumpAndSettle();
       expect(favourites,1);expect(profiles,1);expect(sends,1);
-      expect(find.text('Added to Favorites'),findsOneWidget);
+      expect(find.text('Added to Favourites'),findsOneWidget);
       expect(find.text('Profile saved'),findsOneWidget);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());

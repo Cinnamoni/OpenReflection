@@ -43,7 +43,7 @@ void main(){
     app.main();await tester.pumpAndSettle();
     Future<void> tap(Finder f)async{await tester.ensureVisible(f.last);await tester.pumpAndSettle();await tester.tap(f.last);await tester.pumpAndSettle();}
     await tap(find.byKey(const ValueKey('home-choose-photo')));
-    await tap(find.text('Color'));await tap(find.byTooltip('Color options'));
+    await tap(find.text(app.tr('Color')));await tap(find.byTooltip('Colour options'));
     final panel=find.byKey(const ValueKey('option-panel-Color'));
     for(final label in ['Advanced colour','Mixer']){
       final target=find.text(label);

@@ -48,8 +48,8 @@ void main(){
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     expect(last['Profile'],1);
     if(uncalibrated){
-      await tap(find.text('Color'));
-      await tap(find.byTooltip('Color options'));
+      await tap(find.text(app.tr('Color')));
+      await tap(find.byTooltip('Colour options'));
       await tap(find.byKey(const ValueKey('option-choice-Color')));
       await tap(find.text('Uncalibrated'));
       await tap(find.byKey(const ValueKey('option-done')));

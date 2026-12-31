@@ -62,8 +62,8 @@ void main(){
     await tap(find.text('Choose photo'));
     await tap(find.byTooltip('Tools'));
     await tap(find.text('Switch to Pro Edit'));
-    await tap(find.text('Color'));
-    await tap(find.byTooltip('Color options'));
+    await tap(find.text(app.tr('Color')));
+    await tap(find.byTooltip('Colour options'));
     final panel=find.byKey(const ValueKey('option-panel-Color'));
     for(final label in ['Advanced colour','Mixer']){
       final target=find.text(label);
