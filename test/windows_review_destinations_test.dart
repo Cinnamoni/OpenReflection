@@ -16,6 +16,7 @@ void main(){
       calls.add(call.method);
       if(call.method=='tapAddresses')return '192.168.1.10';
       if(call.method=='tapPaired')return true;
+      if(call.method=='settings')return {'fast':false};
       return false;
     });
     try{
@@ -32,7 +33,7 @@ void main(){
       expect(find.text('Wait for tap'),findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
-      expect(calls,['tapPaired','tapAddresses','tapStop']);
+      expect(calls,['tapPaired','tapAddresses','settings','tapStop']);
       await tester.tap(find.text('Save to file'));
       await tester.pumpAndSettle();
       expect(calls.last,'export');

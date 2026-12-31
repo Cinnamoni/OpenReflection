@@ -199,5 +199,6 @@ void main(){
     expect(writes,[true,false]);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
 }
