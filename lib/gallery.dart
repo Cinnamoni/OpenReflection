@@ -1,5 +1,9 @@
 part of 'main.dart';
 
+// The shelf, its placeholder, decode size and scroll anchor share one stride.
+double get _artworkGap=>_desktop?_WinSpace.gutter:10.0;
+BorderRadius get _artworkRadius=>_desktop?_desktopPanelRadius:_panelRadius;
+
 extension _Gallery on _StudioState {
   Widget homeActions(BuildContext ctx){
     final scheme=Theme.of(ctx).colorScheme;
@@ -12,16 +16,16 @@ extension _Gallery on _StudioState {
       final tile=Material(
         key:ValueKey(key),
         color:tinted?_regularWash:surface,
-        shape:RoundedRectangleBorder(borderRadius:_panelRadius,
+        shape:RoundedRectangleBorder(borderRadius:_artworkRadius,
           side:BorderSide(color:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_regularHairline)),
         clipBehavior:Clip.antiAlias,
         child:InkWell(onTap:onTap,child:ConstrainedBox(
           constraints:const BoxConstraints(minHeight:72),
-          child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:10),
+          child:Padding(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(10),
             child:Row(children:[
               Container(width:34,height:34,alignment:Alignment.center,
                 decoration:BoxDecoration(color:primary&&enabled?scheme.primary:_interactive,
-                  borderRadius:BorderRadius.circular(11)),
+                  borderRadius:_desktop?_desktopControlRadius:BorderRadius.circular(11)),
                 child:_StudioIcon(icon,color:primary&&enabled?scheme.onPrimary:foreground,size:22)),
               const SizedBox(width:8),
               Expanded(child:Column(mainAxisSize:MainAxisSize.min,
@@ -49,7 +53,7 @@ extension _Gallery on _StudioState {
         ]);
       }
       return IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Expanded(child:photo),const SizedBox(width:10),Expanded(child:collage),
+        Expanded(child:photo),SizedBox(width:_artworkGap),Expanded(child:collage),
       ]));
     });
   }
@@ -218,7 +222,7 @@ class _HomeArtworkShelf extends StatefulWidget {
 }
 
 class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
-  static const gap=10.0;
+  double get gap=>_artworkGap;
   late final ScrollController scroll;
   bool restoring=true;
   int restoreEpoch=0;
@@ -279,7 +283,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
       return GridView.builder(
         key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),
         controller:scroll,primary:false,cacheExtent:widget.height,
-        padding:const EdgeInsetsDirectional.only(end:12,bottom:12),
+        padding:const EdgeInsetsDirectional.only(end:_WinSpace.panel,bottom:_WinSpace.panel),
         gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount:widget.columns,mainAxisExtent:widget.height,
           mainAxisSpacing:gap,crossAxisSpacing:gap),
@@ -291,7 +295,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
         child:ListView.separated(
           key:ValueKey('home-artwork-scroll-${widget.storageId}'),
           controller:scroll,scrollDirection:Axis.horizontal,
-          itemCount:widget.count,separatorBuilder:(_,i)=>const SizedBox(width:gap),
+          itemCount:widget.count,separatorBuilder:(_,i)=>SizedBox(width:gap),
           itemBuilder:(ctx,i){
             final tile=widget.itemBuilder(ctx,i);
             return widget.enabled&&widget.animate&&!highContrast&&_decorativeMotionEnabled(ctx)?
@@ -595,7 +599,7 @@ class _HomeLibraryMessage extends StatelessWidget{
   final VoidCallback? retry;
   const _HomeLibraryMessage({super.key,required this.icon,required this.title,required this.detail,this.retry});
   @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),
-    decoration:BoxDecoration(color:surface,border:Border.all(color:_regularHairline),borderRadius:_panelRadius),
+    decoration:BoxDecoration(color:surface,border:Border.all(color:_regularHairline),borderRadius:_artworkRadius),
     child:Row(children:[
       _StudioIcon(icon,size:24,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -612,12 +616,12 @@ class _HomeShelfLoading extends StatelessWidget{
   @override Widget build(BuildContext context)=>Semantics(label:tr(label),excludeSemantics:true,
     child:SizedBox(height:height,child:LayoutBuilder(builder:(ctx,box){
       final width=math.min(tileWidth,box.maxWidth);
-      final cards=math.max(1,((box.maxWidth+10+.01)/(width+10)).floor());
+      final cards=math.max(1,((box.maxWidth+_artworkGap+.01)/(width+_artworkGap)).floor());
       return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         for(int index=0;index<cards;index++)...[
-          if(index!=0)const SizedBox(width:10),
+          if(index!=0)SizedBox(width:_artworkGap),
           Container(width:width,decoration:BoxDecoration(color:surface,
-            borderRadius:_panelRadius,border:Border.all(color:_regularHairline)),
+            borderRadius:_artworkRadius,border:Border.all(color:_regularHairline)),
             child:Center(child:index==0?
               const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)):
               _StudioIcon(Icons.photo_outlined,color:Theme.of(context).colorScheme.onSurfaceVariant))),
@@ -734,7 +738,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
         itemBuilder:(_,i){
           final name=files[i];
           return SizedBox(key:ValueKey('home-saved-photo-$name'),width:widget.tileWidth,child:Material(color:surface,
-            shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_regularHairline)),
+            shape:RoundedRectangleBorder(borderRadius:_artworkRadius,side:BorderSide(color:_regularHairline)),
             clipBehavior:Clip.antiAlias,
             child:Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
               enabled:widget.enabled,explicitChildNodes:true,

@@ -497,10 +497,10 @@ extension _Workbench on _StudioState {
     // picture at wider sizes and overflow at very narrow sizes.
     final sizes=desktopWide?(_desktopLibraryThumbnailSizes[this]??=<int,DesktopLibraryThumbnailSize>{}):null;
     final size=sizes?[homeShelf]??DesktopLibraryThumbnailSize.standard;
-    final gridWidth=desktopWide?libraryWidth-12:libraryWidth;
-    final columns=desktopWide?size.columns(gridWidth,scale,gap:10):
+    final gridWidth=desktopWide?libraryWidth-_WinSpace.panel:libraryWidth;
+    final columns=desktopWide?size.columns(gridWidth,scale,gap:_artworkGap):
       expandedTouch&&libraryWidth>=860?5:libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
-    final tileWidth=(gridWidth-10*(columns-1))/columns;
+    final tileWidth=(gridWidth-_artworkGap*(columns-1))/columns;
     Widget fill(Widget child)=>desktopWide?Expanded(child:child):child;
     final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     Future<void> manage()async{
@@ -538,8 +538,8 @@ extension _Workbench on _StudioState {
       final available=enabled&&(homeVisualReady||command.enabled);
       return desktopCommandHint(label,id,ListTile(
         key:ValueKey('windows-home-$id'),dense:true,
-        shape:const RoundedRectangleBorder(borderRadius:_cardRadius),
-        contentPadding:const EdgeInsets.symmetric(horizontal:12),
+        shape:_desktopControlShape,
+        contentPadding:_WinSpace.rail,minLeadingWidth:_WinSpace.icon,horizontalTitleGap:_gap,
         leading:_StudioIcon(icon,size:20),title:Text(tr(label)),
         trailing:hint==null?null:Text(hint,style:theme.textTheme.labelSmall),
         enabled:available,onTap:available?()=>desktopExecuteCommand(command):null),
@@ -547,29 +547,36 @@ extension _Workbench on _StudioState {
     }
     final looks=<Widget>[
       if(looksBank.isNotEmpty)...[
-        const SizedBox(height:10),
+        SizedBox(height:_desktop?_gap:10),
         Text(tr('Favourite looks'),style:theme.textTheme.titleMedium),
         Wrap(spacing:8,children:[for(final name in looksBank.keys)ActionChip(label:Text(name),
           onPressed:enabled?()=>pick(look:Map<String,num>.from(looksBank[name])):null)])
       ],
     ];
+    Widget homeHeading(String label,String id){
+      final title=Text(tr(label),key:ValueKey(id),style:theme.textTheme.titleLarge);
+      // The frame selector may wrap to another line. Give each heading
+      // its own toolbar minimum so neither depends on adjacent actions.
+      return desktopWide?ConstrainedBox(constraints:const BoxConstraints(minHeight:_WinSpace.toolbar),
+        child:Align(widthFactor:1,heightFactor:1,alignment:AlignmentDirectional.centerStart,child:title)):title;
+    }
     final creation=<Widget>[
-        Wrap(spacing:10,runSpacing:3,crossAxisAlignment:WrapCrossAlignment.center,children:[
-          Text(tr('Create'),style:theme.textTheme.titleLarge),
+        Wrap(spacing:_desktop?_gap:10,runSpacing:_desktop?_gap:3,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          homeHeading('Create','home-create-heading'),
           if(_frames[hardware]!=null)
             TextButton.icon(onPressed:enabled?()async{
               if(await openPage<bool>(context,_FramePicker(current:hardware))==true&&mounted)await load();
             }:null,icon:const _StudioIcon(Icons.photo_size_select_actual_outlined,size:16),
               label:Text(tr(_frames[hardware]!),style:theme.textTheme.bodySmall)),
         ]),
-        const SizedBox(height:10),
+        SizedBox(height:_desktop?_gap:10),
         homeActions(context),
         if(desktopWide)...[
-          const SizedBox(height:10),
+          SizedBox(height:_desktop?_gap:10),
           quick('folder','Open folder',Icons.folder_open_outlined),
           quick('paste','Paste from clipboard',Icons.content_paste_outlined),
           quick('batchWorkspace','Process multiple photos',Icons.layers_outlined),
-          const Divider(height:20),
+          const Divider(height:_inset),
           quick('library','Library',Icons.photo_library_outlined),
           quick('settings','Settings',Icons.settings_outlined),
         ],
@@ -578,11 +585,11 @@ extension _Workbench on _StudioState {
         ],
         if(desktopWide)...looks,
     ];
-    final heading=Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
+    final heading=Wrap(spacing:8,runSpacing:_desktop?_gap:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
       Tooltip(message:desktopCommandTooltip('Manage library','library',enabled:enabled),child:InkWell(
         onTap:enabled?()=>libraryManager():null,
         child:Row(mainAxisSize:MainAxisSize.min,children:[
-          Flexible(child:Text(tr('Library'),style:theme.textTheme.titleLarge)),
+          Flexible(child:homeHeading('Library','home-library-heading')),
           const _StudioIcon(Icons.chevron_right,size:20)]))),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
@@ -629,7 +636,7 @@ extension _Workbench on _StudioState {
           }),
         // Use the existing shelf separator for an in-flight Recent
         // refresh, so the resume action and artwork do not jump on return.
-        SizedBox(height:10,child:homeShelf==0&&projectsLoading&&projects.isNotEmpty?
+        SizedBox(height:_desktop?_gap:10,child:homeShelf==0&&projectsLoading&&projects.isNotEmpty?
           const Align(alignment:Alignment.center,child:LinearProgressIndicator(minHeight:2)):null),
         if(homeShelf!=0)
           fill(_HomeSavedPhotos(columns:desktopWide?columns:0,key:ValueKey('saved-$homeShelf-$savedShelfVersion-${homeSavedCaches[homeShelf-1].indexVersion}'),
@@ -648,14 +655,14 @@ extension _Workbench on _StudioState {
               tileWidth:tileWidth,height:tileWidth*4/3))
           else if(projects.isEmpty&&!projectsFailed)
             desktopWide?Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:12,bottom:12),
-              child:Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_panelRadius,
+              child:Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_artworkRadius,
                 side:BorderSide(color:_regularHairline)),child:InkWell(
-                  key:const ValueKey('windows-home-drop'),borderRadius:_panelRadius,
+                  key:const ValueKey('windows-home-drop'),borderRadius:_artworkRadius,
                   onTap:enabled?pick:null,child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
                     _StudioIcon(Icons.add_photo_alternate_outlined,color:_regularAccentInk,size:44),
-                    const SizedBox(height:14),
+                    const SizedBox(height:_inset),
                     Text(tr('Drop photos here'),style:theme.textTheme.titleLarge),
-                    const SizedBox(height:6),
+                    const SizedBox(height:_gap),
                     Text(tr('Click to browse or drag photos from File Explorer.'),textAlign:TextAlign.center),
                   ])))))):
             const _HomeLibraryMessage(icon:Icons.history_outlined,title:'No recent projects',
@@ -674,7 +681,7 @@ extension _Workbench on _StudioState {
               final starred=tags[row[0]]?['star']==true;
               final VoidCallback? open=projectEnabled?()=>resumeProject(row[0],fromHome:true):null;
               final tile=SizedBox(width:tileWidth,child:Material(color:surface,
-                shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_regularHairline)),
+                shape:RoundedRectangleBorder(borderRadius:_artworkRadius,side:BorderSide(color:_regularHairline)),
                 clipBehavior:Clip.antiAlias,
                 child:Stack(fit:StackFit.expand,children:[
                   Semantics(key:ValueKey('home-open-project-${row[0]}'),
@@ -706,18 +713,18 @@ extension _Workbench on _StudioState {
         ],
         if(!desktopWide)...[
           ...looks,
-          const SizedBox(height:10),
+          SizedBox(height:_desktop?_gap:10),
           Text(tr(homeShelf==0?'Projects are saved on this device.':'Photos are saved on this device.'),style:theme.textTheme.bodySmall),
         ],
     ];
     if(desktopWide){
       return Padding(key:const ValueKey('home-dashboard'),
-        padding:EdgeInsets.fromLTRB(inset,12,inset,12),
+        padding:EdgeInsets.symmetric(horizontal:inset,vertical:_inset),
         child:Row(key:const ValueKey('home-landscape-layout'),
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             SizedBox(width:railWidth,child:ListView(primary:false,
               key:const PageStorageKey('windows-home-actions'),
-              padding:const EdgeInsets.symmetric(horizontal:12),children:creation)),
+              padding:_WinSpace.rail,children:creation)),
             const VerticalDivider(width:16),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:library)),
           ]));
