@@ -1,4 +1,4 @@
-# Windows development roadmap (210 improvements)
+# Windows development roadmap (215 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -271,6 +271,11 @@ not authorize unrelated changes or bypass normal review and CI.
 | 208 | 10 | Inspector and history workspace memory (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
 | 209 | 10 | Describe undo and redo targets (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
 | 210 | 10 | Cancel and focus restoration (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
+| 211 | 10 | Context-specific tools (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
+| 212 | 10 | Shared menu and palette terminology (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
+| 213 | 10 | Remove duplicate Ready export and labels (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
+| 214 | 10 | Prioritise edit and file actions (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
+| 215 | 10 | Task-based menu sections (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
 
 ## Phase 9 verification
 

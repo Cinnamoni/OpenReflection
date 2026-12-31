@@ -191,3 +191,15 @@ Closing a project retains its save checks. Scope inspector, changes and history 
 transitions mounted within the same inspector. Preserve
 the existing panel sizes and collapse settings. History tooltips show
 the target edit alongside the current Undo or Redo shortcut.
+
+## Group Windows commands by task · WR-211–215
+
+Use the shared registry for labels, translations, shortcuts and availability.
+Keep Pro section options in Pro, and reveal preview tools in the editor.
+Group opening, creation, output and navigation separately. Put Undo and
+Redo together before clipboard actions. Separate comparison, simulation
+and detached windows. Keep Recent chronological. Use one File menu action
+for Save to file on Ready while keeping Export PNG searchable and bound.
+In the editor, Save project and Export PNG remain distinct. Suppress a
+palette subtitle if it repeats the title. Preserve unclassified commands
+at the end and separate only populated groups.
