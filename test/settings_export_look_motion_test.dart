@@ -47,7 +47,7 @@ void main(){
     await tap(find.byTooltip(desktop?'Settings (Ctrl+Comma)':'Settings').first);
     await tap(find.byKey(const ValueKey('settings-category-looks')));
     final action=find.widgetWithText(ListTile,'Export .orlook');
-    final bottom=(desktop?find.byKey(const ValueKey('windows-tool-dialog')):find.byType(BottomSheet));
+    final bottom=(desktop?find.byKey(const ValueKey('windows-form-dialog')):find.byType(BottomSheet));
     Future<ModalRoute<dynamic>> openPicker()async{
       if(action.evaluate().isEmpty)await tester.scrollUntilVisible(action,130,scrollable:find.byType(Scrollable).first);
       await tester.ensureVisible(action);await tester.pumpAndSettle();
