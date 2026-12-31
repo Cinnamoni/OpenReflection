@@ -59,9 +59,16 @@ const _panelRadius=BorderRadius.all(Radius.circular(20));
 ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
 
   final dark=brightness==Brightness.dark;
-  final primary=proEditor?(dark?_proDarkAccent:_proLightAccent)
-      :_fluentDesktop?_fluentAccent(brightness):dark?accent:const Color(0xff6436a1);
-  final base=ColorScheme.fromSeed(seedColor:_fluentDesktop?_fluentAccent(brightness):accent,brightness:brightness);
+  final iconSize=_desktop?23.0:24.0;
+  final systemInk=_desktop||highContrast||proEditor?null:
+      dark?_androidDarkInk:_androidLightInk;
+  // Keep both the surface and the filled command label legible.
+  final dynamicInk=systemInk!=null &&
+      (dark?systemInk.computeLuminance()>=0.25:systemInk.computeLuminance()<=0.18)
+      ?systemInk:null;
+  final primary=dynamicInk??(proEditor?(dark?_proDarkAccent:_proLightAccent)
+      :_fluentDesktop?_fluentAccent(brightness):dark?accent:const Color(0xff6436a1));
+  final base=ColorScheme.fromSeed(seedColor:_fluentDesktop?_fluentAccent(brightness):(dynamicInk??accent),brightness:brightness);
   final proColors=proEditor?ColorScheme.fromSeed(seedColor:_proLightAccent,brightness:brightness):base;
   final colors=base.copyWith(
     // Preserve the existing neutral surfaces; only interactive roles change.
@@ -84,8 +91,8 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
   final shared=ThemeData(useMaterial3:true,colorScheme:colors,fontFamily:family,fontFamilyFallback:fallback,
     hoverColor:_desktop?colors.primary.withOpacity(highContrast ? 0.24 : 0.10):null,
     focusColor:_desktop?colors.primary.withOpacity(highContrast ? 0.32 : 0.18):null,
-    iconTheme:IconThemeData(size:23,color:colors.onSurface),
-    primaryIconTheme:IconThemeData(size:23,color:colors.primary),
+    iconTheme:IconThemeData(size:iconSize,color:colors.onSurface),
+    primaryIconTheme:IconThemeData(size:iconSize,color:colors.primary),
     materialTapTargetSize:MaterialTapTargetSize.padded,
     splashFactory:InkRipple.splashFactory,
     progressIndicatorTheme:ProgressIndicatorThemeData(color:colors.primary,
@@ -114,7 +121,7 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       labelMedium:TextStyle(fontSize:14,height:1.24,fontWeight:FontWeight.w500,color:colors.onSurfaceVariant),
       titleMedium:TextStyle(fontSize:17,height:1.22,fontWeight:FontWeight.w600,color:colors.onSurface),
       bodyLarge:TextStyle(fontSize:16,height:1.3,color:colors.onSurface),
-      bodyMedium:TextStyle(fontSize:15,height:1.3,color:colors.onSurfaceVariant),
+      bodyMedium:TextStyle(fontSize:_desktop?15:16,height:1.3,color:_desktop?colors.onSurfaceVariant:colors.onSurface),
       labelLarge:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
     textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
       minimumSize:const Size.square(_target),textStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:16,fontWeight:FontWeight.w600))),
@@ -123,11 +130,11 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       statusBarColor:Colors.transparent,systemNavigationBarColor:colors.surface),
       titleTextStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:20,letterSpacing:-.45,
         fontWeight:FontWeight.w600,color:colors.onSurface),
-      iconTheme:IconThemeData(color:colors.onSurface,size:23),
+      iconTheme:IconThemeData(color:colors.onSurface,size:iconSize),
       backgroundColor:Colors.transparent,surfaceTintColor:Colors.transparent,
       centerTitle:true,elevation:0,scrolledUnderElevation:0),
     listTileTheme:ListTileThemeData(contentPadding:const EdgeInsets.symmetric(horizontal:_inset),
-      horizontalTitleGap:12,minLeadingWidth:24,minVerticalPadding:highContrast?16:8,iconColor:colors.primary,
+      horizontalTitleGap:_desktop?12:_gap,minLeadingWidth:24,minVerticalPadding:highContrast?16:8,iconColor:colors.primary,
       titleTextStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:16,fontWeight:FontWeight.w500,color:colors.onSurface),
       subtitleTextStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:14,height:1.3,color:colors.onSurfaceVariant),shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
     bottomSheetTheme:BottomSheetThemeData(shape:_sheetShape,clipBehavior:Clip.antiAlias,
