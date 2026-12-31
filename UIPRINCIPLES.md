@@ -93,6 +93,10 @@ Double-tap the artwork to inspect at 2× around the tapped point or return to fi
 
 Count a frame once when any sampled stage exceeds its refresh budget. Record the longest consecutive overrun. Reuse the track, progress and perimeter paints across animation ticks. Verify 60, 90 and 120 Hz budgets with synthetic timings. Measure actual frame times on hardware separately.
 
+### Android 26 · Preserve the inspected point across Android interruptions
+
+Scale the Review translation with the fitted viewport. Keep the same image point centred through rotation and window changes. Stop old pan inertia on resize and backgrounding. Freeze gestures while preparing an external share and preserve the existing reset on frame transfer.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
