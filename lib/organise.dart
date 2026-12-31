@@ -145,14 +145,18 @@ class _ProjectPreviewEntry{
   }
 }
 class _ProjectPreviews{
+  final queue=_ThumbnailQueue();
   final cache=<String,_ProjectPreviewEntry>{};
   String keyFor(List row)=>'${row[0]}/${row[1]}/${row[4]}';
   Widget homeImage(List row,int width,{required bool enabled}){
     final key='original/${row[0]}/${row[1]}';
-    final entry=cache.remove(key)??_ProjectPreviewEntry(
-      bridge.invokeMethod<Uint8List>('homeOriginal',row[0]));
-    cache[key]=entry;
-    while(cache.length>40){cache.remove(cache.keys.first);}
+    Future<Uint8List?> read(){
+      final entry=cache.remove(key)??_ProjectPreviewEntry(
+        bridge.invokeMethod<Uint8List>('homeOriginal',row[0]));
+      cache[key]=entry;
+      while(cache.length>40){cache.remove(cache.keys.first);}
+      return entry.future;
+    }
     Widget fallback()=>image(row,width,enabled:enabled);
     // Only use a preview already available for this project. Starting a
     // second native request per tile would compete with original reads.
@@ -163,20 +167,23 @@ class _ProjectPreviews{
     }
     // FutureBuilder starts in waiting even for a completed future. Reuse
     // the warm fallback immediately when returning from the editor.
-    if(entry.settled&&entry.ready==null)return fallback();
-    // Native workers already bound the longest edge. A width-only decode
-    // would enlarge tall originals and discard detail on wide displays.
-    return FutureBuilder<Uint8List?>(key:ValueKey(key),future:entry.future,
-      initialData:entry.ready,builder:(_,snapshot){
-        final bytes=snapshot.data;
-        if(bytes!=null&&bytes.isNotEmpty){
-          return Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.medium,
-            frameBuilder:_desktop?(_,child,frame,__)=>frame==null?pending():child:null,
-            excludeFromSemantics:true,errorBuilder:(_,__,___)=>fallback());
-        }
-        if(snapshot.connectionState==ConnectionState.done)return fallback();
-        return _desktop?pending():const SizedBox.expand();
-      });
+    return queue.tile(key,cached:cache.containsKey(key),read:read,paint:(request){
+      final entry=cache[key];
+      if(entry!=null&&entry.settled&&entry.ready==null)return fallback();
+      // Native workers already bound the longest edge. A width-only decode
+      // would enlarge tall originals and discard detail on wide displays.
+      return FutureBuilder<Uint8List?>(key:ValueKey(key),future:request,
+        initialData:entry?.ready,builder:(_,snapshot){
+          final bytes=snapshot.data;
+          if(bytes!=null&&bytes.isNotEmpty){
+            return Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.medium,
+              frameBuilder:_desktop?(_,child,frame,__)=>frame==null?pending():child:null,
+              excludeFromSemantics:true,errorBuilder:(_,__,___)=>fallback());
+          }
+          if(snapshot.connectionState==ConnectionState.done)return fallback();
+          return _desktop?pending():const SizedBox.expand();
+        });
+    });
   }
   _ProjectPreviewEntry load(List row){
     final key=keyFor(row);
@@ -195,13 +202,16 @@ class _ProjectPreviews{
     if(row.length<5||row[4]==0)return recover(const Center(child:_StudioIcon(Icons.photo_outlined)));
     final key=keyFor(row);
     return StatefulBuilder(key:ValueKey(key),builder:(_,refresh){
-      final entry=load(row);
-      return _SavedPhotoPreview(recoverySource:row[0],thumbnail:entry.future,initialBytes:entry.ready,decodeWidth:width,
-        warmDecodeWidth:entry.paintedWidth,onDecoded:(bytes,painted){
-          if(identical(entry.ready,bytes))entry.paintedWidth=painted;
-        },
-        retryKey:ValueKey('retry-project-thumbnail-${row[0]}'),retryAlignment:Alignment.topLeft,
-        retry:enabled?()=>refresh((){cache.remove(key);}):null);
+      return queue.tile(key,cached:cache.containsKey(key),read:()=>load(row).future,paint:(request){
+        final entry=cache[key];
+        return _SavedPhotoPreview(recoverySource:row[0],thumbnail:request,initialBytes:entry?.ready,decodeWidth:width,
+          warmDecodeWidth:entry?.paintedWidth,onDecoded:(bytes,painted){
+            final current=cache[key];
+            if(current!=null&&identical(current.ready,bytes))current.paintedWidth=painted;
+          },
+          retryKey:ValueKey('retry-project-thumbnail-${row[0]}'),retryAlignment:Alignment.topLeft,
+          retry:enabled?()=>refresh((){cache.remove(key);}):null);
+      });
     });
   }
 }

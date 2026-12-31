@@ -1,4 +1,4 @@
-# Windows development roadmap (194 improvements)
+# Windows development roadmap (195 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -255,6 +255,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 192 | 9 | Windows UI consistency (#855) | Physical checks pending | UIPRINCICPLES, desktop_visual.dart and windows_ui_principles_test.dart cover shared control geometry, fields, headings and menu surfaces. Check DPI, keyboard and native focus on Windows. |
 | 193 | 9 | Windows spacing and alignment (#858) | Physical checks pending | _WinSpace, DesktopFormDialog and windows_spacing_test.dart cover command and Save heights, inspector state, Home and Library gutters, headings and short RTL forms. Compare to 408c7c9. Verify Windows mixed DPI, high contrast, keyboard, pointer and native dialog focus on hardware. |
 | 194 | 9 | Windows editor control sizes and placement (#861) | Physical checks pending | windows_editor_placement_test.dart checks Quick/Pro header targets, tab stability through Undo and Redo, selector columns, zoom and rail bounds from 760 to 1440 logical pixels. Verify pointer and keyboard targeting on mixed-DPI Windows displays. |
+| 195 | 9 | Home and Library scroll reversal (#868) | Physical checks pending | windows_thumbnail_return_test.dart checks decoded artwork with stalled reads across 240 projects or saved photos. Verify rapid wheel and scrollbar reversals on Windows. |
 
 ## Phase 9 verification
 
