@@ -13,6 +13,12 @@ void main() {
       app.appearance.value = brightness == Brightness.dark ? 'Dark' : 'Light';
       addTearDown(() => app.appearance.value = 'Dark');
       final theme = app.studioTheme(brightness);
+      expect(theme.cardTheme.elevation, 0);
+      expect(theme.dropdownMenuTheme.inputDecorationTheme!.focusedBorder!.borderSide.width, 2);
+      for (final ink in [theme.switchTheme.trackColor!, theme.checkboxTheme.fillColor!]) {
+        expect(ink.resolve({WidgetState.selected}), theme.colorScheme.primary);
+        expect(ink.resolve({WidgetState.selected, WidgetState.disabled}), isNull);
+      }
       expect(theme.iconTheme.size, 24);
       expect(theme.appBarTheme.iconTheme!.size, 24);
       expect(theme.textTheme.bodyMedium!.fontSize, 16);

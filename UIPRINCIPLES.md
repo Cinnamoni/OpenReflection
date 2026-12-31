@@ -33,6 +33,10 @@ haptic and frame transfer checks separately.
 
 Reserve the strong accent for Choose photo. Keep collage available with a neutral icon and surface. Keep high-contrast outlines and measure secondary labels with the same style used for painting.
 
+### Android 11 · Use consistent Android component states
+
+Use flat 16 dp cards, outlined dropdown fields and visible two-pixel focus rings. Give enabled switches and checkboxes the active editor accent. Leave disabled and unselected controls to Material. Keep the shared button sizing and selection roles.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
