@@ -116,22 +116,40 @@ extension _Station on _StudioState {
     final border=2*(values['Border']??0);
     final sx=(1200-border)/math.max(1,w),sy=(1600-border)/math.max(1,h);
     final scale=(values['fill']==1?math.max(sx,sy):math.min(sx,sy))*(values['zoom']??1);
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Review output')),scrollable:true,
-      content:Column(mainAxisSize:MainAxisSize.min,children:[
-        Image.memory(bytes!,width:150,height:200,filterQuality:FilterQuality.none),
-        Text('1200 × 1600 · PNG · ${tr("Portrait")}'),
-        Text('${currentName("Profile")} · ${currentName("Dither")}'),
-        Text(tr(send?'Send to Skipper via phone NFC':'Export PNG')),
-        Text(tr('Six-colour raster · Render complete')),
-        if(w>0)Text('${tr("Source")} · $w × $h'),
-        if(w>0&&scale>1.001)Text(tr('Source will be enlarged')),
-        if(scale>sx+.001||scale>sy+.001)
-          Text('${tr("Check cropped edges")} · ≈ ${(100*(1-math.min(1,sx/scale)*math.min(1,sy/scale))).round()}%'),
-        if(values['paper']==1)Text(tr('E Ink simulation is preview only')),
-      ]),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(send?'Send to Skipper':'Export PNG')))]));
+    final ok=await _motionActionDialog<bool>(context,(ctx){
+      final theme=Theme.of(ctx),media=MediaQuery.of(ctx);
+      final sideBySide=media.size.width>=610&&media.textScaler.scale(16)<=20.8;
+      final preview=Image.memory(bytes!,key:const ValueKey('windows-output-preview'),
+        width:150,height:200,filterQuality:FilterQuality.none);
+      final details=Column(key:const ValueKey('windows-output-details'),
+        mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(tr(send?'Send to Skipper via phone NFC':'Export PNG'),style:theme.textTheme.titleSmall),
+          const SizedBox(height:_WinSpace.micro),
+          Text('1200 × 1600 · PNG · ${tr("Portrait")}'),
+          Text('${currentName("Profile")} · ${currentName("Dither")}'),
+          const SizedBox(height:_WinSpace.related),
+          Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const _StudioIcon(Icons.check_circle_outline,size:_WinSpace.icon),
+            const SizedBox(width:_WinSpace.related),
+            Expanded(child:Text(tr('Six-colour raster · Render complete'))),
+          ]),
+          if(w>0||values['paper']==1)const SizedBox(height:_WinSpace.group),
+          if(w>0)Text('${tr("Source")} · $w × $h',style:theme.textTheme.titleSmall),
+          if(w>0&&scale>1.001)Text(tr('Source will be enlarged'),style:theme.textTheme.bodySmall),
+          if(scale>sx+.001||scale>sy+.001)
+            Text('${tr("Check cropped edges")} · ≈ ${(100*(1-math.min(1,sx/scale)*math.min(1,sy/scale))).round()}%',
+              style:theme.textTheme.bodySmall),
+          if(values['paper']==1)Text(tr('E Ink simulation is preview only'),style:theme.textTheme.bodySmall),
+        ]);
+      return DesktopFormDialog(title:tr('Review output'),width:510,
+        content:sideBySide?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          preview,const SizedBox(width:_WinSpace.group),Expanded(child:details),
+        ]):Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Center(child:preview),const SizedBox(height:_WinSpace.panel),details,
+        ]),
+        actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(send?'Send to Skipper':'Export PNG')))]);
+    },conserveMotion:motionConserve);
     if(ok!=true||!current())return;
     await finishEditing();
     if(!mounted||editing||!ready||ticket!=generation||id!=project||!desktopCommandsAvailable||
