@@ -2250,6 +2250,7 @@
     "Overlay unavailable. Try again.": "叠加层不可用。请重试。",
     "Colour sampler": "颜色取样器",
     "Click either image to sample the same pixel in both.": "点击任一图像即可对两张图的相同像素取样。",
+    "Scene-aware diffusion": "场景自适应扩散",
     "Six-pigment coverage": "六色颜料覆盖率",
     "From the approved wire raster, not the simulated colours.": "根据已确认的传输像素数据计算，不使用模拟颜色。",
     "Desktop diagnostics": "桌面诊断",

@@ -60,7 +60,7 @@ const _sceneRecipes={
     sharpness:12,clarity:5,strength:96,edges:90,adaptive:0),
 };
 
-Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
+Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base,{bool applySceneTable=false}){
   if(name==_skipperSmooth){
     final profile=(catalog['Profile'] as List).indexOf(name);
     final colour=(catalog['Color'] as List).indexOf(name);
@@ -146,7 +146,8 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
   final recipe=_sceneRecipes[name];
   if(recipe==null)return null;
   final profile=(catalog['Profile'] as List).indexOf(name);
-  final colour=base['Color']==0?0:(catalog['Color'] as List).indexOf(recipe.colour);
+  // Auto respects disabled calibration. An explicit scene selection owns its table.
+  final colour=!applySceneTable&&base['Color']==0?0:(catalog['Color'] as List).indexOf(recipe.colour);
   final mode=(catalog['Dither'] as List).indexOf(recipe.mode);
   if(profile<0||colour<0||mode<0)return null;
   return {...base,'Profile':profile,'Color':colour,'Dither':mode,'PC-98':0,
@@ -266,6 +267,14 @@ class _OptionBrowser extends StatefulWidget {
   final bool pro;
   final Map<String,Uint8List>? shared;
   final int? recommendation;
+  final Map? catalog;
+  String label(int id){
+    final name=names[id] as String;
+    if(category=='Dither'&&name==_skipperBalanced&&catalog!=null){
+      return recipeLabel(category,name,catalog!,settings(id));
+    }
+    return optionName(category,name,pro);
+  }
   final bool allowAudition;
   final bool conserveMotion;
   final VoidCallback? onInspectedSelection;
@@ -273,14 +282,14 @@ class _OptionBrowser extends StatefulWidget {
   final Set<int>? marked;
   final _CataloguePosition? position;
   final ValueChanged<int>? dockSelect;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{super.key,this.dockSelect,this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.conserveMotion=false,this.onInspectedSelection,this.derivativeBase,this.position});
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{super.key,this.catalog,this.dockSelect,this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.conserveMotion=false,this.onInspectedSelection,this.derivativeBase,this.position});
   bool get quickProfile=>category=='Profile'&&!pro;
   List<int> get availableIds=>catalogOptionIds(category,names,pro:pro);
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
 class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProviderStateMixin{
-  String label(int id)=>optionName(widget.category,widget.names[id],widget.pro);
+  String label(int id)=>widget.label(id);
   String note(int id)=>optionDescription(widget.category,widget.names[id],derivativeBase:widget.derivativeBase);
   String query='';
   static final _viewPreferences=<String,int>{};
@@ -607,7 +616,8 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
     bool include(int i){
       final name=list[i] as String;
       if(name.isEmpty)return false;
-      if(!optionMatches(widget.category,name,query))return false;
+      if(!optionMatches(widget.category,name,query)&&
+          !(widget.category=='Dither'&&name==_skipperBalanced&&optionMatches('Dither',label(i),query)))return false;
       if(group=='Favourites')return starred(i);
       if(group=='Recent')return recent.contains(name);
       if(group=='Recommended')return widget.recommendation==i;

@@ -239,7 +239,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
   String methodLabel(int panel){
     final config=configs[panel];
     final key=widget.comparisonKey;
-    return catalogDisplayName(key,options(key,config)[config[key]!.toInt()]);
+    return recipeLabel(key,options(key,config)[config[key]!.toInt()],widget.catalog,config);
   }
   List<int> choices(String key,int panel){
     final list=ids(key,configs[panel]);
@@ -359,9 +359,9 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
       for(final key in widget.fixedOnly?[widget.comparisonKey]:['Profile','Color','Dither'])Padding(padding:EdgeInsets.symmetric(horizontal:_desktop?_WinSpace.panel:14),
         child:DropdownButton<int>(key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-choices'):null,
           isExpanded:true,value:choices(key,panel).contains(config[key])?config[key]!.toInt():null,
-          hint:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[config[key]!.toInt()])}'),
+          hint:Text('${tr(key)} · ${recipeLabel(key,options(key,config)[config[key]!.toInt()],widget.catalog,config)}'),
           items:[for(final id in choices(key,panel))
-            DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[id])}',overflow:TextOverflow.ellipsis))],
+            DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${recipeLabel(key,options(key,config)[id],widget.catalog,config)}',overflow:TextOverflow.ellipsis))],
           onChanged:makingSheet?null:(index){
             if(index==null||makingSheet||!choices(key,active).contains(index))return;
             if(widget.fixedOnly&&index==configs[active][widget.comparisonKey])return;
@@ -370,7 +370,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
                 // Use the same preset resolver as the editor: scene recipes
                 // and native full-profile/strength overrides must also appear
                 // in Lab proofs and in the edits applied from Lab.
-                final preset=_selectedProfileEdit(index,widget.catalog,{...config,'PC-98':0});
+                final preset=profileEdit(index,widget.catalog,{...config,'PC-98':0});
                 config..clear()..addAll(preset);
               }else{
                 config[key]=index;

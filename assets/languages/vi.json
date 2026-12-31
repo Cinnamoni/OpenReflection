@@ -2250,6 +2250,7 @@
     "Overlay unavailable. Try again.": "Không có lớp phủ. Hãy thử lại.",
     "Colour sampler": "Công cụ lấy mẫu màu",
     "Click either image to sample the same pixel in both.": "Nhấp vào một ảnh để lấy mẫu cùng điểm ảnh trên cả hai.",
+    "Scene-aware diffusion": "Khuếch tán theo cảnh",
     "Six-pigment coverage": "Độ phủ của sáu sắc tố",
     "From the approved wire raster, not the simulated colours.": "Tính từ dữ liệu điểm ảnh đã duyệt để gửi, không dùng màu mô phỏng.",
     "Desktop diagnostics": "Chẩn đoán máy tính",

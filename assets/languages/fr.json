@@ -2250,6 +2250,7 @@
     "Overlay unavailable. Try again.": "Superposition indisponible. Réessayez.",
     "Colour sampler": "Pipette",
     "Click either image to sample the same pixel in both.": "Cliquez sur une image pour mesurer le même pixel dans les deux.",
+    "Scene-aware diffusion": "Diffusion adaptée à la scène",
     "Six-pigment coverage": "Couverture des six pigments",
     "From the approved wire raster, not the simulated colours.": "Calculée sur la trame validée pour l’envoi, sans simulation des couleurs.",
     "Desktop diagnostics": "Diagnostic du bureau",

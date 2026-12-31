@@ -100,21 +100,36 @@ List<String> openingProfileChoices(Map catalog){
   ];
 }
 
-// Share the manual profile picker recipe and native-profile overrides.
+// Native profiles retain their automatic finish. Resolve table keys at selection
+// time only, never when restoring a project, saved look or undo snapshot.
+const _nativeProfileTables={
+  'Anime':'Cel Colour','Cel Shade':'Cel Colour','People':'Portrait Soft',
+  'Nature':'Landscape','Seascape':'Landscape','Manga':'Off',
+};
+
 Map<String,num> profileEdit(int id,Map catalog,Map<String,num> base){
-  final name=catalog['Profile'][id] as String;
-  final recipe=sceneRecipe(name,catalog,base);
-  return recipe??{...base,'Profile':id,'Dither':0,
+  final profiles=catalog['Profile'] as List;
+  final name=profiles[id] as String;
+  final previous=(base['Profile']??0).toInt();
+  final fromMono=previous>=0&&previous<profiles.length&&
+      const [_grayscaleProfile,_oneBitProfile,'Manga'].contains(profiles[previous]);
+  final zeroedByPreset=fromMono&&profiles[previous]!='Manga'&&base['Saturation']==0;
+  if(id==0){
+    // Classic preserves a manual calibration opt-out, not a monochrome preset's Off.
+    return {...editorDefaults(catalog['defaultColor'] as int? ?? 40),
+      for(final field in _framing)if(base.containsKey(field))field:base[field]!,
+      if(!fromMono&&base['Color']==0)'Color':0};
+  }
+  final input=<String,num>{...base,'PC-98':0,
+    if(zeroedByPreset)'Saturation':100};
+  final recipe=sceneRecipe(name,catalog,input,applySceneTable:true);
+  if(recipe!=null)return recipe;
+  final table=_nativeProfileTables[name];
+  final colour=table==null?-1:(catalog['Color'] as List?)?.indexOf(table)??-1;
+  return {...input,'Profile':id,'Dither':0,
+    if(colour>=0)'Color':colour,
     if(catalog['full']?.contains(id)==true)'Strength':85,
     if(name=='Cel Shade')'Strength':100};
-}
-
-// Explicit Classic selection resets the look while keeping the photo's
-// framing and uncalibrated choice. Lab and the Looks picker share this rule.
-Map<String,num> _selectedProfileEdit(int id,Map catalog,Map<String,num> base){
-  if(id==0)return {...editorDefaults(catalog['defaultColor'] as int),
-    for(final field in _framing)field:base[field]!,if(base['Color']==0)'Color':0};
-  return profileEdit(id,catalog,base);
 }
 
 Map<String,num> openingPhotoDefaults(Map catalog,String profile,{Map<String,num>? look}){

@@ -115,6 +115,27 @@ String catalogDisplayName(String category,String name){
   return tr(label??name);
 }
 
+// Only the active recipe can distinguish the special renderers behind the
+// shared Hybrid picker entry. Keep the stored method and search aliases intact.
+String recipeLabel(String category,String name,Map catalog,Map edit){
+  if(category=='Dither'&&name==_skipperBalanced&&edit['PC-98']!=1&&
+      (edit['Strength']??100)>=70){
+    String? entry(String key){
+      final names=catalog[key],id=edit[key];
+      return names is List&&id is int&&id>=0&&id<names.length?names[id] as String?:null;
+    }
+    final profile=entry('Profile'),table=entry('Color');
+    final colour=edit['Color'];
+    if(colour is int&&(edit[tableBrightnessKey(colour)]??0)==0){
+      if(table==_skipperRefined&&const [_skipperRefined,_photosOptimized,_animeOptimized].contains(profile)){
+        return tr('Six-pigment coverage');
+      }
+      if(table=='Ideal'&&profile==_skipperIdeal)return tr('Scene-aware diffusion');
+    }
+  }
+  return catalogDisplayName(category,name);
+}
+
 bool optionMatches(String category,String name,String query){
   final label=_catalogNames[category]?[name]??name;
   final aliases=[name,label,catalogDisplayName(category,name),

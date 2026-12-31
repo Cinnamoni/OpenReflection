@@ -278,7 +278,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     if(!mounted||id==null||!idle||!jobs.contains(job)||ModalRoute.isCurrentOf(context)!=true)return;
     // The editor's existing explicit profile resolver is authoritative,
     // including native IDs, per-profile defaults and Manga finish handling.
-    final recipe=_selectedProfileEdit(id,widget.catalog,{...widget.recipe,...job.recipe});
+    final recipe=profileEdit(id,widget.catalog,{...widget.recipe,...job.recipe});
     await saveChanges([for(final row in jobs)identical(row,job)?job.copyWith(recipe:recipe):row]);
   }
   Future<void> renameBatch()async{

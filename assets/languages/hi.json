@@ -2250,6 +2250,7 @@
     "Overlay unavailable. Try again.": "ओवरले उपलब्ध नहीं है। फिर कोशिश करें।",
     "Colour sampler": "रंग सैंपलर",
     "Click either image to sample the same pixel in both.": "दोनों में एक ही पिक्सेल जाँचने के लिए किसी भी छवि पर क्लिक करें।",
+    "Scene-aware diffusion": "दृश्य के अनुरूप प्रसार",
     "Six-pigment coverage": "छह वर्णकों का कवरेज",
     "From the approved wire raster, not the simulated colours.": "भेजने के लिए स्वीकृत पिक्सेल डेटा से गणना हुई है, रंग सिमुलेशन से नहीं।",
     "Desktop diagnostics": "डेस्कटॉप निदान",

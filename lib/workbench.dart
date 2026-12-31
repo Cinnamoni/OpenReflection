@@ -1075,7 +1075,7 @@ extension _EditingTools on _StudioState {
     for(final key in ['Profile','Color','Dither','Texture','Filter']){
       if(a[key]!=b[key]){
         final names=catalog[key=='Dither'&&catalog['Profile'][b['Profile']]=='Manga'?'Mono':key] as List;
-        return '${sectionName(key)} · ${optionName(key,names[b[key]!.toInt()],proEdit)}';
+        return '${sectionName(key)} · ${recipeLabel(key,names[b[key]!.toInt()],catalog,b)}';
       }
     }
     for(final k in {...a.keys,...b.keys}){

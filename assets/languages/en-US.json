@@ -2250,6 +2250,7 @@
     "Overlay unavailable. Try again.": "Overlay unavailable. Try again.",
     "Colour sampler": "Color sampler",
     "Click either image to sample the same pixel in both.": "Click either image to sample the same pixel in both.",
+    "Scene-aware diffusion": "Scene-aware diffusion",
     "Six-pigment coverage": "Six-pigment coverage",
     "From the approved wire raster, not the simulated colours.": "From the approved wire raster, not the simulated colors.",
     "Desktop diagnostics": "Desktop diagnostics",
