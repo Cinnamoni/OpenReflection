@@ -47,7 +47,7 @@ Place Done, the live preview shortcut and adjustment clusters on the chosen phys
 
 ### Android 14 · Remember Android editor menu positions
 
-Restore menu scroll positions per project, editor mode and section. Keep the Settings disclosure independent of scroll storage. Clear the in-memory bucket when the project changes. Test reopening Adjust in English and Arabic.
+Restore adjustment menu scroll positions per project, editor mode and section. Open the general Tools launcher at the top so its first commands remain visible after a handoff. Clear the in-memory bucket when the project changes. Test reopening Adjust in English and Arabic.
 
 ### Android regression checks
 

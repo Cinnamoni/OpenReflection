@@ -148,21 +148,20 @@ extension _Navigation on _StudioState {
     Widget menu(BuildContext ctx){
         menuRoute=ModalRoute.of(ctx);
         final list=SafeArea(child:ListView(
-        key:_desktop?null:PageStorageKey<String>(menuKey),
+        key:_desktop||general?null:PageStorageKey<String>(menuKey),
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
           Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
           for(final key in items)Builder(builder:(_){
             if(!_desktop&&key=='Settings'){
-              return KeyedSubtree(key:const PageStorageKey<String>('settings-disclosure'),
-                child:ExpansionTile(key:const ValueKey('editor-settings-links'),
+              return ExpansionTile(key:const ValueKey('editor-settings-links'),
                 leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
                 children:[
                   for(final page in [_SettingsCategory.editor,_SettingsCategory.tables,
                       _SettingsCategory.camera,_SettingsCategory.appearance,_SettingsCategory.frame])
                     ListTile(leading:_StudioIcon(page.icon),title:Text(tr(page.title)),
                       onTap:()=>Navigator.pop(ctx,'settings/${page.name}')),
-                ]));
+                ]);
             }
             final help=reason(key);
             if(key=='Edge damping'||key=='Sharpening'){
@@ -201,7 +200,7 @@ extension _Navigation on _StudioState {
               onPressed:ready?()=>Navigator.pop(ctx,'jump/Auto'):null),
           ]),
         ]));
-        return _desktop?list:PageStorage(bucket:menuPositions,child:list);
+        return _desktop||general?list:PageStorage(bucket:menuPositions,child:list);
     }
     final selection=await (_desktop?
       _desktopToolDialog<String>(context,menu,conserveMotion:motionConserve,width:500):
