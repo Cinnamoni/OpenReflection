@@ -3156,6 +3156,13 @@ ChoiceChip _libraryComparisonChoice(int i,{required bool selected,required bool 
     side:compact?BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1):null,
     onSelected:onSelected);
 
+// Also used by the desktop tool dock when choosing its untouched initial
+// width; an explicitly dragged dock keeps the requested width.
+double _libraryComparisonReportWidth(BuildContext context){
+  final scale=MediaQuery.textScalerOf(context).scale(16)/16;
+  return 300.0+180.0*(scale-1).clamp(0.0,1.0);
+}
+
 class _CompareSaved extends StatefulWidget{
   final List<Uint8List> photos;
   final List<_RowData> rows;
@@ -3242,8 +3249,7 @@ class _CompareSavedState extends State<_CompareSaved>{
       // Windows reserves a real proof workspace independently of the
       // window's aspect ratio. Grow the report rail for accessible text,
       // using the vertical layout instead of squeezing either surface.
-      final scale=MediaQuery.textScalerOf(context).scale(16)/16;
-      final rail=300.0+180.0*(scale-1).clamp(0.0,1.0);
+      final rail=_libraryComparisonReportWidth(context);
       final wide=_desktop?space.maxWidth>=640+rail+1:
         space.maxWidth>=520&&space.maxWidth>space.maxHeight*1.5;
       if(wide)return Row(children:[
