@@ -896,7 +896,7 @@ extension _DesktopStudioWorkspace on _StudioState{
 
   Widget desktopOptionSelector(String key,bool enabled){
     final label=sectionName(key),name=currentName(key);
-    return desktopChoiceRow(label,Tooltip(message:'$label · $name',child:OutlinedButton(
+    return desktopChoiceRow(key=='Profile'?tr('Current'):label,Tooltip(message:'$label · $name',child:OutlinedButton(
         key:ValueKey('windows-editor-choice-$key'),
         style:OutlinedButton.styleFrom(padding:_WinSpace.rail),
         onPressed:enabled?()=>browse(category:key):null,
@@ -919,7 +919,7 @@ extension _DesktopStudioWorkspace on _StudioState{
 
   Widget desktopGroup(String id,String label,List<Widget> children,{bool open=false})=>
     ExpansionTile(key:PageStorageKey('windows-group-$id'),dense:true,
-      tilePadding:_WinSpace.inspectorLabel,title:Text(tr(label)),
+      tilePadding:_WinSpace.inspectorLabel,title:Text(tr(label),style:Theme.of(context).textTheme.titleSmall),
       initiallyExpanded:desktopGroups[id]??open,
       expansionAnimationStyle:AnimationStyle(duration:motionConserve||highContrast?Duration.zero:_motion(context,_Motion.normal),curve:_Motion.settle),
       onExpansionChanged:(value)=>rememberDesktopGroup(id,value),children:children);
@@ -1113,9 +1113,9 @@ extension _DesktopStudioWorkspace on _StudioState{
                       curve:_Motion.settle),
                     initiallyExpanded:desktopGroups[section]??true,maintainState:true,dense:true,
                     onExpansionChanged:(value)=>rememberDesktopGroup(activeSection,value),
-                    tilePadding:const EdgeInsets.symmetric(horizontal:8),
+                    tilePadding:_WinSpace.inspectorLabel,
                     collapsedBackgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
-                    title:Text(railName(section)),children:[
+                    title:Text(railName(section),style:Theme.of(ctx).textTheme.titleSmall),children:[
                       desktopSectionControls(ctx,!locked&&!dragging),
                       Padding(padding:const EdgeInsets.all(_gap),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
                     ])),
@@ -1124,7 +1124,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                 ExpansionTile(key:const PageStorageKey('windows-paper-simulation'),
                   initiallyExpanded:desktopGroups['Simulation']??false,
                   onExpansionChanged:(value)=>rememberDesktopGroup('Simulation',value),
-                  title:Text(tr('Frame simulation')),tilePadding:const EdgeInsets.symmetric(horizontal:8),
+                  title:Text(tr('Frame simulation'),style:Theme.of(ctx).textTheme.titleSmall),tilePadding:_WinSpace.inspectorLabel,
                   dense:true,backgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
                   children:[
                     SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('E Ink preview')),
