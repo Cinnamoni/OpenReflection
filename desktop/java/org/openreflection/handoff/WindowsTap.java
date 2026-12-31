@@ -70,7 +70,7 @@ final class WindowsTap {
         stop();
         String key = Files.readString(keyPath());
         if (!Arrays.asList(addresses().split(", ")).contains(ip) || ip.isEmpty()) throw new IOException();
-        startListener(raster, new ServerSocket(TapLink.PORT, 4, InetAddress.getByName(ip)),
+        startListener(raster.clone(), new ServerSocket(TapLink.PORT, 4, InetAddress.getByName(ip)),
             key, InetAddress::isSiteLocalAddress, fast);
     }
     private synchronized void startListener(byte[] raster, ServerSocket server, String key,
@@ -78,6 +78,11 @@ final class WindowsTap {
         long ticket = generation;
         listener = server;
         status = "Waiting for phone tap (90 seconds)";
+        // One immutable snapshot for both BLE and the accepted Android copy.
+        FutureTask<WindowsRadio.Prepared> prepared = new FutureTask<>(() -> WindowsRadio.prepare(raster));
+        Thread encoder = new Thread(prepared, "WindowsTapEncode");
+        encoder.setDaemon(true);
+        encoder.start();
         Thread thread = new Thread(() -> {
             Socket peer = null;
             byte[] challenge = null;
@@ -113,7 +118,7 @@ final class WindowsTap {
                 server.close();
                 if (id == null) { update(ticket, "Tap timed out. Try again."); return; }
                 update(ticket, "Looking for the tapped frame…");
-                String stats = upload(ticket, id, raster, fast);
+                String stats = upload(ticket, id, prepared.get(), fast);
                 String copy = "Android copy unavailable. Update both apps and keep the remote open.";
                 if (peer != null) {
                     update(ticket, "Skipper accepted the photo. Saving to Android…");
@@ -133,6 +138,7 @@ final class WindowsTap {
                 try { update(ticket, "Transfer stopped. Check Bluetooth, frame access and range."); }
                 catch (IOException cancelled) {}
             } finally {
+                prepared.cancel(true);
                 if (peer != null) {
                     release(peer);
                     try { peer.close(); } catch (IOException ignored) {}
@@ -183,7 +189,7 @@ final class WindowsTap {
     }
 
     // A fresh native radio owns each attempt; shared Transfer owns all commands.
-    private String upload(long ticket, byte[] id, byte[] raster, boolean fast) throws Exception {
+    private String upload(long ticket, byte[] id, WindowsRadio.Prepared prepared, boolean fast) throws Exception {
         Process radio;
         synchronized (this) {
             if (generation != ticket) throw new IOException();
@@ -191,7 +197,7 @@ final class WindowsTap {
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
         }
         try {
-            return WindowsRadio.send(radio, id, raster, fast, (percent, bytes, elapsedMs) -> {
+            return WindowsRadio.send(radio, id, prepared, fast, (percent, bytes, elapsedMs) -> {
                 String metrics = bytes > 0 && elapsedMs > 0 ? "\n" + bytes + " " + elapsedMs : "";
                 update(ticket, percent < 0 ? "Checking frame access…" : "Sending photo · " + percent + "%" + metrics);
             });

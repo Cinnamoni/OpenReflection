@@ -77,3 +77,19 @@ authorized Skipper, discovery and MTU, six-ink orientation chart, multipart
 photo, cancellation during a write, fresh-tap retry, disconnect/refresh and
 Android return-copy. Repeat in fast mode only after reliable mode passes.
 Rollback by reverting the integration commit; no pairing or project migration.
+
+### Measuring transfer performance
+
+Android uses a serial FrameGatt worker for GATT events. It requests high
+priority for either write mode and prefers 2M when the adapter supports it.
+The frame and OS choose the actual link. Check the FrameGatt log after a
+send for setup, preparation and protocol times, write submissions, negotiated
+packet limit and TX/RX PHY (0 unknown, 1 LE 1M, 2 LE 2M, 3 coded). The
+priority flag records request submission only. Windows prepares a snapshot
+while waiting for the tap. Its final report separates preparation and helper
+setup from protocol time. Both rates use encoded bytes through commit.
+
+On each device compare the same saved render in the same write mode at the
+same range. Record five runs, median time from tap to acceptance, failures,
+and actual refresh after disconnect. Repeat with Fast off/on, a 1M-only
+link, cancellation during upload, immediate retry and Android pause/resume.

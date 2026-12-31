@@ -128,16 +128,18 @@ final class Wire {
   static byte[] part(byte[] data, int offset) {
     int n = Math.min(60000, data.length - offset);
     check(n > 0);
-    ByteArrayOutputStream b = new ByteArrayOutputStream();
-    for (int x : new int[] {5, 4, 1, 2, 0, 6, 6}) b.write(x);
-    if (n > 255) {
-      b.write(130);
-      b.write(n >> 8);
-    } else if (n > 127) b.write(129);
-    b.write(n);
-    b.write(data, offset, n);
-    return b.toByteArray();
+    int header = n > 255 ? 10 : n > 127 ? 9 : 8;
+    byte[] block = Arrays.copyOf(PART_PREFIX, header + n);
+    if (header == 10) {
+      block[7] = (byte) 130;
+      block[8] = (byte) (n >> 8);
+    } else if (header == 9) block[7] = (byte) 129;
+    block[header - 1] = (byte) n;
+    System.arraycopy(data, offset, block, header, n);
+    return block;
   }
+
+  private static final byte[] PART_PREFIX = {5, 4, 1, 2, 0, 6, 6};
 
   static final class Reader {
     final byte[] a;
