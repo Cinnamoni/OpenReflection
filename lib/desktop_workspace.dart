@@ -412,11 +412,17 @@ extension _DesktopStudioWorkspace on _StudioState{
     final all=[...history,values,...future.reversed];
     final current=history.length;
     final usable=!locked&&!dragging&&!snap.isAnimating;
+    String hint(bool forward){
+      final target=current+(forward?1:-1);
+      final valid=usable&&target>=0&&target<all.length;
+      final command=desktopCommandTooltip(forward?'Redo':'Undo',forward?'redo':'undo',enabled:valid);
+      return valid?'$command\n${describeStage(values,all[target])}':command;
+    }
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[
-        IconButton(tooltip:desktopCommandTooltip('Undo','undo',enabled:usable&&current>0),onPressed:usable&&current>0?()=>step(false):null,
+        IconButton(tooltip:hint(false),onPressed:usable&&current>0?()=>step(false):null,
           icon:const _StudioIcon(Icons.undo)),
-        IconButton(tooltip:desktopCommandTooltip('Redo','redo',enabled:usable&&current<all.length-1),onPressed:usable&&current<all.length-1?()=>step(true):null,
+        IconButton(tooltip:hint(true),onPressed:usable&&current<all.length-1?()=>step(true):null,
           icon:const _StudioIcon(Icons.redo)),
         if(future.isNotEmpty)IconButton(tooltip:tr('Latest'),icon:const Icon(Icons.last_page),
           onPressed:usable?()=>restoreHistoryStage(all.length-1):null),
@@ -1047,7 +1053,10 @@ extension _DesktopStudioWorkspace on _StudioState{
               Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:drawerHeader(allowFold:false)),
               const Divider(height:1),
             ],
-            Expanded(child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
+            Expanded(child:KeyedSubtree(
+              key:PageStorageKey(desktopHistoryVisible?'timeline/$project':
+                stationChanges?'changes/$project':'inspector/$section/$proEdit'),
+              child:ListView(key:PageStorageKey(desktopHistoryVisible?'windows-history-list':'windows-adjustment-list'),
             primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
               if(desktopHistoryVisible)desktopHistoryPanel(locked) else ...[
                 if(stationChanges)stationDiff(!locked&&!dragging) else ...[
@@ -1090,7 +1099,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                 const SizedBox(height:8),
                 ],
               ],
-            ])),
+            ]))),
           ]))));
       final stripHeight=desktopLayout.filmstripHeight.toDouble();
       final stripRows=stationRows();
