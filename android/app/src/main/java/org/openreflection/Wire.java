@@ -89,21 +89,70 @@ final class Wire {
     return x;
   }
 
+  // All passes emit the same 9-bit literal / 16-bit reference format.
+  // Keep the legacy parse on a tie. Reuse the dictionary and scratch space.
   static byte[] encode(byte[] raw) {
-    int[] last = new int[65536];
-    Arrays.fill(last, -2049);
-    ByteArrayOutputStream b = new ByteArrayOutputStream();
-    int bits = 0, count = 0;
+    int[] heads = new int[65536];
+    int[] previous = new int[2048];
+    byte[] scratch = new byte[raw.length + (raw.length + 7) / 8 + 2];
+    byte[] best = null;
+    for (int pass = 0; pass < 3; pass++) {
+      int bound = best == null ? scratch.length - 1 : best.length - 2;
+      int size = pack(raw, heads, previous, scratch, pass, bound);
+      if (size < bound) best = Arrays.copyOf(scratch, size + 2);
+      // A literal followed by maximum-size references is optimal for a solid raster.
+      if (raw.length == 0 || best.length == 4 + 2 * ((raw.length - 1) / 16)
+          && (raw.length - 1) % 16 == 0) break;
+    }
+    int c = crc(raw);
+    best[best.length - 2] = (byte) (c >> 8);
+    best[best.length - 1] = (byte) c;
+    return best;
+  }
+
+  private static int hash(byte[] raw, int i) {
+    return (raw[i] * 1291 + raw[i + 1] * 37 + raw[i + 2]) & 65535;
+  }
+
+  // Only positions within the last 2048 bytes are followed, so the chain
+  // fits a ring. Search before inserting (distance 2048 shares the same slot).
+  private static int match(byte[] raw, int i, int j, int[] previous, int depth) {
+    int length = 2, distance = 0;
+    while (depth-- > 0 && i - j <= 2048) {
+      int n = 0;
+      while (n < 16 && i + n < raw.length && raw[j + n] == raw[i + n]) n++;
+      if (n > length) {
+        length = n;
+        distance = i - j;
+        if (length == 16) break;
+      }
+      j = previous[j & 2047];
+    }
+    return (distance << 5) | length;
+  }
+
+  private static int pack(byte[] raw, int[] heads, int[] previous, byte[] out,
+                          int pass, int bound) {
+    Arrays.fill(heads, -2049);
+    int bits = 0, count = 0, size = 0, interruptAt = 0;
     for (int i = 0; i < raw.length; ) {
-      if ((i & 4095) == 0 && Thread.currentThread().isInterrupted())
-        throw new IllegalStateException();
+      if (i >= interruptAt) {
+        if (Thread.currentThread().isInterrupted()) throw new IllegalStateException();
+        interruptAt = i + 4096;
+      }
       int n = 0, d = 0;
       if (i + 2 < raw.length) {
-        int hash = (raw[i] * 1291 + raw[i + 1] * 37 + raw[i + 2]) & 65535;
-        int j = last[hash];
-        last[hash] = i;
-        d = i - j;
-        if (d <= 2048) while (n < 16 && i + n < raw.length && raw[j + n] == raw[i + n]) n++;
+        int key = hash(raw, i);
+        int ref = match(raw, i, heads[key], previous, pass == 0 ? 1 : 8);
+        previous[i & 2047] = heads[key];
+        heads[key] = i;
+        n = ref & 31;
+        d = ref >>> 5;
+        // Lazy parse: spend one literal if the next match gains at least two bytes.
+        if (pass == 2 && n >= 3 && n < 15 && i + 3 < raw.length) {
+          int next = match(raw, i + 1, heads[hash(raw, i + 1)], previous, 8);
+          if ((next & 31) > n + 1) n = 0;
+        }
       }
       if (n >= 3) {
         bits = (bits << 16) | ((d - 1) << 4) | (n - 1);
@@ -115,14 +164,12 @@ final class Wire {
       }
       while (count >= 8) {
         count -= 8;
-        b.write(bits >>> count);
+        out[size++] = (byte) (bits >>> count);
+        if (size >= bound) return bound;
       }
     }
-    if (count > 0) b.write(bits << (8 - count));
-    int c = crc(raw);
-    b.write(c >> 8);
-    b.write(c);
-    return b.toByteArray();
+    if (count > 0) out[size++] = (byte) (bits << (8 - count));
+    return size;
   }
 
   static byte[] part(byte[] data, int offset) {

@@ -90,6 +90,52 @@ public class Checks {
     ok(Arrays.equals(window, new Bits().decode(Wire.encode(window), 2051)));
   }
 
+  static void compression() {
+    // Fixed inputs measured against the single-candidate encoder on 56b1a4a.
+    Random source = new Random(13);
+    byte[] raster = new byte[Wire.SIZE];
+    for (int i = 0; i < raster.length; i++) {
+      int x = (2 * i) % 1200;
+      int high = source.nextDouble() < x / 1200.0 ? 16 : 0;
+      int low = source.nextDouble() < (x + 1) / 1200.0 ? 1 : 0;
+      raster[i] = (byte) (high | low);
+    }
+    Wire.validate(raster);
+    byte[] packed = Wire.encode(raster);
+    ok(packed.length < 494318 * 4 / 5);
+    ok(Arrays.equals(new Bits().decode(packed, raster.length), raster));
+    ok(Arrays.equals(packed, Wire.encode(raster)));
+
+    // Each strategy wins one fixture: legacy, greedy chain, lazy chain.
+    for (int[] fixture : new int[][] {{306, 183}, {3, 174}, {1, 179}}) {
+      Random random = new Random(fixture[0]);
+      byte[] input = new byte[256];
+      for (int i = 0; i < input.length; i++) input[i] = (byte) random.nextInt(4);
+      byte[] encoded = Wire.encode(input);
+      ok(encoded.length <= fixture[1]);
+      ok(Arrays.equals(new Bits().decode(encoded, input.length), input));
+    }
+
+    // Exercise the ring wrap, maximum reference length and short tails.
+    for (int size : new int[] {0, 1, 2, 3, 16, 17, 2047, 2048, 2049, 4097, 60001}) {
+      byte[] input = new byte[size];
+      source.nextBytes(input);
+      for (int i = 2048; i < size; i++) input[i] = input[i - 2048];
+      byte[] encoded = Wire.encode(input);
+      ok(encoded.length <= size + (size + 7) / 8 + 2);
+      ok(Arrays.equals(new Bits().decode(encoded, size), input));
+    }
+    Thread.currentThread().interrupt();
+    try {
+      Wire.encode(raster);
+      throw new AssertionError("Interrupted compression continued");
+    } catch (IllegalStateException expected) {
+      ok(Thread.currentThread().isInterrupted());
+    } finally {
+      Thread.interrupted();
+    }
+  }
+
   static void format() {
     for (String prefix : new String[] {"", "02656e"}) {
       ok(
@@ -335,6 +381,7 @@ public class Checks {
   public static void main(String[] args) throws Exception {
     format();
     codec();
+    compression();
     flow();
     lan();
     System.out.println("PASS: wire, raster, simulated GATT, phone handoff");

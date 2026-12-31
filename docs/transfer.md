@@ -93,3 +93,33 @@ On each device compare the same saved render in the same write mode at the
 same range. Record five runs, median time from tap to acceptance, failures,
 and actual refresh after disconnect. Repeat with Fast off/on, a 1M-only
 link, cancellation during upload, immediate retry and Android pause/resume.
+
+### Lossless transfer compression
+
+The Android and Windows senders compare three parses of the same packed
+raster. The original one-candidate search wins ties. The other two search up
+to eight recent positions and the last also looks ahead one byte. All use
+the existing 2048-byte window, 3–16 byte matches and original raster CRC.
+The decoder fixtures check exact pixels, padding, CRC and selection of each
+strategy. The frame still receives one encoded stream.
+
+Local OpenJDK 21 benchmark against 56b1a4a, 960,000 raw bytes per case.
+Counts exclude control commands and include block headers at a 509-byte
+characteristic limit. Timings are median CPU-side wall time for encoding
+over seven runs after three warmups. These are not radio measurements.
+
+| Input | Bytes before → after | Writes before → after | Encode ms before → after |
+| --- | ---: | ---: | ---: |
+| Six-ink photo, china.jpg | 670162 → 615865 | 1330 → 1222 | 21 → 57 |
+| Six-ink photo, flower.jpg | 668622 → 618872 | 1326 → 1228 | 20 → 60 |
+| Six-ink photo, grace_hopper.jpg | 667807 → 613695 | 1325 → 1217 | 22 → 62 |
+| Synthetic cel shading | 315352 → 226355 | 626 → 449 | 12 → 53 |
+| Binary gradient | 494318 → 369419 | 981 → 733 | 12 → 76 |
+| Flat bands | 120009 → 120009 | 239 → 239 | 10 → 14 |
+| Six-ink random noise | 1032031 → 1031016 | 2047 → 2045 | 27 → 50 |
+
+Photo inputs used local scikit-learn and Matplotlib samples resized by
+nearest neighbour to 1200 × 1600 and dithered with left-to-right Floyd–
+Steinberg to nearest RGB black, white, yellow, red, blue or green. They
+exercise the codec independently of the app renderer and its colour tables.
+The seeded gradient fixture in tests/frame/Checks.java runs in Java CI.
