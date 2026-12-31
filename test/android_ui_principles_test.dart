@@ -75,6 +75,15 @@ void main() {
       });
       final theme = app.studioTheme(mode == 'Light' ? Brightness.light : Brightness.dark);
       final colors = theme.colorScheme;
+      final flat=mode=='OLED'||app.highContrast;
+      expect(theme.dialogTheme.elevation,flat?0:6);
+      expect(theme.popupMenuTheme.elevation,flat?0:3);
+      if(flat){
+        final edge=(theme.dialogTheme.shape! as RoundedRectangleBorder).side;
+        expect(edge.style,BorderStyle.solid);
+        expect(edge.color.alpha,greaterThan(0));
+      }
+      if(app.highContrast)expect(theme.dividerTheme.color,colors.onSurface);
       double contrast(Color a, Color b) {
         final x = a.computeLuminance() + .05;
         final y = b.computeLuminance() + .05;
