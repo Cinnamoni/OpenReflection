@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/android_typography.dart';
@@ -37,9 +39,24 @@ Future<void> capture(WidgetTester tester,String screen)async{
   if(baseline.isNotEmpty)expect(digest,baseline[screen],reason:screen);
 }
 
+ThemeData matrixTheme(Brightness brightness){
+  final theme=app.studioTheme(brightness);
+  return theme.copyWith(
+    textTheme:theme.textTheme.apply(fontFamily:'Roboto'),
+    primaryTextTheme:theme.primaryTextTheme.apply(fontFamily:'Roboto'),
+  );
+}
+
 void main(){
   final fixture=HomeRefinementFixture();
-  setUpAll(loadAndroidTypography);
+  setUpAll(()async{
+    await loadAndroidTypography();
+    final fonts=File(Platform.resolvedExecutable).parent.parent.parent;
+    final icons=FontLoader('MaterialIcons');
+    icons.addFont(File('${fonts.path}/material_fonts/MaterialIcons-Regular.otf')
+      .readAsBytes().then((bytes)=>ByteData.sublistView(bytes)));
+    await icons.load();
+  });
   tearDown((){
     app.selectAppLanguage('en');
     app.contrastMode.value=false;
@@ -59,7 +76,7 @@ void main(){
       final bytes=File('test/fixtures/android/$photo.jpg').readAsBytesSync();
       fixture.messenger.setMockMethodCallHandler(app.bridge,(call)async=>
         {'busy':false,'accepted':false,'text':'Transfer failed','log':'','percent':-1});
-      final theme=app.studioTheme(mode=='Light'?Brightness.light:Brightness.dark);
+      final theme=matrixTheme(mode=='Light'?Brightness.light:Brightness.dark);
       await tester.pumpWidget(MaterialApp(home:const Scaffold()));
       final ctx=tester.element(find.byType(Scaffold));
       await tester.runAsync(()=>precacheImage(MemoryImage(bytes),ctx));
@@ -84,7 +101,7 @@ void main(){
     fixture.size(tester,const Size(360,780),scale:2);
     for(final busy in [true,false]){
       await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner:false,
-        theme:app.studioTheme(Brightness.dark),home:Scaffold(body:app.AndroidLibraryStatus(
+        theme:matrixTheme(Brightness.dark),home:Scaffold(body:app.AndroidLibraryStatus(
           busy:busy,label:app.tr('No matching projects'),clear:(){}))));
       await tester.pumpAndSettle();
       await capture(tester,busy?'loading':'empty');
@@ -94,7 +111,7 @@ void main(){
     fixture.size(tester,const Size(320,640));
     final progress=AnimationController(vsync:tester,duration:const Duration(milliseconds:240));
     addTearDown(progress.dispose);
-    final theme=app.studioTheme(Brightness.dark);
+    final theme=matrixTheme(Brightness.dark);
     await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner:false,theme:theme,
       home:Scaffold(body:Center(child:Padding(padding:const EdgeInsets.all(16),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
