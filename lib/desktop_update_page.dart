@@ -35,7 +35,7 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
           content:Text(tr('This removes the saved token for all OpenReflection copies under this Windows account.')),
           actions:[
             TextButton(key:const ValueKey('windows-remove-release-access-cancel'),
-              onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+              autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
             FilledButton(key:const ValueKey('windows-remove-release-access-confirm'),
               onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Remove'))),
           ]));

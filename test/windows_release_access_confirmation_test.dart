@@ -71,9 +71,16 @@ void main(){
           final first=tester.getRect(cancel),last=tester.getRect(confirm);
           expect(first.top,last.top);
           expect(last.left-first.right,8);
-          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          // Ordinary keyboard activation must not remove this account-wide token.
+          expect(tester.widget<TextButton>(cancel).autofocus,isTrue);
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         }
         await tester.pumpAndSettle();
+        expect(dialog,findsNothing);
+        expect(calls.where((m)=>m=='removeWindowsReleaseAccess'),isEmpty);
+        expect(saved,isTrue);
+        await open();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
         expect(dialog,findsNothing);
         expect(calls.where((m)=>m=='removeWindowsReleaseAccess'),isEmpty);
         expect(saved,isTrue);

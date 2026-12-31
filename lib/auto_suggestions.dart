@@ -498,6 +498,38 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       ..scale(scale);
   }
 
+  // Accessibility zoom shares the gesture viewport. Keep the inspected
+  // source point centred and remove any old gesture inertia before moving.
+  void accessibleZoom(double factor){
+    final size=previewSize;
+    if(_desktop||!canBrowse||size==null||size.isEmpty)return;
+    final old=transform.value.getMaxScaleOnAxis();
+    final scale=(old*factor).clamp(1.0,8.0).toDouble();
+    if((old-scale).abs()<.001)return;
+    stopReset();
+    final focus=transform.toScene(size.center(Offset.zero));
+    final shift=size.center(Offset.zero)-focus*scale;
+    setState((){
+      gestureEpoch++;
+      transform.value=Matrix4.identity()
+        ..translate(shift.dx.clamp(size.width*(1-scale),0.0),
+            shift.dy.clamp(size.height*(1-scale),0.0))
+        ..scale(scale);
+    });
+  }
+
+  Map<semantics.CustomSemanticsAction,VoidCallback>? accessibleZoomActions(){
+    if(_desktop||!canBrowse)return null;
+    final scale=transform.value.getMaxScaleOnAxis();
+    return {
+      if(scale<7.999)semantics.CustomSemanticsAction(label:tr('Zoom in')):()=>accessibleZoom(2),
+      if(scale>1.001)semantics.CustomSemanticsAction(label:tr('Zoom out')):()=>accessibleZoom(.5),
+      if(scale>1.001)semantics.CustomSemanticsAction(label:tr('Reset zoom')):(){
+        if(canBrowse)resetZoom();
+      },
+    };
+  }
+
   void focusRegion(Offset p){
     stopReset();
     final size=frame.currentContext!.size!;
@@ -751,11 +783,14 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
             resizePreview(size);
             // Cancel the old viewport's gesture inertia when its size changes.
             final selected=index,name=reference,source=holding?before():tiles[selected];
-            return Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(key:ValueKey((size,gestureEpoch)),transformationController:transform,
+            final viewer=Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(key:ValueKey((size,gestureEpoch)),transformationController:transform,
               maxScale:8,panEnabled:transform.value.getMaxScaleOnAxis()>1.01,
               onInteractionEnd:(d){swipe(d.velocity.pixelsPerSecond.dx);setState((){});},
               child:imageFor(source,key:previewImageKey,onRetry:holding?null:()=>retryTile(selected,source),
                 onFailure:holding?()=>markReferenceFailed(name,source):null)));
+            if(_desktop)return viewer;
+            return Semantics(key:const ValueKey('android-auto-preview-semantics'),
+              container:true,label:tr('Preview'),customSemanticsActions:accessibleZoomActions(),child:viewer);
           })));
     // Start on the preview so the shortcut scope never impersonates a
     // focused descendant. Tab still moves to the actual controls.

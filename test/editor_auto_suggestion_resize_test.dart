@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:convert';
+import 'dart:ui' show SemanticsAction;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -11,7 +13,7 @@ void main(){
   for(final (reduced,power) in [(false,false),(true,false),(false,true)]){
     for(final moving in [false,true]){
     testWidgets('Auto suggestions retain inspected artwork when resizing (reduced=$reduced,power=$power,moving=$moving)',(tester)async{
-      tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
+      tester.view.physicalSize=const Size(393,851);tester.view.devicePixelRatio=1;
       tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
@@ -58,6 +60,8 @@ void main(){
         return null;
       });
       addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      final semanticsHandle=tester.ensureSemantics();
+      try{
       app.main();await tester.pumpAndSettle();
       Future<void> tap(Finder f)async{
         if(f.hitTestable().evaluate().isEmpty)await tester.ensureVisible(f.last);
@@ -90,6 +94,38 @@ void main(){
         final bounds=pixels(),centre=viewport().center;
         return Offset((centre.dx-bounds.left)/bounds.width,(centre.dy-bounds.top)/bounds.height);
       }
+      // Invoke the actual proof's accessibility actions without a pinch.
+      final accessible=find.byKey(const ValueKey('android-auto-preview-semantics'));
+      expect(accessible,findsOneWidget);
+      expect(find.bySemanticsLabel('Preview'),findsOneWidget);
+      Map<CustomSemanticsAction,VoidCallback> actions()=>
+        tester.widget<Semantics>(accessible).properties.customSemanticsActions!;
+      Future<void> zoomAction(String label)async{
+        final action=actions().keys.singleWhere((a)=>a.label==label);
+        final node=tester.getSemantics(accessible);
+        final id=CustomSemanticsAction.getIdentifier(action);
+        expect(node.getSemanticsData().customSemanticsActionIds,contains(id));
+        tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id,SemanticsAction.customAction,id);
+        await tester.pumpAndSettle();
+      }
+      List<String?> labels()=>actions().keys.map((a)=>a.label).toList();
+      final beforeAccessibility=(renders,previews,scoreCalls,smartCalls,Map.of(last));
+      final decoded=tester.state(image);
+      expect(labels(),['Zoom in']);
+      for(final expected in [2.0,4.0,8.0]){
+        await zoomAction('Zoom in');
+        expect(zoom(),closeTo(expected,.001));
+        expect(region().dx,closeTo(.5,.01));
+        expect(region().dy,closeTo(.5,.01));
+      }
+      expect(labels(),['Zoom out','Reset zoom']);
+      await zoomAction('Zoom out');expect(zoom(),closeTo(4,.001));
+      await zoomAction('Reset zoom');expect(zoom(),closeTo(1,.001));
+      expect(labels(),['Zoom in']);
+      expect(tester.state(image),same(decoded));
+      expect([renders,previews,scoreCalls,smartCalls],
+        [beforeAccessibility.$1,beforeAccessibility.$2,beforeAccessibility.$3,beforeAccessibility.$4]);
+      expect(last,beforeAccessibility.$5);
       final centre=viewport().center-const Offset(20,0);
       final first=await tester.startGesture(centre-const Offset(20,0),pointer:1);
       final second=await tester.startGesture(centre+const Offset(20,0),pointer:2);
@@ -116,7 +152,7 @@ void main(){
       expect(zoom(),closeTo(scale,.001));
       expect(region().dx,closeTo(inspected.dx,.01),reason:'The same area of the Auto result must stay under the viewport center');
       expect(region().dy,closeTo(inspected.dy,.01));
-      tester.view.physicalSize=const Size(390,844);await tester.pumpAndSettle();
+      tester.view.physicalSize=const Size(393,851);await tester.pumpAndSettle();
       expect(region().dx,closeTo(inspected.dx,.01));expect(region().dy,closeTo(inspected.dy,.01));
       final hold=find.text('Hold to compare');
       await tester.ensureVisible(hold);await tester.pumpAndSettle();
@@ -168,11 +204,12 @@ void main(){
       final target=region();
       tester.view.physicalSize=const Size(640,360);await tester.pumpAndSettle();checkFit();
       expect(region().dx,closeTo(target.dx,.01));expect(region().dy,closeTo(target.dy,.01));
-      tester.view.physicalSize=const Size(390,844);await tester.pumpAndSettle();
+      tester.view.physicalSize=const Size(393,851);await tester.pumpAndSettle();
       expect(region().dx,closeTo(target.dx,.01));expect(region().dy,closeTo(target.dy,.01));
       expect(last,before);expect(renders,beforeRenders);expect(scoreCalls,scored);expect(smartCalls,smart);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
+      }finally{semanticsHandle.dispose();}
     });
     }
   }
