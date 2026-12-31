@@ -19,8 +19,30 @@ Map<String,dynamic> catalogue(){
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
+  test('Retro 1-bit selects Pocket for new edits and preserves explicit saved dithers',(){
+    app.selectAppLanguage('en');
+    final c=catalogue();
+    const profile='1-bit Colour';
+    expect(app.catalogDisplayName('Profile',profile),'Retro 1-bit');
+    expect(app.optionMatches('Profile',profile,'Retro 1-bit'),isTrue);
+    expect(app.optionMatches('Profile',profile,profile),isTrue);
+    final fresh=app.openingPhotoDefaults(c,profile);
+    expect(fresh['Profile'],49);
+    expect(fresh['Dither'],4);
+    expect(app.catalogDisplayName('Dither',c['Dither'][4]),'Retro 1-Bit');
+    final saved={...fresh,'Dither':3,'1-bit ink':4,'1-bit threshold':2,'Invert 1-bit':1};
+    expect(app.openingPhotoDefaults(c,profile,look:saved),saved);
+    final edit=app.profileEdit(49,c,saved);
+    expect(edit['Dither'],4);
+    expect(edit['1-bit ink'],4);
+    expect(edit['Color'],0);
+    expect(edit['PC-98'],0);
+    (c['Dither'] as List).removeAt(3);
+    expect(app.openingPhotoDefaults(c,profile)['Dither'],3);
+  });
   test('Monochrome profiles append independent neutral recipes and persist ink selection',(){
     final c=catalogue();
+    (c['Dither'] as List).remove('Pocket 1-bit'); // Exercise the legacy fallback.
     app.selectAppLanguage('en');
     expect(app.openingProfileChoices(c),containsAll(['Photos','Anime Optimized','Grayscale','1-bit Colour']));
     final base={...app.editorDefaults(40),'zoom':2,'@x0':17,'1-bit ink':4,'PC-98':1,'Strength':15};
@@ -82,7 +104,9 @@ void main(){
       }
     }
   });
-  testWidgets('1-bit ink swatches update rendering and support undo and redo',(tester)async{
+  for(final retro in [true,false]){
+  testWidgets(retro?'Retro 1-bit uses the retro finish and supports ink changes':
+      '1-bit ink swatches update rendering and support undo and redo',(tester)async{
     tester.view.physicalSize=const Size(390,844);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -92,7 +116,11 @@ void main(){
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
-        case 'catalog':return {...catalogue(),'optionShelf':'{}','languageCode':'en'};
+        case 'catalog':
+          // Exercise the original threshold and inversion controls on a binary-only host.
+          final c=catalogue();
+          if(!retro)(c['Dither'] as List).remove('Pocket 1-bit');
+          return {...c,'optionShelf':'{}','languageCode':'en'};
         case 'settings':return {'presets':'{}','hardware':'skipper','proEdit':true,'defaultProfile':'1-bit Colour'};
         case 'projects':case 'list':return [];
         case 'pick':return true;
@@ -112,6 +140,22 @@ void main(){
     }
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     await tap(find.text('Fill'));
+    if(retro){
+      expect(last['Profile'],49);
+      expect(last['Dither'],4);
+      await tap(find.text('Dither'));
+      await tap(find.byTooltip('Dither options'));
+      expect(find.byKey(const ValueKey('binary-threshold-0')),findsNothing);
+      await tap(find.byKey(const ValueKey('binary-ink-4')));
+      expect(last['1-bit ink'],4);
+      expect(last['Dither'],4);
+      await tap(find.byKey(const ValueKey('option-done')));
+      await tap(find.byTooltip('Undo'));expect(last['1-bit ink'],0);
+      await tap(find.byTooltip('Redo'));expect(last['1-bit ink'],4);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      return;
+    }
     expect(last['Profile'],49);expect(last['Dither'],3);expect(last['1-bit ink'],0);
     await tap(find.text('Dither'));
     await tap(find.byTooltip('Dither options'));
@@ -135,4 +179,5 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  }
 }
