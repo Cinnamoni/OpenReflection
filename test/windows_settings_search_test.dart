@@ -97,7 +97,9 @@ void main(){
     expect(calls, ['settings']);
     await tester.tap(find.byType(BackButton));await tester.pumpAndSettle();
     await tester.enterText(search,'bluetooth');await tester.pumpAndSettle();
-    expect(find.text('Fast Bluetooth transfer'),findsNothing);
+    expect(find.text('Fast Bluetooth transfer'),findsOneWidget);
+    expect(find.text('NFC tap vibration'),findsNothing);
+    expect(find.text('Windows NFC remote'),findsNothing);
     expect(calls,['settings']);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -113,5 +115,89 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
+  });
+  testWidgets('Windows Fast Bluetooth preference controls the next send and persists from either surface',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1100,800);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    app.selectAppLanguage('en');
+    bool? fast;
+    final writes=<bool>[];
+    final starts=<String>[];
+    var status='Waiting for phone tap (90 seconds)';
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'settings':return {'hardware':'skipper','presets':'{}','appearance':'Dark',
+          'animationMode':'Off',if(fast!=null)'fast':fast};
+        case 'setting':
+          final args=call.arguments as Map;
+          expect(args['key'],'fast');
+          final value=args['value'] as bool;
+          writes.add(value);fast=value;return true;
+        case 'tapPaired':return true;
+        case 'tapAddresses':return '192.168.0.10';
+        case 'tapStart':
+        case 'tapStartFast':starts.add(call.method);return true;
+        case 'tapStatus':return status;
+        case 'tapStop':return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    Future<void> press(Finder item)async{
+      await tester.ensureVisible(item);await tester.pumpAndSettle();
+      expect(item.hitTestable(),findsOneWidget);
+      await tester.tap(item);await tester.pumpAndSettle();
+    }
+    final toggle=find.widgetWithText(SwitchListTile,'Fast Bluetooth transfer');
+    Future<void> openSettings()async{
+      await tester.pumpWidget(MaterialApp(key:const ValueKey('fast-settings'),
+        theme:app.studioTheme(Brightness.dark),home:const app.Workspace(null,null)));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('settings-search')),'Fast Bluetooth');
+      await tester.pumpAndSettle();
+      await press(find.widgetWithText(ListTile,'Fast Bluetooth transfer'));
+    }
+    await openSettings();
+    expect(tester.widget<SwitchListTile>(toggle).value,isFalse);
+    expect(writes,isEmpty,reason:'Reading the default is not a preference write');
+    expect(find.text('NFC tap vibration'),findsNothing);
+    await press(toggle);
+    expect(tester.widget<SwitchListTile>(toggle).value,isTrue);
+    expect(writes,[true]);
+    await tester.pumpWidget(MaterialApp(key:const ValueKey('fast-phone-tap'),
+      theme:app.studioTheme(Brightness.dark),home:Scaffold(body:Builder(builder:(ctx)=>
+        TextButton(onPressed:()=>app.showPhoneTap(ctx),child:const Text('Open'))))));
+    await tester.pumpAndSettle();
+    await press(find.text('Open'));
+    final summary=find.byKey(const ValueKey('windows-connection-summary'));
+    expect(tester.widget<Text>(summary).data,contains('Fast Bluetooth'));
+    await press(find.text('Transfer options'));
+    expect(tester.widget<SwitchListTile>(toggle).value,isTrue);
+    await press(find.text('Wait for tap'));
+    expect(starts,['tapStartFast']);
+    status='Transfer stopped. Check Bluetooth, frame access and range.';
+    await tester.pump(const Duration(milliseconds:500));await tester.pumpAndSettle();
+    await press(find.text('Transfer options'));
+    await press(toggle);
+    expect(writes,[true,false]);
+    expect(tester.widget<SwitchListTile>(toggle).value,isFalse);
+    expect(tester.widget<Text>(summary).data,contains('Standard Bluetooth'));
+    status='Waiting for phone tap (90 seconds)';
+    await press(find.text('Try again'));
+    expect(starts,['tapStartFast','tapStart']);
+    await press(find.text('Stop and close'));
+    await press(find.text('Open'));
+    expect(tester.widget<Text>(summary).data,contains('Standard Bluetooth'));
+    await press(find.text('Close'));
+    await openSettings();
+    expect(tester.widget<SwitchListTile>(toggle).value,isFalse);
+    expect(writes,[true,false]);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

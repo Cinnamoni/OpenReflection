@@ -901,21 +901,23 @@ class _WorkspaceState extends State<Workspace>{
                 await load();
               })),
           ]),
-          if(!_desktop)section('Transfer',[
-            row(Icons.vibration,'NFC tap vibration',chooseNfcVibration,
+          section('Transfer',[
+            if(!_desktop)row(Icons.vibration,'NFC tap vibration',chooseNfcVibration,
               key:const ValueKey('nfc-vibration-setting'),detail:_nfcVibrationLevels[nfcVibration]),
-            if(settings['hardware']=='other')
+            if(!_desktop&&settings['hardware']=='other')
               ListTile(leading:const _StudioIcon(Icons.share_outlined),title:Text(tr('Share through another app')),
                 subtitle:Text(tr('The selected app handles the device transfer.')))
             else ...[
-            toggle('confirmSend','Confirm before sending',Icons.check_circle_outline,
-              detail:'Review the image before sending it to the frame.'),
-            ListTile(leading:const _StudioIcon(Icons.computer),title:const Text('Windows NFC remote'),
-              subtitle:const Text('Pair with your PC and tap Skipper to send a photo.'),
-              trailing:const _StudioIcon(Icons.chevron_right),
-              onTap:()=>showPhoneTap(context,conserveMotion:conserveMotion)),
-            toggle('fast','Fast Bluetooth transfer',Icons.bluetooth,
-              detail:'Use the faster transfer mode when available.'),
+              if(!_desktop)...[
+                toggle('confirmSend','Confirm before sending',Icons.check_circle_outline,
+                  detail:'Review the image before sending it to the frame.'),
+                ListTile(leading:const _StudioIcon(Icons.computer),title:const Text('Windows NFC remote'),
+                  subtitle:const Text('Pair with your PC and tap Skipper to send a photo.'),
+                  trailing:const _StudioIcon(Icons.chevron_right),
+                  onTap:()=>showPhoneTap(context,conserveMotion:conserveMotion)),
+              ],
+              toggle('fast','Fast Bluetooth transfer',Icons.bluetooth,
+                detail:'Use the faster transfer mode when available.'),
             ],
           ]),
         ];
