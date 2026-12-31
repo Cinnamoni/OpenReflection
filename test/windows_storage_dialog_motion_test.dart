@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
@@ -69,12 +70,29 @@ void main(){
     picked=null;await choose('Choose cache folder',folder:true,cancelled:true);
     expect(schedules,isEmpty);
     await choose('Enable portable mode',folder:false,cancelled:false);
-    await tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
-    expect(schedules,isEmpty);
+    final cancel=find.widgetWithText(TextButton,'Cancel');
+    expect(tester.widget<TextButton>(cancel).autofocus,isTrue);
+    if(mode=='Full'&&!reduced){
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    }else{await tap(cancel);}
+    await tester.pumpAndSettle();
+    expect(confirm,findsNothing);expect(schedules,isEmpty);
     picked='D:/new';await choose('Copy workspace to another folder',folder:true,cancelled:false);
     final second=ModalRoute.of(tester.element(dialog))!;
     bool exited=false;second.completed.then((_)=>exited=true);
-    await tap(find.widgetWithText(FilledButton,'Apply on restart'));
+    final apply=find.widgetWithText(FilledButton,'Apply on restart');
+    expect(find.byKey(const ValueKey('windows-storage-restart-confirmation')),findsOneWidget);
+    if(mode=='Off'){
+      tester.view.physicalSize=const Size(640,320);
+      tester.platformDispatcher.textScaleFactorTestValue=2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(apply);await tester.pumpAndSettle();
+      expect(apply.hitTestable(),findsOneWidget);
+      expect(tester.getRect(apply).bottom,lessThanOrEqualTo(320));
+      expect(tester.takeException(),isNull);
+    }
+    await tap(apply);
     bool overlap=false;
     for(int i=0;i<40;i++){
       if(!exited&&schedules.isNotEmpty)overlap=true;
@@ -82,6 +100,11 @@ void main(){
       await tester.pump(const Duration(milliseconds:10));
     }
     await tester.pumpAndSettle();
+    if(mode=='Off'){
+      tester.platformDispatcher.textScaleFactorTestValue=1;
+      tester.view.physicalSize=const Size(980,680);
+      await tester.pumpAndSettle();
+    }
     expect(overlap,isFalse,reason:'Schedule change only after confirmation dismisses');
     expect(second.transitionDuration,duration);
     expect(schedules,[{'mode':'workspace','parent':'D:/new'}]);expect(tester.takeException(),isNull);
