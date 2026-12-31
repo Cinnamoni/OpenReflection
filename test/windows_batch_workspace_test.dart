@@ -145,11 +145,11 @@ void main(){
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     app.main();await tester.pumpAndSettle();
-    final dialog=find.widgetWithText(AlertDialog,'Import image folder');
+    final dialog=find.byKey(const ValueKey('windows-form-dialog'));
     Future<void> enter()async{
       exited=false;
-      await tester.tap(find.widgetWithText(SubmenuButton,'File'));await tester.pumpAndSettle();
-      await tester.tap(find.text('Import image folder'));await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SubmenuButton,app.tr('File')));await tester.pumpAndSettle();
+      await tester.tap(find.text(app.tr('Import image folder')));await tester.pumpAndSettle();
       expect(dialog,findsOneWidget);
       final route=ModalRoute.of(tester.element(dialog))!;
       route.completed.then((_)=>exited=true);
@@ -157,7 +157,10 @@ void main(){
     }
     Future<void> leave()async{await tester.pageBack();await tester.pumpAndSettle();}
     await enter();
-    await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    // The conservative/default action is Cancel, including keyboard activation.
+    final cancel=find.widgetWithText(TextButton,'Cancel');
+    expect(tester.widget<TextButton>(cancel).autofocus,isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);await tester.pumpAndSettle();
     expect(exited,isTrue);expect(folders,0);expect(writes,0);
     await leave();
     await enter();
@@ -167,8 +170,24 @@ void main(){
     expect(exited,isTrue);expect(folders,1);expect(overlap,isFalse);expect(writes,0);
     await leave();
     picked='D:/exports';
+    if(motion=='Off'){app.selectAppLanguage('ar');addTearDown(()=>app.selectAppLanguage('en'));await tester.pumpAndSettle();}
     await enter();
-    await tester.tap(find.widgetWithText(FilledButton,'Choose folder'));await tester.pumpAndSettle();
+    tester.view.physicalSize=const Size(640,320);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    final choose=find.widgetWithText(FilledButton,app.tr('Choose folder'));
+    expect(Directionality.of(tester.element(choose)),motion=='Off'?TextDirection.rtl:TextDirection.ltr);
+    await tester.ensureVisible(choose);await tester.pumpAndSettle();
+    expect(choose.hitTestable(),findsOneWidget);
+    final bounds=tester.getRect(choose);
+    expect(bounds.top,greaterThanOrEqualTo(0));
+    expect(bounds.bottom,lessThanOrEqualTo(320));
+    expect(tester.takeException(),isNull);
+    await tester.tap(choose);await tester.pumpAndSettle();
+    tester.platformDispatcher.textScaleFactorTestValue=1;
+    tester.view.physicalSize=const Size(1280,800);
+    await tester.pumpAndSettle();
     expect(exited,isTrue);expect(folders,2);expect(overlap,isFalse);expect(writes,1);
     final rows=app.readDesktopBatchQueue(saved);
     expect(rows.map((job)=>job.source),sources);
