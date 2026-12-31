@@ -732,7 +732,7 @@ extension _Workbench on _StudioState {
                     child:_PhotoActionMenu(key:ValueKey('home-project-actions-${row[0]}'),
                       // Identify the specific artwork to a screen reader
                       // without adding a title overlay to the image itself.
-                      tooltip:_desktop?tr('Project options'):'${tr('Project options')}: $name',
+                      tooltip:'${tr('Project options')}: $name',
                       enabled:projectEnabled,conserveMotion:motionConserve,
                       icon:_projectActionIcon(Icons.more_vert),
                       onSelected:(s,exit)=>projectAction(row[0],s,menuExit:exit),

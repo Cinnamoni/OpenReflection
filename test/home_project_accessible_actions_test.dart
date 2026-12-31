@@ -12,6 +12,7 @@ void main(){
     (const Size(393,851),1.0,'en',false),
     (const Size(320,780),2.0,'ar',false),
     (const Size(393,851),1.0,'ar',true),
+    (const Size(1440,960),2.0,'en',true),
   ])testWidgets('Home project context names identify their artwork ($code/$scale/$desktop)',(tester)async{
     if(desktop){
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
@@ -36,7 +37,7 @@ void main(){
         }
         await tester.ensureVisible(menu);await tester.pumpAndSettle();
         expect(menu.hitTestable(),findsOneWidget);
-        final expected=desktop?generic:'$generic: $name';
+        final expected='$generic: $name';
         final button=find.descendant(of:menu,matching:find.byType(PopupMenuButton<String>));
         expect(tester.widget<PopupMenuButton<String>>(button).tooltip,expected);
         final tooltip=find.descendant(of:menu,matching:find.byTooltip(expected));
