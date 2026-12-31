@@ -20,9 +20,9 @@ class DesktopFormDialog extends StatelessWidget {
     // those cases, keeping even wrapped actions reachable.
     if(height<300||height<210*scale)return Dialog(
       key:const ValueKey('windows-form-dialog'),
-      insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12),
-      child:SizedBox(width:width+40,child:SingleChildScrollView(
-        padding:const EdgeInsets.fromLTRB(20,16,20,12),
+      insetPadding:_WinSpace.panelInsets,
+      child:SizedBox(width:width+2*_WinSpace.group,child:SingleChildScrollView(
+        padding:_WinSpace.pageInsets,
         child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(title,style:theme.textTheme.titleLarge),
           const SizedBox(height:12),content,const SizedBox(height:12),
@@ -32,10 +32,11 @@ class DesktopFormDialog extends StatelessWidget {
     );
     return AlertDialog(
       key:const ValueKey('windows-form-dialog'),scrollable:true,
-      insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12),
-      titlePadding:const EdgeInsets.fromLTRB(20,16,20,8),
-      contentPadding:const EdgeInsets.fromLTRB(20,8,20,12),
-      actionsPadding:const EdgeInsets.fromLTRB(16,8,16,12),
+      insetPadding:_WinSpace.panelInsets,
+      titlePadding:const EdgeInsets.fromLTRB(16,16,16,8),
+      contentPadding:const EdgeInsets.fromLTRB(16,8,16,8),
+      actionsPadding:const EdgeInsets.fromLTRB(12,8,12,16),
+      actionsOverflowButtonSpacing:_WinSpace.related,
       actionsOverflowDirection:VerticalDirection.down,
       title:Text(title,style:theme.textTheme.titleLarge),
       content:SizedBox(width:width,child:content),actions:actions,
@@ -49,7 +50,7 @@ Future<T?> _desktopToolDialog<T>(BuildContext context,WidgetBuilder content,
     {required bool conserveMotion,double width=620,bool fullHeight=false})=>
   _motionActionDialog<T>(context,(ctx)=>Dialog(
     key:const ValueKey('windows-tool-dialog'),
-    insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12),
+    insetPadding:_WinSpace.panelInsets,
     child:LayoutBuilder(builder:(ctx,box){
       final available=MediaQuery.sizeOf(ctx);
       return SizedBox(width:math.min(width,available.width-24),

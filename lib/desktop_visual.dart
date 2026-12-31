@@ -130,22 +130,34 @@ Future<void> _restoreDesktopCacheBudget()async{
 }
 
 // Windows geometry is independent of the palette. See UIPRINCICPLES.
+abstract final class _WinSpace {
+  static const micro=4.0, related=_gap, panel=12.0, group=_inset, section=24.0;
+  static const command=38.0, toolbar=_target, icon=20.0;
+  static const rail=EdgeInsets.symmetric(horizontal:related);
+  static const panelInsets=EdgeInsets.all(panel);
+  static const pageInsets=EdgeInsets.all(group);
+  static const gutter=related;
+  static double toolbarHeight(BuildContext context)=>
+    math.max(toolbar,MediaQuery.textScalerOf(context).scale(icon)+group);
+}
+
 const _desktopControlRadius = BorderRadius.all(Radius.circular(6));
 const _desktopControlShape = RoundedRectangleBorder(borderRadius: _desktopControlRadius);
 const _desktopPanelRadius = BorderRadius.all(Radius.circular(8));
 
 ButtonStyle _desktopSaveStyle() => FilledButton.styleFrom(
-  minimumSize: const Size(0,44), shape: _desktopControlShape,
-  padding: const EdgeInsets.symmetric(horizontal:12,vertical:8),
+  visualDensity: VisualDensity.standard, minimumSize: const Size(0,44), shape: _desktopControlShape,
+  padding: const EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:8),
 );
 
 ThemeData _desktopTheme(ThemeData base) {
   final colors = base.colorScheme;
   final compact = _desktopVisual.density == 'Compact';
+  final density=compact ? const VisualDensity(horizontal:-1,vertical:-1) : VisualDensity.standard;
   final edge = highContrast ? colors.onSurface : colors.outlineVariant;
   final label = base.textTheme.labelLarge!.copyWith(fontSize:14);
   final title = base.dialogTheme.titleTextStyle!;
-  final icon = base.iconTheme.copyWith(size:20);
+  final icon = base.iconTheme.copyWith(size:_WinSpace.icon);
   const panel = RoundedRectangleBorder(borderRadius:_desktopPanelRadius);
   const field = OutlineInputBorder(borderRadius:_desktopControlRadius);
   // Flutter subtracts four logical pixels from minima at density -1.
@@ -157,25 +169,25 @@ ThemeData _desktopTheme(ThemeData base) {
   final command = ButtonStyle(
     side: focusRing,
     shape: const WidgetStatePropertyAll(_desktopControlShape),
-    minimumSize: const WidgetStatePropertyAll(Size(0,38)),
-    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal:12,vertical:6)),
+    minimumSize: const WidgetStatePropertyAll(Size(0,_WinSpace.command)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:6)),
     textStyle: WidgetStatePropertyAll(label),
     animationDuration: const Duration(milliseconds:_Motion.instant),
   );
   return base.copyWith(
-    visualDensity: compact ? const VisualDensity(horizontal:-1,vertical:-1) : VisualDensity.standard,
+    visualDensity:density,
     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     iconTheme: icon,
-    primaryIconTheme: base.primaryIconTheme.copyWith(size:20),
+    primaryIconTheme: base.primaryIconTheme.copyWith(size:_WinSpace.icon),
     textTheme: base.textTheme.copyWith(titleLarge:title,labelLarge:label),
     appBarTheme: base.appBarTheme.copyWith(
-      centerTitle:false,toolbarHeight:48,titleTextStyle:title,iconTheme:icon,actionsIconTheme:icon),
+      centerTitle:false,toolbarHeight:_WinSpace.toolbar,titleTextStyle:title,iconTheme:icon,actionsIconTheme:icon),
     filledButtonTheme: FilledButtonThemeData(style:command),
     outlinedButtonTheme: OutlinedButtonThemeData(style:command),
     textButtonTheme: TextButtonThemeData(style:command),
     elevatedButtonTheme: ElevatedButtonThemeData(style:command),
     iconButtonTheme: IconButtonThemeData(style:IconButton.styleFrom(
-      shape:_desktopControlShape,iconSize:20,minimumSize:const Size.square(38),
+      visualDensity:density,shape:_desktopControlShape,iconSize:_WinSpace.icon,minimumSize:const Size.square(_WinSpace.command),
       padding:const EdgeInsets.all(6)).copyWith(side:focusRing)),
     listTileTheme: base.listTileTheme.copyWith(
       dense:compact,shape:_desktopControlShape,
@@ -185,7 +197,7 @@ ThemeData _desktopTheme(ThemeData base) {
       isDense:true,border:field,
       enabledBorder:field.copyWith(borderSide:BorderSide(color:highContrast?colors.onSurface:colors.outline)),
       focusedBorder:field.copyWith(borderSide:BorderSide(color:colors.primary,width:2)),
-      contentPadding:EdgeInsets.symmetric(horizontal:12,vertical:compact?8:10)),
+      contentPadding:EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:compact?8:10)),
     popupMenuTheme: base.popupMenuTheme.copyWith(
       color:colors.surface,surfaceTintColor:Colors.transparent,
       shape:panel.copyWith(side:BorderSide(color:edge))),
