@@ -155,6 +155,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     }catch(_){if(mounted)notice(context,tr('Detached preview unavailable'));}
     finally{if(mounted)setState(()=>detaching=false);}
   }
+  bool quietCanvas=false;
   bool showAnalysis=false,showNavigator=false,showClipping=false,loadingAnalysis=false,
     analysisFailed=false,loadingClipping=false,clippingFailed=false,histogramRendered=false,luminanceOnly=false;
   DesktopProofRaster? originalRaster,renderedRaster;
@@ -373,7 +374,8 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     final geometry=_DesktopCompareGeometry(size,MediaQuery.devicePixelRatioOf(context),magnification,center);
     final rect=geometry.rect;
     Widget art=Stack(fit:StackFit.expand,children:[
-      ColoredBox(color:Theme.of(context).colorScheme.surfaceContainerLowest),
+      ColoredBox(key:ValueKey(original?'compare-source-surround':'compare-proof-surround'),
+        color:desktopCanvasColor(Theme.of(context),contrast:highContrast)),
       if(!overlay)...[
         image(original?widget.original:widget.rendered,
           original?'compare-original-image':'compare-rendered-image',rect),
@@ -418,9 +420,9 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           },
           child:art)),
       if(showAnalysis&&samplePoint!=null)marker(rect),
-      Positioned(top:8,left:8,child:label(original?'Original':'Rendered')),
+      if(!quietCanvas)Positioned(top:8,left:8,child:label(original?'Original':'Rendered')),
       if(overlay)...[
-        Positioned(top:vertical?null:8,bottom:vertical?8:null,right:8,child:label('Rendered')),
+        if(!quietCanvas)Positioned(top:vertical?null:8,bottom:vertical?8:null,right:8,child:label('Rendered')),
         Positioned(left:vertical?0:divider*size.width-12,right:vertical?0:null,
           top:vertical?divider*size.height-12:0,bottom:vertical?null:0,
           width:vertical?null:24,height:vertical?24:null,
@@ -435,12 +437,12 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
             ])),label:'Split view',vertical:vertical,position:divider,
             move:(step)=>setState(()=>divider=(divider+step).clamp(.02,.98).toDouble()))),
       ],
-      if(showNavigator&&original&&size.width>=180&&size.height>=180&&
+      if(!quietCanvas&&showNavigator&&original&&size.width>=180&&size.height>=180&&
           (rect.width>size.width||rect.height>size.height))navigator(geometry),
     ]));
   });
 
-  Widget artwork()=>Padding(padding:const EdgeInsets.all(8),child:splitMode?
+  Widget artwork()=>Padding(padding:const EdgeInsets.all(_WinSpace.micro),child:splitMode?
     pane(original:true,overlay:true):Flex(direction:vertical?Axis.vertical:Axis.horizontal,children:[
       Expanded(child:pane(original:true,overlay:false)),
       const SizedBox(width:8,height:8),
@@ -729,6 +731,10 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
 
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Compare')),actions:[
+          IconButton(key:const ValueKey('compare-focus'),isSelected:quietCanvas,
+            tooltip:tr(quietCanvas?'Exit focus view':'Focus view'),
+            icon:_StudioIcon(quietCanvas?Icons.close_fullscreen:Icons.center_focus_strong),
+            onPressed:()=>setState(()=>quietCanvas=!quietCanvas)),
       PopupMenuButton<bool>(key:const ValueKey('compare-detach'),tooltip:tr('Detach comparison snapshot'),
         enabled:!detaching,icon:const _StudioIcon(Icons.open_in_new),onSelected:detach,
         itemBuilder:(_)=>[
@@ -775,7 +781,10 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           if(!showAnalysis&&visibility!=allPigments)
             TextButton(onPressed:()=>setPigmentVisibility(allPigments),child:Text(tr('Show all pigments'))),
           FilterChip(showCheckmark:highContrast,key:const ValueKey('compare-navigator-toggle'),label:Text(tr('Navigator')),
-            selected:showNavigator,onSelected:(value)=>setState(()=>showNavigator=value)),
+            selected:showNavigator,onSelected:(value)=>setState((){
+              showNavigator=value;
+              if(value)quietCanvas=false;
+            })),
         ])))))),
       if(physicalChanged||physicalSize&&physicalCalibration!=null)
         ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.16),
