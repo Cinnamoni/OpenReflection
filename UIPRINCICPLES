@@ -96,7 +96,9 @@ Keep these exceptions when reviewing changes.
   permits; an explicitly dragged divider and the existing background lane win.
 - Save stays at least 44 even in Compact. Completion actions can grow to fit
   stacked labels. Give ordinary form actions 8 between buttons and keep the
-  last action reachable in a short window. Keep native pickers independent.
+  last action reachable in a short window. Library removal confirmations use
+  the same bounded form, default keyboard focus on Cancel, with the error
+  role reserved for permanent purge. Keep native pickers independent.
 - Home and Library use an 8 px artwork gutter on both axes, with 12 at
   exposed grid edges. Update stride, decode, scroll anchoring, reflow and
   marquee together. Spacious Auto result cards require 12 for separation.

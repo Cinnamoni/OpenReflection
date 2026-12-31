@@ -564,12 +564,22 @@ extension _Workbench on _StudioState {
         enabled:available,onTap:available?()=>desktopExecuteCommand(command):null),
         enabled:available);
     }
+    Widget favouriteLook(String name){
+      final VoidCallback? choose=enabled?()=>pick(look:Map<String,num>.from(looksBank[name])):null;
+      // Each saved look starts the same import workflow as before. On Windows
+      // it is an alternate command, so inherit desktop command geometry and
+      // the focus outline instead of using a touch-style chip.
+      return _desktop?OutlinedButton(key:ValueKey('windows-home-look-$name'),
+        onPressed:choose,child:Text(name)):
+        ActionChip(label:Text(name),onPressed:choose);
+    }
     final looks=<Widget>[
       if(looksBank.isNotEmpty)...[
         SizedBox(height:_desktop?_gap:10),
         Text(tr('Favourite looks'),style:theme.textTheme.titleMedium),
-        Wrap(spacing:8,children:[for(final name in looksBank.keys)ActionChip(label:Text(name),
-          onPressed:enabled?()=>pick(look:Map<String,num>.from(looksBank[name])):null)])
+        Wrap(key:_desktop?const ValueKey('windows-home-favourite-looks'):null,
+          spacing:_gap,runSpacing:_desktop?_gap:0,
+          children:[for(final name in looksBank.keys)favouriteLook(name)])
       ],
     ];
     Widget homeHeading(String label,String id){
