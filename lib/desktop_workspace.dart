@@ -471,15 +471,18 @@ extension _DesktopStudioWorkspace on _StudioState{
     valueListenable:desktopSaveNotice,builder:(ctx,notice,_){
       // Save state changes must not shift the title or the canvas status.
       final size=compact?14.0:17.0;
-      if(notice.$1!=project||notice.$2.isEmpty)return SizedBox(width:size+6);
+      if(notice.$1!=project||notice.$2.isEmpty)return SizedBox(width:size+6,height:size);
       final label=tr(dragging||busy?'Unsaved changes':notice.$2);
       final icon=dragging||busy?Icons.edit_outlined:switch(notice.$2){
         'Saved'=>Icons.check,'Saving…'=>Icons.schedule,'Save failed'=>Icons.error_outline,
         _=>Icons.edit_outlined,
       };
-      return Tooltip(message:label,child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),
-        child:_StudioIcon(icon,size:size,
-          color:icon==Icons.error_outline?Theme.of(ctx).colorScheme.error:null)));
+      final duration=_motion(ctx,_Motion.instant);
+      final glyph=KeyedSubtree(key:ValueKey(icon),child:_StudioIcon(icon,size:size,
+        color:icon==Icons.error_outline?Theme.of(ctx).colorScheme.error:null));
+      return Tooltip(message:label,child:SizedBox(width:size+6,height:size,
+        child:Center(child:duration==Duration.zero?glyph:AnimatedSwitcher(
+          duration:duration,switchInCurve:_Motion.settle,child:glyph))));
     });
 
   Widget desktopSingleDocument(BuildContext ctx){
