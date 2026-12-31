@@ -141,6 +141,22 @@ class _ReviewState extends State<Review>
   final viewer = TransformationController();
   bool zoomed=false;
   int viewerRevision=0;
+  Size? reviewSize;
+  void resizeReview(Size size){
+    if(size.isEmpty)return;
+    final old=reviewSize;
+    reviewSize=size;
+    if(!zoomed||old==null||old==size)return;
+    final scale=viewer.value.getMaxScaleOnAxis();
+    final centre=viewer.toScene(old.center(Offset.zero));
+    final shift=Offset(size.width*(.5-scale*centre.dx/old.width),
+      size.height*(.5-scale*centre.dy/old.height));
+    viewerRevision++;
+    viewer.value=Matrix4.identity()
+      ..translate(shift.dx.clamp(size.width*(1-scale),0.0),
+        shift.dy.clamp(size.height*(1-scale),0.0))
+      ..scale(scale);
+  }
   Offset tapPoint=Offset.zero;
   void zoomChanged(){
     final next=viewer.value.getMaxScaleOnAxis()>1.001;
@@ -254,6 +270,7 @@ class _ReviewState extends State<Review>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!mounted) return;
+    if(!_desktop&&zoomed&&foreground&&state!=AppLifecycleState.resumed)viewerRevision++;
     setState(() => foreground = state == AppLifecycleState.resumed);
     resetCadence();
     syncMotion();
@@ -683,13 +700,17 @@ class _ReviewState extends State<Review>
     return KeyedSubtree(key: const ValueKey('transfer-status'), child: content);
   }
 
-  Widget artwork(){
+  Widget artwork()=>_desktop?reviewViewer():LayoutBuilder(builder:(_,box){
+    resizeReview(box.biggest);
+    return reviewViewer();
+  });
+  Widget reviewViewer(){
     final view=InteractiveViewer(
       key:_desktop?null:ValueKey(viewerRevision),
       transformationController: viewer,
       maxScale: 10,
-      panEnabled: !locked,
-      scaleEnabled: !locked,
+      panEnabled: !locked&&(_desktop||foreground&&!fileActionPending),
+      scaleEnabled: !locked&&(_desktop||foreground&&!fileActionPending),
       child: RepaintBoundary(
           child: Image(
               key: const ValueKey('transfer-artwork'),

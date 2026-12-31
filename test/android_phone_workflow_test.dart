@@ -42,13 +42,30 @@ void main(){
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     final art=find.byKey(const ValueKey('transfer-artwork'));
-    await tester.tap(art);
+    final tapPoint=tester.getCenter(art)+const Offset(24,-16);
+    await tester.tapAt(tapPoint);
     await tester.pump(const Duration(milliseconds:80));
-    await tester.tap(art);
+    await tester.tapAt(tapPoint);
     await tester.pumpAndSettle();
     double scale()=>tester.widget<InteractiveViewer>(find.byType(InteractiveViewer))
         .transformationController!.value.getMaxScaleOnAxis();
     expect(scale(),2);
+    Offset focus(){
+      final view=find.byType(InteractiveViewer);
+      final size=tester.getSize(view);
+      final point=tester.widget<InteractiveViewer>(view).transformationController!
+        .toScene(size.center(Offset.zero));
+      return Offset(point.dx/size.width,point.dy/size.height);
+    }
+    final original=focus();
+    tester.view.physicalSize=const Size(780,360);
+    await tester.pumpAndSettle();
+    expect((focus()-original).distance,lessThan(.001));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect((focus()-original).distance,lessThan(.001));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(scale(),1);
