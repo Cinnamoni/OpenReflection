@@ -6,6 +6,19 @@ import 'support/home_refinement_fixture.dart';
 
 void main(){
   final home=HomeRefinementFixture();
+  testWidgets('Landscape Home spends available width on artwork',(tester)async{
+    home.size(tester,const Size(880,420));
+    home.mock(count:8,animationMode:'Off');
+    app.main();
+    await tester.pumpAndSettle();
+    final row=tester.getRect(find.byKey(const ValueKey('home-landscape-layout')));
+    final heading=tester.getRect(find.byKey(const ValueKey('home-library-heading-action')));
+    final create=tester.getRect(find.byKey(const ValueKey('home-choose-photo')));
+    expect(row.width,greaterThan(800));
+    expect(heading.height,greaterThanOrEqualTo(48));
+    expect(heading.left,greaterThan(create.right));
+    expect(tester.takeException(),isNull);
+  });
   for(final pro in [false,true]){
     testWidgets('Short phone preserves editor actions pro=$pro',(tester)async{
       home.size(tester,const Size(360,640));

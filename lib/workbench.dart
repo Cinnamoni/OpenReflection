@@ -495,7 +495,8 @@ extension _Workbench on _StudioState {
     final touchRailWidth=224.0+160*largeText;
     final expandedTouch=!_desktop&&math.min(box.maxWidth,1200.0)>=840+160*largeText&&
       box.maxHeight>=420+140*largeText;
-    final cap=desktopWide?2400.0:expandedTouch?1200.0:700.0;
+    final shortTouch=!_desktop&&box.maxHeight<520&&box.maxWidth>=620&&scale<=1.3;
+    final cap=desktopWide?2400.0:expandedTouch?1200.0:shortTouch?1000.0:700.0;
     final inset=math.max(0.0,(box.maxWidth-cap)/2);
     final width=math.min(cap,box.maxWidth);
     // On short, wide screens keep creation controls beside the artwork,
@@ -622,7 +623,7 @@ extension _Workbench on _StudioState {
         // resume row, leaving room for a full Library heading touch target.
         // Keep the compact populated Recent artwork position unchanged.
         child:ConstrainedBox(constraints:BoxConstraints(
-          minHeight:!_desktop&&(homeShelf!=0||projects.isEmpty)?_target:0),
+          minHeight:!_desktop&&(splitLayout||homeShelf!=0||projects.isEmpty)?_target:0),
           child:Row(mainAxisSize:MainAxisSize.min,children:[
             Flexible(child:homeHeading('Library','home-library-heading')),
             const _StudioIcon(Icons.chevron_right,size:20)])))),
