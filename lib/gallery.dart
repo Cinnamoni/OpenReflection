@@ -416,7 +416,10 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
   late final AnimationController resetMotion=AnimationController(vsync:this)..addListener((){
     final value=resetMotion.value;
     transform.value=value>=1?Matrix4.identity():resetTween!.transform(_Motion.settle.transform(value));
-    if(value>=1)resetting=false;
+    if(value>=1){
+      resetting=false;
+      if(mounted&&!_desktop)setState((){});
+    }
   });
   bool get animate=>!_visualMotionConserve(context,widget.conserveMotion)&&_decorativeMotionEnabled(context);
   void stopReset(){
@@ -455,7 +458,13 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
     final previous=viewportSize;
     viewportSize=size;
     if(previous==null||previous==size||previous.isEmpty||size.isEmpty)return;
-    if(resetting){stopReset();transform.value=Matrix4.identity();return;}
+    if(resetting){
+      stopReset();transform.value=Matrix4.identity();
+      // The semantics node is above this layout callback. Refresh its
+      // available zoom commands after the resized proof has fitted.
+      if(!_desktop)WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)setState((){});});
+      return;
+    }
     final scale=transform.value.getMaxScaleOnAxis();
     if(scale<=1){transform.value=Matrix4.identity();return;}
     // InteractiveViewer stores a translation in logical pixels of its
@@ -471,12 +480,43 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
           shift.dy.clamp(size.height*(1-scale),0.0))
       ..scale(scale);
   }
+  bool get accessibleVisit=>mounted&&!_desktop&&ModalRoute.isCurrentOf(context)==true;
+  void accessibleZoom(double factor){
+    final size=viewportSize;
+    if(!accessibleVisit||size==null||size.isEmpty)return;
+    final old=transform.value.getMaxScaleOnAxis();
+    final scale=(old*factor).clamp(1.0,10.0).toDouble();
+    if((scale-old).abs()<.001)return;
+    stopReset();
+    final previous=transform;
+    final focus=previous.toScene(size.center(Offset.zero));
+    final shift=size.center(Offset.zero)-focus*scale;
+    // Replace only the gesture controller (as for Reset) so old pointer
+    // inertia cannot change an accessibility-inspected position.
+    setState(()=>transform=TransformationController(Matrix4.identity()
+      ..translate(shift.dx.clamp(size.width*(1-scale),0.0),
+          shift.dy.clamp(size.height*(1-scale),0.0))
+      ..scale(scale)));
+    WidgetsBinding.instance.addPostFrameCallback((_)=>previous.dispose());
+  }
+  Map<semantics.CustomSemanticsAction,VoidCallback>? accessibleZoomActions(){
+    if(!accessibleVisit)return null;
+    final scale=transform.value.getMaxScaleOnAxis();
+    return {
+      if(scale<9.999)semantics.CustomSemanticsAction(label:tr('Zoom in')):()=>accessibleZoom(2),
+      if(scale>1.001)semantics.CustomSemanticsAction(label:tr('Zoom out')):()=>accessibleZoom(.5),
+      if(scale>1.001)semantics.CustomSemanticsAction(label:tr('Reset zoom')):(){
+        if(accessibleVisit)resetZoom();
+      },
+    };
+  }
   void toggleControls()=>setState(()=>controls=!controls);
   @override void dispose(){resetMotion.dispose();transform.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>_desktopActions(Scaffold(backgroundColor:Colors.black,
     body:Stack(fit:StackFit.expand,children:[
-      Semantics(container:true,button:true,label:tr(controls?'Hide controls':'Show controls'),
-        onTap:toggleControls,child:FocusableActionDetector(
+      Semantics(key:_desktop?null:const ValueKey('android-fullscreen-proof-semantics'),
+        container:true,button:true,label:tr(controls?'Hide controls':'Show controls'),
+        customSemanticsActions:accessibleZoomActions(),onTap:toggleControls,child:FocusableActionDetector(
           onShowFocusHighlight:(visible)=>setState(()=>focusHighlight=visible),
           shortcuts:const {
             SingleActivator(LogicalKeyboardKey.enter):ActivateIntent(),
@@ -494,6 +534,7 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
                 // coordinates without resetting the rebased controller.
                 return Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(
                   key:ValueKey((size,transform)),transformationController:transform,maxScale:10,
+                  onInteractionEnd:_desktop?null:(_){if(mounted)setState((){});},
                   child:Center(child:KeyedSubtree(key:artworkKey,child:widget.fromEditor
                     ?Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>widget.image.image(),
                       child:AspectRatio(aspectRatio:.75,child:widget.image.image()))

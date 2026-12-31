@@ -1017,11 +1017,12 @@ class _WorkspaceState extends State<Workspace>{
       }
       if(!mounted||parent==null||ModalRoute.isCurrentOf(context)!=true)return;
     }
-    final confirmed=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
-      title:Text(tr('Apply storage change on restart?')),
+    final confirmed=await _motionActionDialog<bool>(context,(ctx)=>DesktopFormDialog(
+      key:const ValueKey('windows-storage-restart-confirmation'),
+      title:tr('Apply storage change on restart?'),width:420,
       content:Text(tr('The selected destination must be new. Existing workspace data is kept. Finish your edits and restart OpenReflection to apply the change.')),
       actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply on restart'))),
       ]),conserveMotion:conserveMotion);
     if(!mounted||confirmed!=true||ModalRoute.isCurrentOf(context)!=true)return;
