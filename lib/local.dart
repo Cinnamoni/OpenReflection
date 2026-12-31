@@ -135,7 +135,9 @@ class _SelectiveState extends State<_Selective>{
   }
   @override Widget build(BuildContext context){
     final key='@$property';
-    return _toolKeys(Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
+    return _toolKeys(Scaffold(appBar:AppBar(
+      toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,
+      centerTitle:_desktop?false:null,title:Text(tr('Selective')),actions:[
       IconButton(tooltip:tr('Clear mask'),icon:const _StudioIcon(Icons.layers_clear),onPressed:(){setState((){cancelStroke();clear();});refresh();}),
       TextButton(onPressed:drawing||loading||failed?null:apply,child:Text(tr('Apply')))]),
       body:SafeArea(child:LayoutBuilder(builder:(context,viewport){
@@ -152,14 +154,28 @@ class _SelectiveState extends State<_Selective>{
         // failed refreshes, including when the next stroke supersedes one.
         final progress=SizedBox(height:3,child:loading?const LinearProgressIndicator(minHeight:3):null);
         final status=_SelectiveStatus(tool:tool,failed:failed,onRetry:refresh);
-        final controls=Column(children:[
+        final controls=Column(
+          crossAxisAlignment:_desktop?CrossAxisAlignment.stretch:CrossAxisAlignment.center,children:[
+          if(_desktop)...[
+            Text(tr('Tools'),style:Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height:_WinSpace.related),
+          ],
           _SelectiveTools(tool:tool,onSelected:(i){
             if(tool!=i){setState((){cancelStroke();clear();edit['@tool']=i;property='brightness';});refresh();}
           }),
+          if(_desktop)...[
+            const SizedBox(height:_WinSpace.panel),
+            const Divider(height:1),
+            const SizedBox(height:_WinSpace.panel),
+            Text(tr('Adjustments'),style:Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height:_WinSpace.related),
+          ],
           _SelectiveAdjustment(tool:tool,property:property,value:edit[key]!,
             onProperty:(s)=>setState(()=>property=s),
             onValue:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();}),
         ]);
+        final controlContent=_desktop?Padding(
+          key:const ValueKey('windows-selective-controls'),padding:_WinSpace.panelInsets,child:controls):controls;
         // On a short viewport or at enlarged text, reserve one bounded
         // control dock rather than letting the instruction strip and
         // controls independently consume the drawing surface. The status
@@ -169,21 +185,25 @@ class _SelectiveState extends State<_Selective>{
           progress,
           ConstrainedBox(constraints:BoxConstraints(maxHeight:math.max(0.0,height-83)),
             child:SingleChildScrollView(primary:false,child:status)),
-          Expanded(child:SingleChildScrollView(primary:false,child:controls)),
+          Expanded(child:SingleChildScrollView(primary:false,child:controlContent)),
         ]));
-        final wide=viewport.maxWidth>=480&&viewport.maxWidth>viewport.maxHeight*1.35;
+        final wide=(_desktop&&viewport.maxWidth>=760)||
+          viewport.maxWidth>=480&&viewport.maxWidth>viewport.maxHeight*1.35;
         final compact=MediaQuery.textScalerOf(context).scale(16)>20&&viewport.maxHeight<700;
         return Flex(direction:wide?Axis.horizontal:Axis.vertical,children:[
           canvas,
-          if(wide)SizedBox(width:math.min(320.0,viewport.maxWidth*.46),
+          if(wide)SizedBox(key:_desktop?const ValueKey('windows-selective-dock'):null,
+            width:math.min(320.0,viewport.maxWidth*.46),
             child:DecoratedBox(decoration:BoxDecoration(
-              border:BorderDirectional(start:BorderSide(color:_hairline))),
+              color:_desktop?Theme.of(context).colorScheme.surface:null,
+              border:BorderDirectional(start:BorderSide(color:_desktop?
+                Theme.of(context).colorScheme.outlineVariant:_hairline))),
               child:dock(viewport.maxHeight)))
           else if(compact)dock(viewport.maxHeight*.55)
           else...[
             progress,status,
             ConstrainedBox(constraints:BoxConstraints(maxHeight:viewport.maxHeight*.45),
-              child:SingleChildScrollView(primary:false,child:controls)),
+              child:SingleChildScrollView(primary:false,child:controlContent)),
           ],
         ]);
       }))),{
@@ -238,7 +258,8 @@ class _SelectiveTools extends StatelessWidget{
   final int tool;
   final ValueChanged<int> onSelected;
   const _SelectiveTools({required this.tool,required this.onSelected});
-  @override Widget build(BuildContext context)=>Wrap(spacing:6,children:[
+  @override Widget build(BuildContext context)=>Wrap(
+    spacing:_desktop?_WinSpace.related:6,runSpacing:_desktop?_WinSpace.related:0,children:[
     for(int i=0;i<3;i++)ChoiceChip(showCheckmark:false,label:Text(tr(['Brush','Linear','Radial'][i])),
       selected:tool==i,onSelected:(_)=>onSelected(i)),
   ]);
@@ -274,7 +295,10 @@ class _SelectiveAdjustment extends StatelessWidget{
       child:Padding(padding:const EdgeInsets.all(12),child:Text(label)));
     final slider=Slider(value:value.toDouble(),min:low,max:high,onChanged:onValue);
     final readout=SizedBox(width:numberWidth,child:Padding(
-      padding:const EdgeInsets.symmetric(horizontal:4),child:Text(number,textAlign:TextAlign.end)));
+      padding:const EdgeInsets.symmetric(horizontal:4),child:Text(number,textAlign:TextAlign.end,
+        textDirection:_desktop?TextDirection.ltr:null,
+        style:_desktop?Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontFeatures:const [ui.FontFeature.tabularFigures()]):null)));
     // Stack only when the widest available labels would crowd the slider.
     return compact?Column(children:[
       Row(children:[Expanded(child:selector),readout]),slider,
