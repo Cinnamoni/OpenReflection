@@ -1,3 +1,8 @@
+# Interface work
+
+Read [UI principles](UIPRINCIPLES.md) before changing the interface.
+For Android, preserve touch targets and verify scaled text and semantics.
+
 # Windows interface work
 
 Before editing Windows UI or shared Flutter controls, read [UIPRINCICPLES](UIPRINCICPLES)
