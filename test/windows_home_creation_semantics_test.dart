@@ -57,7 +57,7 @@ void main(){
       expect(tester.widget<Tooltip>(tooltip).message,contains('Ctrl+O'));
       final label=find.descendant(of:photo,matching:find.text(app.tr('Choose photo')));
       final focus=Focus.of(tester.element(label));
-      focus.requestFocus();await tester.pump();
+      focus.requestFocus();await tester.pumpAndSettle();
       expect(focus.hasPrimaryFocus,isTrue);
       expect(actionNode('Choose photo').getSemanticsData().hasFlag(SemanticsFlag.isFocused),isTrue);
       f.calls.clear();
