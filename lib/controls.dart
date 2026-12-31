@@ -214,20 +214,20 @@ extension _Precision on _StudioState {
     void reset()=>set(range.last);
     if(desktopInline){
       final color=Theme.of(context).colorScheme;
-      return Padding(padding:const EdgeInsets.symmetric(horizontal:6,vertical:2),child:Column(
+      return Padding(padding:const EdgeInsets.symmetric(horizontal:_gap,vertical:_WinSpace.micro),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
-          if(modified(key))const Padding(padding:EdgeInsetsDirectional.only(end:4),child:_ChangeDot(active:false)),
-          Expanded(child:Tooltip(message:label,child:Text(label,softWrap:true))),
+          SizedBox(width:_WinSpace.panel,child:modified(key)?const Align(
+            alignment:AlignmentDirectional.centerStart,child:_ChangeDot(active:false)):null),
+          Expanded(child:Tooltip(message:label,child:Text(label,key:ValueKey('windows-label-$key'),softWrap:true))),
           if(range[1]-range.first>1)_DesktopInlineValue(key:ValueKey('windows-inline-value-$key'),
             value:value,minimum:range.first,maximum:range[1],label:label,onCommit:set)
           else Text(shown),
-          IconButton(tooltip:'${tr("Reset")} · $label',style:IconButton.styleFrom(
-            minimumSize:const Size.square(32),padding:EdgeInsets.zero,tapTargetSize:MaterialTapTargetSize.shrinkWrap),
+          IconButton(tooltip:'${tr("Reset")} · $label',key:ValueKey('windows-reset-$key'),
             icon:const _StudioIcon(Icons.restart_alt_outlined,size:17),onPressed:value==range.last?null:reset),
         ]),
         Row(children:[
-          IconButton(tooltip:'$label -1',constraints:const BoxConstraints.tightFor(width:28,height:30),
+          IconButton(tooltip:'$label -1',
             padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.remove,size:16),
             onPressed:value>range.first?()=>set(value-1):null),
           Expanded(child:SizedBox(height:30,child:Listener(onPointerDown:(_)=>sliderPointer=true,
@@ -247,7 +247,7 @@ extension _Precision on _StudioState {
                 min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
                 semanticFormatterCallback:(v)=>'$label ${format(v.round())}',
                 onChangeEnd:(_){if(dragging&&!returningHome&&!finishingEditor)render();},onChanged:(v)=>set(v.round(),drag:sliderPointer))))))),
-          IconButton(tooltip:'$label +1',constraints:const BoxConstraints.tightFor(width:28,height:30),
+          IconButton(tooltip:'$label +1',
             padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.add,size:16),
             onPressed:value<range[1]?()=>set(value+1):null),
         ]),
@@ -531,15 +531,16 @@ class _DesktopInlineValueState extends State<_DesktopInlineValue>{
     }
     return KeyEventResult.ignored;
   },child:Column(mainAxisSize:MainAxisSize.min,children:[
-    SizedBox(width:68,height:36,child:Tooltip(
+    SizedBox(width:68+math.max(0.0,MediaQuery.textScalerOf(context).scale(14)-14)*3,child:Tooltip(
     message:'${widget.label} · ${widget.minimum} – ${widget.maximum}',
     child:TextField(scrollController:fieldScroll,controller:controller,focusNode:focus,textAlign:TextAlign.center,
       keyboardType:const TextInputType.numberWithOptions(signed:true),
       style:Theme.of(context).textTheme.bodyMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]),
-      decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:4,vertical:7),
-        border:const OutlineInputBorder(),semanticCounterText:invalid?tr('Enter a whole number in range'):null,
-        focusedBorder:invalid?OutlineInputBorder(borderSide:BorderSide(color:Theme.of(context).colorScheme.error)):null,
-        enabledBorder:invalid?OutlineInputBorder(borderSide:BorderSide(color:Theme.of(context).colorScheme.error)):null),
+      decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.all(_WinSpace.micro),
+        constraints:BoxConstraints(minHeight:_WinSpace.command+Theme.of(context).visualDensity.baseSizeAdjustment.dy),
+        semanticCounterText:invalid?tr('Enter a whole number in range'):null,
+        focusedBorder:invalid?OutlineInputBorder(borderRadius:_desktopControlRadius,borderSide:BorderSide(color:Theme.of(context).colorScheme.error,width:2)):null,
+        enabledBorder:invalid?OutlineInputBorder(borderRadius:_desktopControlRadius,borderSide:BorderSide(color:Theme.of(context).colorScheme.error,width:2)):null),
       onSubmitted:submit,onEditingComplete:(){},onChanged:(_){if(invalid)setState(()=>invalid=false);} ))),
     if(invalid)Semantics(liveRegion:true,child:Text('${widget.minimum} … ${widget.maximum}',
       style:Theme.of(context).textTheme.labelSmall?.copyWith(color:Theme.of(context).colorScheme.error))),
