@@ -9,6 +9,18 @@ void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {await app.loadLanguagePacks();});
   tearDown(()=>app.selectAppLanguage('en'));
+  test('English uses British UI copy and keeps stable catalogue keys',(){
+    app.selectAppLanguage('en');
+    expect(app.widgetLocale,const Locale('en','GB'));
+    expect(app.tr('Color calibration'),'Colour calibration');
+    expect(app.tr('Color table'),'Colour table');
+    expect(app.tr('Add to Favorites'),'Add to Favourites');
+    expect(app.tr('Grayscale Diffusion'),'Greyscale Diffusion');
+    final american=RegExp(r'\b(colors?|favorites?|gray(scale)?|artifacts?|prioritizes?|synchronizing|checkmark)\b',caseSensitive:false);
+    for(final text in app.currentLanguage.strings.values){
+      expect(text.replaceAll(RegExp(r'\{\w+\}'),''),isNot(matches(american)),reason:text);
+    }
+  });
   const languages=['en','nb','zh','hi','es','ar','fr','ja','vi'];
   test('Windows Home actions and drop instructions are translated in every pack',(){
     const labels=[

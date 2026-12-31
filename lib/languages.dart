@@ -15,6 +15,7 @@ class AppLanguage {
     return AppLanguage(code,name,direction,Map<String,String>.unmodifiable(raw.cast<String,String>()));
   }
   Locale get locale{
+    if(code=='en')return const Locale('en','GB');
     final parts=code.split('-');
     return Locale.fromSubtags(languageCode:parts.first,
       scriptCode:parts.length==2&&parts.last.length==4?parts.last:null,
