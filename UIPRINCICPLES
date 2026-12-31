@@ -88,6 +88,12 @@ Keep these exceptions when reviewing changes.
   be retained. Keep the spatial 3 × 3 pigment grid with 8 px related gaps,
   6 px control corners and cells that grow with text; allow horizontal
   scrolling only if the measured percentage labels cannot fit.
+  The saved Library comparison is a separate workflow; its differences rail
+  uses the same 300–480 px text-scaled width and 640 px artwork minimum,
+  independent of window aspect ratio. Its artwork grid keeps 8 px gutters;
+  the difference values keep their identity, selection and 6 px corners.
+  Its untouched tool dock may grow to fit the rail and proof when the window
+  permits; an explicitly dragged divider and the existing background lane win.
 - Save stays at least 44 even in Compact. Completion actions can grow to fit
   stacked labels. Give ordinary form actions 8 between buttons and keep the
   last action reachable in a short window. Keep native pickers independent.
