@@ -2,6 +2,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -96,4 +97,32 @@ void main(){
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('Windows Saved looks Help uses the real read-only desktop name form',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    fixture.viewport(tester,const Size(1280,900),scale:2);
+    app.selectAppLanguage('en');fixture.mockSettings();
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+      home:const app.Workspace(null,null,initialCategory:'help')));
+    await tester.pumpAndSettle();
+    final calls=fixture.calls.length;
+    await tester.enterText(find.byKey(const ValueKey('help-search')),app.tr(title));
+    await tester.pumpAndSettle();
+    await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-looks')));
+    final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-looks')));
+    pager.controller!.jumpToPage(2);await tester.pumpAndSettle();
+    final example=find.byKey(const ValueKey('help-example-looks-1'));
+    Finder inside(Finder child)=>find.descendant(of:example,matching:child);
+    final field=inside(find.byKey(const ValueKey('windows-look-name')));
+    expect(tester.widget<TextField>(field).readOnly,isTrue);
+    expect(tester.widget<TextField>(field).decoration!.labelText,app.tr('Preset name'));
+    expect(inside(find.widgetWithText(FilledButton,app.tr('Save'))),findsOneWidget);
+    expect(field.hitTestable(),findsNothing);
+    expect(fixture.calls.length,calls);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
+
 }

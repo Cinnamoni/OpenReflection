@@ -839,7 +839,21 @@ class _InstantDialogRoute<T> extends DialogRoute<T>{
 // compact keyboard layout and real input footprint identical.
 Widget _lookNameDialog(BuildContext ctx,{required String title,
     required ValueChanged<String> onChanged,required VoidCallback onCancel,
-    required VoidCallback onSave,bool readOnly=false}){
+    required VoidCallback onSave,bool readOnly=false,TextEditingController? controller}){
+  if(_desktop)return StatefulBuilder(builder:(ctx,update){
+    final valid=readOnly||(controller?.text.trim().isNotEmpty??false);
+    return DesktopFormDialog(title:tr(title),width:400,
+      content:TextField(key:const ValueKey('windows-look-name'),controller:controller,
+        autofocus:!readOnly,readOnly:readOnly,maxLength:40,
+        textInputAction:TextInputAction.done,
+        decoration:InputDecoration(labelText:tr('Preset name')),
+        onChanged:(v){onChanged(v);update((){});},
+        onSubmitted:readOnly||!valid?null:(_)=>onSave()),
+      actions:[
+        TextButton(onPressed:onCancel,child:Text(tr('Cancel'))),
+        FilledButton(onPressed:valid?onSave:null,child:Text(tr('Save'))),
+      ]);
+  });
   final compact=MediaQuery.textScalerOf(ctx).scale(16)>20||MediaQuery.sizeOf(ctx).width<340;
   return AlertDialog(scrollable:true,
     insetPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:12):null,
@@ -855,15 +869,21 @@ Widget _lookNameDialog(BuildContext ctx,{required String title,
 Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,
     {String title="Save current look",bool conserveMotion=false,bool waitForExit=false})async{
     String name='';
-    Widget dialog(BuildContext ctx)=>_lookNameDialog(ctx,title:title,
+    // The shared desktop form may switch between its wide and short layouts.
+    // Retain the text until the route has completed, not just until pop.
+    final controller=_desktop?TextEditingController():null;
+    Widget dialog(BuildContext ctx)=>_lookNameDialog(ctx,title:title,controller:controller,
       onChanged:(v)=>name=v.trim(),onCancel:()=>Navigator.pop(ctx),onSave:()=>Navigator.pop(ctx,true));
     final navigator=Navigator.of(context,rootNavigator:true);
-    final ok=await (waitForExit?_motionActionDialog<bool>(context,dialog,conserveMotion:conserveMotion):
-      conserveMotion||!_decorativeMotionEnabled(context)?
-      navigator.push<bool>(_InstantDialogRoute<bool>(context:context,builder:dialog,
-        themes:InheritedTheme.capture(from:context,to:navigator.context),
-        barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
-      showDialog<bool>(context:context,builder:dialog));
+    bool? ok;
+    try{
+      ok=await (_desktop||waitForExit?_motionActionDialog<bool>(context,dialog,conserveMotion:conserveMotion):
+        conserveMotion||!_decorativeMotionEnabled(context)?
+        navigator.push<bool>(_InstantDialogRoute<bool>(context:context,builder:dialog,
+          themes:InheritedTheme.capture(from:context,to:navigator.context),
+          barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
+        showDialog<bool>(context:context,builder:dialog));
+    }finally{controller?.dispose();}
     if(ok!=true||name.isEmpty)return false;
     if(presets.containsKey(name))throw Exception('Choose a different name');
     final look={...edit}..removeWhere((key,_)=>_framing.contains(key)||key.startsWith('@'));
