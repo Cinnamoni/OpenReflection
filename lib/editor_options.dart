@@ -171,7 +171,8 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
 
   Widget optionChoice(String key,Map<String,num> base){
     final name=editor.options(key)[editor.values[key]!.toInt()] as String;
-    final note=optionDescription(key,name,derivativeBase:editor.catalog['derivativeBase'] as String?);
+    final note=optionDescription(key,name,catalog:editor.catalog,edit:editor.values,
+        derivativeBase:editor.catalog['derivativeBase'] as String?);
     return Material(color:_interactive,shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_cardRadius,
       side:BorderSide(color:_hairline)),child:ListTile(key:ValueKey('option-choice-$key'),
       leading:_StudioIcon(categories[key],color:_accentInk),

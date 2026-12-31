@@ -290,7 +290,12 @@ class _OptionBrowser extends StatefulWidget {
 
 class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProviderStateMixin{
   String label(int id)=>widget.label(id);
-  String note(int id)=>optionDescription(widget.category,widget.names[id],derivativeBase:widget.derivativeBase);
+  String note(int id){
+    final name=widget.names[id] as String;
+    final hybrid=widget.category=='Dither'&&name==_skipperBalanced;
+    return optionDescription(widget.category,name,derivativeBase:widget.derivativeBase,
+      catalog:widget.catalog,edit:hybrid?widget.settings(id):null);
+  }
   String query='';
   static final _viewPreferences=<String,int>{};
   late int view=widget.marked!=null?0:_viewPreferences[widget.category]??
@@ -469,6 +474,8 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
         final description=Column(mainAxisSize:MainAxisSize.min,children:[
           if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
             note(id),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+          if(widget.category=='Profile'&&widget.catalog!=null)
+            _ProfileRecipe(widget.catalog!,widget.settings(id)),
           if(details!=null)...[
             const SizedBox(height:12),
             for(final (heading,body) in [('Key features',details.features),('Best for',details.bestFor),
@@ -747,6 +754,10 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
             final visual=const ['Profile','Color','Dither'].contains(widget.category);
             final n=scale>1.4||box.maxWidth<300?1:_desktop&&box.maxWidth>=620?(box.maxWidth/(200*scale)).floor().clamp(2,6).toInt():compactTiles?3:2;
             final w=(box.maxWidth-24-(n-1)*8)/n;
+            // Allow a final word to wrap at the painted font's line height.
+            final spareLine=visual&&!compactTiles
+                ?math.max(16.0,_linesHeight(context,'Ag',_cardDetail,w-26).ceilToDouble()+4)
+                :16.0;
             double caption=0;
             for(final id in ids){
               final detail=visual&&!compactTiles?note(id):'';
@@ -757,7 +768,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
               cacheExtent:145,padding:const EdgeInsets.fromLTRB(12,10,12,26),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:n,
-                crossAxisSpacing:8,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption.ceil()+34),
+                crossAxisSpacing:8,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption.ceil()+18+spareLine),
               itemCount:ids.length,itemBuilder:(_,i){
                 final id=ids[i];
                 return _OptionTile(key:ValueKey(id),owner:this,id:id);

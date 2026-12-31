@@ -510,7 +510,7 @@ class _HelpUiExample extends StatelessWidget {
         painter:_HelpArt(artKind,Theme.of(ctx).colorScheme),child:const SizedBox.expand()),
       content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
         Text(tr('Skipper Balanced'),style:Theme.of(ctx).textTheme.titleMedium),
-        Text('${tr('Skipper Balanced')} · ${tr('Adaptive')}',style:Theme.of(ctx).textTheme.bodySmall),
+        Text('${tr('Skipper Balanced')} · ${tr('Six-pigment coverage')}',style:Theme.of(ctx).textTheme.bodySmall),
         if(ready)...[
           const SizedBox(height:6),
           Row(children:[
@@ -806,7 +806,7 @@ class _HelpUiExample extends StatelessWidget {
         ]);
       case ('dither',3):
         return options(ctx,'Dithering',[
-          tile('Hybrid Diffusion',Icons.grain_outlined),slider('Ideal softening',20),
+          tile('Scene-aware diffusion',Icons.grain_outlined),slider('Ideal softening',20),
           photo(ctx,'ideal-softening',height:92,width:94,originalPainter:true),
         ]);
       case ('adjust',0):
