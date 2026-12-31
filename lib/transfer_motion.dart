@@ -596,8 +596,9 @@ class _ReviewState extends State<Review>
           children: [
             heading(),
             const SizedBox(height: 6),
-            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Semantics(
+            LayoutBuilder(builder:(context,box){
+              final progressLabel = Semantics(
+                  excludeSemantics: !_desktop,
                   label: tr('Transfer progress'),
                   value: '$visiblePercent%',
                   child: _OperationPercent(
@@ -607,14 +608,18 @@ class _ReviewState extends State<Review>
                           fontSize: 30,
                           fontFeatures: const [
                             ui.FontFeature.tabularFigures()
-                          ]))),
-              if (eta != null && phase == TransferPhase.sending) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                    child: Text('${tr("About")} $eta',
-                        textAlign: TextAlign.end, style: theme.bodySmall)),
-              ],
-            ]),
+                          ])));
+              if(eta==null || phase!=TransferPhase.sending)return progressLabel;
+              final remaining=Text('${tr("About")} $eta',
+                  textAlign:TextAlign.end,style:theme.bodySmall);
+              if(!_desktop && box.maxWidth<MediaQuery.textScalerOf(context).scale(16)*16){
+                return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  progressLabel,const SizedBox(height:4),remaining,
+                ]);
+              }
+              return Row(children:[progressLabel,const SizedBox(width:12),
+                Expanded(child:remaining)]);
+            }),
             const SizedBox(height: 8),
             OperationProgressBar(progress: reveal.animation, color: statusColor,
                 track: _hairline),
@@ -746,8 +751,8 @@ class _ReviewState extends State<Review>
               // native save, export or share preparation has completed.
               absorbing: fileActionPending,
               child: widget.summary ??
-                  Text(tr('Final render ready'),
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Semantics(header:!_desktop,child:Text(tr('Final render ready'),
+                      style: Theme.of(context).textTheme.titleMedium)),
             ));
     // Preparing and NFC instructions must be readable immediately, even
     // when the first native reply arrives before the entrance completes.
@@ -1046,7 +1051,7 @@ class _GalleryTransferStage extends StatelessWidget {
       : content;
 
   Widget dock(BuildContext context, {bool compact = false,bool snug=false,bool desktopRail=false}) {
-    final scroll=SingleChildScrollView(child:SizedBox(width:double.infinity,
+    final scroll=SingleChildScrollView(key:_desktop?null:ValueKey(spotlight),child:SizedBox(width:double.infinity,
       child:details(context,compact)));
     final panel=dockPanel(key:const ValueKey('gallery-transfer-dock'),
       child:Column(mainAxisSize:snug?MainAxisSize.min:MainAxisSize.max,
