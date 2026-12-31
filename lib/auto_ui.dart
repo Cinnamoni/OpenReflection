@@ -320,29 +320,35 @@ extension _AutoUI on _StudioState {
     bridge.invokeMethod<void>('closeOptions',true);
   }
 
-  Widget desktopAutoButton()=>LayoutBuilder(builder:(ctx,box){
+  Widget desktopAutoButton(bool denseHeader)=>LayoutBuilder(builder:(ctx,box){
     final summary='${tr(autoPreference)} · ${tr(autoSpeed)} · ${autoLocks.length} ${tr("locks")} · ${tr(reviewAuto?"Review":"Apply")}';
     return Row(mainAxisSize:MainAxisSize.min,children:[
     Flexible(child:Tooltip(message:'${tr("Optimise for")}: ${tr(autoPreference)} · ${tr("Search depth")}: ${tr(autoSpeed)}',
-      child:autoButton())),
+      child:autoButton(denseHeader:denseHeader))),
     if(box.maxWidth>=400)...[const SizedBox(width:12),Flexible(flex:3,child:Text(summary,key:const ValueKey('windows-auto-summary'),
       style:Theme.of(ctx).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis))],
     if(box.maxWidth>=120)const SizedBox(width:8),
-    IconButton(key:const ValueKey('windows-auto-preferences'),tooltip:tr('Auto preferences'),
+    if(denseHeader)desktopEditorHeaderButton(key:const ValueKey('windows-auto-preferences'),
+      tooltip:tr('Auto preferences'),icon:Icons.tune_rounded,
+      onPressed:autoLocked||savingAutoPreferences||openingTransfer?null:configureAuto)
+    else IconButton(key:const ValueKey('windows-auto-preferences'),tooltip:tr('Auto preferences'),
       onPressed:autoLocked||savingAutoPreferences||openingTransfer?null:configureAuto,
       icon:const _StudioIcon(Icons.tune_rounded,size:19)),
   ]);});
 
-  Widget autoButton()=>LayoutBuilder(builder:(ctx,box){
+  Widget autoButton({bool denseHeader=false})=>LayoutBuilder(builder:(ctx,box){
+    final style=TextButton.styleFrom(
+      minimumSize:denseHeader?_WinSpace.editorButton:_desktop?null:const Size(42,48),
+      visualDensity:denseHeader?VisualDensity.standard:null,padding:EdgeInsets.zero);
     final labelWidth=MediaQuery.textScalerOf(ctx).scale(42)+8;
     final wide=box.maxWidth>=labelWidth+20;
     if(box.maxWidth<labelWidth)return Tooltip(message:_desktop?desktopCommandTooltip('Auto','auto'):'Auto',child:TextButton(
       onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,onLongPress:autoLocked?null:timing,
-      style:TextButton.styleFrom(minimumSize:_desktop?null:const Size(42,48),padding:EdgeInsets.zero),
-      child:const _StudioIcon(Icons.auto_awesome_outlined,size:20)));
+      style:style,
+      child:_StudioIcon(Icons.auto_awesome_outlined,size:denseHeader?_WinSpace.editorIcon:20)));
     return desktopCommandHint('Auto','auto',TextButton(
       onLongPress:autoLocked?null:timing,onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,
-      style:TextButton.styleFrom(minimumSize:_desktop?null:const Size(42,48),padding:EdgeInsets.zero),
+      style:style,
       child:Row(mainAxisSize:MainAxisSize.min,children:[
         if(wide)...[const _StudioIcon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
         Flexible(child:Text(tr('Auto'),maxLines:1)),

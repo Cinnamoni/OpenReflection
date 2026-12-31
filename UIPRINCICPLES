@@ -95,3 +95,18 @@ Run test/windows_spacing_test.dart with the workflow tests above. Compare
 rendered rectangles before and after editing, focusing, changing density,
 switching Station Comfort and resizing. Check 1, 1.25, 1.5 and 2 device
 pixel ratios separately from text scaling. Record hardware results separately.
+
+## Editor placement · WR-194
+
+- Give compact editor header icons the same 36 × 32 target and 18 px glyph,
+  including Search, Auto preferences, Tools and document actions. Keep the
+  28 px document strip height when tabs move to their own row.
+- Keep Redo disabled in its slot while unavailable. Save indicators reserve
+  their width. Check the tab, plus button and Auto positions through a change,
+  Undo and Redo at both sides of the 960 px destination breakpoint.
+- Use equal Quick and Pro widths with an 8 px gap. Align the selector action
+  column with the reset column. Put checkbox labels on the same leading edge
+  as slider labels. Zoom uses the same 34 px height as the status actions.
+- Run test/windows_editor_placement_test.dart and the spacing and workflow
+  suites before changing these controls. Measure the whole target rectangle
+  as well as the centre so a clipped hit area cannot pass unnoticed.

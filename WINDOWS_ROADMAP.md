@@ -1,4 +1,4 @@
-# Windows development roadmap (193 improvements)
+# Windows development roadmap (194 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -254,6 +254,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 191 | 9 | Default derivative base and independent startup animation (#753) | Implemented — physical checks pending | New preferences resolve to Skipper Balanced (stable ID 42), explicit choices preserved. Shared startup toggle with persisted native gating, archive round trip and focused tests. |
 | 192 | 9 | Windows UI consistency (#855) | Physical checks pending | UIPRINCICPLES, desktop_visual.dart and windows_ui_principles_test.dart cover shared control geometry, fields, headings and menu surfaces. Check DPI, keyboard and native focus on Windows. |
 | 193 | 9 | Windows spacing and alignment (#858) | Physical checks pending | _WinSpace, DesktopFormDialog and windows_spacing_test.dart cover command and Save heights, inspector state, Home and Library gutters, headings and short RTL forms. Compare to 408c7c9. Verify Windows mixed DPI, high contrast, keyboard, pointer and native dialog focus on hardware. |
+| 194 | 9 | Windows editor control sizes and placement (#861) | Physical checks pending | windows_editor_placement_test.dart checks Quick/Pro header targets, tab stability through Undo and Redo, selector columns, zoom and rail bounds from 760 to 1440 logical pixels. Verify pointer and keyboard targeting on mixed-DPI Windows displays. |
 
 ## Phase 9 verification
 

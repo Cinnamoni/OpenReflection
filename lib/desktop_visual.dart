@@ -137,6 +137,12 @@ abstract final class _WinSpace {
   static const panelInsets=EdgeInsets.all(panel);
   static const pageInsets=EdgeInsets.all(group);
   static const gutter=related;
+  static const editorButton=Size(36,32);
+  static const editorIcon=18.0, statusButton=34.0;
+  // The numeric row starts after the 8 px dot and its 4 px gap.
+  static const inspectorLabel=EdgeInsetsDirectional.only(start:related+panel,end:related);
+  static double commandHeight(BuildContext context)=>
+    command+Theme.of(context).visualDensity.baseSizeAdjustment.dy;
   static double toolbarHeight(BuildContext context)=>
     math.max(toolbar,MediaQuery.textScalerOf(context).scale(icon)+group);
 }

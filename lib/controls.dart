@@ -537,7 +537,7 @@ class _DesktopInlineValueState extends State<_DesktopInlineValue>{
       keyboardType:const TextInputType.numberWithOptions(signed:true),
       style:Theme.of(context).textTheme.bodyMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]),
       decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.all(_WinSpace.micro),
-        constraints:BoxConstraints(minHeight:_WinSpace.command+Theme.of(context).visualDensity.baseSizeAdjustment.dy),
+        constraints:BoxConstraints(minHeight:_WinSpace.commandHeight(context)),
         semanticCounterText:invalid?tr('Enter a whole number in range'):null,
         focusedBorder:invalid?OutlineInputBorder(borderRadius:_desktopControlRadius,borderSide:BorderSide(color:Theme.of(context).colorScheme.error,width:2)):null,
         enabledBorder:invalid?OutlineInputBorder(borderRadius:_desktopControlRadius,borderSide:BorderSide(color:Theme.of(context).colorScheme.error,width:2)):null),
