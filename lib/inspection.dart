@@ -104,30 +104,56 @@ class _ShadowInspectorState extends State<ShadowInspector>{
     setState(()=>cutoff=value);
     debounce=Timer(const Duration(milliseconds:90),(){if(mounted)setState(refresh);});
   }
+  Widget proof()=>Expanded(child:FutureBuilder<_ProofFrame?>(future:image,builder:(_,snapshot){
+    // A changed cutoff is already visible during the debounce. Treat
+    // the previous proof (or failure) as stale until its replacement.
+    final loading=(debounce?.isActive??false)||snapshot.connectionState!=ConnectionState.done;
+    if(snapshot.data!=null)return Stack(fit:StackFit.expand,children:[
+      Center(child:AspectRatio(aspectRatio:.75,child:InteractiveViewer(maxScale:8,child:snapshot.data!.image()))),
+      if(loading)const Align(alignment:Alignment.topCenter,child:LinearProgressIndicator()),
+    ]);
+    return Center(child:loading?const CircularProgressIndicator():
+      TextButton.icon(onPressed:()=>setState(refresh),icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry preview'))));
+  }));
+  Widget controls()=>_ShadowControls(cutoff:cutoff,overlay:overlay,endpoints:endpoints,
+    animate:!widget.lightweight,onCutoff:schedule,
+    onOverlay:(v)=>setState((){debounce?.cancel();overlay=v;refresh();}),
+    onEndpoints:(v)=>setState((){debounce?.cancel();endpoints=v==true;refresh();}));
+  Widget done()=>FilledButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Done')));
+  Widget desktopBody()=>LayoutBuilder(builder:(context,viewport){
+    final docked=viewport.maxWidth>=720;
+    final theme=Theme.of(context);
+    // Keep the proof and scroll elements in the same positions in the
+    // widget tree while the inspector moves between the side and bottom.
+    return Flex(direction:docked?Axis.horizontal:Axis.vertical,
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        proof(),
+        ConstrainedBox(key:const ValueKey('windows-shadow-controls'),
+          constraints:docked?BoxConstraints.tightFor(width:math.min(352.0,viewport.maxWidth*.45)):
+            BoxConstraints(maxHeight:viewport.maxHeight*.55),
+          child:DecoratedBox(decoration:BoxDecoration(color:theme.colorScheme.surface,
+            border:BorderDirectional(
+              start:docked?BorderSide(color:theme.colorScheme.outlineVariant):BorderSide.none,
+              top:docked?BorderSide.none:BorderSide(color:theme.colorScheme.outlineVariant))),
+            child:Column(mainAxisSize:docked?MainAxisSize.max:MainAxisSize.min,children:[
+              Flexible(child:SingleChildScrollView(key:const ValueKey('windows-shadow-scroll'),
+                primary:false,padding:_WinSpace.panelInsets,child:controls())),
+              const Divider(height:1),
+              Padding(padding:_WinSpace.panelInsets,
+                child:Align(alignment:AlignmentDirectional.centerEnd,child:done())),
+            ]))),
+      ]);
+  });
   @override Widget build(BuildContext context)=>_toolKeys(Scaffold(
-    appBar:AppBar(title:Text(tr('Shadow inspection'))),
-    body:SafeArea(child:Column(children:[
-      Expanded(child:FutureBuilder<_ProofFrame?>(future:image,builder:(_,snapshot){
-        // A changed cutoff is already visible during the debounce. Treat
-        // the previous proof (or failure) as stale until its replacement.
-        final loading=(debounce?.isActive??false)||snapshot.connectionState!=ConnectionState.done;
-        if(snapshot.data!=null)return Stack(fit:StackFit.expand,children:[
-          Center(child:AspectRatio(aspectRatio:.75,child:InteractiveViewer(maxScale:8,child:snapshot.data!.image()))),
-          if(loading)const Align(alignment:Alignment.topCenter,child:LinearProgressIndicator()),
-        ]);
-        return Center(child:loading?const CircularProgressIndicator():
-          TextButton.icon(onPressed:()=>setState(refresh),icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry preview'))));
-      })),
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,
+      centerTitle:_desktop?false:null,title:Text(tr('Shadow inspection'))),
+    body:SafeArea(child:_desktop?desktopBody():Column(children:[
+      proof(),
       ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.43),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          Flexible(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(16,8,16,4),
-            child:_ShadowControls(cutoff:cutoff,overlay:overlay,endpoints:endpoints,
-              animate:!widget.lightweight,onCutoff:schedule,
-              onOverlay:(v)=>setState((){debounce?.cancel();overlay=v;refresh();}),
-              onEndpoints:(v)=>setState((){debounce?.cancel();endpoints=v==true;refresh();})))),
+          Flexible(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:controls())),
           Padding(padding:const EdgeInsets.fromLTRB(16,0,16,12),
-            child:SizedBox(width:double.infinity,child:FilledButton(
-              onPressed:()=>Navigator.pop(context),child:Text(tr('Done'))))),
+            child:SizedBox(width:double.infinity,child:done())),
         ])),
     ]))),{
       const SingleActivator(LogicalKeyboardKey.keyO):()=>setState((){debounce?.cancel();overlay=!overlay;refresh();}),
@@ -154,17 +180,27 @@ class _ShadowControls extends StatelessWidget{
       width:12,height:12,decoration:BoxDecoration(
         color:active?colour:Colors.transparent,shape:BoxShape.circle,
         border:Border.all(color:active?colour:_secondaryText.withAlpha(150)))),
-    const SizedBox(width:5),Expanded(child:Text(tr(label),style:TextStyle(color:_secondaryText))),
+    SizedBox(width:_desktop?_WinSpace.related:5),Expanded(child:Text(tr(label),style:_desktop?
+      Theme.of(context).textTheme.bodySmall?.copyWith(color:highContrast?Theme.of(context).colorScheme.onSurface:
+        Theme.of(context).colorScheme.onSurfaceVariant):TextStyle(color:_secondaryText))),
   ]);
   @override Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    Row(children:[Expanded(child:Text(tr('Shadow cutoff'))),Text('${cutoff.round()} / 255')]),
+    if(_desktop)Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,
+      spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[
+        Text(tr('Shadow cutoff'),style:Theme.of(context).textTheme.titleSmall),
+        Text('${cutoff.round()} / 255',textDirection:TextDirection.ltr,
+          style:Theme.of(context).textTheme.bodyMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])),
+      ])
+    else Row(children:[Expanded(child:Text(tr('Shadow cutoff'))),Text('${cutoff.round()} / 255')]),
     Slider(value:cutoff,min:16,max:128,divisions:112,onChanged:onCutoff),
     SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Show diagnostic overlay')),value:overlay,
       onChanged:onOverlay),
+    if(_desktop)...[const Divider(height:1),const SizedBox(height:_WinSpace.related)],
     LayoutBuilder(builder:(context,box){
       final twoColumns=box.maxWidth>=300&&MediaQuery.textScalerOf(context).scale(14)<=19;
-      final width=twoColumns?(box.maxWidth-12)/2:box.maxWidth;
-      return Wrap(spacing:12,runSpacing:6,children:[
+      final gap=_desktop?_WinSpace.related:12.0;
+      final width=twoColumns?(box.maxWidth-gap)/2:box.maxWidth;
+      return Wrap(spacing:gap,runSpacing:_desktop?_WinSpace.related:6,children:[
         for(final (colour,label,active) in [
           (const Color(0xff3286ff),'Shadow fallback',overlay),
           (const Color(0xffffce36),'Just above cutoff',overlay),
@@ -173,6 +209,7 @@ class _ShadowControls extends StatelessWidget{
         ])SizedBox(width:width,child:legend(context,colour,label,active)),
       ]);
     }),
+    if(_desktop)const SizedBox(height:_WinSpace.related),
     CheckboxListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Mark black/white endpoints')),value:endpoints,
       onChanged:overlay?onEndpoints:null),
   ]);
