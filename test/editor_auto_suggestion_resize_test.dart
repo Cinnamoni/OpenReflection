@@ -61,7 +61,7 @@ void main(){
       });
       addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
       final semanticsHandle=tester.ensureSemantics();
-      addTearDown(semanticsHandle.dispose);
+      try{
       app.main();await tester.pumpAndSettle();
       Future<void> tap(Finder f)async{
         if(f.hitTestable().evaluate().isEmpty)await tester.ensureVisible(f.last);
@@ -209,6 +209,7 @@ void main(){
       expect(last,before);expect(renders,beforeRenders);expect(scoreCalls,scored);expect(smartCalls,smart);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
+      }finally{semanticsHandle.dispose();}
     });
     }
   }
