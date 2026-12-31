@@ -69,6 +69,42 @@ class DesktopCommand {
     (word)=>'${tr(label)} ${tr(menu)}'.toLowerCase().contains(word));
 }
 
+/// Presentation order only. Registry order and custom shortcuts stay intact.
+List<List<DesktopCommand>> desktopTaskGroups(String menu,Iterable<DesktopCommand> source,
+    {required bool editor,required bool pro,required bool ready}){
+  final visible=source.where((c){
+    if(menu!='Recent'&&c.menu!=menu)return false;
+    if(c.id=='sectionOptions'&&(!editor||!pro))return false;
+    if(!editor&&const {'dockHistory','splitCompare','loupe','simulationPreview','simulationSettings'}.contains(c.id))return false;
+    // Both actions dispatch the same file export on Ready. Keep both
+    // keyboard bindings and searchable entries in the underlying registry.
+    if(menu=='File'&&!editor&&ready&&c.id=='save')return false;
+    return true;
+  }).toList();
+  final groups=switch(menu){
+    'File'=>const [
+      ['open','newTab','folder','library'],['collage','batchWorkspace'],
+      ['saveProject','save','defaultExport','phoneTap'],['reveal','filePreferences'],
+      ['closeTab','home']],
+    'Edit'=>const [['undo','redo'],['paste','copy'],['copyAdjustments','pasteAdjustments'],['finish']],
+    'View'=>const [
+      ['focus','fullscreen','preview','resetZoom','loupe'],
+      ['historyPanel','dockHistory'],['originalCompare','compareColour','compareDither','splitCompare'],
+      ['simulationPreview','simulationSettings'],['detachPreview','detachOtherDisplay']],
+    'Tools'=>const [['auto','tools','sectionOptions'],['colourCalibration','settings']],
+    'Help'=>const [['help','diagnostics'],['palette','shortcuts'],['favouriteCommands','customToolbar']],
+    _=>const <List<String>>[],
+  };
+  final remaining={for(final c in visible)c.id:c};
+  final result=<List<DesktopCommand>>[];
+  for(final ids in groups){
+    final group=[for(final id in ids)if(remaining.containsKey(id))remaining.remove(id)!];
+    if(group.isNotEmpty)result.add(group);
+  }
+  if(remaining.isNotEmpty)result.add(remaining.values.toList());
+  return result;
+}
+
 /// A desktop-local overlay on the single command registry. Bindings use
 /// stable, human-readable tokens rather than localized key labels.
 class DesktopShortcutBindings {
@@ -1152,6 +1188,17 @@ extension _DesktopCommands on _StudioState{
     ]);
   }
 
+  List<Widget> desktopMenuGroups(String menu,Iterable<DesktopCommand> commands,ButtonStyle style,
+      {required bool editor,required bool ready}){
+    final groups=desktopTaskGroups(menu,commands,editor:editor,pro:proEdit,ready:ready);
+    return [
+      for(int i=0;i<groups.length;i++)...[
+        if(i>0)const Divider(height:5),
+        for(final command in groups[i])desktopMenuEntry(command,style),
+      ],
+    ];
+  }
+
   Widget desktopMenuLayer(bool showHome,Widget child){
     if(!_desktop||(desktopFullscreen&&desktopFocusMode&&editing))return child;
     return LayoutBuilder(builder:(ctx,box){
@@ -1186,12 +1233,8 @@ extension _DesktopCommands on _StudioState{
                       controller:menu=='File'?menus.file:null,
                       menuStyle:const MenuStyle(padding:WidgetStatePropertyAll(EdgeInsets.all(4))),
                       menuChildren:[
-                        for(final command in menu=='Recent'?recent:commands.where((c)=>c.menu==menu))...[
-                          if(menu!='Recent'&&const ['folder','save','undo','focus','auto','palette'].contains(command.id))
-                            const Divider(height:5),
-                          if((!showHome&&editing)||!const {'dockHistory','splitCompare','loupe','simulationPreview','simulationSettings','sectionOptions'}.contains(command.id))
-                            if(command.id!='sectionOptions'||proEdit)desktopMenuEntry(command,button),
-                        ],
+                        ...desktopMenuGroups(menu,menu=='Recent'?recent:commands,button,
+                          editor:!showHome&&editing,ready:!showHome&&!editing&&ready),
                         if(menu=='View'&&!showHome&&editing)...[
                           const Divider(height:5),
                           SubmenuButton(key:const ValueKey('windows-preview-stage-menu'),
@@ -1515,6 +1558,7 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
         final entry=rows[index],id=entry.command.id;
         final favourite=browsing&&favourites.contains(id);
         final history=browsing&&!favourite&&recent.contains(id);
+        final category=favourite?tr('Favourites'):history?tr('Recent'):entry.menu;
         final key=favourite?'windows-favourite-palette-$id':history?
           'windows-recent-command-$id':'windows-palette-$id';
         return ListTile(key:ValueKey(key),enabled:entry.command.enabled,dense:true,
@@ -1526,7 +1570,7 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
           shape:_desktopControlShape,
           title:Tooltip(message:entry.title,excludeFromSemantics:true,
             child:Text(entry.title,maxLines:1,overflow:TextOverflow.ellipsis)),
-          subtitle:Text(favourite?tr('Favourites'):history?tr('Recent'):entry.menu,
+          subtitle:category==entry.title?null:Text(category,
             maxLines:1,overflow:TextOverflow.ellipsis),
           trailing:entry.shortcut.isEmpty?null:Tooltip(message:entry.shortcut,excludeFromSemantics:true,
             child:ConstrainedBox(
