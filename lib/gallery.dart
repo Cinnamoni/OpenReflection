@@ -22,7 +22,7 @@ extension _Gallery on _StudioState {
         clipBehavior:Clip.antiAlias,
         child:InkWell(onTap:onTap,child:ConstrainedBox(
           constraints:const BoxConstraints(minHeight:72),
-          child:Padding(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.symmetric(horizontal:_gap,vertical:6),
+          child:Padding(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(10),
             child:Row(children:[
               Container(width:34,height:34,alignment:Alignment.center,
                 decoration:BoxDecoration(color:quiet?Colors.transparent:primary&&enabled?scheme.primary:_interactive,
@@ -34,7 +34,7 @@ extension _Gallery on _StudioState {
                   Text(tr(label),style:theme.titleSmall?.copyWith(
                     color:enabled?scheme.onSurface:scheme.onSurfaceVariant)),
                   const SizedBox(height:2),
-                  Text(tr(detail),style:_desktop?theme.bodySmall?.copyWith(fontSize:12):theme.bodySmall),
+                  Text(tr(detail),style:theme.bodySmall?.copyWith(fontSize:12)),
                 ])),
             ])))),
 
@@ -55,7 +55,7 @@ extension _Gallery on _StudioState {
       bool expandedPairFits(){
         if(_desktop||constraints.maxWidth<300*scale)return false;
         // Same horizontal padding, icon and gap as the actual action tile.
-        final textWidth=(constraints.maxWidth-_artworkGap)/2-2*_gap-34-8;
+        final textWidth=(constraints.maxWidth-_artworkGap)/2-20-34-8;
         final defaults=DefaultTextStyle.of(context).style;
         bool fits(String label,TextStyle? style){
           final painter=TextPainter(text:TextSpan(text:tr(label),style:defaults.merge(style)),
@@ -65,7 +65,7 @@ extension _Gallery on _StudioState {
           painter.dispose();
           return result;
         }
-        final detail=theme.bodySmall;
+        final detail=theme.bodySmall?.copyWith(fontSize:12);
         return fits('Choose photo',theme.titleSmall)&&fits('Create collage',theme.titleSmall)&&
           fits('Single photo',detail)&&fits('2–12 photos',detail);
       }
