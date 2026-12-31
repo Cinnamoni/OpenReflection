@@ -749,12 +749,22 @@ class _MixerAxis extends StatelessWidget{
           SizedBox(width:112,child:field),
         ]);
       }
-      final control=Slider(value:value,min:-limit,max:limit,label:value.round().toString(),onChanged:onChanged);
+      // The Android slider is the accessible adjustment, not a separate
+      // unlabelled number between two text nodes. Announce the translated
+      // axis and its current/next values without changing the visual thumb,
+      // callback, range or the desktop control above.
+      final control=MergeSemantics(key:ValueKey('android-mixer-axis-$axis'),
+        child:Semantics(label:name,child:Slider(value:value,min:-limit,max:limit,
+          label:value.round().toString(),
+          semanticFormatterCallback:(v)=>"${v.round()}${axis==0?'°':''}",
+          onChanged:onChanged)));
+      final axisLabel=ExcludeSemantics(child:label);
+      final axisNumber=ExcludeSemantics(child:number);
       return compact?Column(children:[
-        Row(children:[Expanded(child:label),number]),control,
+        Row(children:[Expanded(child:axisLabel),axisNumber]),control,
       ]):ConstrainedBox(constraints:const BoxConstraints(minHeight:44),child:Row(children:[
-        SizedBox(width:labelWidth,child:label),Expanded(child:control),
-        SizedBox(width:numberWidth,child:number),
+        SizedBox(width:labelWidth,child:axisLabel),Expanded(child:control),
+        SizedBox(width:numberWidth,child:axisNumber),
       ]));
     });
   }
@@ -772,11 +782,15 @@ class _MixerBandControls extends StatelessWidget{
     final compact=bandWidth+48+_mixerLabelWidth(context,gamut)+64>box.maxWidth;
     final name=Text(tr(labels[band]),style:bold);
     final reset=IconButton(tooltip:tr('Reset colour'),icon:const _StudioIcon(Icons.restart_alt),onPressed:onReset);
-    final flag=Switch(value:warn,onChanged:onWarning);
+    final switchControl=Switch(value:warn,onChanged:onWarning);
+    // Keep the Android TalkBack label on the switch itself in both layouts.
+    final flag=_desktop?switchControl:MergeSemantics(key:const ValueKey('android-mixer-gamut'),
+      child:Semantics(label:gamut,child:switchControl));
+    final gamutLabel=_desktop?Text(gamut):ExcludeSemantics(child:Text(gamut));
     return compact?Column(children:[
       Row(children:[Expanded(child:name),reset]),
-      Row(children:[Expanded(child:Text(gamut)),flag]),
-    ]):Row(children:[Expanded(child:name),reset,Text(gamut),flag]);
+      Row(children:[Expanded(child:gamutLabel),flag]),
+    ]):Row(children:[Expanded(child:name),reset,gamutLabel,flag]);
   });
 }
 
