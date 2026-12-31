@@ -480,6 +480,12 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
 
   Widget distributionControls(){
     final result=distribution;
+    final percentageStyle=Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight:FontWeight.w600);
+    final measure=TextPainter(text:TextSpan(text:'100.00%',style:percentageStyle),
+      textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context))..layout();
+    final cellHeight=math.max(52.0,measure.height+2*_WinSpace.group);
+    final cellWidth=measure.width+2*_WinSpace.related;
+    measure.dispose();
     return Column(key:const ValueKey('compare-distribution-section'),
       crossAxisAlignment:CrossAxisAlignment.start,children:[
         ListTile(contentPadding:EdgeInsets.zero,dense:!highContrast,
@@ -507,17 +513,25 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
               child:Text(tr(_DesktopPigmentCoverage.names[i])))],
             onChanged:(ink){if(ink!=null)setState(()=>distributionInk=ink);}),
           const SizedBox(height:8),
-          Column(key:const ValueKey('compare-distribution-grid'),children:[
-            for(int row=0;row<3;row++)...[
-              if(row>0)const SizedBox(height:4),
-              SizedBox(height:52,child:Row(children:[
-                for(int col=0;col<3;col++)...[
-                  if(col>0)const SizedBox(width:4),
-                  Expanded(child:distributionCell(result,row*3+col)),
-                ],
-              ])),
-            ],
-          ]),
+          LayoutBuilder(builder:(ctx,box){
+            // Keep spatial correspondence with the image's nine regions.
+            // Only scroll horizontally when the measured labels no longer
+            // fit; never silently scale down the user's enlarged text.
+            final width=math.max(box.maxWidth,3*cellWidth+2*_WinSpace.related);
+            final grid=SizedBox(width:width,child:Column(key:const ValueKey('compare-distribution-grid'),children:[
+              for(int row=0;row<3;row++)...[
+                if(row>0)const SizedBox(height:_WinSpace.related),
+                SizedBox(height:cellHeight,child:Row(children:[
+                  for(int col=0;col<3;col++)...[
+                    if(col>0)const SizedBox(width:_WinSpace.related),
+                    Expanded(child:distributionCell(result,row*3+col,percentageStyle)),
+                  ],
+                ])),
+              ],
+            ]));
+            return width>box.maxWidth+.01?SingleChildScrollView(
+              scrollDirection:Axis.horizontal,primary:false,child:grid):grid;
+          }),
           const SizedBox(height:6),
           TextButton.icon(key:const ValueKey('compare-distribution-whole'),
             onPressed:distributionRegion==null?null:()=>setState(()=>distributionRegion=null),
@@ -535,7 +549,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
       ]);
   }
 
-  Widget distributionCell(DesktopPigmentDistribution result,int region){
+  Widget distributionCell(DesktopPigmentDistribution result,int region,TextStyle percentageStyle){
     final percentage=result.percentage(distributionInk,region);
     final percent='${percentage.toStringAsFixed(2)}%';
     final selected=distributionRegion==region;
@@ -546,14 +560,13 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     return Semantics(label:caption,button:true,selected:selected,
       child:Tooltip(message:caption,excludeFromSemantics:true,
         child:Material(color:color,shape:RoundedRectangleBorder(
-          borderRadius:BorderRadius.circular(5),side:BorderSide(
+          borderRadius:_desktopControlRadius,side:BorderSide(
             color:selected?scheme.primary:scheme.outline,width:selected?3:1)),
           child:InkWell(key:ValueKey('compare-distribution-cell-$region'),
-            borderRadius:BorderRadius.circular(5),
+            borderRadius:_desktopControlRadius,
             onTap:()=>setState(()=>distributionRegion=region),
             child:Center(child:ExcludeSemantics(child:Padding(padding:const EdgeInsets.all(4),
-              child:FittedBox(fit:BoxFit.scaleDown,
-                child:Text(percent,style:TextStyle(color:foreground,fontWeight:FontWeight.w600))))))))));
+              child:Text(percent,style:percentageStyle.copyWith(color:foreground)))))))));
   }
 
   Widget distributionCount(DesktopPigmentDistribution result,int ink){
@@ -697,13 +710,20 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
 
   Widget workspace()=>LayoutBuilder(builder:(context,box){
     if(!showAnalysis)return artwork();
-    if(box.maxWidth>=940)return Row(children:[
+    // Preserve the usual compact rail at 100% text. Give magnified
+    // labels and numeric readouts more room before falling back to a
+    // full-width inspector; never squeeze the proof below 640 logical px.
+    final scale=MediaQuery.textScalerOf(context).scale(14)/14;
+    final railWidth=300.0+180.0*(scale-1).clamp(0.0,1.0);
+    if(box.maxWidth>=640+railWidth)return Row(children:[
       Expanded(child:artwork()),
-      SizedBox(width:300,height:double.infinity,child:inspector()),
+      SizedBox(key:const ValueKey('compare-analysis-rail'),width:railWidth,
+        height:double.infinity,child:inspector()),
     ]);
     return Column(children:[
       Expanded(child:artwork()),
-      SizedBox(height:math.min(250.0,box.maxHeight*.40),width:double.infinity,child:inspector()),
+      SizedBox(key:const ValueKey('compare-analysis-bottom'),
+        height:math.min(250.0,box.maxHeight*.40),width:double.infinity,child:inspector()),
     ]);
   });
 

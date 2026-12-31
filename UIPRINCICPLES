@@ -83,6 +83,11 @@ Keep these exceptions when reviewing changes.
   marker and numeric columns even when the reset action is disabled.
 - Keep the 36 × 32 compact command strip, 36 high frame tools, 28 high tabs
   and the tested 10 px Compare toolbar inset. Do not add a preview toolbar.
+  Compare analysis uses a 300 logical px rail at 100% text, growing up to
+  480 at 200%; move below the proof when a 640 px artwork workspace cannot
+  be retained. Keep the spatial 3 × 3 pigment grid with 8 px related gaps,
+  6 px control corners and cells that grow with text; allow horizontal
+  scrolling only if the measured percentage labels cannot fit.
 - Save stays at least 44 even in Compact. Completion actions can grow to fit
   stacked labels. Give ordinary form actions 8 between buttons and keep the
   last action reachable in a short window. Keep native pickers independent.
