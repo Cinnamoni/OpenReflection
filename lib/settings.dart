@@ -334,7 +334,7 @@ class _WorkspaceState extends State<Workspace>{
   }
   Future<void> chooseWindowsAppearance()async{
     var next=_desktopVisual;
-    final applied=await showDialog<DesktopVisualSettings>(context:context,builder:(ctx)=>StatefulBuilder(
+    final applied=await _motionActionDialog<DesktopVisualSettings>(context,(ctx)=>StatefulBuilder(
       builder:(ctx,update){
         final theme=Theme.of(ctx);
         Widget choices(String id,String label,List<String> values,String selected,ValueChanged<String?> changed)=>
@@ -374,7 +374,7 @@ class _WorkspaceState extends State<Workspace>{
           actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
             FilledButton(onPressed:()=>Navigator.pop(ctx,next),child:Text(tr('Apply')))],
         );
-      }));
+      }),conserveMotion:conserveMotion);
     if(!mounted||applied==null)return;
     await task(()async{
       if(await bridge.invokeMethod<bool>('saveDesktopVisual',jsonEncode(applied.toJson()))!=true)
