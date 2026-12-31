@@ -39,6 +39,11 @@ extension _Gallery on _StudioState {
             ])))),
 
       );
+      // The custom creation tile is an actionable button, not a heading
+      // followed by unrelated text. Keep its detail available to TalkBack.
+      if(!_desktop)return Semantics(key:ValueKey('$key-semantics'),
+        container:true,button:true,enabled:enabled,label:tr(label),hint:tr(detail),
+        excludeSemantics:true,onTap:onTap,child:tile);
       return command==null?tile:desktopCommandHint(label,command,tile,enabled:enabled);
     }
     final photo=action(key:'home-choose-photo',label:'Choose photo',detail:'Single photo',
