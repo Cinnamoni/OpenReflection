@@ -713,7 +713,10 @@ extension _Workbench on _StudioState {
                   Positioned(left:menuOnRight?null:0,right:menuOnRight?0:null,bottom:0,
                     child:SizedBox.square(dimension:48,
                     child:_PhotoActionMenu(key:ValueKey('home-project-actions-${row[0]}'),
-                      tooltip:tr('Project options'),enabled:projectEnabled,conserveMotion:motionConserve,
+                      // Identify the specific artwork to a screen reader
+                      // without adding a title overlay to the image itself.
+                      tooltip:_desktop?tr('Project options'):'${tr('Project options')}: $name',
+                      enabled:projectEnabled,conserveMotion:motionConserve,
                       icon:_projectActionIcon(Icons.more_vert),
                       onSelected:(s,exit)=>projectAction(row[0],s,menuExit:exit),
                       leadingEntries:(ctx)=>[_projectMenuHeading(ctx,name,tags[row[0]] as Map? ?? const {})],
