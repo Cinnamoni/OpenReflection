@@ -69,26 +69,32 @@ final class WindowsTap {
         start(raster, ip, fast, false);
     }
     synchronized void start(byte[] raster, String ip, boolean fast, boolean adaptive) throws Exception {
+        start(raster, ip, fast, adaptive, null);
+    }
+    interface Accepted { void record(byte[] raster) throws Exception; }
+    synchronized void start(byte[] raster, String ip, boolean fast, boolean adaptive, Accepted accepted) throws Exception {
         if (closed) throw new IOException("Phone tap is closed");
         stop();
         String key = Files.readString(keyPath());
         if (!Arrays.asList(addresses().split(", ")).contains(ip) || ip.isEmpty()) throw new IOException();
         startListener(raster.clone(), new ServerSocket(TapLink.PORT, 4, InetAddress.getByName(ip)),
-            key, InetAddress::isSiteLocalAddress, fast, fast && adaptive);
+            key, InetAddress::isSiteLocalAddress, fast, fast && adaptive, accepted);
     }
     private synchronized void startListener(byte[] raster, ServerSocket server, String key,
                                             Predicate<InetAddress> allowedPeer, boolean fast, boolean adaptive) {
+        startListener(raster, server, key, allowedPeer, fast, adaptive, null);
+    }
+    private synchronized void startListener(byte[] raster, ServerSocket server, String key,
+            Predicate<InetAddress> allowedPeer, boolean fast, boolean adaptive, Accepted accepted) {
         long ticket = generation;
         listener = server;
         status = "Waiting for phone tap (90 seconds)";
-        // One immutable snapshot for both BLE and the accepted Android copy.
+        // Only the PC needs the raster. Android supplies the frame ID.
         FutureTask<WindowsRadio.Prepared> prepared = new FutureTask<>(() -> WindowsRadio.prepare(raster));
         Thread encoder = new Thread(prepared, "WindowsTapEncode");
         encoder.setDaemon(true);
         encoder.start();
         Thread thread = new Thread(() -> {
-            Socket peer = null;
-            byte[] challenge = null;
             try (server) {
                 byte[] id = null;
                 byte[] request = TapLink.random(16);
@@ -102,18 +108,9 @@ final class WindowsTap {
                             if (!register(ticket, phone)) return;
                             phone.setSoTimeout(2500);
                             id = TapLink.receive(phone, key, request);
-                            if (id == null) continue;
-                            try {
-                                challenge = TapLink.acceptCopy(phone);
-                                peer = phone;
-                            } catch (IOException legacy) {
-                                // Older Android versions close immediately after tap acknowledgement.
-                            }
                         } finally {
-                            if (peer != phone) {
-                                release(phone);
-                                try { phone.close(); } catch (IOException ignored) {}
-                            }
+                            release(phone);
+                            try { phone.close(); } catch (IOException ignored) {}
                         }
                     } catch (SocketTimeoutException ignored) {
                     } catch (Exception rejected) {
@@ -124,30 +121,17 @@ final class WindowsTap {
                 if (id == null) { update(ticket, "Tap timed out. Try again."); return; }
                 update(ticket, "Looking for the tapped frame…");
                 String stats = upload(ticket, id, prepared.get(), fast, adaptive);
-                String copy = "Android copy unavailable. Update both apps and keep the remote open.";
-                if (peer != null) {
-                    update(ticket, "Skipper accepted the photo. Saving to Android…");
-                    copy = "Android save unconfirmed. Check Recent and Sent.";
-                    try {
-                        peer.setSoTimeout(20000);
-                        int saved = TapLink.sendAccepted(peer, key, challenge, raster);
-                        if (saved == TapLink.BOTH) copy = "Saved to Recent and Sent on Android.";
-                        else if (saved == TapLink.RECENT) copy = "Saved to Recent. Sent history is off on Android.";
-                        else if (saved == TapLink.PARTIAL) copy = "Saved to Recent. Could not save to Sent.";
-                    } catch (Exception unavailable) {
-                        // An interrupted copy must never turn acceptance into a BLE retry.
-                    }
+                String detail = "Check the display.";
+                if (accepted != null) {
+                    try { accepted.record(raster); }
+                    catch (Exception failed) { detail = "Could not save to Sent on Windows."; }
                 }
-                update(ticket, "Frame accepted the photo. " + copy + "\n" + stats);
+                update(ticket, "Frame accepted the photo. " + detail + "\n" + stats);
             } catch (Exception error) {
                 try { update(ticket, "Transfer stopped. Check Bluetooth, frame access and range."); }
                 catch (IOException cancelled) {}
             } finally {
                 prepared.cancel(true);
-                if (peer != null) {
-                    release(peer);
-                    try { peer.close(); } catch (IOException ignored) {}
-                }
             }
         }, "WindowsTap");
         thread.setDaemon(true);
@@ -160,6 +144,20 @@ final class WindowsTap {
         var tap = new WindowsTap();
         var loopback = InetAddress.getLoopbackAddress();
         try {
+            // The phone must receive EOF without offering a copy challenge.
+            // An empty raster prevents this test from reaching real BLE.
+            try (var server = new ServerSocket(0, 1, loopback);
+                 var phone = new Socket()) {
+                String key = TapLink.newKey();
+                tap.startListener(new byte[0], server, key, InetAddress::isLoopbackAddress, false, false);
+                phone.connect(new InetSocketAddress(loopback, server.getLocalPort()));
+                phone.setSoTimeout(3000);
+                TapLink.send(phone, key, new byte[]{1,2,3,4,5,6});
+                phone.setSoTimeout(1000);
+                if (phone.getInputStream().read() != -1)
+                    throw new AssertionError("Windows retained the phone for an image copy");
+                tap.stop();
+            }
             for (boolean shutdown : new boolean[]{false, true}) {
                 try (var server = new ServerSocket(0, 1, loopback);
                      var phone = new Socket()) {

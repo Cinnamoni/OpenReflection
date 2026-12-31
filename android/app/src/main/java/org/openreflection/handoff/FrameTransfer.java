@@ -10,7 +10,6 @@ import android.os.Vibrator;
 import android.os.VibratorManager;
 import java.util.Map;
 import org.openreflection.FrameSender;
-import org.openreflection.Remote;
 
 /** One foreground NFC owner for both local sends and Windows selections. */
 final class FrameTransfer implements FrameSender.Host {
@@ -65,10 +64,10 @@ final class FrameTransfer implements FrameSender.Host {
         }
     }
 
-    void handoff(PhoneTap owner, String qr, Remote.Save save) {
+    void handoff(PhoneTap owner, String qr) {
         if (sender == null || busy()) throw new IllegalStateException();
         remote = owner;
-        if (!sender.handoff(qr, save)) {
+        if (!sender.handoff(qr, null)) {
             remote = null;
             throw new IllegalStateException();
         }
