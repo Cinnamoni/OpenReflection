@@ -35,10 +35,16 @@ void main(){
       builder:(_,child)=>Directionality(textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
       home:const app.Workspace(null,null,catalog:catalog,initialCategory:'looks')));
     await tester.pumpAndSettle();
+    // Settings keeps its busy progress indicator running while the
+    // chooser is open; allow the route/layout to settle without waiting
+    // for that intentionally ongoing animation to end.
+    Future<void> settle()async{
+      await tester.pump();await tester.pump(const Duration(milliseconds:350));await tester.pump();
+    }
     Future<void> tap(Finder target)async{
-      await tester.ensureVisible(target);await tester.pumpAndSettle();
+      await tester.ensureVisible(target);await settle();
       expect(target.hitTestable(),findsOneWidget);
-      await tester.tap(target);await tester.pumpAndSettle();
+      await tester.tap(target);await settle();
     }
     final entry=find.widgetWithText(ListTile,app.tr('Export .orlook'));
     final modal=find.byKey(const ValueKey('windows-form-dialog'));
@@ -51,18 +57,18 @@ void main(){
     expect(r2.top-r1.bottom,closeTo(8,.01));
     tester.view.physicalSize=const Size(420,340);
     tester.platformDispatcher.textScaleFactorTestValue=2;
-    await tester.pumpAndSettle();expect(tester.takeException(),isNull);
+    await settle();expect(tester.takeException(),isNull);
     final cancel=find.descendant(of:modal,matching:find.widgetWithText(TextButton,app.tr('Cancel')));
-    await tap(cancel);expect(exported,isEmpty);expect(writes,isEmpty);
+    await tap(cancel);await tester.pumpAndSettle();expect(exported,isEmpty);expect(writes,isEmpty);
     tester.view.physicalSize=const Size(1100,820);
     tester.platformDispatcher.clearTextScaleFactorTestValue();
     await tester.pumpAndSettle();await tap(entry);
     tester.view.physicalSize=const Size(420,340);tester.platformDispatcher.textScaleFactorTestValue=2;
-    await tester.pumpAndSettle();
+    await settle();
     final name=find.descendant(of:two,matching:find.text(longName));
     expect(tester.widget<Text>(name).maxLines,isNull);
     expect(tester.getSize(name).height,greaterThan(32));
-    await tap(two);
+    await tap(two);await tester.pumpAndSettle();
     expect(exported,[{'format':'orlook-1','name':longName,'settings':{...recipe,'Brightness':21}}]);
     expect(writes,isEmpty);expect(modal,findsNothing);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
