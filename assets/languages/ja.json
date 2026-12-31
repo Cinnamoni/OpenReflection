@@ -112,7 +112,6 @@
     "Limit cached decoded images; visible previews and rendering quality are unchanged.": "デコード済み画像のキャッシュを制限します。表示中のプレビューやレンダリング品質は変わりません。",
     "Send from Windows with a phone tap": "スマートフォンのタップで Windows から送信",
     "Use Android for NFC; Windows sends the photo to Skipper.": "Android は NFC に使い、Windows が Skipper に写真を送信します。",
-    "Windows sends to Skipper; Android handles NFC and opens the paired remote automatically when active.": "Windows が Skipper に写真を送り、Android が NFC を担当します。アプリを開いていると、ペアリング済みのリモートが自動的に開きます。",
     "Pair Windows": "Windows とペアリング",
     "Pair and tap with Android": "Android でペアリングしてタップ",
     "Check Windows and the frame": "Windows とフレームを確認",

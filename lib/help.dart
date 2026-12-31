@@ -151,7 +151,7 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
 // The phone handoff is available on both devices, but the Windows
 // first-save guide remains the ordinary, local export workflow.
 const _phoneTapHelp=_HelpGuide('phone-tap',_HelpText('Send from Windows with a phone tap'),
-  _HelpText('Windows sends to Skipper; Android handles NFC and opens the paired remote automatically when active.'),
+  _HelpText('Use Android for NFC; Windows sends the photo to Skipper.'),
   Icons.nfc_outlined,[
     _HelpPanel(_HelpText('Pair Windows'),Icons.computer,'phone-pc-pair'),
     _HelpPanel(_HelpText('Pair and tap with Android'),Icons.nfc_outlined,'phone-android-tap'),

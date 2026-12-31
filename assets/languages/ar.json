@@ -112,7 +112,6 @@
     "Limit cached decoded images; visible previews and rendering quality are unchanged.": "حدّد حجم الصور المفكوكة الترميز في ذاكرة التخزين المؤقت؛ لا تتغير المعاينات الظاهرة أو جودة العرض.",
     "Send from Windows with a phone tap": "الإرسال من Windows بلمسة الهاتف",
     "Use Android for NFC; Windows sends the photo to Skipper.": "استخدم Android لمهام NFC؛ يرسل Windows الصورة إلى Skipper.",
-    "Windows sends to Skipper; Android handles NFC and opens the paired remote automatically when active.": "يرسل Windows الصورة إلى Skipper؛ يتولى Android عملية NFC ويفتح جهاز التحكم المقترن تلقائيًا عندما يكون التطبيق نشطًا.",
     "Pair Windows": "إقران Windows",
     "Pair and tap with Android": "الإقران واللمس باستخدام Android",
     "Check Windows and the frame": "تحقّق من Windows والإطار",

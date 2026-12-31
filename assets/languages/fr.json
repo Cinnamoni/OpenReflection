@@ -112,7 +112,6 @@
     "Limit cached decoded images; visible previews and rendering quality are unchanged.": "Limitez les images décodées en cache ; les aperçus visibles et la qualité du rendu restent inchangés.",
     "Send from Windows with a phone tap": "Envoyer depuis Windows avec un contact du téléphone",
     "Use Android for NFC; Windows sends the photo to Skipper.": "Utilisez Android pour le NFC ; Windows envoie la photo à Skipper.",
-    "Windows sends to Skipper; Android handles NFC and opens the paired remote automatically when active.": "Windows envoie la photo à Skipper ; Android gère le NFC et ouvre automatiquement la télécommande associée lorsque l’application est active.",
     "Pair Windows": "Associer Windows",
     "Pair and tap with Android": "Associer et approcher Android",
     "Check Windows and the frame": "Vérifier Windows et le cadre",

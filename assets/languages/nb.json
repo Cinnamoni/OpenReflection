@@ -112,7 +112,6 @@
     "Limit cached decoded images; visible previews and rendering quality are unchanged.": "Begrens mellomlagrede dekodede bilder; synlige forhåndsvisninger og gjengivelseskvaliteten er uendret.",
     "Send from Windows with a phone tap": "Send fra Windows med et tapp på telefonen",
     "Use Android for NFC; Windows sends the photo to Skipper.": "Bruk Android til NFC; Windows sender bildet til Skipper.",
-    "Windows sends to Skipper; Android handles NFC and opens the paired remote automatically when active.": "Windows sender bildet til Skipper. Android håndterer NFC og åpner den parede fjernkontrollen automatisk når appen er aktiv.",
     "Pair Windows": "Koble til Windows",
     "Pair and tap with Android": "Koble til og tapp med Android",
     "Check Windows and the frame": "Kontroller Windows og rammen",

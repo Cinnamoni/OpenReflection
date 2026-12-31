@@ -112,7 +112,6 @@
     "Limit cached decoded images; visible previews and rendering quality are unchanged.": "限制缓存的已解码图像；可见的预览和渲染质量不变。",
     "Send from Windows with a phone tap": "通过手机触碰从 Windows 发送",
     "Use Android for NFC; Windows sends the photo to Skipper.": "Android 用于 NFC；Windows 将照片发送到 Skipper。",
-    "Windows sends to Skipper; Android handles NFC and opens the paired remote automatically when active.": "Windows 将照片发送到 Skipper；Android 负责 NFC，并在应用处于前台时自动打开已配对的遥控界面。",
     "Pair Windows": "配对 Windows",
     "Pair and tap with Android": "使用 Android 配对并触碰",
     "Check Windows and the frame": "检查 Windows 和相框",

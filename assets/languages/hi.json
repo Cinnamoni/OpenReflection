@@ -112,7 +112,6 @@
     "Limit cached decoded images; visible previews and rendering quality are unchanged.": "कैश में डिकोड की गई छवियों को सीमित करें; दिखाई देने वाले प्रीव्यू और रेंडरिंग गुणवत्ता नहीं बदलती।",
     "Send from Windows with a phone tap": "फ़ोन टैप से Windows से भेजें",
     "Use Android for NFC; Windows sends the photo to Skipper.": "NFC के लिए Android उपयोग करें; Windows Skipper को फ़ोटो भेजता है।",
-    "Windows sends to Skipper; Android handles NFC and opens the paired remote automatically when active.": "Windows फ़ोटो को Skipper पर भेजता है; Android NFC संभालता है और ऐप सक्रिय होने पर पेयर किया गया रिमोट अपने-आप खोलता है।",
     "Pair Windows": "Windows से पेयर करें",
     "Pair and tap with Android": "Android से पेयर करें और टैप करें",
     "Check Windows and the frame": "Windows और फ़्रेम की जाँच करें",

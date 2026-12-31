@@ -11,7 +11,7 @@ import 'support/help_fixture.dart';
 void main(){
   final f=HelpFixture();
   const title='Send from Windows with a phone tap';
-  const summary='Windows sends to Skipper; Android handles NFC and opens the paired remote automatically when active.';
+  const summary='Use Android for NFC; Windows sends the photo to Skipper.';
   const warning='Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.';
   const bodies=[
     'Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.',
