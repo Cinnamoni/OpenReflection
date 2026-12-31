@@ -205,9 +205,9 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         },style:TextButton.styleFrom(backgroundColor:_interactive,foregroundColor:_accentInk,
           shape:_desktop?null:const StadiumBorder()),child:_EditorValueLabel(format(value),boundaryLabels)))),
       IconButton(tooltip:'$label · ${tr('Reset')}',onPressed:value==initial?null:reset,
-        icon:const _StudioIcon(Icons.restart_alt_outlined)),
+        icon:_StudioIcon(Icons.restart_alt_outlined,size:_desktop?null:20)),
       IconButton(tooltip:'$label · ${tr('Help')}',onPressed:()=>editor.helpFor(key),
-        icon:const _StudioIcon(Icons.info_outline)),
+        icon:_StudioIcon(Icons.info_outline,size:_desktop?null:20)),
     ];
     return Padding(key:ValueKey('option-control-$key'),padding:const EdgeInsets.symmetric(vertical:2),child:Column(children:[
       LayoutBuilder(builder:(ctx,box){

@@ -83,6 +83,7 @@ const _panelRadius=BorderRadius.all(Radius.circular(20));
 ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
 
   final dark=brightness==Brightness.dark;
+  final flatOverlay=_oled||highContrast;
   final iconSize=_desktop?23.0:24.0;
   final dynamicInk=_desktop||highContrast||proEditor?null:
       dark?_androidDarkInk:_androidLightInk;
@@ -140,10 +141,12 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
         fontSize:19,height:1.25,fontWeight:FontWeight.w600,color:colors.onSurface),
       actionsPadding:const EdgeInsets.fromLTRB(16,4,16,16)):
       DialogTheme(backgroundColor:colors.surface,surfaceTintColor:Colors.transparent,
+        elevation:flatOverlay?0:6,shadowColor:Colors.black38,
         titleTextStyle:TextStyle(fontSize:21,height:1.22,fontWeight:FontWeight.w600,
           color:colors.onSurface),
         contentTextStyle:TextStyle(fontSize:16,height:1.3,color:colors.onSurface),
-        shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
+        shape:RoundedRectangleBorder(borderRadius:_panelRadius,
+          side:flatOverlay?BorderSide(color:_hairline):BorderSide.none)),
     popupMenuTheme:const PopupMenuThemeData(shape:RoundedRectangleBorder(borderRadius:_cardRadius)),
     dividerTheme:const DividerThemeData(space:_inset,thickness:1),
     textTheme:TextTheme(
@@ -195,7 +198,11 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       inputDecorationTheme:shared.inputDecorationTheme.copyWith(
         border:outline,focusedBorder:outline.copyWith(
           borderSide:BorderSide(color:colors.primary,width:2)))),
+    dividerTheme:shared.dividerTheme.copyWith(color:highContrast?colors.onSurface:null),
     popupMenuTheme:shared.popupMenuTheme.copyWith(color:colors.surface,
+      elevation:flatOverlay?0:3,shadowColor:Colors.black38,
+      shape:RoundedRectangleBorder(borderRadius:_cardRadius,
+        side:flatOverlay?BorderSide(color:_hairline):BorderSide.none),
       surfaceTintColor:Colors.transparent),
   );
 }
