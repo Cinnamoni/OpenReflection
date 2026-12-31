@@ -50,7 +50,7 @@ void main(){
     await tap(find.byTooltip(desktop?'Settings (Ctrl+Comma)':'Settings').first);
     await tap(find.byKey(const ValueKey('settings-category-library')));
     final row=find.widgetWithText(ListTile,desktop?'Export history limit':'Sent history limit');
-    final bottom=(desktop?find.byKey(const ValueKey('windows-tool-dialog')):find.byType(BottomSheet));
+    final bottom=(desktop?find.byKey(const ValueKey('windows-form-dialog')):find.byType(BottomSheet));
     final expected=!reduced&&(mode=='Full'||mode=='Adaptive'&&!power);
     await tap(row);
     expect(bottom,findsOneWidget);
