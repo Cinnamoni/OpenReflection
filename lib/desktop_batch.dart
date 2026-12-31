@@ -344,9 +344,36 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     var name='';
     final selection=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
       final valid=DesktopBatchPreset.validName(name)&&!presets.any((p)=>p.name.toLowerCase()==name.toLowerCase());
-      return AlertDialog(title:Text(tr('Save export preset')),content:TextFormField(
-        key:const ValueKey('windows-batch-preset-name'),maxLength:64,
-        decoration:InputDecoration(labelText:tr('Name')),onChanged:(value)=>update(()=>name=value.trim())),
+      final theme=Theme.of(ctx),colors=theme.colorScheme;
+      final secondary=highContrast?colors.onSurface:colors.onSurfaceVariant;
+      final labelStyle=theme.textTheme.labelMedium?.copyWith(color:secondary);
+      return DesktopFormDialog(title:tr('Save export preset'),width:400,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          TextFormField(key:const ValueKey('windows-batch-preset-name'),maxLength:64,
+            initialValue:name,decoration:InputDecoration(labelText:tr('Name')),
+            onChanged:(value)=>update(()=>name=value.trim())),
+          const SizedBox(height:_WinSpace.related),
+          DecoratedBox(key:const ValueKey('windows-batch-preset-summary'),
+            decoration:BoxDecoration(border:Border.all(color:colors.outlineVariant),
+            borderRadius:_desktopPanelRadius),
+            child:Padding(padding:_WinSpace.panelInsets,child:Column(
+              mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Text(tr('Profile'),style:labelStyle),
+                Text(profileLabel(job),style:theme.textTheme.titleSmall),
+                const SizedBox(height:_WinSpace.related),
+                Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  _StudioIcon(Icons.folder_outlined,size:_WinSpace.icon,color:secondary),
+                  const SizedBox(width:_WinSpace.related),
+                  Expanded(child:SelectableText(job.folder,key:const ValueKey('windows-batch-preset-summary-folder'),
+                    textDirection:TextDirection.ltr,style:theme.textTheme.bodySmall)),
+                ]),
+                const SizedBox(height:_WinSpace.related),
+                Text(tr('Output name pattern'),style:labelStyle),
+                SelectableText(job.namePattern.isEmpty?DesktopBatchNames.defaultPattern:job.namePattern,
+                  key:const ValueKey('windows-batch-preset-summary-pattern'),textDirection:TextDirection.ltr,
+                  style:theme.textTheme.bodyMedium),
+              ]))),
+        ]),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           FilledButton(onPressed:valid?()=>Navigator.pop(ctx,name):null,child:Text(tr('Save')))]);
     }));
