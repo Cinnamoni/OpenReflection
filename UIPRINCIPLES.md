@@ -89,6 +89,10 @@ Let short Android windows use up to 1000 dp when both panes fit. Keep creation o
 
 Double-tap the artwork to inspect at 2× around the tapped point or return to fit. Preserve pinch and pan. Back first resets zoom and then dismisses Review. Expose Reset zoom as an accessibility action. Keep the existing transfer and file locks.
 
+### Android 25 · Track slow frame streaks and reuse progress paints
+
+Count a frame once when any sampled stage exceeds its refresh budget. Record the longest consecutive overrun. Reuse the track, progress and perimeter paints across animation ticks. Verify 60, 90 and 120 Hz budgets with synthetic timings. Measure actual frame times on hardware separately.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
