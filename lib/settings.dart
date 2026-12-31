@@ -1080,11 +1080,32 @@ class _WorkspaceState extends State<Workspace>{
             for(final name in workspaceList.keys)ListTile(leading:const _StudioIcon(Icons.devices),
               title:Text(name),subtitle:Text(tr(_frames[workspaceList[name]['model']]??'')),
               onTap:()=>task(()async{
-                final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(name),
-                  content:Text(tr('Replace active frame settings and calibration with this workspace?')),
+                final warning=tr('Replace active frame settings and calibration with this workspace?');
+                final ok=await (_desktop?_motionActionDialog<bool>(context,(ctx){
+                  final theme=Theme.of(ctx);
+                  final model=tr(_frames[workspaceList[name]['model']]??'');
+                  return DesktopFormDialog(title:name,width:420,
+                    content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                      Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        const _StudioIcon(Icons.devices_outlined,size:_WinSpace.icon),
+                        const SizedBox(width:_WinSpace.related),
+                        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                          Text(tr('Frame hardware'),style:theme.textTheme.titleSmall),
+                          Text(model,key:const ValueKey('windows-frame-workspace-model')),
+                        ])),
+                      ]),
+                      const SizedBox(height:_WinSpace.group),
+                      Text(warning),
+                    ]),
+                    actions:[
+                      TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+                      FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply'))),
+                    ]);
+                },conserveMotion:conserveMotion):showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(name),
+                  content:Text(warning),
                   actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-                  FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply')))]));
-                if(ok!=true)return;
+                  FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply')))])));
+                if(ok!=true||_desktop&&(!mounted||ModalRoute.isCurrentOf(context)!=true))return;
                 if(await bridge.invokeMethod<bool>('openWorkspace',name)!=true)throw StateError(tr('Could not save preferences'));
                 await load();
               })),
