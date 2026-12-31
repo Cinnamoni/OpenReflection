@@ -808,6 +808,7 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
   final scroll=ScrollController(keepScrollOffset:false);
   final tabFocus=[for(var i=0;i<3;i++)FocusNode(debugLabel:'Windows Home shelf $i')];
   ({int selected,TextDirection direction,double viewport,double start,double width,double track})? layout;
+  int? previousSelection;
   @override void dispose(){
     for(final node in tabFocus)node.dispose();
     scroll.dispose();super.dispose();
@@ -837,10 +838,10 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
     return KeyEventResult.handled;
   }
 
-  // Preserve deliberate swipes. Only reveal the chosen tab when the selection
-  // or its measured geometry changes (locale, width, text size or orientation).
+  // Preserve deliberate swipes. Reveal a tab only when the selection or its
+  // measured geometry changes (locale, width, text size or orientation).
   void revealSelection(int selected,TextDirection direction,double viewport,
-      double start,double width,double track){
+      double start,double width,double track,{List<double>? focusWidths}){
     final next=(selected:selected,direction:direction,viewport:viewport,
       start:start,width:width,track:track);
     if(layout==next)return;
@@ -848,9 +849,15 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||layout!=next||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
       final pos=scroll.position;
+      // Geometry-only changes must not scroll a focused, unselected
+      // Windows Home command away from its keyboard user. Ordinary
+      // selection changes still reveal the selected command.
+      final focused=focusWidths==null?-1:tabFocus.indexWhere((node)=>node.hasPrimaryFocus);
+      final revealStart=focused<0?start:focusWidths!.take(focused).fold(0.0,(a,b)=>a+b);
+      final revealWidth=focused<0?width:focusWidths![focused];
       var target=pos.pixels;
-      if(width>viewport||start<target)target=start;
-      else if(start+width>target+viewport)target=start+width-viewport;
+      if(revealWidth>viewport||revealStart<target)target=revealStart;
+      else if(revealStart+revealWidth>target+viewport)target=revealStart+revealWidth-viewport;
       target=target.clamp(pos.minScrollExtent,pos.maxScrollExtent).toDouble();
       if((target-pos.pixels).abs()>.01)scroll.jumpTo(target);
     });
@@ -924,8 +931,11 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
               ]),
             ]));
           Widget selector=track;
+          final preserveFocused=desktopHome&&previousSelection==widget.selected;
+          previousSelection=widget.selected;
           if(trackWidth>available+.01){
-            revealSelection(widget.selected,direction,available,start,widths[widget.selected],trackWidth);
+            revealSelection(widget.selected,direction,available,start,widths[widget.selected],trackWidth,
+              focusWidths:preserveFocused?widths:null);
             selector=SingleChildScrollView(key:const ValueKey('home-library-tab-scroll'),
               controller:scroll,scrollDirection:Axis.horizontal,child:track);
           }else{

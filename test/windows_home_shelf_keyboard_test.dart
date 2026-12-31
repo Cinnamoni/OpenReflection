@@ -87,9 +87,9 @@ void main(){
     },variant:TargetPlatformVariant.only(TargetPlatform.windows));
   }
 
-  testWidgets('Windows narrow Home reflow keeps the unselected focused shelf visible',(tester)async{
+  for(final code in ['en','ar'])testWidgets('Windows narrow Home reflow keeps the unselected focused shelf visible ($code)',(tester)async{
     f.size(tester,const Size(393,900),scale:2);
-    f.mock(animationMode:'Off');
+    f.mock(animationMode:'Off',code:code);
     app.main();await tester.pumpAndSettle();
     final strip=find.byKey(const ValueKey('home-library-tab-scroll'));
     expect(strip,findsOneWidget);

@@ -269,7 +269,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 204 | 10 | Context action ordering (#950) | Physical checks pending | test/windows_command_interaction_test.dart and workflow CI. |
 | 205 | 10 | Keyboard menu anchoring and focus return (#950) | Physical checks pending | test/windows_command_interaction_test.dart and workflow CI. |
 | 206 | 10 | Palette scroll restoration (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
-| 207 | 10 | Command selection continuity (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
+| 207 | 10 | Command selection continuity (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. Home follow-up #1012 preserves the focused unselected shelf through horizontal reflow; explicit selection continues to reveal its own shelf. Baseline assertion reproduced in CI. |
 | 208 | 10 | Inspector and history workspace memory (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
 | 209 | 10 | Describe undo and redo targets (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
 | 210 | 10 | Cancel and focus restoration (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
