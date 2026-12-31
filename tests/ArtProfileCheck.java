@@ -40,6 +40,18 @@ public final class ArtProfileCheck {
         toned.strength=100;toned.setEdges(0);toned.adaptiveSharp=0;
         toned.smartStrength=false;toned.finishControls(0,false);
         assert toned.profile==Profile.STANDARD&&!toned.auto&&toned.mode==1;
+        int smoothSlot=SpectraLooks.slot(Skipper.SMOOTH);
+        Panel[] smoothBank=new DerivedTableBank(null,null).bank(smoothSlot,false).panels;
+        assert "Skipper Smooth".equals(SpectraLooks.label(smoothSlot,smoothBank));
+        assert smoothBank[smoothSlot]==Skipper.smooth();
+        toned.selectEditorProfile(53,serpentine);
+        toned.selectTable(smoothSlot);
+        int[] warm=source.clone(),smoothPixels=source.clone();
+        byte[] reference=Skipper.smooth().raster(warm,100,0);
+        assert Arrays.equals(reference,toned.renderColor(smoothPixels,smoothBank,Studio.PAPER));
+        assert Arrays.equals(warm,smoothPixels);
+        toned.selectEditorProfile(52,serpentine);
+        toned.selectTable(tonedSlot);
         int[] expected=source.clone(),preview=source.clone();
         Skipper.refined().raster(expected,100,0);
         byte[] packed=toned.renderColor(preview,tonedBank,Studio.PAPER);

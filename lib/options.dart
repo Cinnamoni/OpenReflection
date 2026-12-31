@@ -19,6 +19,7 @@ const _skipperAnime='Skipper Anime';
 const _skipperBalanced='Skipper Balanced';
 const _skipperStronger='Skipper Stronger Fills';
 const _skipperToned='Skipper Toned';
+const _skipperSmooth='Skipper Smooth';
 const _skipperVivid='Skipper Vivid';
 const _skipperIdeal='Skipper Ideal';
 const _skipperRefined='Skipper Refined';
@@ -40,7 +41,7 @@ const _skipperMethods={
   'Pastel Balance':'Pastel Balance',
   'Pastel Silk':'Pastel Silk',
 };
-const _profiles=['Default',_photosOptimized,_animeOptimized,_grayscaleProfile,_oneBitProfile,'Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperVivid,_skipperToned,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default',_photosOptimized,_animeOptimized,_grayscaleProfile,_oneBitProfile,'Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperVivid,_skipperToned,_skipperSmooth,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','Graphic Art',_artProfile];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -60,9 +61,9 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
-  if(name==_skipperToned){
+  if(name==_skipperToned||name==_skipperSmooth){
     final profile=(catalog['Profile'] as List).indexOf(name);
-    final colour=(catalog['Color'] as List).indexOf(_skipperToned);
+    final colour=(catalog['Color'] as List).indexOf(name);
     final mode=(catalog['Dither'] as List).indexOf('Serpentine Floyd–Steinberg');
     if(profile<1||colour<1||mode<1)return null;
     return {...base,'Profile':profile,'Color':colour,'Dither':mode,

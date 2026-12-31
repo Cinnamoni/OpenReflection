@@ -59,6 +59,7 @@ for name in tracked:
     ids = {r['SPDX-License-Identifier'] for r in rules if any(fnmatch.fnmatchcase(name, pat) for pat in r['path'])}
     require(len(ids) == 1 and ids <= {'GPL-3.0-only','Apache-2.0'}, 'Review licence for ' + name)
     if name in {'android/app/src/main/resources/org/openreflection/handoff/ideal.bin',
+                'android/app/src/main/resources/org/openreflection/handoff/smooth.bin',
                 'android/app/src/main/resources/org/openreflection/handoff/refined.bin'}:
         require(name in reviewed and p.stat().st_size == 1048626, 'Invalid experimental LUT '+name)
         continue

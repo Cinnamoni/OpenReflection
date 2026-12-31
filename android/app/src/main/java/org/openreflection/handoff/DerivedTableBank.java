@@ -89,7 +89,7 @@ final class DerivedTableBank {
             case SpectraLooks.MY_FRAME:base=camera;break;
             default:base=skipper;
         }
-        Panel[] slots=new Panel[SpectraLooks.names.length+12];
+        Panel[] slots=new Panel[SpectraLooks.names.length+13];
         slots[0]=skipper; // legacy native slot; Flutter exposes only ID 40
         slots[SpectraLooks.slot(35)]=imported;
         slots[SpectraLooks.slot(MY_FRAME)]=camera;
@@ -105,6 +105,7 @@ final class DerivedTableBank {
             slots[i]=Panel.adaptive(family);
         }else if(i>=1&&i<=14)slots[i]=base.derive(i);
         else if(i==SpectraLooks.slot(Skipper.IDEAL))slots[i]=Skipper.ideal();
+        else if(i==SpectraLooks.slot(Skipper.SMOOTH))slots[i]=Skipper.smooth();
         else if(i==SpectraLooks.slot(Skipper.REFINED)||i==SpectraLooks.slot(Skipper.TONED))slots[i]=Skipper.refined();
         else if(i==SpectraLooks.slot(Skipper.ID))slots[i]=Skipper.table();
     }
