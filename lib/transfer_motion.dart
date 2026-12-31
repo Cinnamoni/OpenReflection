@@ -139,6 +139,23 @@ class _ReviewState extends State<Review>
   Offset? guideFrom;
   Animation<double> get flow => sweepClock.animation;
   final viewer = TransformationController();
+  bool zoomed=false;
+  int viewerRevision=0;
+  Offset tapPoint=Offset.zero;
+  void zoomChanged(){
+    final next=viewer.value.getMaxScaleOnAxis()>1.001;
+    if(mounted&&next!=zoomed)setState(()=>zoomed=next);
+  }
+  void fitReview(){
+    if(locked||fileActionPending||!zoomed)return;
+    viewerRevision++;
+    viewer.value=Matrix4.identity();
+  }
+  void inspectReview(){
+    if(locked||fileActionPending)return;
+    if(zoomed){fitReview();return;}
+    viewer.value=Matrix4.identity()..translate(-tapPoint.dx,-tapPoint.dy)..scale(2.0);
+  }
   late final MemoryImage image = MemoryImage(widget.image);
 
   TransferPhase get phase => transferPhase(
@@ -186,6 +203,7 @@ class _ReviewState extends State<Review>
     final state = WidgetsBinding.instance.lifecycleState;
     foreground = state == null || state == AppLifecycleState.resumed ||
         state == AppLifecycleState.detached;
+    if(!_desktop)viewer.addListener(zoomChanged);
     hardware = widget.hardware;
     conserve = widget.conserveMotion;
     if (widget.autoStart && hardware != null && !otherDevice && !_desktop) {
@@ -346,6 +364,7 @@ class _ReviewState extends State<Review>
     reveal.dispose();
     sweepClock.dispose();
     guideSettle.dispose();
+    viewer.removeListener(zoomChanged);
     viewer.dispose();
     super.dispose();
   }
@@ -664,7 +683,9 @@ class _ReviewState extends State<Review>
     return KeyedSubtree(key: const ValueKey('transfer-status'), child: content);
   }
 
-  Widget artwork() => InteractiveViewer(
+  Widget artwork(){
+    final view=InteractiveViewer(
+      key:_desktop?null:ValueKey(viewerRevision),
       transformationController: viewer,
       maxScale: 10,
       panEnabled: !locked,
@@ -676,6 +697,13 @@ class _ReviewState extends State<Review>
               fit: BoxFit.fill,
               filterQuality: FilterQuality.medium,
               semanticLabel: tr('Rendered preview'))));
+    if(_desktop)return view;
+    return Semantics(customSemanticsActions:zoomed&&!locked&&!fileActionPending?
+      {semantics.CustomSemanticsAction(label:tr('Reset zoom')):fitReview}:null,
+      child:GestureDetector(excludeFromSemantics:true,
+        onDoubleTapDown:locked||fileActionPending?null:(details)=>tapPoint=details.localPosition,
+        onDoubleTap:locked||fileActionPending?null:inspectReview,child:view));
+  }
 
   bool favorited=false, profileSaved=false,rated=false;
   Future<void> rateResult()async{
@@ -856,7 +884,8 @@ class _ReviewState extends State<Review>
 
   @override
   Widget build(BuildContext context) => _toolKeys(PopScope(
-      canPop: !locked && !fileActionPending,
+      canPop: !locked && !fileActionPending && !zoomed,
+      onPopInvokedWithResult:(didPop,_){if(!didPop&&zoomed)fitReview();},
       child: Scaffold(
           backgroundColor: locked && !done && !_light && !highContrast
               ? const Color(0xff050609) : null,
