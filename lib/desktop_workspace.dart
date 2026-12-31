@@ -13,10 +13,13 @@ Widget _windowsRenderProgress(BuildContext context,bool conserve)=>Semantics(
 /// Presentation-only preferences. No photo state or renderer keys live here.
 /// Persisted on Windows separately from the portable workspace archive.
 class DesktopWorkspaceLayout {
+  static const snapWidth=900.0,wideWidth=1080.0,snapHeight=440.0,wideHeight=420.0,maxText=20.8;
+  static const navMin=160.0,navPreferred=190.0,navMax=260.0;
+  static const inspectorMin=320.0,inspectorPreferred=350.0,inspectorMax=480.0;
   final int filmstripHeight;
   final double navigationWidth,inspectorWidth;
   final bool navigationVisible,inspectorVisible,filmstripVisible;
-  const DesktopWorkspaceLayout({this.filmstripHeight=92,this.navigationWidth=190,this.inspectorWidth=350,
+  const DesktopWorkspaceLayout({this.filmstripHeight=92,this.navigationWidth=navPreferred,this.inspectorWidth=inspectorPreferred,
     this.navigationVisible=true,this.inspectorVisible=true,this.filmstripVisible=true});
   factory DesktopWorkspaceLayout.fromJson(Object? raw){
     if(raw is! Map)return const DesktopWorkspaceLayout();
@@ -27,8 +30,8 @@ class DesktopWorkspaceLayout {
     bool visible(String key)=>raw[key] is bool?raw[key] as bool:true;
     return DesktopWorkspaceLayout(
       filmstripHeight:const [68,92,116].contains(raw['filmstripHeight'])?(raw['filmstripHeight'] as num).toInt():92,
-      navigationWidth:width('navigationWidth',190,160,260),
-      inspectorWidth:width('inspectorWidth',350,320,480),
+      navigationWidth:width('navigationWidth',navPreferred,navMin,navMax),
+      inspectorWidth:width('inspectorWidth',inspectorPreferred,inspectorMin,inspectorMax),
       navigationVisible:visible('navigationVisible'),inspectorVisible:visible('inspectorVisible'),
       filmstripVisible:visible('filmstripVisible'));
   }
@@ -45,7 +48,28 @@ class DesktopWorkspaceLayout {
 
   /// At smaller logical sizes or large accessibility fonts, retain the
   /// proven compact editor rather than cramming three panels together.
-  static bool fits(Size size,double scaledText)=>size.width>=1080&&size.height>=420&&scaledText<=20.8;
+  static bool fits(Size size,double scaledText)=>size.width>=wideWidth&&size.height>=wideHeight&&scaledText<=maxText;
+  static bool snapped(Size size,double text)=>size.width>=snapWidth&&size.width<wideWidth&&
+    size.height>=snapHeight&&text<=maxText;
+
+  // Keep stored widths in logical units. Move the preferred point smoothly
+  // between the same hard limits, and invert that mapping for direct drags.
+  static double panelWidth(Size size,bool navigation,double width,{bool inverse=false}){
+    final low=navigation?navMin:inspectorMin,high=navigation?navMax:inspectorMax;
+    final preferred=navigation?navPreferred:inspectorPreferred;
+    final portrait=((size.height-size.width)/480).clamp(0.0,1.0);
+    final wide=((size.width-math.max(1920.0,2*size.height))/960).clamp(0.0,1.0);
+    final adapted=preferred+wide*(navigation?32:64)-portrait*18;
+    final from=inverse?adapted:preferred,to=inverse?preferred:adapted;
+    final value=width.clamp(low,high).toDouble();
+    if(from==to)return value;
+    if(value<=from)return low+(value-low)*(to-low)/(from-low);
+    return high-(high-value)*(high-to)/(high-from);
+  }
+
+  DesktopWorkspaceLayout forViewport(Size size)=>copyWith(
+    navigationWidth:panelWidth(size,true,navigationWidth),
+    inspectorWidth:panelWidth(size,false,inspectorWidth));
 
   ({double navigation,double inspector,double centre}) geometry(double width){
     const divider=8.0,centreMin=360.0,collapsed=48.0;
@@ -117,7 +141,7 @@ class _DesktopHoverSurfaceState extends State<DesktopHoverSurface>{
         animate:interactive&&_decorativeMotionEnabled(context),
         child:widget.child,builder:(ctx,progress,child)=>DecoratedBox(
           key:const ValueKey('windows-command-hover-surface'),
-          decoration:BoxDecoration(borderRadius:BorderRadius.circular(6),
+          decoration:BoxDecoration(borderRadius:_desktopControlRadius,
             color:colors.primary.withOpacity(progress*(contrast ? .24 : .09))),
           child:child)));
   }
@@ -190,7 +214,8 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
   @override void dispose(){_navigation.dispose();_inspector.dispose();super.dispose();}
 
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
-    final layout=widget.layout;
+    final stored=widget.layout;
+    final layout=stored.forViewport(box.biggest);
     final rtl=Directionality.of(ctx)==TextDirection.rtl;
     final both=layout.copyWith(navigationVisible:true,inspectorVisible:true).geometry(box.maxWidth);
     final navOnly=layout.copyWith(navigationVisible:true,inspectorVisible:false).geometry(box.maxWidth);
@@ -213,7 +238,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       tooltip:tr(visible?(leading?'Hide navigation':'Hide adjustments'):(leading?'Show navigation':'Show adjustments')),
       icon:_StudioIcon(leading?Icons.view_sidebar_outlined:Icons.tune_rounded,size:_WinSpace.icon),
       onPressed:widget.continuousEdit?null:(){
-        widget.onLayoutChanged(leading?layout.copyWith(navigationVisible:!visible):layout.copyWith(inspectorVisible:!visible));
+        widget.onLayoutChanged(leading?stored.copyWith(navigationVisible:!visible):stored.copyWith(inspectorVisible:!visible));
         widget.onLayoutSettled();
       });
     Widget label(String value)=>Padding(padding:const EdgeInsetsDirectional.only(start:12),
@@ -221,10 +246,11 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
         fontSize:15,letterSpacing:.15),overflow:TextOverflow.ellipsis));
     // A fixed hairline separates chrome from the scrollable controls.
     // It consumes no layout space and never fades or moves the artwork.
+    final rule=desktopRuleWidth(MediaQuery.devicePixelRatioOf(ctx));
     Widget panelHeader(Widget child)=>Stack(children:[
       child,
       PositionedDirectional(start:0,end:0,bottom:0,child:IgnorePointer(
-        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:const SizedBox(height:1)))),
+        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:SizedBox(height:rule)))),
     ]);
     Widget navigation()=>SizedBox(width:left,child:Material(
       key:const ValueKey('windows-navigation-pane'),
@@ -265,12 +291,14 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
                 child:widget.inspector))))))))),
       ])));
     Widget divider(bool leading,bool visible){
-      if(!visible)return SizedBox(width:8,child:Center(child:Container(width:1,color:Theme.of(ctx).dividerColor)));
+      if(!visible)return SizedBox(width:8,child:Center(child:Container(width:rule,color:Theme.of(ctx).dividerColor)));
       final width=leading?left:right;
-      DesktopWorkspaceLayout resize(double delta)=>leading?layout.copyWith(navigationWidth:width+delta):
-        layout.copyWith(inspectorWidth:width+delta);
+      DesktopWorkspaceLayout resize(double delta){
+        final value=DesktopWorkspaceLayout.panelWidth(box.biggest,leading,width+delta,inverse:true);
+        return leading?stored.copyWith(navigationWidth:value):stored.copyWith(inspectorWidth:value);
+      }
       double actual(DesktopWorkspaceLayout next){
-        final geometry=next.geometry(box.maxWidth);
+        final geometry=next.forViewport(box.biggest).geometry(box.maxWidth);
         return leading?geometry.navigation:geometry.inspector;
       }
       final larger=resize(8),smaller=resize(-8);
@@ -278,10 +306,10 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       void settle(DesktopWorkspaceLayout next){widget.onLayoutChanged(next);widget.onLayoutSettled();}
       void resetWidth(){
         const defaults=DesktopWorkspaceLayout();
-        if(leading?layout.navigationWidth==defaults.navigationWidth:
-            layout.inspectorWidth==defaults.inspectorWidth)return;
-        settle(leading?layout.copyWith(navigationWidth:defaults.navigationWidth):
-          layout.copyWith(inspectorWidth:defaults.inspectorWidth));
+        if(leading?stored.navigationWidth==defaults.navigationWidth:
+            stored.inspectorWidth==defaults.inspectorWidth)return;
+        settle(leading?stored.copyWith(navigationWidth:defaults.navigationWidth):
+          stored.copyWith(inspectorWidth:defaults.inspectorWidth));
       }
       String text(double value)=>value.round().toString();
       return SizedBox(width:8,child:Semantics(container:true,slider:true,
@@ -305,8 +333,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
             }
             if(key!=LogicalKeyboardKey.arrowLeft&&key!=LogicalKeyboardKey.arrowRight)return KeyEventResult.ignored;
             final delta=(key==LogicalKeyboardKey.arrowLeft?-8.0:8.0)*(rtl?-1:1);
-            widget.onLayoutChanged(leading?layout.copyWith(navigationWidth:left+delta):
-              layout.copyWith(inspectorWidth:right-delta));
+            widget.onLayoutChanged(resize(leading?delta:-delta));
             widget.onLayoutSettled();
             return KeyEventResult.handled;
           },
@@ -319,8 +346,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           final delta=d.delta.dx*(rtl?-1:1);
           // Drag the visible width, not a larger preference clamped by the
           // current window. Resizing never mutates the underlying edit.
-          widget.onLayoutChanged(leading?layout.copyWith(navigationWidth:left+delta):
-            layout.copyWith(inspectorWidth:right-delta));
+          widget.onLayoutChanged(resize(leading?delta:-delta));
         },
         // A tap also cancels the pending drag recognizer. Persist only accepted drags.
         onHorizontalDragEnd:(_)=>widget.onLayoutSettled(),
@@ -329,7 +355,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
           builder:(ctx,progress,_)=>Container(
             key:ValueKey('windows-divider-highlight-$leading'),
-            width:1+2*progress,
+            width:rule+(3-rule)*progress,
             color:Color.lerp(Theme.of(ctx).dividerColor,Theme.of(ctx).colorScheme.primary,progress)))))))));
     }
     return Row(key:const ValueKey('windows-editor-workspace'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -746,8 +772,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         (desktopTabs.length>1||MediaQuery.sizeOf(context).width<760||
           MediaQuery.textScalerOf(context).scale(16)>20.8))desktopTabStrip(),
     Expanded(child:LayoutBuilder(builder:(ctx,box){
-      final intermediate=box.maxWidth>=900&&box.maxWidth<1080&&box.maxHeight>=440&&
-        MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+      final intermediate=DesktopWorkspaceLayout.snapped(box.biggest,MediaQuery.textScalerOf(ctx).scale(16));
       if(intermediate)return desktopEditorCanvas(intermediate:true);
       if(!(desktopFullscreen&&desktopFocusMode)&&
         !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
@@ -954,7 +979,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       // cancellation logic. Only their placement is different on desktop.
       final canvas=Column(children:[
         if(stationLabel=='Simulation'&&!protect)
-          Material(color:Theme.of(ctx).colorScheme.secondaryContainer,
+          Material(color:Theme.of(ctx).colorScheme.surface,
             child:Row(children:[const SizedBox(width:8),Expanded(child:Text([
               tr('E Ink simulation'),tr(['Daylight','Warm','Cool','Dim'][(values['light']??0).clamp(0,3).toInt()]),
               tr(['Pixels','60 cm','1 m','2 m'][(values['distanceSim']??0).clamp(0,3).toInt()]),
@@ -963,8 +988,7 @@ extension _DesktopStudioWorkspace on _StudioState{
                 onPressed:canOpen&&!dragging?()=>change({'paper':0}):null)])),
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
           child:ColoredBox(key:const ValueKey('windows-neutral-canvas'),
-            color:highContrast?Theme.of(ctx).colorScheme.surface:
-              Theme.of(ctx).brightness==Brightness.dark?const Color(0xff202020):const Color(0xffe5e5e5),
+            color:desktopCanvasColor(Theme.of(ctx),contrast:highContrast),
             child:_OperationRoom(active:protect,animate:motion.animate,
             child:ExcludeFocus(excluding:locked,child:IgnorePointer(ignoring:locked,
               child:preview(frameLight:protect?NeonFrame(
@@ -1128,18 +1152,18 @@ extension _DesktopStudioWorkspace on _StudioState{
                         Expanded(child:Stack(fit:StackFit.expand,children:[
                           projectPreviews.image(row,120,enabled:true),
                           if(stationExports.contains(id))
-                            Align(alignment:Alignment.bottomLeft,child:Tooltip(message:tr('Exported this session'),
-                              child:const ColoredBox(color:Colors.black54,child:Icon(Icons.file_download_done,color:Colors.white,size:16)))),
+                            Align(alignment:AlignmentDirectional.bottomStart,child:Tooltip(message:tr('Exported this session'),
+                              child:const DesktopArtworkBadge(Icons.file_download_done))),
                           if(stationSelection.contains(id)||tags[id]?['star']==true)
-                            Align(alignment:Alignment.topRight,child:ColoredBox(color:Colors.black54,
-                              child:Icon(stationSelection.contains(id)?Icons.check_circle:Icons.favorite,size:16,color:Colors.white))),
+                            Align(alignment:AlignmentDirectional.topEnd,child:DesktopArtworkBadge(
+                              stationSelection.contains(id)?Icons.check_circle:Icons.favorite)),
                         ])),
                         if(stationNames)Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
                       ])))),
                   builder:(ctx,progress,child)=>Material(
                     key:ValueKey('windows-filmstrip-card-$id'),
                     animationDuration:Duration.zero,color:Color.lerp(surface,_lilacWash,progress),
-                    shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),
+                    shape:RoundedRectangleBorder(borderRadius:_desktopControlRadius,
                       side:BorderSide(color:Color.lerp(_hairline,_accentInk,progress)!,width:1+progress)),
                     clipBehavior:Clip.antiAlias,child:child))))));
           }));
@@ -1150,6 +1174,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           tapTargetSize:MaterialTapTargetSize.shrinkWrap,
           shape:_desktopControlShape)),
           child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),child:Row(children:[
+        if(!desktopFocusMode)...[
         IconButton(key:const ValueKey('windows-filmstrip-toggle'),
           tooltip:tr(desktopLayout.filmstripVisible?'Hide filmstrip':'Show filmstrip'),
           icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:(){
@@ -1170,6 +1195,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           },itemBuilder:(_)=>[for(final height in const [68,92,116])
             CheckedPopupMenuItem(value:height,checked:height==desktopLayout.filmstripHeight,
               child:Text(tr(height==68?'Small':height==92?'Medium':'Large')))]),
+        ],
         if(!framing&&!protect)...[
           IconButton(key:const ValueKey('windows-zoom-out'),tooltip:'${tr("Zoom out")} (Ctrl+−)',
             icon:const _StudioIcon(Icons.remove),onPressed:canOpen&&!dragging?()=>desktopStepZoom(false):null),
@@ -1192,7 +1218,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         IconButton(key:const ValueKey('windows-full-preview'),tooltip:desktopCommandTooltip('Full screen preview','preview',enabled:canOpen),
           icon:const _StudioIcon(Icons.open_in_full),onPressed:canOpen?()=>fullPreview(immersive:true):null),
       ]))),PositionedDirectional(start:0,end:0,top:0,child:IgnorePointer(
-        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:const SizedBox(height:1)))),
+        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:SizedBox(height:desktopRuleWidth(MediaQuery.devicePixelRatioOf(ctx)))))),
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
@@ -1332,4 +1358,14 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
           child:Text(widget.title(id),maxLines:1,overflow:TextOverflow.ellipsis))]),
     ]);
   });
+}
+
+class DesktopArtworkBadge extends StatelessWidget{
+  final IconData icon;
+  const DesktopArtworkBadge(this.icon,{super.key});
+  @override Widget build(BuildContext context)=>DecoratedBox(
+    decoration:BoxDecoration(borderRadius:_desktopInsetRadius,
+      color:highContrast?Colors.black:Colors.black87),
+    child:SizedBox.square(dimension:_WinSpace.icon,child:Center(
+      child:Icon(icon,color:Colors.white,size:16))));
 }

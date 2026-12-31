@@ -1719,21 +1719,21 @@ class _SettingsGroup extends StatelessWidget{
     final theme=Theme.of(context).textTheme;
     final compact=_desktop&&Theme.of(context).visualDensity.vertical<0;
     bool selected(Widget item)=>target!=null&&target!.label==_settingsLabel(item);
-    return Padding(padding:EdgeInsets.only(bottom:_desktop?(compact?_inset:_WinSpace.section):22),child:Column(
+    return Padding(padding:EdgeInsets.only(bottom:_desktop?(compact?_inset:_WinSpace.section):24),child:Column(
       crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Padding(padding:const EdgeInsets.fromLTRB(4,0,4,8),child:Text(tr(title),
-          style:theme.titleSmall?.copyWith(color:_accentInk,fontWeight:FontWeight.w700))),
-        if(description!=null)Padding(padding:EdgeInsets.fromLTRB(4,0,4,_desktop?_gap:10),
+        Padding(padding:const EdgeInsets.fromLTRB(4,0,4,8),child:Semantics(header:true,child:Text(tr(title),
+          style:theme.titleSmall?.copyWith(color:_accentInk,fontWeight:FontWeight.w700)))),
+        if(description!=null)Padding(padding:EdgeInsets.fromLTRB(4,0,4,_gap),
           child:Text(tr(description!),style:theme.bodySmall)),
-        Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_panelRadius,
+        Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_cardRadius,
           side:BorderSide(color:_hairline)),clipBehavior:Clip.antiAlias,
           child:ListTileTheme(
-            minLeadingWidth:24,horizontalTitleGap:12,
+            minLeadingWidth:24,horizontalTitleGap:_desktop?12:_gap,
             contentPadding:EdgeInsets.symmetric(horizontal:_inset,vertical:compact?0:4),
             dense:compact,iconColor:_accentInk,
             child:Column(children:[
             for(int i=0;i<items.length;i++)...[
-              if(i!=0)Divider(height:1,thickness:1,indent:52,endIndent:_inset,color:_hairline),
+              if(i!=0)Divider(height:1,thickness:1,indent:_desktop?52:_inset+24+_gap,endIndent:_inset,color:_hairline),
               if(selected(items[i]))ColoredBox(key:anchor,color:_lilacWash,child:items[i])else items[i],
             ],
           ]))),

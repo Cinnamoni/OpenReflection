@@ -23,3 +23,4 @@ f4d918873344526edbda0bd9ab656e1a5b054736629dc878d13d935225e54291  android/app/sr
 3c4fdca53a5c0dc8f7131dbae400d73ebb8ddcfab011300cd33a3bc4ef5ed003  android/app/src/main/resources/org/openreflection/handoff/refined.bin
 c4255edd1342dfc9ab935bcb1425876cce51902b5b1e7f24ed784ecd1b3de712  android/app/src/main/resources/org/openreflection/handoff/refined-coverage.bin
 114b6307b5680384d2b4e14bb5e262444811d2d6cc82531794e450d8416e8300  android/app/src/main/resources/org/openreflection/handoff/ideal-yellow-grid.bin.gz
+e1c0475e01869d59579099a93854a029eca0eaa34f8361ba986a3ccf97512f34  android/app/src/main/resources/org/openreflection/handoff/smooth.bin

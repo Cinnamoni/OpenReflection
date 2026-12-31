@@ -283,10 +283,12 @@ extension _Navigation on _StudioState {
       child:_SectionRailViewport(selected:section,start:start,width:activeWidth,
         trackWidth:_sections.fold(0.0,(sum,key)=>sum+width(key)),viewport:box.maxWidth,
         animate:!motionConserve,child:Stack(children:[
-        AnimatedPositionedDirectional(duration:motionConserve?Duration.zero:_motion(ctx,_Motion.fast),curve:_Motion.settle,
+        AnimatedPositionedDirectional(
+          key:_desktop?null:ValueKey((box.maxWidth,labelHeight,wide,proEdit,Directionality.of(ctx))),
+          duration:motionConserve?Duration.zero:_motion(ctx,_Motion.fast),curve:_Motion.settle,
           start:start+2,top:6,bottom:6,width:activeWidth-4,
           child:DecoratedBox(decoration:BoxDecoration(color:_lilacWash,
-            border:highContrast?Border.all(color:_primaryText):null,borderRadius:_panelRadius))),
+            border:highContrast?Border.all(color:_primaryText):null,borderRadius:_desktop?_panelRadius:_cardRadius))),
         Row(children:[
         for(final key in _sections)SizedBox(width:width(key),child:Padding(
           padding:const EdgeInsets.symmetric(horizontal:2,vertical:6),
@@ -299,8 +301,8 @@ extension _Navigation on _StudioState {
             child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
               SizedBox(width:42,child:Stack(alignment:Alignment.center,children:[
                 AnimatedScale(scale:key==section?1.08:1,duration:motionConserve?Duration.zero:_motion(ctx,_Motion.fast),
-                  curve:Curves.easeOutBack,child:_StudioIcon(categories[key],size:23)),
-                if(modified(key))Positioned(right:0,top:0,child:_ChangeDot(active:key==section)),
+                  curve:Curves.easeOutBack,child:_StudioIcon(categories[key],size:_desktop?23:24)),
+                if(modified(key))PositionedDirectional(end:0,top:0,child:_ChangeDot(active:key==section)),
               ])),
               const SizedBox(height:4),
               Flexible(child:Text(railName(key),textAlign:TextAlign.center,

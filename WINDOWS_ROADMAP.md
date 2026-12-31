@@ -1,4 +1,6 @@
-# Windows development roadmap (215 improvements)
+# Windows development roadmap (240 improvements)
+
+WR-236 through WR-245 are reserved for later phases and excluded from the total.
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -276,6 +278,31 @@ not authorize unrelated changes or bypass normal review and CI.
 | 213 | 10 | Remove duplicate Ready export and labels (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
 | 214 | 10 | Prioritise edit and file actions (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
 | 215 | 10 | Task-based menu sections (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
+| 216 | 10 | Announce artwork loading (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 217 | 10 | Actionable empty searches (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 218 | 10 | Recover failed reads and copy operations (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 219 | 10 | Notification severity and dismissal (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 220 | 10 | Interaction recovery regression checks (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 221 | 11 | Centre filmstrip badges (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
+| 222 | 11 | Inset and outer corner hierarchy (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
+| 223 | 11 | Consistent chrome edges (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
+| 224 | 11 | Menu and dialog elevation (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
+| 225 | 11 | Fractional display scale rules (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
+| 226 | 11 | Recover Compare canvas space (#961) | Physical checks pending | test/windows_original_render_compare_test.dart and workflow CI. |
+| 227 | 11 | Quiet simulation header (#961) | Physical checks pending | test/windows_original_render_compare_test.dart and workflow CI. |
+| 228 | 11 | Neutral Editor and Compare surrounds (#961) | Physical checks pending | test/windows_original_render_compare_test.dart and workflow CI. |
+| 229 | 11 | Stable comparison framing (#961) | Physical checks pending | test/windows_original_render_compare_test.dart and workflow CI. |
+| 230 | 11 | Distraction-free comparison and focus controls (#961) | Physical checks pending | test/windows_original_render_compare_test.dart and workflow CI. |
+| 231 | 11 | Workspace breakpoints (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 232 | 11 | Panel limits and preferred widths (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 233 | 11 | Continuous panel adaptation (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 234 | 11 | Portrait and ultrawide workspace (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 235 | 11 | DPI and divider preference round trips (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 246 | 11 | Windows workspace screenshot regression (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
+| 247 | 11 | Pane spacing and alignment (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
+| 248 | 11 | Inline style detection (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
+| 249 | 11 | Clipping and overlap checks (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
+| 250 | 11 | Windows UI quality report (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
 
 ## Phase 9 verification
 

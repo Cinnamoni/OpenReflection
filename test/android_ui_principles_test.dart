@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+import 'support/image_fixture.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async { await app.loadLanguagePacks(); });
+  for (final brightness in Brightness.values) {
+    testWidgets('Android $brightness interface', (tester) async {
+      app.appearance.value = brightness == Brightness.dark ? 'Dark' : 'Light';
+      addTearDown(() => app.appearance.value = 'Dark');
+      final theme = app.studioTheme(brightness);
+      expect(theme.iconTheme.size, 24);
+      expect(theme.appBarTheme.iconTheme!.size, 24);
+      expect(theme.textTheme.bodyMedium!.fontSize, 16);
+      expect(theme.textTheme.bodyMedium!.color, theme.colorScheme.onSurface);
+      expect(theme.textTheme.bodySmall!.fontSize, 14);
+      expect(theme.listTileTheme.horizontalTitleGap, 8);
+      expect(app.studioTheme(brightness, proEditor: true).colorScheme.primary,
+          isNot(theme.colorScheme.primary));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+
+  for (final mode in ['Light', 'Dark', 'OLED', 'High contrast']) {
+    testWidgets('Android Review geometry and accessibility in $mode', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      app.contrastMode.value = mode == 'High contrast';
+      app.appearance.value = app.highContrast ? 'Dark' : mode;
+      addTearDown(() {
+        app.contrastMode.value = false;
+        app.appearance.value = 'Dark';
+      });
+      final theme = app.studioTheme(mode == 'Light' ? Brightness.light : Brightness.dark);
+      final colors = theme.colorScheme;
+      double contrast(Color a, Color b) {
+        final x = a.computeLuminance() + .05;
+        final y = b.computeLuminance() + .05;
+        return x > y ? x / y : y / x;
+      }
+      expect(contrast(colors.primary, colors.onPrimary), greaterThanOrEqualTo(4.5));
+      expect(contrast(colors.surface, colors.onSurface), greaterThanOrEqualTo(4.5));
+      if (mode == 'OLED') expect(colors.surface, Colors.black);
+      final png = onePixelPng();
+      for (final size in [const Size(320,640), const Size(800,420)]) {
+        tester.view.physicalSize = size;
+        for (final direction in TextDirection.values) {
+          for (final factor in [1.0, 2.0]) {
+            await tester.pumpWidget(MaterialApp(
+              theme: theme,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  disableAnimations: true, textScaler: TextScaler.linear(factor)),
+                child: Directionality(textDirection: direction, child: child!)),
+              home: app.Review(png, 'Review photo', hardware: 'other'),
+            ));
+            await tester.pumpAndSettle();
+            final action = find.byKey(const ValueKey('transfer-primary'));
+            final artwork = find.byKey(const ValueKey('transfer-artwork'));
+            final bounds = tester.getRect(action);
+            final proof = tester.getRect(artwork);
+            expect(bounds.height, greaterThanOrEqualTo(48));
+            expect(bounds.width, greaterThanOrEqualTo(48));
+            expect(bounds.intersect(Offset.zero & size), bounds);
+            expect(proof.shortestSide, greaterThan(0));
+            expect(proof.overlaps(bounds), isFalse);
+            expect(action.hitTestable(), findsOneWidget);
+            expect(tester.getSemantics(action).label, contains(app.tr('Share image')));
+            await tester.pump(const Duration(milliseconds: 250));
+            expect(tester.getRect(action), bounds);
+            expect(tester.getRect(artwork), proof);
+            expect(tester.takeException(), isNull);
+          }
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, semanticsEnabled: true, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+}

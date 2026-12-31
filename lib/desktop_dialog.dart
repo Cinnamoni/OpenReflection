@@ -65,9 +65,9 @@ Future<T?> _adaptiveTool<T>({required BuildContext context,required WidgetBuilde
   AnimationStyle? sheetAnimationStyle,Color? backgroundColor,BoxConstraints? constraints,
   bool enableDrag=true}){
   if(!_desktop)return showModalBottomSheet<T>(context:context,builder:builder,
-    useSafeArea:useSafeArea,isScrollControlled:isScrollControlled,showDragHandle:showDragHandle,
+    useSafeArea:useSafeArea||isScrollControlled,isScrollControlled:isScrollControlled,showDragHandle:showDragHandle,
     sheetAnimationStyle:sheetAnimationStyle,backgroundColor:backgroundColor,
-    constraints:constraints,enableDrag:enableDrag);
+    constraints:constraints??const BoxConstraints(maxWidth:640),enableDrag:enableDrag);
   return _desktopToolDialog<T>(context,builder,
     width:constraints?.maxWidth??640,fullHeight:constraints!=null,
     conserveMotion:sheetAnimationStyle==AnimationStyle.noAnimation);

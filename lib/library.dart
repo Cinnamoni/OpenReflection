@@ -1914,7 +1914,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }
     Widget favouriteButton()=>galleryChrome(galleryFavourite(r));
     return _desktopActions(Material(key:ValueKey('record-$id'),color:museumFrame&&!highContrast?const Color(0xfff2ebdd):surface,
-      borderRadius:museumFrame?BorderRadius.circular(2):_desktop?_desktopPanelRadius:BorderRadius.circular(12),
+      borderRadius:museumFrame?BorderRadius.circular(2):_artworkRadius,
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||(gallerySide&&galleryMotion==null)?null:(){
           if(galleryMotion!=null&&!galleryCentred())return;
           final wasGallery=showingGallery;
@@ -2166,7 +2166,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                   return wrap(i,_desktop&&tab!=3?
                     albumDrag(list[i],card,desktopRail&&!moving&&!busy&&!pinning&&(desktopCanNavigate||selected.contains(ids[i]))):card);
                 });
-              if(!_desktop)return body;
+              if(!_desktop)return Scrollbar(controller:scrolls[tab],child:body);
               return _DesktopLibraryMarquee(key:ValueKey('marquee-$tab'),child:body,ids:ids,scroll:scrolls[tab],
                 viewport:Size(box.maxWidth,box.maxHeight),padding:gridPadding,gap:gap,columns:columns,
                 tileWidth:tileWidth,tileHeight:height,rtl:Directionality.of(ctx)==TextDirection.rtl,
@@ -3123,7 +3123,9 @@ class _LibraryDifferenceRow extends StatelessWidget{
           // side panels preserve room for each complete value and its letter.
           final space=_desktop?_WinSpace.related:6.0;
           final letterWidth=_editorOneLineWidth(ctx,const ['A','B','C','D'],style.labelLarge!);
-          final wordWidth=_editorOneLineWidth(ctx,values.expand((v)=>v.split(RegExp(r'\s+'))),style.bodyMedium!);
+          // Measure and paint compact comparison data using the same scale.
+          final dataStyle=_desktop?style.bodyMedium!:style.bodyMedium!.copyWith(fontSize:15);
+          final wordWidth=_editorOneLineWidth(ctx,values.expand((v)=>v.split(RegExp(r'\s+'))),dataStyle);
           final minimum=math.max(math.max(84.0,MediaQuery.textScalerOf(ctx).scale(15)*3.6),
             letterWidth+wordWidth+(_desktop?3*space:19));
           // Prefer complete columns in pairs. Long album/profile names get
@@ -3138,7 +3140,7 @@ class _LibraryDifferenceRow extends StatelessWidget{
               Text(String.fromCharCode(65+i),style:style.labelLarge?.copyWith(
                 color:active?_accentInk:_secondaryText)),
               SizedBox(width:_desktop?_WinSpace.related:5),
-              Expanded(child:Text(values[i],style:style.bodyMedium?.copyWith(color:_primaryText))),
+              Expanded(child:Text(values[i],style:dataStyle.copyWith(color:_primaryText))),
             ]);
             Widget paint(double value,Widget? child)=>Container(
               padding:EdgeInsets.symmetric(horizontal:_desktop?_WinSpace.related:6,vertical:_desktop?_WinSpace.related:6),

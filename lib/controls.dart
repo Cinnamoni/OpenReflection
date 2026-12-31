@@ -49,6 +49,7 @@ String _optionNote(String category,String name){
     _animeOptimized=>'Fine-grain colour and clean outlines for anime artwork.',
     _skipperBalanced=>'Smooth shading, fewer dot chains and automatic night portrait recovery.',
     _skipperToned=>'Skipper Balanced with red shadows and yellow highlights.',
+    _skipperSmooth=>'Spectra 6 Warm with serpentine Floyd–Steinberg.',
     _skipperVivid=>'Skipper Quality + Calibrated Floyd–Steinberg',
     _skipperIdeal=>'Experimental spectral model with scene-aware pigment selection.',
     _skipperRefined=>'Experimental spectral profile. Fine-grain six-ink mixtures at its default settings.',
@@ -277,7 +278,7 @@ extension _Precision on _StudioState {
             'Enter value':()=>exactValue(key),'Reset':reset,'Help':()=>helpFor(finish?'Dither':key),
           }),
       ])),
-      SizedBox(height:48,child:Row(children:[
+      SizedBox(height:_target,child:Row(children:[
         IconButton(tooltip:'$label −1',onPressed:value>range.first?()=>set(value-1):null,icon:const _StudioIcon(Icons.remove)),
         Expanded(child:GestureDetector(onDoubleTap:reset,child:LayoutBuilder(builder:(ctx,box){
           final fraction=(range.last-range.first)/(range[1]-range.first);
@@ -303,7 +304,7 @@ extension _Precision on _StudioState {
               onPointerUp:(_)=>sliderPointer=false,onPointerCancel:(_)=>sliderPointer=false,
               child:Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
               min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
-              semanticFormatterCallback:(v)=>'$label ${v.round()}${percent?"%":""}',
+              semanticFormatterCallback:(v)=>'$label ${format(v.round())}',
               onChangeEnd:(_){if(dragging&&!returningHome&&!finishingEditor)render();},onChanged:(v)=>set(v.round(),drag:true)))),
           ]);
         }))),

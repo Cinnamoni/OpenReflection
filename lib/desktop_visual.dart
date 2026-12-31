@@ -150,6 +150,9 @@ abstract final class _WinSpace {
     math.max(toolbar,MediaQuery.textScalerOf(context).scale(icon)+group);
 }
 
+// Keep hit rectangles in logical units. Round only painted rule thickness.
+double desktopRuleWidth(double dpr)=>math.max(1,dpr.round())/dpr;
+const _desktopInsetRadius=BorderRadius.all(Radius.circular(4));
 const _desktopControlRadius = BorderRadius.all(Radius.circular(6));
 const _desktopControlShape = RoundedRectangleBorder(borderRadius: _desktopControlRadius);
 const _desktopPanelRadius = BorderRadius.all(Radius.circular(8));
@@ -202,7 +205,10 @@ ThemeData _desktopTheme(ThemeData base) {
     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     iconTheme: icon,
     primaryIconTheme: base.primaryIconTheme.copyWith(size:_WinSpace.icon),
-    dialogTheme:base.dialogTheme.copyWith(titleTextStyle:title),
+    dividerColor:edge,
+    dividerTheme:base.dividerTheme.copyWith(color:edge),
+    dialogTheme:base.dialogTheme.copyWith(titleTextStyle:title,
+      elevation:highContrast?0:8,shadowColor:colors.shadow.withAlpha(64)),
     textTheme:base.textTheme.copyWith(
       headlineSmall:base.textTheme.headlineSmall!.copyWith(fontSize:24,height:1.2,fontWeight:FontWeight.w600),
       titleLarge:title,titleMedium:title,titleSmall:group,labelLarge:label,
@@ -237,13 +243,23 @@ ThemeData _desktopTheme(ThemeData base) {
       waitDuration:const Duration(milliseconds:450),exitDuration:const Duration(milliseconds:100),
       preferBelow:true,verticalOffset:18),
     popupMenuTheme: base.popupMenuTheme.copyWith(
+      elevation:highContrast?0:4,shadowColor:colors.shadow.withAlpha(64),
       color:colors.surface,surfaceTintColor:Colors.transparent,
       shape:panel.copyWith(side:BorderSide(color:edge))),
     menuTheme: MenuThemeData(style:MenuStyle(
+      elevation:WidgetStatePropertyAll<double>(highContrast?0:4),
+      shadowColor:WidgetStatePropertyAll(colors.shadow.withAlpha(64)),
       backgroundColor:WidgetStatePropertyAll(colors.surface),
       surfaceTintColor:const WidgetStatePropertyAll(Colors.transparent),
       side:WidgetStatePropertyAll(BorderSide(color:edge)),
       shape:const WidgetStatePropertyAll(panel))),
     snackBarTheme: base.snackBarTheme.copyWith(shape:panel),
   );
+}
+
+// This is the surround only. No image transformation or blend layer.
+Color desktopCanvasColor(ThemeData theme,{required bool contrast}){
+  final dark=theme.brightness==Brightness.dark;
+  if(contrast)return dark?Colors.black:Colors.white;
+  return dark?const Color(0xff202020):const Color(0xffe5e5e5);
 }

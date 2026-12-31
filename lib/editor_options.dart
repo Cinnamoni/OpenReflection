@@ -363,12 +363,14 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     ];
     final tabs=KeyedSubtree(key:tabSurface,child:_optionGroupTabs(
       selected:group,animate:!editor.motionConserve,onSelected:selectGroup));
-    final footer=Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
+    final actions=Row(crossAxisAlignment:_desktop?CrossAxisAlignment.center:CrossAxisAlignment.stretch,children:[
       Expanded(child:OutlinedButton(onPressed:reset.entries.any((e)=>editor.values[e.key]!=e.value)?()=>change(reset):null,
         child:Text(tr('Reset adjustments'),textAlign:TextAlign.center))),
       const SizedBox(width:8),Expanded(child:FilledButton(key:const ValueKey('option-done'),
         onPressed:()=>Navigator.pop(context),child:Text(tr('Done')))),
-    ]));
+    ]);
+    final footer=Padding(padding:const EdgeInsets.symmetric(vertical:_gap),
+      child:_desktop?actions:IntrinsicHeight(child:actions));
     final controller=scrollFor(group);
     return FractionallySizedBox(heightFactor:_desktop?1:MediaQuery.sizeOf(context).height<500 ? 0.92 : 0.69,
       child:SafeArea(top:false,child:Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),child:LayoutBuilder(
@@ -399,7 +401,9 @@ Widget _optionGroupTabs({required String selected,required bool animate,
   final width=box.maxWidth/_optionPanelGroups.length;
   final start=_optionPanelGroups.indexOf(selected)*width;
   return Stack(children:[
-    AnimatedPositionedDirectional(duration:animate?_motion(ctx,_Motion.fast):Duration.zero,
+    AnimatedPositionedDirectional(
+      key:_desktop?null:ValueKey((width,Directionality.of(ctx))),
+      duration:animate?_motion(ctx,_Motion.fast):Duration.zero,
       curve:_Motion.settle,start:start+2,width:width-4,top:0,bottom:0,
       child:DecoratedBox(key:const ValueKey('option-tab-highlight'),
         decoration:BoxDecoration(color:_lilacWash,borderRadius:_cardRadius,

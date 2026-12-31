@@ -23,6 +23,28 @@ const artSettings={'Profile':50,'Color':42,'Dither':2,'Filter':10,'Texture':0,
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Skipper Smooth selects the smooth table and explicit serpentine pass',(){
+    final c=artCatalogue();
+    c['Profile']=[...(c['Profile'] as List),'Skipper Vivid','Skipper Toned','Skipper Smooth'];
+    c['Color']=[...(c['Color'] as List),'Skipper Toned','Skipper Smooth'];
+    c['Dither']=[...(c['Dither'] as List),'Serpentine Floyd–Steinberg'];
+    final smooth=app.sceneRecipe('Skipper Smooth',c,{'PC-98':1,'Strength':40,'Filter':10})!;
+    expect(app.openingProfileChoices(c),contains('Skipper Smooth'));
+    expect(app.openingPhotoDefaults(c,'Skipper Smooth')['Color'],44);
+    expect(smooth['Profile'],53);
+    expect(smooth['Color'],44);
+    expect(smooth['Dither'],4);
+    expect(smooth['Strength'],100);
+    expect(smooth['PC-98'],0);
+    expect(smooth['Filter'],0);
+    for(final pro in [false,true]){
+      expect(app.catalogOptionIds('Profile',c['Profile'],pro:pro),contains(53));
+      expect(app.catalogOptionIds('Color',c['Color'],pro:pro),contains(44));
+    }
+    c['Color']=['Off'];
+    expect(app.openingProfileChoices(c),isNot(contains('Skipper Smooth')));
+  });
+
   test('Skipper Toned selects the toned table and explicit serpentine pass',(){
     final c=artCatalogue();
     c['Profile']=[...(c['Profile'] as List),'Skipper Vivid','Skipper Toned'];

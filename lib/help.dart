@@ -307,16 +307,16 @@ class _HelpNote extends StatelessWidget {
   const _HelpNote(this.guide);
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);
-    return Container(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(14),
-      decoration:BoxDecoration(color:surface,borderRadius:_panelRadius,
+    return Container(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(12),
+      decoration:BoxDecoration(color:surface,borderRadius:_desktop?_panelRadius:_cardRadius,
         border:Border.all(color:guide.warning?theme.colorScheme.error:_hairline)),
       child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
         _StudioIcon(guide.warning?Icons.info_outline:Icons.lightbulb_outline,
-          color:guide.warning?theme.colorScheme.error:theme.colorScheme.primary,size:23),
-        const SizedBox(width:12),
+          color:guide.warning?theme.colorScheme.error:theme.colorScheme.primary,size:_desktop?23:24),
+        SizedBox(width:_desktop?12:_gap),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Semantics(header:true,child:Text(tr(guide.warning?'Important':'Good to know'),style:theme.textTheme.titleSmall)),
-          const SizedBox(height:5),
+          SizedBox(height:_desktop?5:_gap),
           Text(guide.tip.current,style:theme.textTheme.bodyMedium),
         ])),
       ]),

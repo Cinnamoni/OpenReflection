@@ -285,7 +285,7 @@ class _DesktopExportDragHandleState extends State<DesktopExportDragHandle>{
     _clear();
     setState(()=>_dragging=true);
     try{await WindowsFileActions.dragLastExport(path);}
-    catch(_){if(mounted)notice(context,tr('Could not start file drag'));}
+    catch(_){if(mounted)notice(context,tr('Could not start file drag'),failure:true);}
     finally{if(mounted)setState(()=>_dragging=false);}
   }
   @override Widget build(BuildContext context)=>ValueListenableBuilder<String?>(
@@ -406,8 +406,8 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('filePreferences','File','Export settings',run:available?openDesktopFilePreferences:null),
       DesktopCommand('reveal','File','Reveal last export',run:available&&WindowsFileActions.lastExportPath!=null?()async{
         try{
-          if(!await WindowsFileActions.revealLastExport()&&mounted)notice(context,tr('Could not reveal export'));
-        }catch(_){if(mounted)notice(context,tr('Could not reveal export'));}
+          if(!await WindowsFileActions.revealLastExport()&&mounted)notice(context,tr('Could not reveal export'),failure:true);
+        }catch(_){if(mounted)notice(context,tr('Could not reveal export'),failure:true);}
       }:null),
       DesktopCommand('home','File','Home',run:available&&hasPhoto?home:null),
       DesktopCommand('undo','Edit','Undo',shortcut:const SingleActivator(LogicalKeyboardKey.keyZ,control:true),
@@ -908,11 +908,23 @@ extension _DesktopCommands on _StudioState{
 
   Future<void> desktopCopyRenderedImage()async{
     if(!desktopCommandsAvailable||!ready)return;
+    final source=project,revision=generation;
+    void failed(){
+      if(!mounted)return;
+      notice(context,tr('Could not copy image'),failure:true,retry:(){
+        if(project==source&&revision==generation&&ready&&desktopCommandsAvailable){
+          desktopCopyRenderedImage();
+        }else{
+          notice(context,tr('The photo changed. Choose an option again.'));
+        }
+      });
+    }
     setState(()=>openingTransfer=true);
     try{
       final copied=await bridge.invokeMethod<bool>('copyRenderedImage');
-      if(mounted)notice(context,tr(copied==true?'Image copied':'Could not copy image'));
-    }catch(e){if(mounted)notice(context,e);}
+      if(copied!=true){failed();}
+      else if(mounted){notice(context,tr('Image copied'));}
+    }catch(_){failed();}
     finally{if(mounted)setState(()=>openingTransfer=false);}
   }
 
@@ -1324,7 +1336,7 @@ class DesktopDiagnosticsDialog extends StatelessWidget{
       final compact=media.size.height<420+math.max(0.0,media.textScaler.scale(24)-24)*3;
       Future<void> copy()async{
         try{await Clipboard.setData(ClipboardData(text:log.report));}
-        catch(e){if(context.mounted)notice(context,tr('Could not copy'));}
+        catch(e){if(context.mounted)notice(context,tr('Could not copy'),failure:true);}
       }
       final theme=Theme.of(ctx);
       final secondary=highContrast?theme.colorScheme.onSurface:theme.colorScheme.onSurfaceVariant;
@@ -1545,14 +1557,19 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
     extent=scaled>20.8||highContrast?math.max(62.0,scaled*3+14):
       math.max(54.0,scaled*2.5+14);
     if(previousExtent!=extent&&selected>=0)reveal();
+    void clearSearch(){input.clear();filter('');focus.requestFocus();}
     final field=TextField(controller:input,focusNode:focus,autofocus:true,onChanged:filter,
       decoration:InputDecoration(isDense:true,prefixIcon:const _StudioIcon(Icons.search,size:19),
         hintText:tr('Search commands'),suffixIcon:input.text.isEmpty?null:IconButton(
           tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.clear),
-          onPressed:(){input.clear();filter('');focus.requestFocus();})));
+          onPressed:clearSearch)));
     final results=Expanded(child:rows.isEmpty?Center(child:Semantics(liveRegion:true,
-      child:Padding(padding:const EdgeInsets.all(8),child:Text(tr('No matching options'),
-        textAlign:TextAlign.center,style:theme.textTheme.bodyMedium)))):
+      child:SingleChildScrollView(primary:false,padding:const EdgeInsets.all(8),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Text(tr('No matching options'),textAlign:TextAlign.center,style:theme.textTheme.bodyMedium),
+          if(!browsing)TextButton(key:const ValueKey('windows-clear-empty-search'),
+            onPressed:clearSearch,child:Text(tr('Clear search'))),
+        ])))):
       ListView.builder(key:const ValueKey('windows-palette-results'),controller:scroll,
       itemExtent:extent,itemCount:rows.length,itemBuilder:(ctx,index){
         final entry=rows[index],id=entry.command.id;

@@ -215,6 +215,7 @@ public class FlutterHome extends TransferHost {
         profiles.add(ArtPreset.NAME); // appended after monochrome presets
         profiles.add("Skipper Vivid"); // Look.SKIPPER_VIVID_PROFILE
         profiles.add(Skipper.TONED_NAME); // 52
+        profiles.add(Skipper.SMOOTH_NAME); // 53
         out.put("full",full);
         colors.add("Off");
         colors.add(""); // retired ID 1
@@ -233,6 +234,7 @@ public class FlutterHome extends TransferHost {
         colors.add("Ideal"); // 41
         colors.add("Skipper Refined"); // 42
         colors.add(Skipper.TONED_NAME); // 43
+        colors.add(Skipper.SMOOTH_NAME); // 44
         out.put("Profile",profiles);
         out.put("Color",colors);
         out.put("privatePlus",privatePlus!=null);
@@ -1849,7 +1851,7 @@ public class FlutterHome extends TransferHost {
             settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());
         if(v.calibration==SpectraLooks.slot(Skipper.ID)&&bank[v.calibration]!=null)
             settings.put("skipperLutIdentity",bank[v.calibration].contentIdentity());
-        if((colourId==Skipper.IDEAL||colourId==Skipper.REFINED||colourId==Skipper.TONED)&&v.selectedTable(bank)!=null)
+        if((colourId==Skipper.IDEAL||colourId==Skipper.REFINED||colourId==Skipper.TONED||colourId==Skipper.SMOOTH)&&v.selectedTable(bank)!=null)
             settings.put("experimentalLutIdentity",v.selectedTable(bank).contentIdentity());
         // Include the runtime base and resolved slot before hashing thumbnails.
         if(DerivedTableBank.isDerivative(v.calibration)){
