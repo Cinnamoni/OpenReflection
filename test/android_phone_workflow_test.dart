@@ -42,6 +42,17 @@ void main(){
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     final art=find.byKey(const ValueKey('transfer-artwork'));
+    final zoom=find.byKey(const ValueKey('review-zoom-actions'));
+    expect(find.bySemanticsLabel(app.tr('Rendered preview')),findsOneWidget);
+    Future<void> activate(String name)async{
+      final actions=tester.widget<Semantics>(zoom).properties.customSemanticsActions!;
+      actions.entries.singleWhere((e)=>e.key.label==app.tr(name)).value();
+      await tester.pumpAndSettle();
+    }
+    await activate('Zoom in');
+    expect(tester.widget<InteractiveViewer>(find.byType(InteractiveViewer))
+      .transformationController!.value.getMaxScaleOnAxis(),2);
+    await activate('Zoom out');
     final tapPoint=tester.getCenter(art)+const Offset(24,-16);
     await tester.tapAt(tapPoint);
     await tester.pump(const Duration(milliseconds:80));

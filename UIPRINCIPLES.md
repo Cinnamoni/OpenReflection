@@ -97,6 +97,10 @@ Count a frame once when any sampled stage exceeds its refresh budget. Record the
 
 Scale the Review translation with the fitted viewport. Keep the same image point centred through rotation and window changes. Stop old pan inertia on resize and backgrounding. Freeze gestures while preparing an external share and preserve the existing reset on frame transfer.
 
+### Android 27 · Give Review accessible zoom and transfer headings
+
+Expose named Zoom in, Zoom out and Reset zoom actions on the preview. Scale around the current centre and clamp to the image edges. Remove actions while locked or inactive. Identify the live transfer heading independently of colour. Confirm the preview appears once in the semantics tree.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
