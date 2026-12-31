@@ -186,7 +186,7 @@ void main(){
   testWidgets('A confirmed project deletion stays removed even when refresh fails',(tester)async{
     size(tester,const Size(390,844));mock(failProjectListCall:2,removeProjectSucceeds:true);
     app.main();await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Project options').first);await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Project options: Sunflower study'));await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
     expect(find.text('Could not load projects'),findsOneWidget);

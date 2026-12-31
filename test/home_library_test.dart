@@ -321,7 +321,7 @@ void main(){
     size(tester,const Size(320,780),scale:1.8);mock(count:20,olderTags:true);
     app.main();await tester.pumpAndSettle();
     final gallery=find.byKey(const ValueKey('home-project-gallery'));
-    final menu=find.descendant(of:gallery,matching:find.byTooltip('Project options')).first;
+    final menu=find.descendant(of:gallery,matching:find.byKey(const ValueKey('home-project-actions-a')));
     if(gallery.evaluate().isEmpty)await tester.scrollUntilVisible(gallery,100,scrollable:find.descendant(
       of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
     await tester.ensureVisible(menu);await tester.pumpAndSettle();
@@ -350,12 +350,14 @@ void main(){
   testWidgets('Recent project menus edit title and album without opening Manage',(tester)async{
     size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
     final gallery=find.byKey(const ValueKey('home-project-gallery'));
-    final menu=find.descendant(of:gallery,matching:find.byTooltip('Project options')).first;
+    final menu=find.descendant(of:gallery,matching:find.byKey(const ValueKey('home-project-actions-a')));
+    expect(find.descendant(of:menu,matching:find.byTooltip('Project options: Sunflower study')),findsOneWidget);
     await tester.tap(menu);await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField),'New sunflower');await tester.tap(find.text('Save'));await tester.pumpAndSettle();
     expect(tester.widget<Semantics>(find.byKey(const ValueKey('home-open-project-a'))).properties.label,'New sunflower');
     expect(find.text('New sunflower'),findsNothing);
+    expect(find.descendant(of:menu,matching:find.byTooltip('Project options: New sunflower')),findsOneWidget);
     var tags=jsonDecode(calls.where((c)=>c.method=='projectTags').last.arguments as String);
     expect(tags['a']['name'],'New sunflower');expect(tags['b']['name'],'Pastel kimono');
     await tester.tap(menu);await tester.pumpAndSettle();
@@ -372,7 +374,7 @@ void main(){
     size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
     final artwork=find.byKey(const ValueKey('home-open-project-a'));
     final gallery=find.byKey(const ValueKey('home-project-gallery'));
-    final menu=find.descendant(of:gallery,matching:find.byTooltip('Project options')).first;
+    final menu=find.descendant(of:gallery,matching:find.byKey(const ValueKey('home-project-actions-a')));
     expect(tester.widget<Semantics>(artwork).properties.label,'Sunflower study');
     await tester.tap(menu);await tester.pumpAndSettle();
     await tester.tap(find.text('Favourite'));await tester.pumpAndSettle();
@@ -396,7 +398,7 @@ void main(){
     testWidgets('Failed favourite metadata is not shown or filtered (throws: $throws)',(tester)async{
       size(tester,const Size(390,844));mock(failTagWrite:throws,tagSucceeds:false);app.main();await tester.pumpAndSettle();
       final artwork=find.byKey(const ValueKey('home-open-project-a'));
-      await tester.tap(find.byTooltip('Project options').first);await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Project options: Sunflower study'));await tester.pumpAndSettle();
       await tester.tap(find.text('Favourite'));await tester.pumpAndSettle();
       expect(tester.widget<Semantics>(artwork).properties.label,'Sunflower study');
       expect(find.text('Could not save project. Please try again.'),findsOneWidget);
@@ -430,7 +432,7 @@ void main(){
   });
   testWidgets('Failed project rename retains the existing name',(tester)async{
     size(tester,const Size(390,844));mock(failTagWrite:true);app.main();await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Project options').first);await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Project options: Sunflower study'));await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField),'Unsaved rename');await tester.tap(find.text('Save'));await tester.pumpAndSettle();
     expect(tester.widget<Semantics>(find.byKey(const ValueKey('home-open-project-a'))).properties.label,'Sunflower study');
