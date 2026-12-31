@@ -491,7 +491,17 @@ class _WorkspaceState extends State<Workspace>{
 
   Future<void> chooseSentLimit()async{
     ModalRoute<dynamic>? route;
-    final limit=await _adaptiveTool<int>(context:context,showDragHandle:true,
+    final limit=await (_desktop?_motionActionDialog<int>(context,(ctx){
+      final selected=settings['sentLimit']??24;
+      return DesktopFormDialog(title:tr('Export history limit'),width:320,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          for(final n in [12,24,48,100,0])RadioListTile<int>(
+            key:ValueKey('windows-sent-limit-$n'),value:n,groupValue:selected,selected:n==selected,
+            title:Text(n==0?tr('Unlimited'):'$n',textDirection:n==0?null:TextDirection.ltr),
+            onChanged:(value)=>Navigator.pop(ctx,value)),
+        ]),
+        actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]);
+    },conserveMotion:conserveMotion):_adaptiveTool<int>(context:context,showDragHandle:true,
       sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx){
         route=ModalRoute.of(ctx);
@@ -499,7 +509,7 @@ class _WorkspaceState extends State<Workspace>{
           for(final n in [12,24,48,100,0])RadioListTile<int>(value:n,groupValue:settings['sentLimit']??24,
             title:Text(n==0?tr('Unlimited'):'$n'),onChanged:(v)=>Navigator.pop(ctx,v))
         ]));
-      });
+      }));
     // Keep the outgoing picker and its original selection stable until it closes.
     await route?.completed;
     if(!mounted||limit==null)return;
