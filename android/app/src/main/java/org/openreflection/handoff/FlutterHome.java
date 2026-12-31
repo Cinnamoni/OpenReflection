@@ -1377,6 +1377,31 @@ public class FlutterHome extends TransferHost {
             }
             case "studio":
                 startActivity(new Intent(this,Main.class));result.success(null);break;
+            case "homeOriginal":
+                savedThumbnails.offer(studioTask(result,()->{
+                    String path=new Projects(getFilesDir()).file((String)call.arguments,".png").getAbsolutePath();
+                    BitmapFactory.Options options=new BitmapFactory.Options();
+                    options.inJustDecodeBounds=true;
+                    BitmapFactory.decodeFile(path,options);
+                    options.inJustDecodeBounds=false;
+                    options.inSampleSize=1;
+                    int edge=Math.max(options.outWidth,options.outHeight);
+                    while(edge/options.inSampleSize>=1280)options.inSampleSize*=2;
+                    Bitmap photo=BitmapFactory.decodeFile(path,options);
+                    if(photo==null)return null;
+                    Bitmap small=photo;
+                    try{
+                        int w=photo.getWidth(),h=photo.getHeight();
+                        double scale=Math.min(1,640.0/Math.max(w,h));
+                        if(scale<1)small=Bitmap.createScaledBitmap(photo,Math.max(1,(int)(w*scale)),
+                            Math.max(1,(int)(h*scale)),true);
+                        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+                        return small.compress(Bitmap.CompressFormat.PNG,100,bytes)?bytes.toByteArray():null;
+                    }finally{
+                        if(small!=photo)small.recycle();
+                        photo.recycle();
+                    }
+                }),()->runOnUiThread(()->result.error("studio","Thumbnail queue closed",null)));break;
             case "thumb":savedThumbnails.offer(studioTask(result,()->action(call)),
                 ()->runOnUiThread(()->result.error("studio","Thumbnail queue closed",null)));break;
             case "sharePhoto":sharePhoto(call,result);break;

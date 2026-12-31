@@ -144,6 +144,26 @@ class _ProjectPreviewEntry{
 class _ProjectPreviews{
   final cache=<String,_ProjectPreviewEntry>{};
   String keyFor(List row)=>'${row[0]}/${row[1]}/${row[4]}';
+  Widget homeImage(List row,int width,{required bool enabled}){
+    final key='original/${row[0]}/${row[1]}';
+    final entry=cache.remove(key)??_ProjectPreviewEntry(
+      bridge.invokeMethod<Uint8List>('homeOriginal',row[0]));
+    cache[key]=entry;
+    while(cache.length>40){cache.remove(cache.keys.first);}
+    Widget fallback()=>image(row,width,enabled:enabled);
+    // Native workers already bound the longest edge. A width-only decode
+    // would enlarge tall originals and discard detail on wide displays.
+    return FutureBuilder<Uint8List?>(key:ValueKey(key),future:entry.future,
+      initialData:entry.ready,builder:(_,snapshot){
+        final bytes=snapshot.data;
+        if(bytes!=null&&bytes.isNotEmpty){
+          return Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.medium,
+            excludeFromSemantics:true,errorBuilder:(_,__,___)=>fallback());
+        }
+        if(snapshot.connectionState==ConnectionState.done)return fallback();
+        return const SizedBox.expand();
+      });
+  }
   _ProjectPreviewEntry load(List row){
     final key=keyFor(row);
     final cached=cache.remove(key);
