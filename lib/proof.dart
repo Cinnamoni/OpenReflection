@@ -633,24 +633,53 @@ class _MixerState extends State<_Mixer>{
     Navigator.pop(context,{for(final key in touched)key:edit[key]!});
   }
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Mixer')),actions:[
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,
+      centerTitle:_desktop?false:null,title:Text(tr('Mixer')),actions:[
       TextButton(onPressed:loading||failed||image==null?null:apply,child:Text(tr('Apply')))]),
-    body:SafeArea(child:Column(children:[
-      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box)=>
+    body:SafeArea(child:LayoutBuilder(builder:(context,viewport){
+      final theme=Theme.of(context);
+      final artwork=Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box)=>
         GestureDetector(onTapUp:(s)=>sample(s.localPosition,box.biggest),
           child:failed?TextButton(onPressed:()=>setState(refresh),child:Text(tr('Retry preview'))):
             image==null?const Center(child:CircularProgressIndicator()):
-              Image.memory(image!,fit:BoxFit.fill,gaplessPlayback:true)))))),
-      SizedBox(height:3,child:loading?const LinearProgressIndicator():null),
-      ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.49),
-        child:SingleChildScrollView(padding:_desktop?const EdgeInsets.fromLTRB(12,4,12,8):const EdgeInsets.fromLTRB(14,4,14,8),child:Column(children:[
+              Image.memory(image!,fit:BoxFit.fill,gaplessPlayback:true))))));
+      final progress=SizedBox(height:3,child:loading?const LinearProgressIndicator():null);
+      final controls=SingleChildScrollView(
+        key:_desktop?const ValueKey('windows-mixer-controls'):null,primary:_desktop?false:null,
+        padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.fromLTRB(14,4,14,8),
+        child:Column(crossAxisAlignment:_desktop?CrossAxisAlignment.stretch:CrossAxisAlignment.center,children:[
           Text(tr(warn?'Pink stripes show estimated out-of-gamut colours':'Tap the photo to select a colour'),
-            textAlign:TextAlign.center,style:TextStyle(fontSize:13,color:_secondaryText)),
+            textAlign:_desktop?TextAlign.start:TextAlign.center,
+            style:_desktop?theme.textTheme.bodySmall?.copyWith(
+              color:highContrast?theme.colorScheme.onSurface:theme.colorScheme.onSurfaceVariant):
+              TextStyle(fontSize:13,color:_secondaryText)),
+          if(_desktop)const SizedBox(height:_WinSpace.related),
           _MixerSwatches(selected:band,controller:scroll,onSelected:selectBand),
           bandControls(),
-          for(int k=0;k<3;k++)slider(k),
-        ]))),
-    ])));
+          if(_desktop)...[
+            const Divider(height:1),
+            const SizedBox(height:_WinSpace.panel),
+            Text(tr('Adjustments'),style:theme.textTheme.titleSmall),
+            const SizedBox(height:_WinSpace.related),
+          ],
+          for(int k=0;k<3;k++)...[
+            if(_desktop&&k>0)const SizedBox(height:_WinSpace.related),
+            slider(k),
+          ],
+        ]));
+      if(_desktop&&viewport.maxWidth>=720)return Row(children:[
+        artwork,
+        SizedBox(key:const ValueKey('windows-mixer-dock'),width:math.min(360.0,viewport.maxWidth*.46),
+          child:DecoratedBox(decoration:BoxDecoration(color:theme.colorScheme.surface,
+            border:BorderDirectional(start:BorderSide(color:theme.colorScheme.outlineVariant))),
+            child:Column(children:[progress,Expanded(child:controls)]))),
+      ]);
+      return Column(children:[
+        artwork,progress,
+        ConstrainedBox(constraints:BoxConstraints(maxHeight:_desktop?viewport.maxHeight*.55:MediaQuery.sizeOf(context).height*.49),
+          child:controls),
+      ]);
+    })));
 }
 
 // Share the actual hue rail with the inactive Help example. Its fixed item
@@ -696,19 +725,30 @@ class _MixerAxis extends StatelessWidget{
       final compact=labelWidth+numberWidth+120>box.maxWidth;
       final label=Text(name);
       final number=Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end);
-      if(_desktop)return Row(children:[
-        Expanded(child:Listener(onPointerSignal:(event){
+      if(_desktop){
+        final control=Listener(onPointerSignal:(event){
           if(event is PointerScrollEvent)GestureBinding.instance.pointerSignalResolver.register(event,(_){
             final step=HardwareKeyboard.instance.isShiftPressed?10:1;
             onChanged((value-step*event.scrollDelta.dy.sign).clamp(-limit,limit).toDouble());
           });
-        },child:Slider(value:value,min:-limit,max:limit,label:name,semanticFormatterCallback:(v)=>'$name ${v.round()}',onChanged:onChanged))),
-        SizedBox(width:112,child:TextFormField(key:ValueKey((axis,value)),initialValue:value.round().toString(),
+        },child:Slider(value:value,min:-limit,max:limit,label:name,semanticFormatterCallback:(v)=>'$name ${v.round()}',onChanged:onChanged));
+        final field=TextFormField(key:ValueKey((axis,value)),initialValue:value.round().toString(),
+          textDirection:TextDirection.ltr,textAlign:TextAlign.end,
+          style:Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontFeatures:const [ui.FontFeature.tabularFigures()]),
+          textInputAction:TextInputAction.done,
           decoration:InputDecoration(labelText:name,isDense:true),onFieldSubmitted:(s){
             final v=int.tryParse(s);
             if(v!=null)onChanged(v.clamp(-limit,limit).toDouble());
-          })),
-      ]);
+          });
+        final stack=box.maxWidth<280||MediaQuery.textScalerOf(context).scale(16)>20.8;
+        return stack?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          field,control,
+        ]):Row(children:[
+          Expanded(child:control),const SizedBox(width:_WinSpace.related),
+          SizedBox(width:112,child:field),
+        ]);
+      }
       final control=Slider(value:value,min:-limit,max:limit,label:value.round().toString(),onChanged:onChanged);
       return compact?Column(children:[
         Row(children:[Expanded(child:label),number]),control,
