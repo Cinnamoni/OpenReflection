@@ -482,7 +482,13 @@ extension _Workbench on _StudioState {
     final enabled=(homeVisualReady||(!picking&&!busy&&!homeAwaitingProof))&&!catalog.isEmpty&&(!returningHome||homeReturnPrepared);
     final projectEnabled=enabled&&!projectsLoading&&!projectsFailed;
     final scale=MediaQuery.textScalerOf(context).scale(16)/16;
-    final desktopWide=_desktop&&box.maxWidth>=920&&box.maxHeight>=420&&scale<=1.3;
+    // A wide Windows window still has room for its two-pane workspace at
+    // larger text sizes. Grow the navigation rail, reserving artwork width,
+    // rather than replacing the entire grid with the compact horizontal shelf.
+    final largeText=math.max(0.0,scale-1.3);
+    final desktopRailWidth=272.0+160*largeText;
+    final desktopWide=_desktop&&math.min(box.maxWidth,2400.0)>=920+160*largeText&&
+      box.maxHeight>=420+140*largeText;
     final expandedTouch=!_desktop&&box.maxWidth>=840&&box.maxHeight>=420&&scale<=1.3;
     final cap=desktopWide?2400.0:expandedTouch?1200.0:700.0;
     final inset=math.max(0.0,(box.maxWidth-cap)/2);
@@ -491,7 +497,7 @@ extension _Workbench on _StudioState {
     // rather than making users scroll past them to reach the library.
     final splitLayout=desktopWide||expandedTouch||width>=620&&box.maxHeight<520&&
       MediaQuery.textScalerOf(context).scale(16)<=20.8;
-    final railWidth=math.min(desktopWide?272.0:224.0,width*.34);
+    final railWidth=desktopWide?desktopRailWidth:math.min(224.0,width*.34);
     final libraryWidth=splitLayout?width-railWidth-16:width;
     // Always fit complete portrait cards; avoid a clipped third/fourth
     // picture at wider sizes and overflow at very narrow sizes.
@@ -622,19 +628,19 @@ extension _Workbench on _StudioState {
         if(mounted&&launch){await libraryManager(select:selection);}
         else if(mounted&&revision!=savedShelfVersion){await load();}
       }:null,child:Text(tr('View all')));
+    final librarySize=desktopWide?PopupMenuButton<DesktopLibraryThumbnailSize>(
+      key:const ValueKey('windows-home-size'),tooltip:tr('Size'),enabled:enabled,
+      icon:const _StudioIcon(Icons.grid_view_outlined),initialValue:size,
+      onSelected:(value)=>setState(()=>sizes![homeShelf]=value),
+      itemBuilder:(_)=>[for(final option in DesktopLibraryThumbnailSize.values)
+        CheckedPopupMenuItem(value:option,checked:size==option,child:Text(tr(option.label)))]):null;
     final library=<Widget>[
-      if(libraryWidth<300||MediaQuery.textScalerOf(context).scale(16)>20.8)
-        Wrap(spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
-          heading,if(libraryAction!=null)libraryAction,
+      if(libraryWidth<300||scale>1.3)
+        Wrap(spacing:8,runSpacing:_desktop?_gap:0,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          heading,if(librarySize!=null)librarySize,if(libraryAction!=null)libraryAction,
         ])
       else Row(children:[Expanded(child:heading),
-        if(desktopWide)PopupMenuButton<DesktopLibraryThumbnailSize>(
-          key:const ValueKey('windows-home-size'),tooltip:tr('Size'),enabled:enabled,
-          icon:const _StudioIcon(Icons.grid_view_outlined),initialValue:size,
-          onSelected:(value)=>setState(()=>sizes![homeShelf]=value),
-          itemBuilder:(_)=>[for(final option in DesktopLibraryThumbnailSize.values)
-            CheckedPopupMenuItem(value:option,checked:size==option,child:Text(tr(option.label)))]),
-        if(libraryAction!=null)libraryAction]),
+        if(librarySize!=null)librarySize,if(libraryAction!=null)libraryAction]),
         _HomeLibraryTabs(selected:homeShelf,enabled:enabled,homePalette:true,
           animate:!motionConserve,onSelected:(index){
             if(homeShelf!=index){_studioHaptic();setState(()=>homeShelf=index);}
