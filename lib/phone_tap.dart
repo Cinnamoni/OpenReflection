@@ -229,10 +229,44 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     phase=TapPhase.setup;
   }
   Widget panel(List<Widget> children)=>Container(
-    width:double.infinity,padding:const EdgeInsets.all(14),
-    decoration:BoxDecoration(color:_canvas,borderRadius:_cardRadius,
+    width:double.infinity,padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(14),
+    decoration:BoxDecoration(color:_canvas,borderRadius:_desktop?_desktopPanelRadius:_cardRadius,
       border:Border.all(color:_hairline)),
     child:Column(mainAxisSize:MainAxisSize.min,children:children));
+
+  Widget windowsConnectionSummary(bool failed){
+    final theme=Theme.of(context),colors=theme.colorScheme;
+    return Container(key:const ValueKey('windows-connection-panel'),
+      margin:const EdgeInsets.only(bottom:_WinSpace.related),width:double.infinity,
+      padding:_WinSpace.panelInsets,
+      decoration:BoxDecoration(color:colors.surfaceContainerLow,
+        borderRadius:_desktopPanelRadius,border:Border.all(color:colors.outlineVariant)),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(trFormat('{pairing} · {address} · {speed} Bluetooth',{
+          'pairing':tr(paired?'Pairing configured':'Pairing needed'),
+          'address':selected.isEmpty?tr('Offline'):selected,'speed':tr(fast?'Fast':'Standard')}),
+          key:const ValueKey('windows-connection-summary'),textAlign:TextAlign.center,style:theme.textTheme.bodySmall),
+        if(running||done)...[
+          const SizedBox(height:_WinSpace.related),
+          Wrap(alignment:WrapAlignment.center,spacing:_WinSpace.micro,runSpacing:_WinSpace.micro,children:[
+            for(final stage in const [(TapPhase.waiting,'Tap'),(TapPhase.connecting,'Connect'),
+              (TapPhase.sending,'Send to frame'),(TapPhase.accepted,'Accepted')])
+              Semantics(key:ValueKey('windows-tap-stage-${stage.$1.name}'),selected:phase==stage.$1,
+                child:DecoratedBox(decoration:BoxDecoration(
+                  color:phase==stage.$1?colors.secondaryContainer:colors.surface,
+                  border:Border.all(color:highContrast?colors.onSurface:colors.outlineVariant),
+                  borderRadius:_desktopControlRadius),
+                  child:Padding(padding:const EdgeInsets.symmetric(horizontal:_WinSpace.related,vertical:_WinSpace.micro),
+                    child:Text(tr(stage.$2),textAlign:TextAlign.center,style:theme.textTheme.labelMedium?.copyWith(
+                      color:phase==stage.$1?colors.onSecondaryContainer:highContrast?colors.onSurface:colors.onSurfaceVariant,
+                      fontWeight:phase==stage.$1?FontWeight.w600:FontWeight.normal))))),
+          ]),
+        ],
+        if(failed)Padding(padding:const EdgeInsets.only(top:_WinSpace.related),
+          child:Text(tr('Check Wi-Fi and Bluetooth. If sending stalls, turn off Fast Bluetooth transfer in Transfer options.'),
+            style:theme.textTheme.bodySmall,textAlign:TextAlign.center)),
+      ]));
+  }
 
   Widget qr()=>panel([
     ClipRRect(borderRadius:BorderRadius.circular(12),child:QrImageView(
@@ -318,7 +352,9 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     final action=!loaded||offline?load:needsScan?scan:start;
     final animate=_operationArtworkEnabled(context);
     final heading=Padding(padding:_desktop?const EdgeInsets.fromLTRB(16,16,16,8):const EdgeInsets.fromLTRB(20,16,20,10),
-      child:Text(tr(_desktop?'Send to Skipper':'Windows NFC remote'),style:theme.titleMedium));
+      child:_desktop?Align(alignment:AlignmentDirectional.centerStart,
+        child:Text(tr('Send to Skipper'),style:theme.titleLarge)):
+        Text(tr('Windows NFC remote'),style:theme.titleMedium));
     final contents=Padding(padding:_desktop?const EdgeInsets.fromLTRB(16,8,16,12):const EdgeInsets.fromLTRB(20,8,20,12),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
             if(!showCode)...[
@@ -338,20 +374,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
             if(detail.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(tr(detail),
               textAlign:TextAlign.center,style:theme.bodyMedium?.copyWith(color:_secondaryText,height:1.4))),
             const SizedBox(height:16),
-            if(_desktop&&loaded)Padding(padding:const EdgeInsets.only(bottom:_gap),child:Column(children:[
-              Text(trFormat('{pairing} · {address} · {speed} Bluetooth',{
-                'pairing':tr(paired?'Pairing configured':'Pairing needed'),
-                'address':selected.isEmpty?tr('Offline'):selected,'speed':tr(fast?'Fast':'Standard')}),
-                key:const ValueKey('windows-connection-summary'),textAlign:TextAlign.center,style:theme.bodySmall),
-              if(running||done)Wrap(alignment:WrapAlignment.center,spacing:_gap,runSpacing:_gap,children:[
-                for(final stage in const [(TapPhase.waiting,'Tap'),(TapPhase.connecting,'Connect'),
-                  (TapPhase.sending,'Send to frame'),(TapPhase.accepted,'Accepted')])
-                  Semantics(selected:phase==stage.$1,child:Text(tr(stage.$2),style:theme.labelMedium?.copyWith(
-                    color:phase==stage.$1?_accentInk:_secondaryText,
-                    fontWeight:phase==stage.$1?FontWeight.bold:FontWeight.normal))),
-              ]),
-              if(failed)Text(tr('Check Wi-Fi and Bluetooth. If sending stalls, turn off Fast Bluetooth transfer in Transfer options.')),
-            ])),
+            if(_desktop&&loaded)windowsConnectionSummary(failed),
             if(!loaded&&!failed)const LinearProgressIndicator(),
             if(phase==TapPhase.waiting)Padding(padding:const EdgeInsets.only(bottom:12),
               child:Row(children:[
@@ -414,7 +437,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     final divider=Divider(height:1,color:_hairline);
     return Dialog(
       insetPadding:const EdgeInsets.symmetric(horizontal:16,vertical:24),
-      backgroundColor:surface,shape:const RoundedRectangleBorder(borderRadius:_panelRadius),
+      backgroundColor:surface,shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_panelRadius),
       child:SizedBox(width:424,child:LayoutBuilder(builder:(ctx,box){
         final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
         // At short or magnified sizes the header and fixed actions can

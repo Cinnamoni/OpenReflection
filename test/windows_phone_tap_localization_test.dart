@@ -49,13 +49,23 @@ void main(){
     await press('Open');await tester.pumpAndSettle();
     final summary=find.byKey(const ValueKey('windows-connection-summary'));
     expect(tester.widget<Text>(summary).data,unpaired);
+    expect(find.byKey(const ValueKey('windows-connection-panel')),findsOneWidget);
     await press(app.tr('Pair and wait for tap'));await tester.pump(const Duration(milliseconds:250));
     expect(tester.widget<Text>(summary).data,paired);
     expect(calls.where((c)=>c.method=='tapStart').single.arguments,'192.168.0.10');
     for(final label in [tapLabel,connect,send,accepted])expect(find.text(label),findsOneWidget);
+    Finder stage(String id)=>find.byKey(ValueKey('windows-tap-stage-$id'));
+    expect(tester.widget<Semantics>(stage('waiting')).properties.selected,isTrue);
+    expect(tester.widget<Semantics>(stage('sending')).properties.selected,isFalse);
+    final waitingDecoration=find.descendant(of:stage('waiting'),matching:find.byType(DecoratedBox)).first;
+    final sendingDecoration=find.descendant(of:stage('sending'),matching:find.byType(DecoratedBox)).first;
+    expect((tester.widget<DecoratedBox>(waitingDecoration).decoration as BoxDecoration).color,
+      isNot((tester.widget<DecoratedBox>(sendingDecoration).decoration as BoxDecoration).color));
     status='Sending photo · 54%\n2048 2000';
     await tester.pump(const Duration(milliseconds:500));await tester.pump();
     expect(find.text('54%'),findsOneWidget);expect(find.text(stats),findsOneWidget);
+    expect(tester.widget<Semantics>(stage('waiting')).properties.selected,isFalse);
+    expect(tester.widget<Semantics>(stage('sending')).properties.selected,isTrue);
     status='Transfer stopped. Check Bluetooth, frame access and range.';
     await tester.pump(const Duration(milliseconds:500));await tester.pumpAndSettle();
     expect(find.text(recovery),findsOneWidget);expect(find.text(stats),findsNothing);
@@ -66,6 +76,7 @@ void main(){
     status='Frame accepted the photo. Check the display.';
     await tester.pump(const Duration(milliseconds:500));await tester.pumpAndSettle();
     expect(find.text(app.tr('Photo accepted')),findsOneWidget);
+    expect(tester.widget<Semantics>(stage('accepted')).properties.selected,isTrue);
     expect(find.text(app.tr('Send again')),findsOneWidget);
     await press(app.tr('Done'));await tester.pumpAndSettle();
     expect(calls.last.method,'tapStop');expect(tester.takeException(),isNull);
