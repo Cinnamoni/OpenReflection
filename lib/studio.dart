@@ -79,34 +79,54 @@ class _FramePickerState extends State<_FramePicker>{
       setState(()=>selected=ids[(index+direction).clamp(0,ids.length-1).toInt()]);
     }
     return _toolKeys(PopScope(canPop:!saving,child:Scaffold(
-      appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(first?'OpenReflection':tr('Frame hardware'))),
+      appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,
+        centerTitle:_desktop?false:null,title:Text(first?'OpenReflection':tr('Frame hardware'))),
       body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),
-        child:ListView(shrinkWrap:true,padding:const EdgeInsets.all(22),children:[
-          Text(tr(_desktop?'Choose your simulation':'Choose your frame'),style:theme.textTheme.headlineSmall),
+        child:ListView(key:_desktop?const ValueKey('windows-frame-picker'):null,
+          shrinkWrap:true,padding:_desktop?const EdgeInsets.all(_WinSpace.group):const EdgeInsets.all(22),children:[
+          Text(tr(_desktop?'Choose your simulation':'Choose your frame'),
+            style:_desktop?theme.textTheme.titleLarge:theme.textTheme.headlineSmall),
           const SizedBox(height:8),
-          Text(tr(_desktop?'Choose a paper simulation. Windows always saves the image to a PNG file.':'Choose a supported frame or share to another app. You can change it later in Settings.')),
-          const SizedBox(height:20),
-          for(final frame in _frames.entries)Padding(padding:const EdgeInsets.only(bottom:12),
+          Text(tr(_desktop?'Choose a paper simulation. Windows always saves the image to a PNG file.':'Choose a supported frame or share to another app. You can change it later in Settings.'),
+            style:_desktop?theme.textTheme.bodyMedium:null),
+          SizedBox(height:_desktop?_WinSpace.group:20),
+          for(final frame in _frames.entries)Padding(padding:EdgeInsets.only(bottom:_desktop?_WinSpace.related:12),
             child:Material(
-              color:selected==frame.key?theme.colorScheme.secondaryContainer:theme.colorScheme.surfaceContainer,
-              shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),
-                side:BorderSide(color:selected==frame.key?theme.colorScheme.primary:Colors.transparent,width:2)),
+              color:selected==frame.key?theme.colorScheme.secondaryContainer:
+                _desktop?theme.colorScheme.surface:theme.colorScheme.surfaceContainer,
+              shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:BorderRadius.circular(18),
+                side:BorderSide(color:selected==frame.key?theme.colorScheme.primary:
+                  _desktop?theme.colorScheme.outlineVariant:Colors.transparent,
+                  width:selected==frame.key||!_desktop?2:1)),
               clipBehavior:Clip.antiAlias,
               child:GestureDetector(onDoubleTap:_desktop&&!saving?(){
                 setState(()=>selected=frame.key);save();
               }:null,child:RadioListTile<String>(
+                key:_desktop?ValueKey('windows-frame-${frame.key}'):null,
+                contentPadding:_desktop?const EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:_WinSpace.micro):null,
                 value:frame.key,groupValue:selected,controlAffinity:ListTileControlAffinity.trailing,
                 onChanged:saving?null:(value)=>setState(()=>selected=value),
-                secondary:SizedBox(width:36,child:Center(child:frame.key=='other'?_StudioIcon(Icons.share_outlined,color:_accentInk):Container(
-                  width:frame.key=='skipper'?30:23,height:frame.key=='skipper'?40:30,
+                secondary:SizedBox(width:_desktop?28:36,child:Center(child:frame.key=='other'?_StudioIcon(Icons.share_outlined,color:_accentInk):Container(
+                  width:_desktop?(frame.key=='skipper'?22:17):(frame.key=='skipper'?30:23),
+                  height:_desktop?(frame.key=='skipper'?30:23):(frame.key=='skipper'?40:30),
                   decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),
-                    border:Border.all(width:3,color:theme.colorScheme.onSurface))))),
-                title:Text(tr(frame.value)),subtitle:Text(frame.key=='other'?tr(_desktop?'Generic Spectra 6':'Share through another app'):frame.key=='skipper'?'150 ppi':'200 ppi'))))),
+                    border:Border.all(width:_desktop?2:3,color:theme.colorScheme.onSurface))))),
+                title:Text(tr(frame.value),style:_desktop?theme.textTheme.titleSmall:null),
+                subtitle:Text(frame.key=='other'?tr(_desktop?'Generic Spectra 6':'Share through another app'):frame.key=='skipper'?'150 ppi':'200 ppi',
+                  style:_desktop?theme.textTheme.bodySmall:null))))),
+          if(_desktop)...[
+            const SizedBox(height:_WinSpace.related),
+            const Divider(height:1),
+            const SizedBox(height:_WinSpace.panel),
+          ],
           Text(selected=='other'?tr('Prepared PNG · 1200 × 1600'):'Spectra 6  ·  1200 × 1600',style:theme.textTheme.bodySmall),
           if(selected=='ringlet'&&!_desktop)Padding(padding:const EdgeInsets.only(top:10),
             child:Text(tr('Ringlet transfers have not been verified on a physical frame.'))),
-          const SizedBox(height:24),
-          FilledButton(onPressed:selected==null||saving?null:save,
+          SizedBox(height:_desktop?_WinSpace.group:24),
+          if(_desktop)Align(alignment:AlignmentDirectional.centerEnd,
+            child:FilledButton(key:const ValueKey('windows-frame-save'),onPressed:selected==null||saving?null:save,
+              child:Text(tr(saving?'Saving…':first?'Continue':'Save'))))
+          else FilledButton(onPressed:selected==null||saving?null:save,
             child:Text(tr(saving?'Saving…':first?'Continue':'Save'))),
         ])))))),{
       const SingleActivator(LogicalKeyboardKey.arrowUp):()=>step(-1),
