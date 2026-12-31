@@ -675,7 +675,7 @@ extension _Workbench on _StudioState {
             detail:projects.isEmpty?'Please try again.':'Showing previously loaded projects. Refresh before editing.',
             retry:projectsLoading?null:refreshProjects),
           if(projectsLoading&&projects.isEmpty)
-            fill(_HomeShelfLoading(key:const ValueKey('home-project-loading'),label:'Loading projects',
+            fill(_HomeShelfLoading(key:const ValueKey('home-project-loading'),label:'Loading projects',columns:desktopWide?columns:0,
               tileWidth:tileWidth,height:tileWidth*4/3))
           else if(projects.isEmpty&&!projectsFailed)
             desktopWide?Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:12,bottom:12),
