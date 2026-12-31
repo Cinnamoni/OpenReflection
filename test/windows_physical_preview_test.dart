@@ -123,6 +123,7 @@ void main(){
     final navigatorToggle=find.byKey(const ValueKey('compare-navigator-toggle'));
     await tester.ensureVisible(navigatorToggle);await tester.pumpAndSettle();
     expect(navigatorToggle.hitTestable(),findsOneWidget);
+    expect(rendered,findsOneWidget,reason:'Short magnified comparison retains the rendered artwork');
     expect(tester.getSize(rendered).shortestSide,greaterThan(0));
     expect(tester.takeException(),isNull);
     app.selectAppLanguage('en');tester.view.physicalSize=const Size(1280,900);

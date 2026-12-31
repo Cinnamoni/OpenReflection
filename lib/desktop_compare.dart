@@ -757,16 +757,18 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           FilterChip(showCheckmark:highContrast,key:const ValueKey('compare-navigator-toggle'),label:Text(tr('Navigator')),
             selected:showNavigator,onSelected:(value)=>setState(()=>showNavigator=value)),
         ])))))),
-      if(physicalChanged)
-        Text(tr('Monitor or display scaling changed. Calibrate again.'),
-          key:const ValueKey('compare-physical-invalidated'),textAlign:TextAlign.center)
-      else if(physicalSize&&physicalCalibration!=null)
-        Text('${physicalCalibration!.panelWidthMm.toStringAsFixed(1)} × ${physicalCalibration!.panelHeightMm.toStringAsFixed(1)} mm · ${tr('Ruler calibrated')}',key:const ValueKey('compare-physical-size'),
-          textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall),
+      if(physicalChanged||physicalSize&&physicalCalibration!=null)
+        ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.16),
+          child:SingleChildScrollView(child:physicalChanged?
+            Text(tr('Monitor or display scaling changed. Calibrate again.'),
+              key:const ValueKey('compare-physical-invalidated'),textAlign:TextAlign.center):
+            Text('${physicalCalibration!.panelWidthMm.toStringAsFixed(1)} × ${physicalCalibration!.panelHeightMm.toStringAsFixed(1)} mm · ${tr('Ruler calibrated')}',key:const ValueKey('compare-physical-size'),
+              textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall))),
       Expanded(child:workspace()),
-      Padding(padding:const EdgeInsets.fromLTRB(12,2,12,8),
-        child:Text(tr('Scroll to zoom · Drag either view to pan · Double-click for 100%'),
-          textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),
+      ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.18),
+        child:SingleChildScrollView(child:Padding(padding:const EdgeInsets.fromLTRB(12,2,12,8),
+          child:Text(tr('Scroll to zoom · Drag either view to pan · Double-click for 100%'),
+            textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)))),
     ]))));
 }
 
