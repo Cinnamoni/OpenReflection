@@ -1,4 +1,4 @@
-# Windows development roadmap (220 improvements)
+# Windows development roadmap (225 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -281,6 +281,11 @@ not authorize unrelated changes or bypass normal review and CI.
 | 218 | 10 | Recover failed reads and copy operations (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
 | 219 | 10 | Notification severity and dismissal (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
 | 220 | 10 | Interaction recovery regression checks (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 221 | 11 | Centre filmstrip badges (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
+| 222 | 11 | Inset and outer corner hierarchy (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
+| 223 | 11 | Consistent chrome edges (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
+| 224 | 11 | Menu and dialog elevation (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
+| 225 | 11 | Fractional display scale rules (#961) | Physical checks pending | test/windows_detail_test.dart and workflow CI. |
 
 ## Phase 9 verification
 

@@ -117,7 +117,7 @@ class _DesktopHoverSurfaceState extends State<DesktopHoverSurface>{
         animate:interactive&&_decorativeMotionEnabled(context),
         child:widget.child,builder:(ctx,progress,child)=>DecoratedBox(
           key:const ValueKey('windows-command-hover-surface'),
-          decoration:BoxDecoration(borderRadius:BorderRadius.circular(6),
+          decoration:BoxDecoration(borderRadius:_desktopControlRadius,
             color:colors.primary.withOpacity(progress*(contrast ? .24 : .09))),
           child:child)));
   }
@@ -221,10 +221,11 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
         fontSize:15,letterSpacing:.15),overflow:TextOverflow.ellipsis));
     // A fixed hairline separates chrome from the scrollable controls.
     // It consumes no layout space and never fades or moves the artwork.
+    final rule=desktopRuleWidth(MediaQuery.devicePixelRatioOf(ctx));
     Widget panelHeader(Widget child)=>Stack(children:[
       child,
       PositionedDirectional(start:0,end:0,bottom:0,child:IgnorePointer(
-        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:const SizedBox(height:1)))),
+        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:SizedBox(height:rule)))),
     ]);
     Widget navigation()=>SizedBox(width:left,child:Material(
       key:const ValueKey('windows-navigation-pane'),
@@ -265,7 +266,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
                 child:widget.inspector))))))))),
       ])));
     Widget divider(bool leading,bool visible){
-      if(!visible)return SizedBox(width:8,child:Center(child:Container(width:1,color:Theme.of(ctx).dividerColor)));
+      if(!visible)return SizedBox(width:8,child:Center(child:Container(width:rule,color:Theme.of(ctx).dividerColor)));
       final width=leading?left:right;
       DesktopWorkspaceLayout resize(double delta)=>leading?layout.copyWith(navigationWidth:width+delta):
         layout.copyWith(inspectorWidth:width+delta);
@@ -329,7 +330,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           animate:!widget.continuousEdit&&_decorativeMotionEnabled(ctx),
           builder:(ctx,progress,_)=>Container(
             key:ValueKey('windows-divider-highlight-$leading'),
-            width:1+2*progress,
+            width:rule+(3-rule)*progress,
             color:Color.lerp(Theme.of(ctx).dividerColor,Theme.of(ctx).colorScheme.primary,progress)))))))));
     }
     return Row(key:const ValueKey('windows-editor-workspace'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -1128,18 +1129,18 @@ extension _DesktopStudioWorkspace on _StudioState{
                         Expanded(child:Stack(fit:StackFit.expand,children:[
                           projectPreviews.image(row,120,enabled:true),
                           if(stationExports.contains(id))
-                            Align(alignment:Alignment.bottomLeft,child:Tooltip(message:tr('Exported this session'),
-                              child:const ColoredBox(color:Colors.black54,child:Icon(Icons.file_download_done,color:Colors.white,size:16)))),
+                            Align(alignment:AlignmentDirectional.bottomStart,child:Tooltip(message:tr('Exported this session'),
+                              child:const DesktopArtworkBadge(Icons.file_download_done))),
                           if(stationSelection.contains(id)||tags[id]?['star']==true)
-                            Align(alignment:Alignment.topRight,child:ColoredBox(color:Colors.black54,
-                              child:Icon(stationSelection.contains(id)?Icons.check_circle:Icons.favorite,size:16,color:Colors.white))),
+                            Align(alignment:AlignmentDirectional.topEnd,child:DesktopArtworkBadge(
+                              stationSelection.contains(id)?Icons.check_circle:Icons.favorite)),
                         ])),
                         if(stationNames)Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
                       ])))),
                   builder:(ctx,progress,child)=>Material(
                     key:ValueKey('windows-filmstrip-card-$id'),
                     animationDuration:Duration.zero,color:Color.lerp(surface,_lilacWash,progress),
-                    shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),
+                    shape:RoundedRectangleBorder(borderRadius:_desktopControlRadius,
                       side:BorderSide(color:Color.lerp(_hairline,_accentInk,progress)!,width:1+progress)),
                     clipBehavior:Clip.antiAlias,child:child))))));
           }));
@@ -1192,7 +1193,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         IconButton(key:const ValueKey('windows-full-preview'),tooltip:desktopCommandTooltip('Full screen preview','preview',enabled:canOpen),
           icon:const _StudioIcon(Icons.open_in_full),onPressed:canOpen?()=>fullPreview(immersive:true):null),
       ]))),PositionedDirectional(start:0,end:0,top:0,child:IgnorePointer(
-        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:const SizedBox(height:1)))),
+        child:ColoredBox(color:Theme.of(ctx).dividerColor,child:SizedBox(height:desktopRuleWidth(MediaQuery.devicePixelRatioOf(ctx)))))),
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
@@ -1332,4 +1333,14 @@ class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
           child:Text(widget.title(id),maxLines:1,overflow:TextOverflow.ellipsis))]),
     ]);
   });
+}
+
+class DesktopArtworkBadge extends StatelessWidget{
+  final IconData icon;
+  const DesktopArtworkBadge(this.icon,{super.key});
+  @override Widget build(BuildContext context)=>DecoratedBox(
+    decoration:BoxDecoration(borderRadius:_desktopInsetRadius,
+      color:highContrast?Colors.black:Colors.black87),
+    child:SizedBox.square(dimension:_WinSpace.icon,child:Center(
+      child:Icon(icon,color:Colors.white,size:16))));
 }
