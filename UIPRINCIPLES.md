@@ -85,6 +85,10 @@ On windows below 700 dp of safe height, halve the bottom inset and tighten the t
 
 Let short Android windows use up to 1000 dp when both panes fit. Keep creation on its own rail, expose whole portrait cards and preserve a full Library heading target in the two-pane layout.
 
+### Android 24 · Reset Review zoom before leaving the image
+
+Double-tap the artwork to inspect at 2× around the tapped point or return to fit. Preserve pinch and pan. Back first resets zoom and then dismisses Review. Expose Reset zoom as an accessibility action. Keep the existing transfer and file locks.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles

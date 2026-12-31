@@ -19,6 +19,29 @@ void main(){
     expect(heading.left,greaterThan(create.right));
     expect(tester.takeException(),isNull);
   });
+  testWidgets('Back resets inspection before leaving Review',(tester)async{
+    home.size(tester,const Size(360,780));
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(child:Builder(builder:(ctx)=>TextButton(
+      onPressed:()=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>
+        app.Review(home.png,'Review photo',hardware:'other',conserveMotion:true))),
+      child:const Text('Open')))))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final art=find.byKey(const ValueKey('transfer-artwork'));
+    await tester.tap(art);
+    await tester.pump(const Duration(milliseconds:80));
+    await tester.tap(art);
+    await tester.pumpAndSettle();
+    double scale()=>tester.widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!.value.getMaxScaleOnAxis();
+    expect(scale(),2);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(scale(),1);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(art,findsNothing);
+  },variant:TargetPlatformVariant.only(TargetPlatform.android));
   for(final pro in [false,true]){
     testWidgets('Short phone preserves editor actions pro=$pro',(tester)async{
       home.size(tester,const Size(360,640));
