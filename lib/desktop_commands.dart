@@ -1023,23 +1023,22 @@ extension _DesktopCommands on _StudioState{
     ('Transfer',Icons.send_outlined,'finish'),
   ];
 
-  static const _navButtonWidth=36.0, _navButtonHeight=32.0,
-      _navIconSize=18.0, _navDividerWidth=12.0;
-  double get desktopHeaderButtonWidth=>_navButtonWidth;
-  double get desktopNavigationWidth=>(_destinations.length-1)*_navButtonWidth+_navDividerWidth;
+  static const _navDividerWidth=_WinSpace.panel;
+  double get desktopHeaderButtonWidth=>_WinSpace.editorButton.width;
+  double get desktopNavigationWidth=>(_destinations.length-1)*_WinSpace.editorButton.width+_navDividerWidth;
 
   // The compact editor header uses one consistent control box and glyph size
   // for Home, Undo and every destination, including the selected Editor.
   Widget desktopEditorHeaderButton({required Key key,required String tooltip,
-      required IconData icon,required VoidCallback? onPressed,bool selected=false}){
+      required IconData icon,required VoidCallback? onPressed,bool selected=false,Color? color}){
     final colors=Theme.of(context).colorScheme;
-    return SizedBox(width:_navButtonWidth,height:_navButtonHeight,
+    return SizedBox.fromSize(size:_WinSpace.editorButton,
       child:IconButton(key:key,tooltip:tooltip,padding:EdgeInsets.zero,
         style:IconButton.styleFrom(
           shape:_desktopControlShape,
           disabledBackgroundColor:selected?colors.secondaryContainer:null,
           disabledForegroundColor:selected?colors.onSecondaryContainer:null),
-        icon:_StudioIcon(icon,size:_navIconSize),onPressed:onPressed));
+        icon:_StudioIcon(icon,size:_WinSpace.editorIcon,color:color),onPressed:onPressed));
   }
 
   // Home already occupies the first slot in the editor app bar.
@@ -1104,8 +1103,11 @@ extension _DesktopCommands on _StudioState{
       child:command.enabled?Text(tr(command.label)):Tooltip(message:tr(reason),child:Text(tr(command.label))));
   }
 
-  Widget desktopSearchButton(List<DesktopCommand> commands,{bool showHome=false}){
+  Widget desktopSearchButton(List<DesktopCommand> commands,{bool showHome=false,bool editor=false}){
     final colors=Theme.of(context).colorScheme;
+    if(editor)return desktopEditorHeaderButton(key:const ValueKey('windows-command-search'),
+      tooltip:desktopCommandTooltip('Search commands','palette'),icon:Icons.search,
+      onPressed:commands.firstWhere((command)=>command.id=='palette').run);
     return IconButton(key:const ValueKey('windows-command-search'),
       tooltip:desktopCommandTooltip('Search commands','palette'),
       // Keep the locked Home surface visually stable during editor teardown.
@@ -1116,7 +1118,7 @@ extension _DesktopCommands on _StudioState{
 
   Widget desktopEditorTitle(Widget content,List<DesktopCommand> commands){
     return Row(children:[
-      desktopSearchButton(commands),
+      desktopSearchButton(commands,editor:true),
       const SizedBox(width:8),
       Expanded(child:content),
     ]);

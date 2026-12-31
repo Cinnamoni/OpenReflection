@@ -2660,12 +2660,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final headerCommands=denseHeader&&editVisible&&!immersive?desktopCommands():null;
     final showDestinations=headerCommands!=null&&MediaQuery.sizeOf(context).width>=960;
     Widget editorNavigationButton({required Key key,required String tooltip,
-        required IconData icon,required VoidCallback? onPressed})=>
-      denseHeader?desktopEditorHeaderButton(key:key,tooltip:tooltip,icon:icon,onPressed:onPressed):
-        IconButton(key:key,tooltip:tooltip,icon:_StudioIcon(icon),onPressed:onPressed);
+        required IconData icon,required VoidCallback? onPressed,Color? color})=>
+      denseHeader?desktopEditorHeaderButton(key:key,tooltip:tooltip,icon:icon,color:color,onPressed:onPressed):
+        IconButton(key:key,tooltip:tooltip,icon:_StudioIcon(icon,color:color),onPressed:onPressed);
+    final openTools=autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools');
     Widget editorTitle(){
       final content=finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):
-          _desktop?desktopAutoButton():autoButton();
+          _desktop?desktopAutoButton(denseHeader):autoButton();
       return headerCommands==null?content:desktopEditorTitle(content,headerCommands);
     }
     return Scaffold(
@@ -2679,7 +2680,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           tooltip:tr('Show editor controls'),icon:const _StudioIcon(Icons.tune),
           onPressed:()=>setState(()=>desktopFocusMode=false))],
       ):AppBar(
-        toolbarHeight:denseHeader?32:null,
+        toolbarHeight:denseHeader?_WinSpace.editorButton.height:null,
         leadingWidth:editVisible?(denseHeader?2*desktopHeaderButtonWidth:96.0)+
           (showDestinations?desktopNavigationWidth:0.0):null,
         leading:editVisible?Row(children:[
@@ -2710,9 +2711,18 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             tooltip:desktopCommandTooltip('Exit full-screen editing','fullscreen'),icon:const _StudioIcon(Icons.fullscreen_exit),
             onPressed:desktopFullscreenChanging?null:desktopToggleFullscreen),
           if(!_desktop&&future.isEmpty)const SizedBox(width:48),
-          if(future.isNotEmpty)IconButton(tooltip:desktopCommandTooltip('Redo','redo'),
-            onPressed:future.isEmpty||autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const _StudioIcon(Icons.redo_outlined)),
-          IconButton(tooltip:desktopCommandTooltip('Tools','tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:_desktop?_StudioIcon(Icons.tune_rounded,color:proEdit?_accentInk:null):Semantics(label:tr(proEdit?'Pro Edit':'Quick Edit'),child:ExcludeSemantics(child:SizedBox.square(dimension:32,child:FittedBox(child:Text(tr(proEdit?'Pro':'Quick'),style:TextStyle(fontWeight:FontWeight.bold,color:_accentInk))))))),
+          // Keep document controls stationary across Undo and Redo.
+          if(denseHeader||future.isNotEmpty)editorNavigationButton(
+            key:const ValueKey('windows-editor-redo'),tooltip:desktopCommandTooltip('Redo','redo'),
+            icon:Icons.redo_outlined,
+            onPressed:future.isEmpty||autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true)),
+          if(_desktop)editorNavigationButton(key:const ValueKey('windows-editor-tools'),
+            tooltip:desktopCommandTooltip('Tools','tools'),icon:Icons.tune_rounded,
+            color:proEdit?_accentInk:null,onPressed:openTools)
+          else IconButton(tooltip:desktopCommandTooltip('Tools','tools'),onPressed:openTools,
+            icon:Semantics(label:tr(proEdit?'Pro Edit':'Quick Edit'),child:ExcludeSemantics(
+              child:SizedBox.square(dimension:32,child:FittedBox(child:Text(tr(proEdit?'Pro':'Quick'),
+                style:TextStyle(fontWeight:FontWeight.bold,color:_accentInk))))))),
           if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
             IconButton(tooltip:desktopCommandTooltip('Done','finish'),icon:const _StudioIcon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)
