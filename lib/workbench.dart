@@ -542,12 +542,20 @@ extension _Workbench on _StudioState {
       final binding=DesktopShortcutBindings.token(command.shortcut);
       final hint=desktopShortcutsRestored&&binding!=DesktopShortcutBindings.off?binding:null;
       final available=enabled&&(homeVisualReady||command.enabled);
+      // At accessibility text sizes a remapped shortcut can occupy much of
+      // this rail. Let the command label and chord use the same full line
+      // instead of making the label wrap in the remaining sliver of space.
+      // The chord itself is a stable left-to-right keyboard token.
+      final stackedHint=hint!=null&&scale>1.3;
+      final shortcut=hint==null?null:Text(hint,style:theme.textTheme.labelSmall,
+        textDirection:TextDirection.ltr,textAlign:Directionality.of(context)==TextDirection.rtl?
+          TextAlign.right:TextAlign.left);
       return desktopCommandHint(label,id,ListTile(
         key:ValueKey('windows-home-$id'),dense:true,
         shape:_desktopControlShape,
         contentPadding:_WinSpace.rail,minLeadingWidth:_WinSpace.icon,horizontalTitleGap:_gap,
         leading:_StudioIcon(icon,size:20),title:Text(tr(label)),
-        trailing:hint==null?null:Text(hint,style:theme.textTheme.labelSmall),
+        subtitle:stackedHint?shortcut:null,trailing:stackedHint?null:shortcut,
         enabled:available,onTap:available?()=>desktopExecuteCommand(command):null),
         enabled:available);
     }

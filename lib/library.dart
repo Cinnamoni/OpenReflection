@@ -3100,17 +3100,17 @@ class _LibraryDifferenceRow extends StatelessWidget{
   const _LibraryDifferenceRow(this.field,this.values,this.selected,{super.key,this.animate=false});
   @override Widget build(BuildContext context){
     final label=tr(field),style=Theme.of(context).textTheme;
-    return Padding(padding:const EdgeInsets.only(bottom:10),child:Column(
+    return Padding(padding:EdgeInsets.only(bottom:_desktop?_WinSpace.panel:10),child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Padding(padding:const EdgeInsets.only(bottom:6),child:Text(label,style:style.titleSmall)),
+        Padding(padding:EdgeInsets.only(bottom:_desktop?_WinSpace.related:6),child:Text(label,style:style.titleSmall)),
         LayoutBuilder(builder:(ctx,box){
           // Wide normal text can show all four cells; at larger text or narrow
           // side panels preserve room for each complete value and its letter.
-          const space=6.0;
+          final space=_desktop?_WinSpace.related:6.0;
           final letterWidth=_editorOneLineWidth(ctx,const ['A','B','C','D'],style.labelLarge!);
           final wordWidth=_editorOneLineWidth(ctx,values.expand((v)=>v.split(RegExp(r'\s+'))),style.bodyMedium!);
           final minimum=math.max(math.max(84.0,MediaQuery.textScalerOf(ctx).scale(15)*3.6),
-            letterWidth+wordWidth+19);
+            letterWidth+wordWidth+(_desktop?3*space:19));
           // Prefer complete columns in pairs. Long album/profile names get
           // wider cells rather than being broken into a letter per line.
           final columns=[values.length,if(values.length>2)2,1].firstWhere(
@@ -3122,13 +3122,13 @@ class _LibraryDifferenceRow extends StatelessWidget{
             final contents=Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text(String.fromCharCode(65+i),style:style.labelLarge?.copyWith(
                 color:active?_accentInk:_secondaryText)),
-              const SizedBox(width:5),
+              SizedBox(width:_desktop?_WinSpace.related:5),
               Expanded(child:Text(values[i],style:style.bodyMedium?.copyWith(color:_primaryText))),
             ]);
             Widget paint(double value,Widget? child)=>Container(
-              padding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
+              padding:EdgeInsets.symmetric(horizontal:_desktop?_WinSpace.related:6,vertical:_desktop?_WinSpace.related:6),
               decoration:BoxDecoration(color:Color.lerp(surface,_lilacWash,value),
-                borderRadius:BorderRadius.circular(10),
+                borderRadius:_desktop?_desktopControlRadius:BorderRadius.circular(10),
                 border:Border.all(color:Color.lerp(_hairline,_accentInk,value)!)),
               child:child);
             // Only the selection paint moves. The values, proof, chosen
@@ -3155,6 +3155,13 @@ ChoiceChip _libraryComparisonChoice(int i,{required bool selected,required bool 
   ChoiceChip(label:Text(String.fromCharCode(65+i)),selected:selected,showCheckmark:!compact,
     side:compact?BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1):null,
     onSelected:onSelected);
+
+// Also used by the desktop tool dock when choosing its untouched initial
+// width; an explicitly dragged dock keeps the requested width.
+double _libraryComparisonReportWidth(BuildContext context){
+  final scale=MediaQuery.textScalerOf(context).scale(16)/16;
+  return 300.0+180.0*(scale-1).clamp(0.0,1.0);
+}
 
 class _CompareSaved extends StatefulWidget{
   final List<Uint8List> photos;
@@ -3185,7 +3192,7 @@ class _CompareSavedState extends State<_CompareSaved>{
         Positioned(left:box.maxWidth*split,top:0,bottom:0,child:const VerticalDivider(width:1,color:Colors.white))
       ])):Padding(padding:const EdgeInsets.symmetric(horizontal:8),
         child:LayoutBuilder(builder:(_,box){
-          const gap=6.0;
+          final gap=_desktop?_WinSpace.gutter:6.0;
           final rows=(n+1)~/2;
           // Fit every selected photo at once rather than scrolling through
           // cropped tiles. Keep the natural portrait ratio when it fits.
@@ -3218,34 +3225,46 @@ class _CompareSavedState extends State<_CompareSaved>{
       Expanded(child:Slider(value:split,onChanged:(v)=>setState(()=>split=v))),
       TextButton(onPressed:()=>setState(()=>current=1),child:const Text('B'))]);
     final animateDifferences=!_visualMotionConserve(context,widget.legacyEconomy)&&_decorativeMotionEnabled(context);
-    final differences=ListView(padding:const EdgeInsets.symmetric(horizontal:16),children:[
+    final differences=ListView(key:_desktop?const ValueKey('windows-library-comparison-differences'):null,
+      primary:_desktop?false:null,
+      padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.symmetric(horizontal:16),children:[
       for(final key in keys)_LibraryDifferenceRow(key,
         [for(int i=0;i<n;i++)'${recipes[i][key]??"—"}'],current,
         key:ValueKey('library-difference-$key'),
         animate:animateDifferences),
       if(keys.isEmpty)Text(tr('No recorded differences'))
     ]);
-    final actions=Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:4,children:[
+    final actions=Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:_desktop?_WinSpace.related:4,children:[
       if(widget.rows[current]['edit']!=null)TextButton(onPressed:()=>choose('Save as Profile'),child:Text(tr('Save as Profile'))),
       FilledButton(onPressed:()=>choose('Send'),child:Text('${tr("Send")} ${String.fromCharCode(65+current)}'))]);
-    return _toolKeys(Scaffold(appBar:AppBar(title:Text(tr('Compare')),actions:[
+    final dock=_desktop?Padding(padding:const EdgeInsets.symmetric(horizontal:_WinSpace.panel,
+      vertical:_WinSpace.related),child:actions):actions;
+    return _toolKeys(Scaffold(appBar:AppBar(title:Text(tr('Compare')),
+      toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,centerTitle:_desktop?false:null,actions:[
       if(n==2)IconButton(icon:_StudioIcon(slider?Icons.grid_view:Icons.compare),tooltip:tr('Compare'),
         onPressed:()=>setState((){slider=!slider;transform.value=Matrix4.identity();})),
-      IconButton(icon:const _StudioIcon(Icons.zoom_out_map),onPressed:()=>transform.value=Matrix4.identity())
+      IconButton(icon:const _StudioIcon(Icons.zoom_out_map),tooltip:_desktop?tr('Reset zoom'):null,
+        onPressed:()=>transform.value=Matrix4.identity())
     ]),body:SafeArea(child:LayoutBuilder(builder:(_,space){
-      final wide=space.maxWidth>=520&&space.maxWidth>space.maxHeight*1.5;
+      // Windows reserves a real proof workspace independently of the
+      // window's aspect ratio. Grow the report rail for accessible text,
+      // using the vertical layout instead of squeezing either surface.
+      final rail=_libraryComparisonReportWidth(context);
+      final wide=_desktop?space.maxWidth>=640+rail+1:
+        space.maxWidth>=520&&space.maxWidth>space.maxHeight*1.5;
       if(wide)return Row(children:[
         Expanded(child:Column(children:[Expanded(child:artwork),if(slider)sliderControls])),
         VerticalDivider(width:1,color:_hairline),
-        SizedBox(width:math.min(340.0,space.maxWidth*.42),child:Column(children:[
-          Expanded(child:differences),actions,
+        SizedBox(key:_desktop?const ValueKey('windows-library-comparison-rail'):null,
+          width:_desktop?rail:math.min(340.0,space.maxWidth*.42),child:Column(children:[
+          Expanded(child:differences),dock,
         ]))
       ]);
       return Column(children:[
         Expanded(flex:3,child:artwork),
         if(slider)sliderControls,
         Expanded(child:differences),
-        actions,
+        dock,
       ]);
     }))),{
       const SingleActivator(LogicalKeyboardKey.digit0,control:true):()=>transform.value=Matrix4.identity(),

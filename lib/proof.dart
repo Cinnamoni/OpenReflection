@@ -225,14 +225,15 @@ class _ProofPair extends StatefulWidget{
   final String first,second;
   final bool allowSwap,showLabels,selectionEnabled,conserveMotion,desktopSideBySide;
   final Widget? header;
+  final bool headerOwnScroll;
   final Widget? details;
   final ValueChanged<int>? onSelect;
   final _ProofViewport? viewport;
   final VoidCallback? onRetry;
   final List<String>? stableLabels;
-  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.conserveMotion=false,this.desktopSideBySide=false}):
+  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.headerOwnScroll=false,this.details,this.onSelect,this.viewport,this.conserveMotion=false,this.desktopSideBySide=false}):
     a=_ProofFrame.bytes(a),b=_ProofFrame.bytes(b),onRetry=null,stableLabels=null;
-  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.onRetry,this.stableLabels,this.conserveMotion=false,this.desktopSideBySide=false});
+  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.headerOwnScroll=false,this.details,this.onSelect,this.viewport,this.onRetry,this.stableLabels,this.conserveMotion=false,this.desktopSideBySide=false});
   @override State<_ProofPair> createState()=>_ProofPairState();
 }
 
@@ -364,7 +365,8 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
     body:SafeArea(child:LayoutBuilder(builder:(context,box)=>Column(children:[
       if(widget.header!=null)ConstrainedBox(
         constraints:BoxConstraints(maxHeight:box.maxHeight*.30),
-        child:SingleChildScrollView(primary:false,child:widget.header!)),
+        child:widget.headerOwnScroll?widget.header!:
+          SingleChildScrollView(primary:false,child:widget.header!)),
       if(presentation==4)Expanded(child:Row(key:const ValueKey('windows-auto-side-by-side'),children:[
         for(final (label,proof) in [('A',widget.a),('B',widget.b)])
           Expanded(child:Padding(padding:const EdgeInsets.all(8),child:Column(children:[
