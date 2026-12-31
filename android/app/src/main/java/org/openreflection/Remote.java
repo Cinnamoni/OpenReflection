@@ -78,6 +78,34 @@ public final class Remote {
     return data;
   }
 
+  public static String pendingTap(String qr) {
+    try (Socket socket = new Socket()) {
+      Pair pair = new Pair(qr);
+      socket.connect(new InetSocketAddress(InetAddress.getByAddress(pair.ip), 43873), 650);
+      return probe(socket, pair.key);
+    } catch (Exception offline) {
+      return null;
+    }
+  }
+
+  static String probe(Socket socket, byte[] key) throws Exception {
+    long until = System.nanoTime() + 1200000000L;
+    byte[] challenge = read(socket, 32, until);
+    if (!Arrays.equals(Arrays.copyOf(challenge, 4), new byte[] {79, 82, 80, 49})) return null;
+    byte[] aad = Arrays.copyOf(challenge, 34);
+    aad[33] = 1;
+    byte[] nonce = random(12);
+    OutputStream out = socket.getOutputStream();
+    out.write(nonce);
+    out.write(crypt(Cipher.ENCRYPT_MODE, key, nonce, aad, new byte[6]));
+    out.flush();
+    byte[] reply = Arrays.copyOf(challenge, 44);
+    System.arraycopy(nonce, 0, reply, 32, 12);
+    byte[] request = crypt(Cipher.DECRYPT_MODE, key, read(socket, 12, until), reply,
+        read(socket, 32, until));
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(request);
+  }
+
   static String exchange(Socket socket, String qr, byte[] id, Save save) {
     return exchange(socket, qr, id, save, () -> {});
   }
