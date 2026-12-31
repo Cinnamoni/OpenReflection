@@ -1470,7 +1470,7 @@ class _WorkspaceState extends State<Workspace>{
                 ListView(primary:false,key:PageStorageKey('settings-${page.name}'),
                   padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:detail(page));
 
-  Widget expandedTouchSettings(bool waiting){
+  Widget expandedTouchSettings(bool waiting,double usableWidth){
     final current=category??_SettingsCategory.appearance;
     return Scaffold(
       appBar:AppBar(title:Text(tr('Settings')),
@@ -1479,7 +1479,7 @@ class _WorkspaceState extends State<Workspace>{
         if(loading)const LinearProgressIndicator(),
         Expanded(child:AbsorbPointer(absorbing:waiting,child:Row(
           key:const ValueKey('android-settings-panes'),children:[
-            SizedBox(width:340,child:touchIndex()),
+            SizedBox(width:(usableWidth*.36).clamp(320.0,400.0).toDouble(),child:touchIndex()),
             const VerticalDivider(width:1),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               Padding(padding:const EdgeInsets.all(_inset),child:Semantics(header:true,
@@ -1501,7 +1501,7 @@ class _WorkspaceState extends State<Workspace>{
         if(!_desktop&&!widget.storageOnly&&!initialLoading&&settings.isNotEmpty&&
             box.maxWidth-MediaQuery.paddingOf(ctx).horizontal>=840&&box.maxHeight>=480&&
             MediaQuery.textScalerOf(ctx).scale(16)<=22&&MediaQuery.of(ctx).displayFeatures.isEmpty){
-          return expandedTouchSettings(waiting);
+          return expandedTouchSettings(waiting,box.maxWidth-MediaQuery.paddingOf(ctx).horizontal);
         }
         if(_desktop&&!widget.storageOnly&&!initialLoading&&settings.isNotEmpty){
           // Large text needs more rail and detail space, not a blanket

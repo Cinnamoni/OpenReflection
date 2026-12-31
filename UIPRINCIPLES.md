@@ -57,6 +57,10 @@ Use 80 ms feedback on icon, filled, outlined and text actions. Keep the pressed 
 
 Keep existing artwork on refresh and the progress gutter stationary. Announce initial loading and empty results. Offer Clear filters for unmatched items without changing sort. Show Retry on failure instead of claiming the collection is empty.
 
+### Android 17 · Adapt to the usable Android window
+
+Bound the Library header in short windows and retain at least 35% of the content area for browsing. Use available pane width for tablet Settings. Keep the fold-aware single-pane fallback. Exercise Review at 320 × 640, 360 × 780, 480 × 600, 800 × 420 and 1024 × 768.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
