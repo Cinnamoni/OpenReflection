@@ -283,7 +283,9 @@ extension _Navigation on _StudioState {
       child:_SectionRailViewport(selected:section,start:start,width:activeWidth,
         trackWidth:_sections.fold(0.0,(sum,key)=>sum+width(key)),viewport:box.maxWidth,
         animate:!motionConserve,child:Stack(children:[
-        AnimatedPositionedDirectional(duration:motionConserve?Duration.zero:_motion(ctx,_Motion.fast),curve:_Motion.settle,
+        AnimatedPositionedDirectional(
+          key:_desktop?null:ValueKey((box.maxWidth,labelHeight,wide,proEdit,Directionality.of(ctx))),
+          duration:motionConserve?Duration.zero:_motion(ctx,_Motion.fast),curve:_Motion.settle,
           start:start+2,top:6,bottom:6,width:activeWidth-4,
           child:DecoratedBox(decoration:BoxDecoration(color:_lilacWash,
             border:highContrast?Border.all(color:_primaryText):null,borderRadius:_desktop?_panelRadius:_cardRadius))),

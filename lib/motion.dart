@@ -667,6 +667,14 @@ class _OperationEntranceState extends State<_OperationEntrance>
     super.initState();
     if(widget.animate)progress.forward();
   }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    // Finish immediately on a motion preference or visibility change.
+    // Restoring motion must never restart a completed transition.
+    if(!_desktop&&!_decorativeMotionEnabled(context)&&progress.value!=1){
+      progress.value=1;
+    }
+  }
   @override void didUpdateWidget(_OperationEntrance oldWidget){
     super.didUpdateWidget(oldWidget);
     if(!widget.animate&&progress.value!=1)progress.value=1;
@@ -704,6 +712,14 @@ class _OperationCheckState extends State<_OperationCheck>
   @override void initState(){
     super.initState();
     if(widget.animate)progress.forward();
+  }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    // Finish immediately on a motion preference or visibility change.
+    // Restoring motion must never restart a completed transition.
+    if(!_desktop&&!_decorativeMotionEnabled(context)&&progress.value!=1){
+      progress.value=1;
+    }
   }
   @override void didUpdateWidget(_OperationCheck oldWidget){
     super.didUpdateWidget(oldWidget);
