@@ -60,7 +60,14 @@ void main(){
     final keep=find.descendant(of:dialog,matching:find.widgetWithText(OutlinedButton,app.tr('Keep tone adjustments')));
     final apply=find.descendant(of:dialog,matching:find.widgetWithText(FilledButton,app.tr('Apply entire profile')));
     Future<void> choose(int id)async{
-      if(!list.evaluate().isNotEmpty)await tap(browse);
+      if(list.evaluate().isEmpty){
+        // Editing Brightness can leave the lazily built Profile group above
+        // the visible inspector. Reveal it through the normal scroll lane.
+        final inspector=find.byKey(const PageStorageKey('windows-adjustment-list'));
+        if(browse.evaluate().isEmpty)await tester.scrollUntilVisible(browse,-160,
+          scrollable:find.descendant(of:inspector,matching:find.byType(Scrollable)).first);
+        await tap(browse);
+      }
       await tap(find.descendant(of:list,matching:find.byKey(ValueKey(id))));
       expect(dialog,findsOneWidget);
       expect(change,findsOneWidget);
