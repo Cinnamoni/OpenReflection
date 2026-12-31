@@ -46,6 +46,10 @@ void main(){
         final confirm=by('windows-remove-release-access-confirm');
         Future<void> open()async{
           await tester.scrollUntilVisible(row,120,scrollable:find.byType(Scrollable).first);
+          // A SettingsGroup may already be built while its lower rows are
+          // outside the scroll viewport. Reveal the exact row before tapping.
+          await tester.ensureVisible(row);await tester.pumpAndSettle();
+          expect(row.hitTestable(),findsOneWidget);
           await tester.tap(row);await tester.pumpAndSettle();
           expect(dialog,findsOneWidget);
           expect(find.byType(app.DesktopFormDialog),findsOneWidget);
