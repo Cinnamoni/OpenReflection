@@ -101,6 +101,10 @@ Scale the Review translation with the fitted viewport. Keep the same image point
 
 Expose named Zoom in, Zoom out and Reset zoom actions on the preview. Scale around the current centre and clamp to the image edges. Remove actions while locked or inactive. Identify the live transfer heading independently of colour. Confirm the preview appears once in the semantics tree.
 
+### Android 28 · Refine Android overlay edges and secondary icons
+
+Use restrained elevation for menus and dialogs. Replace shadows with visible outlines in OLED and high contrast. Keep a strong high-contrast divider. Centre smaller secondary Reset and Help glyphs in their existing 48 dp controls so the adjustment value stays prominent.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
