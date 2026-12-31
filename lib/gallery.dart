@@ -39,6 +39,11 @@ extension _Gallery on _StudioState {
             ])))),
 
       );
+      // The custom creation tile is an actionable button, not a heading
+      // followed by unrelated text. Keep its detail available to TalkBack.
+      if(!_desktop)return Semantics(key:ValueKey('$key-semantics'),
+        container:true,button:true,enabled:enabled,label:tr(label),hint:tr(detail),
+        excludeSemantics:true,onTap:onTap,child:tile);
       return command==null?tile:desktopCommandHint(label,command,tile,enabled:enabled);
     }
     final photo=action(key:'home-choose-photo',label:'Choose photo',detail:'Single photo',
@@ -781,7 +786,7 @@ class _HomeShelfLoading extends StatelessWidget{
       return Semantics(liveRegion:true,label:tr(label),excludeSemantics:true,child:sent?
         Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           ExcludeFocus(child:Opacity(opacity:0,child:TextButton.icon(onPressed:null,
-            icon:const _StudioIcon(Icons.history),label:Text(tr('Last sent'))))),
+            icon:const _StudioIcon(Icons.history),label:Text(tr('Last export'))))),
           Expanded(child:grid)]):grid);
     }
     return Semantics(liveRegion:true,label:tr(label),excludeSemantics:true,
@@ -900,8 +905,8 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
       title:'Could not load photos',detail:'Please try again.',retry:refresh);
     final files=(state.connectionState==ConnectionState.done?state.data:widget.cache.resolved)??[];
     if(files.isEmpty){widget.bookmark.reset();return _HomeLibraryMessage(icon:widget.stars?Icons.favorite_border:Icons.history_outlined,
-      title:widget.stars?'No favourites yet':'No sent photos yet',
-      detail:widget.stars?'Save a favourite from a photo preview.':widget.otherDevice?_otherSentEmpty:'Photos sent to your frame appear here.');}
+      title:widget.stars?'No favourites yet':_desktop?'No exported photos yet':'No sent photos yet',
+      detail:widget.stars?'Save a favourite from a photo preview.':_desktop?'Photos saved to file appear here.':widget.otherDevice?_otherSentEmpty:'Photos sent to your frame appear here.');}
     final decodeWidth=(widget.tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     final shelf=_HomeArtworkShelf(
         storageId:'saved-${widget.stars}',bookmark:widget.bookmark,ids:files,
@@ -940,7 +945,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
         });
     if(widget.stars)return shelf;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      TextButton.icon(icon:const _StudioIcon(Icons.history),label:Text(tr('Last sent')),
+      TextButton.icon(icon:const _StudioIcon(Icons.history),label:Text(tr(_desktop?'Last export':'Last sent')),
         onPressed:widget.enabled?()=>widget.onPhoto(files.first):null),
       if(widget.columns>0)Expanded(child:shelf)else shelf,
     ]);
