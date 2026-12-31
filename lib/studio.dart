@@ -1002,7 +1002,11 @@ class _ToolDockState extends State<_ToolDock>{
   double? width;
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
     final maxWidth=box.maxWidth>=860?box.maxWidth-140:box.maxWidth;
-    final w=box.maxWidth<860?maxWidth:(width??widget.initial).clamp(420.0,maxWidth).toDouble();
+    // Saved Library comparison starts wide enough for its report if feasible,
+    // without changing other tools or overriding a deliberate divider drag.
+    final initial=widget.child is _CompareSaved?
+      math.max(widget.initial,640+_libraryComparisonReportWidth(context)+1+_WinSpace.gutter):widget.initial;
+    final w=box.maxWidth<860?maxWidth:(width??initial).clamp(420.0,maxWidth).toDouble();
     return Align(alignment:Alignment.centerRight,child:Material(elevation:14,
       child:SizedBox(width:w,height:box.maxHeight,child:Row(textDirection:TextDirection.ltr,children:[
         MouseRegion(cursor:SystemMouseCursors.resizeColumn,child:GestureDetector(
