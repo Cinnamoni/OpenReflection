@@ -317,6 +317,8 @@ def main():
     ]
     for path, seconds in sorted(results.durations.items(), key=lambda item: -item[1]):
         summary.append(f'  - {path}: {seconds:.2f}s')
+    from windows_ui_report import report
+    summary.extend(report(results, options.index))
     # Keep per-file timings available through normal job logs, including
     # suites with repeated names. Job summaries alone are hard to aggregate.
     print('Flutter suite seconds: ' + json.dumps(

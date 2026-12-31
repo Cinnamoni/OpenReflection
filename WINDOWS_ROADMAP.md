@@ -1,4 +1,6 @@
-# Windows development roadmap (235 improvements)
+# Windows development roadmap (240 improvements)
+
+WR-236 through WR-245 are reserved for later phases and excluded from the total.
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -296,6 +298,11 @@ not authorize unrelated changes or bypass normal review and CI.
 | 233 | 11 | Continuous panel adaptation (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
 | 234 | 11 | Portrait and ultrawide workspace (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
 | 235 | 11 | DPI and divider preference round trips (#961) | Physical checks pending | test/windows_viewport_policy_test.dart and workflow CI. |
+| 246 | 11 | Windows workspace screenshot regression (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
+| 247 | 11 | Pane spacing and alignment (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
+| 248 | 11 | Inline style detection (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
+| 249 | 11 | Clipping and overlap checks (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
+| 250 | 11 | Windows UI quality report (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
 
 ## Phase 9 verification
 

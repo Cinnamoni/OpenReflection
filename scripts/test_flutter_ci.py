@@ -5,6 +5,14 @@ from run_flutter_tests import Results, partition, choose_shards, estimate_weight
 
 
 class FlutterCiTests(unittest.TestCase):
+    def test_ui_review_flags_literal_styles_but_ignores_tokens_and_comments(self):
+        from windows_ui_report import scan
+        source = ('color:Color(0xff000000), width:32, fontSize:12\n'
+                  'height:_WinSpace.command, // width:42\n'
+                  'color:colors.onSurface, padding:EdgeInsets.all(8)')
+        self.assertEqual(scan(source), {'colour': [1], 'dimension': [1, 3], 'type': [1]})
+
+
     def test_partition_is_complete_deterministic_and_includes_new_tests(self):
         files = ['test/help_test.dart', 'test/editor_test.dart', 'test/new_test.dart',
                  'test/home_refinement_test.dart', 'test/nested/newer_test.dart']
