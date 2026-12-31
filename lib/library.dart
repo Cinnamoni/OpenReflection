@@ -590,9 +590,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }
     final initial=existing??DesktopSmartCollection(id:DateTime.now().microsecondsSinceEpoch.toString(),
       name:'',scope:tab,order:DesktopSmartCollection.orders.contains(order)?order:'Recent',rules:rules);
-    final result=await showDialog<DesktopSmartCollection>(context:context,builder:(_)=>_DesktopSmartCollectionEditor(
+    final result=await _motionActionDialog<DesktopSmartCollection>(context,(_)=>_DesktopSmartCollectionEditor(
       initial:initial,creating:existing==null,options:smartRuleOptions(),
-      otherNames:{for(final item in smartCollections)if(item.id!=initial.id)item.name.toLowerCase()}));
+      otherNames:{for(final item in smartCollections)if(item.id!=initial.id)item.name.toLowerCase()}),
+      conserveMotion:studio.motionConserve);
     if(result==null||!mounted||!currentLibrary||busy||pinning)return;
     setState(()=>busy=true);
     try{
