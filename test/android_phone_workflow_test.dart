@@ -21,10 +21,10 @@ void main(){
   });
   testWidgets('Back resets inspection before leaving Review',(tester)async{
     home.size(tester,const Size(360,780));
-    await tester.pumpWidget(MaterialApp(home:Builder(builder:(ctx)=>TextButton(
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(child:Builder(builder:(ctx)=>TextButton(
       onPressed:()=>Navigator.push(ctx,MaterialPageRoute<void>(builder:(_)=>
         app.Review(home.png,'Review photo',hardware:'other',conserveMotion:true))),
-      child:const Text('Open')))));
+      child:const Text('Open')))))));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     final art=find.byKey(const ValueKey('transfer-artwork'));
