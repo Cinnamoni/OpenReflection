@@ -42,7 +42,7 @@ The revised transport needs physical testing. On a compatible frame, grant Nearb
 ## Independent Windows transport
 
 The Windows host keeps the existing pairing store, authenticated phone
-selection/copy protocol, and progress strings. It submits the original packed
+NFC selection protocol, and progress strings. It submits the original packed
 raster to WindowsRadio, which validates and encodes it using the same Wire
 and Transfer classes as Android. The native openreflection_ble.exe is a new
 WinRT-only adapter: it discovers the tapped ID in manufacturer data, uses the
@@ -52,10 +52,16 @@ copied notifications. Only the shared open-mode state machine decides acceptance
 
 Each attempt owns one helper process. The host watchdog bounds discovery and
 GATT calls (60 seconds combined) and individual writes and replies (10/30
-seconds). Cancellation kills the helper and closes the phone socket.
+seconds). Cancellation kills the helper and closes the phone socket. Once the
+phone's authenticated NFC selection is accepted, the phone socket closes;
+the PC completes the upload itself.
 A lost reply or asynchronous write failure is never retried. After confirmed
 commit, the helper releases the connection; a forced-close fallback is
-available. Acceptance is distinct from panel refresh and Android save.
+available. A successful NFC tap only identifies the frame. Windows reports
+acceptance after the frame confirms commit. Check the visible panel refresh separately.
+If **Keep sent photos** is enabled, Windows can record the accepted photo in
+its own Sent history. Copying between devices is a separate Library Sync
+operation; sending from Windows does not return a copy to Android.
 
 Windows defaults to acknowledged writes. The **Fast Bluetooth transfer**
 switch in **Settings → Frame & transfer → Transfer** and the send dialog's
@@ -74,8 +80,10 @@ Run bash scripts/test-java.sh for independent Java and Windows pipe tests.
 Windows CI builds the helper and runs the existing desktop pairing and
 cancellation smoke test. Physical validation remains pending: Windows 10/11,
 authorized Skipper, discovery and MTU, six-ink orientation chart, multipart
-photo, cancellation during a write, fresh-tap retry, disconnect/refresh and
-Android return-copy. Repeat in fast mode only after reliable mode passes.
+photo, cancellation during a write, fresh-tap retry, authenticated NFC
+selection and phone disconnection, Windows frame acceptance, physical panel
+refresh, optional Windows Sent history and separate Library Sync. Repeat in
+fast mode only after reliable mode passes.
 Rollback by reverting the integration commit; no pairing or project migration.
 
 ### Measuring transfer performance
