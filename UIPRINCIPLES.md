@@ -65,6 +65,10 @@ Bound the Library header in short windows and retain at least 35% of the content
 
 Check system accents once on import. Require opaque colours and at least 4.5 to 1 contrast on the button, field, surface and tinted selection. Apply the same validated ink to themed and custom controls. Preserve high contrast, OLED and Pro overrides.
 
+### Android 19 · Guard the 360 × 780 Android reference layout
+
+Use synthetic input on the pinned Flutter runner. Compare full RGBA screenshots of Home, Library, Quick, Pro, Auto preferences, Settings, Help, Review and transfer. Inspect changes before updating baselines. Keep geometry and interaction tests alongside the screenshot checks.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
