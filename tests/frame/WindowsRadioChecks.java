@@ -133,7 +133,63 @@ public final class WindowsRadioChecks {
         completion(scripted);
         run(bytes.toByteArray(), new byte[]{1}, false, false);
     }
+    private static void grouped(boolean interrupt, boolean earlyReply) throws Exception {
+        byte[] image = new byte[5000];
+        new Random(732).nextBytes(image);
+        var bytes = new ByteArrayOutputStream();
+        var input = new DataOutputStream(bytes);
+        hello(input, 509 | 0xc000, 0);
+        completion(input);
+        event(input, ELIGIBLE);
+        completion(input);
+        event(input, OK);
+        completion(input); // first reliable fragment
+        if (earlyReply) event(input, OK);
+        if (!interrupt) {
+            // 10 fragments: first, four, two, eighth, ninth, last.
+            for (int i = 0; i < 5; i++) completion(input);
+            event(input, OK);
+            completion(input);
+            event(input, OK);
+        }
+        var output = new ByteArrayOutputStream();
+        try {
+            String stats = WindowsRadio.exchange(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())),
+                new DataOutputStream(output), ID, image, true, seconds -> {}, (p,b,t) -> {}, true);
+            check(!interrupt && !earlyReply, "accepted incomplete group");
+            check(stats.contains("6 reliable writes") && stats.contains("7 fast writes")
+                && stats.contains("groups 2"), "group accounting");
+        } catch (IOException e) {
+            if (!interrupt && !earlyReply) throw e;
+        }
+        var actual = new DataInputStream(new ByteArrayInputStream(output.toByteArray()));
+        check(Arrays.equals(ID, actual.readNBytes(6)), "selection");
+        check(Arrays.equals(START, receive(actual)) && Arrays.equals(OPEN, receive(actual)), "control");
+        var body = new ByteArrayOutputStream();
+        for (int i = 0; i < 10;) {
+            int word = actual.readUnsignedShort();
+            boolean batch = (word & 0x4000) != 0;
+            int count = batch ? word & 0x3fff : 1;
+            check(count == (i == 1 ? 4 : i == 5 ? 2 : 1), "group length");
+            for (int k = 0; k < count; k++, i++) {
+                check(((word & 0x8000) != 0) == (i != 0 && i != 7 && i != 9), "boundary pacing");
+                byte[] packet = batch ? receive(actual) : actual.readNBytes(word & 0x7fff);
+                check(packet[0] == ((i & 7) | (i == 9 ? 0 : 32)), "sequence wrap");
+                body.write(packet, 1, packet.length - 1);
+            }
+            if ((interrupt || earlyReply) && i == 5) {
+                check(actual.read() == -1, "uncertain group replayed");
+                return;
+            }
+        }
+        check(Arrays.equals(body.toByteArray(), part(image, 0, image.length)), "grouped bytes");
+        check(Arrays.equals(COMMIT, receive(actual)) && actual.read() == -1, "group commit");
+    }
+
     public static void main(String[] args) throws Exception {
+        grouped(false, false);
+        grouped(true, false);
+        grouped(false, true);
         for (int limit : new int[]{20,244,509,512})
             for (int length : new int[]{127,128,255,256,60000,60001}) success(limit, length, false, true);
         success(509,60001,true,true);

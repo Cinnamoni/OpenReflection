@@ -378,7 +378,100 @@ public class Checks {
     }
   }
 
+  // Simulated Android writes or a native helper with one completion per group.
+  static class TimedPort implements Transfer.Port {
+    final boolean groups;
+    final byte[] image = new byte[600000];
+    final Transfer transfer;
+    long now;
+    int requests, writes, reliable, block, fragment, position;
+    String result;
+    byte[] pending;
+
+    TimedPort(boolean groups, boolean adaptive) {
+      this.groups = groups;
+      new Random(513).nextBytes(image);
+      transfer = new Transfer(this, 509, true, image, adaptive);
+    }
+
+    public long nanos() { return now; }
+    public void deadline(int seconds) { ok(seconds == 10 || seconds == 30); }
+    public void progress(String phase, int percent) { ok(percent < 100); }
+    public boolean batches() { return groups; }
+    public void finish(String value) { ok(result == null); result = value; }
+
+    void capture(byte[] data, boolean ack) {
+      writes++;
+      if (ack) reliable++;
+      ok((data[0] & 7) == (fragment & 7));
+      if (fragment == 0 || (data[0] & 32) == 0) ok(ack);
+      if (block >= 2 && block < 12) {
+        for (int i = fragment == 0 ? 11 : 1; i < data.length; i++)
+          ok(data[i] == image[position++]);
+      }
+      fragment++;
+      pending = data;
+    }
+
+    public boolean write(byte[] data, boolean ack) {
+      ok(pending == null);
+      requests++;
+      capture(data, ack);
+      return true;
+    }
+
+    public boolean writeGroup(byte[][] data) {
+      ok(groups && pending == null && data.length >= 2 && data.length <= 4);
+      requests++;
+      for (byte[] packet : data) capture(packet, false);
+      return true;
+    }
+
+    void run(boolean stall) {
+      transfer.start(ID, false, Calendar.getInstance());
+      while (result == null) {
+        boolean last = (pending[0] & 32) == 0;
+        pending = null;
+        boolean delay = stall && block == 4 && fragment == 1;
+        now += delay ? 300_000_000L : 1_000_000L;
+        transfer.completed(true);
+        if (delay) ok(transfer.pacing.interval == 8);
+        if (last) {
+          ok(pending == null);
+          fragment = 0;
+          block++;
+          transfer.receive(block == 1 ? h("00050c0302000004060a0408032800") : h("0003020000"));
+        }
+      }
+      ok("accepted".equals(result) && position == image.length && writes == 1193);
+    }
+  }
+
+  static void pacing() {
+    TimedPort fixed = new TimedPort(false, false);
+    fixed.run(false);
+    ok(fixed.reliable == 163 && fixed.requests == 1193);
+    for (boolean groups : new boolean[] {false, true}) {
+      TimedPort accelerated = new TimedPort(groups, true);
+      accelerated.run(false);
+      ok(accelerated.reliable == 68 && accelerated.transfer.pacing.peak == 32);
+      System.out.println("Adaptive groups=" + groups + " requests=" + accelerated.requests
+          + " acknowledged=" + accelerated.reliable + " writes=" + accelerated.writes);
+      TimedPort slow = new TimedPort(groups, true);
+      slow.run(true);
+      ok(slow.transfer.pacing.backoffs > 0 && slow.reliable > accelerated.reliable);
+    }
+    Transfer.Pacing policy = new Transfer.Pacing();
+    policy.confirmed(100000000, 100);
+    ok(policy.interval == 16);
+    policy.confirmed(160000000, 100);
+    ok(policy.interval == 8 && policy.backoffs == 1);
+    policy.confirmed(100000000, 100);
+    ok(policy.interval == 8);
+  }
+
   public static void main(String[] args) throws Exception {
+    pacing();
     format();
     codec();
     compression();

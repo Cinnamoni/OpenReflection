@@ -865,7 +865,7 @@ public class FlutterHome extends TransferHost {
         case "removePlus":return changePlus(null,true);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
-            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","highContrast","confirmSend"})
+            for(String k:new String[]{"fast","adaptiveBle","keep","measured","mix51","advanced","calibrationOff","highContrast","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("keep")));
             opts.put("measurementCount",CalibrationPreferences.count(prefs()));
             opts.put("appearance",prefs().getString("appearance","Dark"));
@@ -922,7 +922,7 @@ public class FlutterHome extends TransferHost {
         case "setting":
             String key=m.argument("key");
             if("autoLibrarySync".equals(key))return automaticSync(Boolean.TRUE.equals(m.argument("value")));
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen","startupAnimation").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","adaptiveBle","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen","startupAnimation").contains(key))throw new IllegalArgumentException();
             if("norwegian".equals(key))return prefs().edit().putBoolean(key,m.argument("value"))
                 .putString("languageCode",Boolean.TRUE.equals(m.argument("value"))?"nb":"en").commit();
             if("startupAnimation".equals(key))return prefs().edit().putBoolean(key,m.argument("value")).commit();
