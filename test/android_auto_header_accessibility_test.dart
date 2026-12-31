@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:ui' show SemanticsAction;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +50,9 @@ void main(){
           expect(visibleLabel,findsNothing);
           expect(find.ancestor(of:button,matching:find.byTooltip(label)),findsOneWidget);
         }
-        expect(find.bySemanticsLabel(label),findsWidgets);
+        final actionSemantics=tester.getSemantics(button).getSemanticsData();
+        expect(actionSemantics.label,label);
+        expect(actionSemantics.hasAction(SemanticsAction.tap),isTrue);
         expect(Directionality.of(tester.element(button)),language=='ar'?TextDirection.rtl:TextDirection.ltr);
         tester.view.physicalSize=const Size(393,851);
         tester.platformDispatcher.textScaleFactorTestValue=1;
