@@ -91,6 +91,7 @@ final class WindowsTap {
             byte[] challenge = null;
             try (server) {
                 byte[] id = null;
+                byte[] request = TapLink.random(16);
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
                 while (id == null && System.nanoTime() < deadline && !server.isClosed()) {
                     server.setSoTimeout(1000);
@@ -100,7 +101,8 @@ final class WindowsTap {
                             if (!allowedPeer.test(phone.getInetAddress())) continue;
                             if (!register(ticket, phone)) return;
                             phone.setSoTimeout(2500);
-                            id = TapLink.receive(phone, key);
+                            id = TapLink.receive(phone, key, request);
+                            if (id == null) continue;
                             try {
                                 challenge = TapLink.acceptCopy(phone);
                                 peer = phone;

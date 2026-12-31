@@ -40,9 +40,29 @@ final class TapLink {
         if (socket.getInputStream().read() != 1) throw new IOException();
     }
     static byte[] receive(Socket socket, String key) throws Exception {
+        return receive(socket, key, null);
+    }
+
+    // One random request ID per Windows send. A probe never selects a frame.
+    static byte[] receive(Socket socket, String key, byte[] request) throws Exception {
         byte[] challenge = random(32);
+        if (request != null) System.arraycopy(new byte[]{79,82,80,49}, 0, challenge, 0, 4);
         socket.getOutputStream().write(challenge);
-        byte[] id = crypt(key, Cipher.DECRYPT_MODE, challenge, read(socket, 12), read(socket, 22));
+        byte[] nonce = read(socket, 12), body = read(socket, 22);
+        byte[] id;
+        try {
+            id = crypt(key, Cipher.DECRYPT_MODE, challenge, nonce, body);
+        } catch (javax.crypto.AEADBadTagException invalidTap) {
+            if (request == null) throw invalidTap;
+            byte[] probe = java.util.Arrays.copyOf(challenge, 34);
+            probe[33] = 1;
+            crypt(key, Cipher.DECRYPT_MODE, probe, nonce, body);
+            // Bind the reply to the phone's fresh nonce to prevent replay.
+            byte[] reply = java.util.Arrays.copyOf(challenge, 44);
+            System.arraycopy(nonce, 0, reply, 32, 12);
+            writeRecord(socket, key, reply, request);
+            return null;
+        }
         socket.getOutputStream().write(1);
         return id;
     }

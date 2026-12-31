@@ -1134,6 +1134,19 @@ public class FlutterHome extends TransferHost {
                 }
                 break;
             }
+            case "tapPending": {
+                SharedPreferences pair = getSharedPreferences("phoneTap", 0);
+                String key = pair.getString("key", "");
+                String address = pair.getString("address", "");
+                if (key.isEmpty() || sending()) { result.success(null); break; }
+                new Thread(() -> {
+                    String request = org.openreflection.Remote.pendingTap(
+                        "openreflection:tap:1:" + address + ":" + key);
+                    runOnUiThread(() -> result.success(!sending() && key.equals(pair.getString("key", ""))
+                        && address.equals(pair.getString("address", "")) ? request : null));
+                }, "PendingWindowsTap").start();
+                break;
+            }
             case "tapPaired": case "tapForget": case "tapStart": case "tapStatus": case "tapStop":{
                 if (phoneTap == null) phoneTap = new PhoneTap(this);
                 try {

@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'tap_pairing.dart';
 import 'package:qr_flutter/qr_flutter.dart' show QrImageView;
 import 'dart:typed_data';
@@ -920,9 +921,25 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Map<String,num> get defaults=>{
     ...editorDefaults(catalog['defaultColor']),
   };
+  Timer? remoteTimer;
+  final remoteRequests=PhoneTapRequests();
+
   @override void initState(){
     super.initState();
     _accentOwner=this;
+    if(Platform.isAndroid){
+      remoteTimer=Timer.periodic(const Duration(seconds:2),(_){
+        unawaited(remoteRequests.check(
+          ()=>mounted&&foreground&&!launching&&!openingTransfer,
+          ()async{
+            await showPhoneTap(context,conserveMotion:motionConserve,autoArm:true);
+            if(mounted){
+              savedShelfVersion++;
+              await refreshProjects();
+            }
+          }));
+      });
+    }
     // A replaced Studio may have left a Pro route behind. Reset after the
     // mounting frame, without notifying an ancestor during build.
     WidgetsBinding.instance.addPostFrameCallback((_){
@@ -1043,6 +1060,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     PaintingBinding.instance.imageCache.clear();
   }
   @override void dispose(){
+    remoteTimer?.cancel();
     originalTimeout?.cancel();
     completeHomeReturn();
     if(_desktop){

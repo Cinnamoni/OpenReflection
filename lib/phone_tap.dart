@@ -1,9 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
-Future<void> showPhoneTap(BuildContext context,{bool conserveMotion=false}) async {
+bool _phoneTapOpen=false;
+
+class PhoneTapRequests {
+  String? _last;
+  bool _checking=false;
+
+  Future<void> check(bool Function() available,Future<void> Function() open)async{
+    if(_checking||_phoneTapOpen||!available())return;
+    _checking=true;
+    try{
+      final request=await bridge.invokeMethod<String>('tapPending');
+      if(request==null||request.isEmpty||request==_last||_phoneTapOpen||!available())return;
+      _last=request;
+      await open();
+    }on PlatformException{
+      // A later poll can recover after a connection failure.
+    }on MissingPluginException{
+      // Older Android hosts support manual operation only.
+    }finally{_checking=false;}
+  }
+}
+
+Future<void> showPhoneTap(BuildContext context,{bool conserveMotion=false,bool autoArm=false}) async {
+  if(_phoneTapOpen)return;
+  _phoneTapOpen=true;
+  try{
+    await _presentPhoneTap(context,conserveMotion,autoArm);
+  }finally{_phoneTapOpen=false;}
+}
+
+Future<void> _presentPhoneTap(BuildContext context,bool conserveMotion,bool autoArm) async {
   final navigator=Navigator.of(context,rootNavigator:true);
-  final route=_motionDialogRoute<void>(context,(_)=>const _PhoneTapDialog(),
+  final route=_motionDialogRoute<void>(context,(_)=>_PhoneTapDialog(autoArm),
     conserveMotion:conserveMotion,barrierDismissible:false);
   try {
     await navigator.push<void>(route);
@@ -16,7 +46,8 @@ Future<void> showPhoneTap(BuildContext context,{bool conserveMotion=false}) asyn
 }
 
 class _PhoneTapDialog extends StatefulWidget {
-  const _PhoneTapDialog();
+  final bool autoArm;
+  const _PhoneTapDialog(this.autoArm);
   @override
   State<_PhoneTapDialog> createState()=>_PhoneTapDialogState();
 }
@@ -66,6 +97,9 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       fast=prefs is Map&&prefs['fast']==true;
     }
     loaded=true;
+    if(mounted&&widget.autoArm&&paired&&!_desktop&&ModalRoute.of(context)?.isCurrent==true){
+      await start();
+    }
   }
   Future<void> setFast(bool value) async {
     if(busy||running||done)return;
