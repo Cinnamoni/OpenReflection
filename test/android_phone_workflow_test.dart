@@ -17,7 +17,7 @@ void main(){
       await tester.pumpAndSettle();
       expect(tester.widget<AppBar>(find.byType(AppBar).last).toolbarHeight,48);
       for(final name in ['Home','Undo','Tools']){
-        final rect=tester.getRect(find.byTooltip(name).last);
+        final rect=tester.getRect(find.byWidgetPredicate((w)=>w is IconButton&&w.tooltip==name).last);
         expect(rect.shortestSide,greaterThanOrEqualTo(48));
       }
       final artwork=tester.getRect(find.byKey(const ValueKey('editor-artwork-scale')));
