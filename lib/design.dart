@@ -31,7 +31,6 @@ Color _androidSelection(Color ink, bool dark, bool oled)=>Color.alphaBlend(
 Color? androidReadableAccent(Color? ink,Brightness brightness){
   if(ink==null||ink.alpha!=255)return null;
   final dark=brightness==Brightness.dark;
-  final flatOverlay=_oled||highContrast;
   final luminance=ink.computeLuminance()+.05;
   for(final background in [
     dark?Colors.black:Colors.white,
@@ -84,6 +83,7 @@ const _panelRadius=BorderRadius.all(Radius.circular(20));
 ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
 
   final dark=brightness==Brightness.dark;
+  final flatOverlay=_oled||highContrast;
   final iconSize=_desktop?23.0:24.0;
   final dynamicInk=_desktop||highContrast||proEditor?null:
       dark?_androidDarkInk:_androidLightInk;
