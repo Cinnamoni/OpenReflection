@@ -13,6 +13,7 @@ final class DisplayNames {
             case "Skipper Balanced":return "Skipper Legacy";
             case "Skipper Ideal":return "Skipper Quality";
             case "Skipper Refined":return "Skipper Balanced";
+            case "Skipper Smooth":return "Skipper Warm";
             case "Neon Balance":return "Neon";
             case "Pastel Balance":return "Pastel Balanced";
             case "Skipper Stronger Fills":return "Skipper Textured";
@@ -34,6 +35,7 @@ final class DisplayNames {
             case "Skipper":return "Skipper Legacy";
             case "Ideal":return "Skipper Quality";
             case "Skipper Refined":return "Skipper Balanced";
+            case "Skipper Smooth":return "Skipper Warm";
             case "My Frame":return "My Calibration";
             case "Imported":return "Imported LUT";
             case "Portrait Soft":return "Warm Portrait";
