@@ -357,8 +357,9 @@ extension _AutoUI on _StudioState {
         child:showLabel?Row(mainAxisSize:MainAxisSize.min,children:[
           if(showIcon)...[const _StudioIcon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
           Flexible(child:Text(label,style:labelStyle,maxLines:1,softWrap:false)),
-        ]):const _StudioIcon(Icons.auto_awesome_outlined,size:20));
-      return showLabel?button:Tooltip(message:label,child:button);
+        ]):Semantics(label:label,child:const ExcludeSemantics(
+          child:_StudioIcon(Icons.auto_awesome_outlined,size:20))));
+      return showLabel?button:Tooltip(message:label,excludeFromSemantics:true,child:button);
     }
     final style=TextButton.styleFrom(
       minimumSize:denseHeader?_WinSpace.editorButton:_desktop?null:const Size(42,48),
