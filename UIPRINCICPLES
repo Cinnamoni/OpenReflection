@@ -121,3 +121,12 @@ pixel ratios separately from text scaling. Record hardware results separately.
 - Run test/windows_editor_placement_test.dart and the spacing and workflow
   suites before changing these controls. Measure the whole target rectangle
   as well as the centre so a clipped hit area cannot pass unnoticed.
+
+## Align Windows typography and icon columns · WR-197
+
+Use headlineSmall for 24 px page headings, titleLarge or titleMedium for
+18 px sections and dialogs, and titleSmall for 14 px semibold groups.
+Use 14 px regular bodyMedium for controls, labelLarge for commands,
+labelMedium for 14 px tabular values and 12 px bodySmall for supporting text.
+Keep the 20 px leading icon column centred on the text block. Let rows
+grow with text scale. Check windows_hierarchy_test.dart with the UI suites.
