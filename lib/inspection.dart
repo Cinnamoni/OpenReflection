@@ -38,7 +38,8 @@ class _ColourComparisonState extends State<ColourComparison>{
   Widget tableLabel(int id,bool stacked){
     final name=catalogDisplayName('Color',widget.names[id]);
     return Tooltip(message:name,excludeFromSemantics:true,
-      child:Text(name,maxLines:stacked?2:1,overflow:TextOverflow.ellipsis));
+      child:Text(name,maxLines:stacked?null:1,
+        overflow:stacked?TextOverflow.clip:TextOverflow.ellipsis));
   }
   Widget selector(bool first,{bool stacked=false})=>_desktop?LayoutBuilder(builder:(_,box)=>DropdownMenu<int>(
     key:ValueKey(first?'colour-a':'colour-b'),width:box.maxWidth,initialSelection:first?a:b,
@@ -69,8 +70,8 @@ class _ColourComparisonState extends State<ColourComparison>{
     // Reserve the outline's insets and the dropdown affordance first.
     return 2*(longest+56)+8>width;
   }
-  Widget header(bool loading)=>Stack(children:[
-    Padding(padding:const EdgeInsets.fromLTRB(12,4,12,8),
+  Widget header(bool loading){
+    final fields=Padding(padding:EdgeInsets.fromLTRB(12,4,12,_desktop?8:2),
       child:LayoutBuilder(builder:(context,box){
         if(stackMobileSelectors(context,box.maxWidth))return Column(
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -78,12 +79,17 @@ class _ColourComparisonState extends State<ColourComparison>{
           ]);
         return Row(children:[Expanded(child:selector(true)),const SizedBox(width:8),
           Expanded(child:selector(false))]);
-      })),
-    // Use the header's existing bottom inset for progress. Growing the
-    // selector row during a refresh moves the zoomed artwork and divider.
-    if(loading)const Positioned(left:12,right:12,bottom:2,height:4,
-      child:LinearProgressIndicator()),
-  ]);
+      }));
+    return Stack(children:[
+      // The enlarged Android selector list can exceed a short viewport.
+      // Scroll the fields independently and reserve the progress band
+      // outside that scroll, so loading stays visible above the proof.
+      if(_desktop)fields else Padding(padding:const EdgeInsets.only(bottom:6),
+        child:SingleChildScrollView(primary:false,child:fields)),
+      if(loading)const Positioned(left:12,right:12,bottom:2,height:4,
+        child:LinearProgressIndicator()),
+    ]);
+  }
   @override Widget build(BuildContext context){
     final displayedPair=pair,first=a,second=b;
     return FutureBuilder<List<_ProofFrame?>>(
@@ -92,7 +98,8 @@ class _ColourComparisonState extends State<ColourComparison>{
       final loading=snapshot.connectionState!=ConnectionState.done;
       if(frames!=null&&frames.every((f)=>f!=null)){
         return _ProofPair.frames(frames[0]!,frames[1]!,catalogDisplayName('Color',widget.names[first]),catalogDisplayName('Color',widget.names[second]),
-          allowSwap:false,showLabels:false,selectionEnabled:!loading,header:header(loading),viewport:viewport,conserveMotion:widget.conserveMotion,
+          allowSwap:false,showLabels:false,selectionEnabled:!loading,header:header(loading),
+          headerOwnScroll:!_desktop,viewport:viewport,conserveMotion:widget.conserveMotion,
           onSelect:(i){
             // The prior proof stays visible while a replacement loads,
             // but neither its stale action nor an unfinished pair may commit.
