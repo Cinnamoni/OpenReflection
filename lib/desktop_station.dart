@@ -46,11 +46,14 @@ extension _Station on _StudioState {
     saveDesktopLayout();
   }
 
-  String stationValue(String key,num? value){
+  String stationValue(String key,Map edit){
+    final value=edit[key];
     if(value==null)return '—';
     if(const ['Profile','Color','Filter','Texture','Dither'].contains(key)){
-      final names=options(key);
-      if(value>=0&&value<names.length)return names[value.toInt()].toString();
+      final names=catalog[key=='Dither'&&catalog['Profile'][edit['Profile']]=='Manga'?'Mono':key];
+      if(names is List&&value is num&&value>=0&&value<names.length){
+        return recipeLabel(key,names[value.toInt()],catalog,edit);
+      }
     }
     return value.toString();
   }
@@ -68,7 +71,7 @@ extension _Station on _StudioState {
         title:Text(tr('Replace adjustments?')),
         content:SizedBox(width:430,child:ListView(shrinkWrap:true,children:[
           for(final k in changes)ListTile(title:Text(sectionName(k)),
-            subtitle:Text('${stationValue(k,values[k])} → ${stationValue(k,next[k])}')),
+            subtitle:Text('${stationValue(k,values)} → ${stationValue(k,next)}')),
           if(keep.isNotEmpty)Text(keep.map((k)=>sectionName(k)).join(', ')),
         ])),
         actions:[
@@ -221,7 +224,7 @@ extension _Station on _StudioState {
     return ExpansionTile(key:PageStorageKey('windows-modified-$stationChanges'),initiallyExpanded:stationChanges,title:Text('${tr("Modified settings")} (${keys.length})'),
       tilePadding:const EdgeInsets.symmetric(horizontal:8),
       children:[for(final key in keys)ListTile(dense:true,title:Text(sectionName(key)),
-        subtitle:Text('${stationValue(key,base[key])} → ${stationValue(key,values[key])}'),
+        subtitle:Text('${stationValue(key,base)} → ${stationValue(key,values)}'),
         trailing:sliders.containsKey(key)&&reason(key)==null&&!_framing.contains(key)
           ?IconButton(tooltip:tr('Reset'),icon:const Icon(Icons.restore),
             onPressed:enabled?()=>change({key:base[key]!}):null):null)]);
@@ -230,13 +233,13 @@ extension _Station on _StudioState {
   Widget stationBrowser(String category,bool locked){
     final names=List.of(options(category)),base={...values},ticket=generation,id=project;
     Map<String,num> candidate(int index)=>category=='Profile'
-      ?_selectedProfileEdit(index,catalog,{...base})
+      ?profileEdit(index,catalog,{...base})
       :{...base,category:index,if(category=='Dither')'PC-98':0};
     return Column(children:[
       Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
         onPressed:()=>setState(()=>stationCatalog=null),icon:const Icon(Icons.close),label:Text(tr('Show adjustments')))),
       Expanded(child:AbsorbPointer(absorbing:locked||!ready,child:ExcludeFocus(excluding:locked||!ready,
-        child:_OptionBrowser(category,names,base[category]!.toInt(),candidate,
+        child:_OptionBrowser(category,names,base[category]!.toInt(),candidate,catalog:catalog,
           key:ValueKey((category,ticket,id,cataloguePro(category))),shelf:shelf,pro:cataloguePro(category),shared:optionCache,
           recommendation:recommendedOption(category),conserveMotion:motionConserve,
           derivativeBase:catalog['derivativeBase'] as String?,

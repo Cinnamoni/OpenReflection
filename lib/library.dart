@@ -1327,14 +1327,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final values=<String,String>{};
     if(edit is Map){
       for(final k in ['Profile','Color','Dither']){
-        final key=k=='Dither'&&values['Profile']=='Manga'?'Mono':k;
+        final profiles=studio.catalog['Profile'],profile=edit['Profile'];
+        final mono=profiles is List&&profile is int&&profile>=0&&profile<profiles.length&&profiles[profile]=='Manga';
+        final key=k=='Dither'&&mono?'Mono':k;
         final names=studio.catalog[key],i=edit[k];
         if(names is List&&i is int&&i>=0&&i<names.length&&names[i] is String){
           // Archived proofs retain their original numeric recipe. A retired
           // catalogue slot is unavailable, not an empty label or the name
           // of the replacement look used if a project is edited again.
           final name=names[i] as String;
-          values[k]=name.isEmpty?tr('Unavailable'):optionName(k,name,true);
+          values[k]=name.isEmpty?tr('Unavailable'):recipeLabel(k,name,studio.catalog,edit);
         }
       }
     }

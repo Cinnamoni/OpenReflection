@@ -21,7 +21,7 @@ class _AuditionState extends State<_Audition>{
   final TransformationController view=TransformationController();
   final proofViewKey=GlobalKey();
   _OptionBrowser get browser=>widget.browser;
-  String name(int id)=>optionName(browser.category,browser.names[id],browser.pro);
+  String name(int id)=>browser.label(id);
   @override void initState(){
     super.initState();
     selected=browser.selected;
@@ -76,7 +76,7 @@ class _AuditionState extends State<_Audition>{
       final choice=await _adaptiveTool<int>(context:context,isScrollControlled:true,
         sheetAnimationStyle:browser.conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
         useSafeArea:true,showDragHandle:true,builder:(ctx){route=ModalRoute.of(ctx);return _OptionBrowser(
-          browser.category,browser.names,selected,browser.settings,position:browser.position,
+          browser.category,browser.names,selected,browser.settings,catalog:browser.catalog,position:browser.position,
           shelf:browser.shelf,pro:browser.pro,shared:browser.shared,recommendation:browser.recommendation,conserveMotion:browser.conserveMotion,derivativeBase:browser.derivativeBase);});
       await route?.completed;
       if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;

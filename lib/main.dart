@@ -1740,7 +1740,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final name=catalog['Profile'][v['Profile']];
     final dither=catalog[name=='Manga'?'Mono':'Dither'][v['Dither']];
     return [optionName('Profile',name,proEdit),optionName('Color',catalog['Color'][v['Color']],proEdit),
-      optionName('Dither',dither,proEdit),if(binaryInkDither(dither))tr(binaryInkName(v['1-bit ink'])),
+      recipeLabel('Dither',dither,catalog,v),if(binaryInkDither(dither))tr(binaryInkName(v['1-bit ink'])),
       if(binaryThresholdDither(dither)&&v['PC-98']!=1)...[tr(binaryThresholdName(v['1-bit threshold'])),if(v['Invert 1-bit']==1)tr('Inverted')]].join(' · ');
   }
   bool comparingReference=false;
@@ -2074,14 +2074,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // An explicit catalogue choice can also be resolved against a newer edit.
     Map<String,num> candidate(int id,[Map<String,num>? current]){
       final base=current??baseline;
-      if(key=='Profile')return _selectedProfileEdit(id,catalog,base);
+      if(key=='Profile')return profileEdit(id,catalog,base);
       return {...base,key:id,if(key=='Dither')'PC-98':0};
     }
     // Mono and colour dithering lists have different IDs and lengths. Quick
     // and Pro Edit also expose different options, so never share their offsets.
     final kind=key=='Dither'&&catalog['Profile'][baseline['Profile']]=='Manga'?'Mono':key;
     final position=initialGroup!=null?(_CataloguePosition()..group=initialGroup):cataloguePositions.putIfAbsent('$kind/${cataloguePro(key)}',_CataloguePosition.new);
-    final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,position:position,
+    final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,catalog:catalog,position:position,
       shelf:shelf,pro:cataloguePro(key),shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,conserveMotion:motionConserve,
       onInspectedSelection:()=>inspected=true,
       derivativeBase:catalog['derivativeBase'] as String?);

@@ -2250,6 +2250,7 @@
     "Overlay unavailable. Try again.": "التراكب غير متاح. أعد المحاولة.",
     "Colour sampler": "قطّارة الألوان",
     "Click either image to sample the same pixel in both.": "انقر على أي صورة لقياس البكسل نفسه في الصورتين.",
+    "Scene-aware diffusion": "انتشار متكيّف مع المشهد",
     "Six-pigment coverage": "تغطية الأصباغ الستة",
     "From the approved wire raster, not the simulated colours.": "محسوبة من بيانات الصورة المعتمدة للإرسال دون محاكاة الألوان.",
     "Desktop diagnostics": "تشخيص سطح المكتب",

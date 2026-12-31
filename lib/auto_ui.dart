@@ -630,7 +630,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
     final e=widget.results.choices[id],c=widget.catalog;
     final profile=c['Profile'][e['Profile']];
     return [catalogDisplayName('Profile',profile),catalogDisplayName('Color',c['Color'][e['Color']]),
-      catalogDisplayName('Dither',c[profile=='Manga'?'Mono':'Dither'][e['Dither']])].join(' · ');
+      recipeLabel('Dither',c[profile=='Manga'?'Mono':'Dither'][e['Dither']],c,e)].join(' · ');
   }
   @override Widget build(BuildContext context){
     final displayedPair=pair,first=a,second=b;

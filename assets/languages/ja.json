@@ -2250,6 +2250,7 @@
     "Overlay unavailable. Try again.": "オーバーレイを表示できません。再試行してください。",
     "Colour sampler": "スポイト",
     "Click either image to sample the same pixel in both.": "どちらかをクリックすると両画像の同じ位置の色を取得します。",
+    "Scene-aware diffusion": "シーン適応型拡散",
     "Six-pigment coverage": "6色の顔料使用率",
     "From the approved wire raster, not the simulated colours.": "色のシミュレーション前の承認済み転送データから算出します。",
     "Desktop diagnostics": "デスクトップ診断",

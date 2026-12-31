@@ -2250,6 +2250,7 @@
     "Overlay unavailable. Try again.": "Overlegg utilgjengelig. Prøv igjen.",
     "Colour sampler": "Fargeprøve",
     "Click either image to sample the same pixel in both.": "Klikk på et av bildene for å måle samme piksel i begge.",
+    "Scene-aware diffusion": "Scenetilpasset diffusjon",
     "Six-pigment coverage": "Dekning for seks pigmenter",
     "From the approved wire raster, not the simulated colours.": "Beregnet fra godkjente pikseldata for overføring, uten fargesimulering.",
     "Desktop diagnostics": "Skrivebordsdiagnostikk",
