@@ -11,7 +11,31 @@ import java.nio.ByteOrder;
 final class Skipper {
     static final String NAME="Skipper";
     static final int ID=40;
-    static final int IDEAL=41, REFINED=42;
+    static final int IDEAL=41, REFINED=42, TONED=43;
+    static final String TONED_NAME="Skipper Toned";
+
+    // Keep Balanced's calibrated error feedback. Substitute only the emitted
+    // pigments, so changing a shadow dot cannot shift the following dots.
+    private static final int[] TONED_INKS={3,2};
+    static byte[] tone(int[] pixels,byte[] raw){
+        for(int i=0;i<raw.length;i++){
+            int pair=raw[i]&255;
+            int left=pair>>>4,right=pair&15;
+            if(left<2){
+                int ink=TONED_INKS[left];
+                pixels[i*2]=Photo.palette[ink];
+                left=Photo.codes[ink];
+            }
+            if(right<2){
+                int ink=TONED_INKS[right];
+                pixels[i*2+1]=Photo.palette[ink];
+                right=Photo.codes[ink];
+            }
+            raw[i]=(byte)((left<<4)|right);
+        }
+        return raw;
+    }
+
     private static final class IdealHolder {
         static final Panel TABLE=load("ideal.bin",CameraLut.INTERPOLATE|CameraLut.EXACT);
     }

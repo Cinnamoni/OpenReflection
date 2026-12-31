@@ -28,6 +28,31 @@ public final class ArtProfileCheck {
                 Ultra.rgb(40+y%20,90+x%80,140+y%50);
         }
         source[0]=0xff000000;source[1]=0xffffffff;
+        int tonedSlot=SpectraLooks.slot(Skipper.TONED);
+        Panel[] tonedBank=new DerivedTableBank(null,null).bank(tonedSlot,false).panels;
+        assert tonedBank[tonedSlot]==Skipper.refined();
+        assert "Skipper Toned".equals(SpectraLooks.label(tonedSlot,tonedBank));
+        Look toned=new Look();Look.frameDefault(toned,true);
+        int serpentine=0;
+        while(ExtraDither.colour[serpentine]!=1)serpentine++;
+        toned.selectEditorProfile(52,serpentine);
+        toned.selectTable(tonedSlot);
+        toned.strength=100;toned.setEdges(0);toned.adaptiveSharp=0;
+        toned.smartStrength=false;toned.finishControls(0,false);
+        assert toned.profile==Profile.STANDARD&&!toned.auto&&toned.mode==1;
+        int[] expected=source.clone(),preview=source.clone();
+        Skipper.refined().raster(expected,100,0);
+        byte[] packed=toned.renderColor(preview,tonedBank,Studio.PAPER);
+        assert Arrays.equals(preview,Studio.unpack(packed,Photo.palette));
+        for(int i=0;i<expected.length;i++){
+            int c=expected[i];
+            assert preview[i]==(c==0xff000000?0xffff0000:c==0xffffffff?0xffffff00:c);
+        }
+        byte[] all={0x01,0x10,0x23,0x56};
+        int[] swatches=Studio.unpack(all,Photo.palette);
+        Skipper.tone(swatches,all);
+        assert Arrays.equals(all,new byte[]{0x32,0x23,0x23,0x56});
+        assert Arrays.equals(swatches,Studio.unpack(all,Photo.palette));
         Look art=new Look();Look.frameDefault(art,true);
         art.selectEditorProfile(MonochromePreset.rendererProfile(PhotosPreset.rendererProfile(AnimePreset.rendererProfile(ArtPreset.ID))),MonochromePreset.rendererDither(ArtPreset.ID,official));
         assert art.profile==Profile.STANDARD&&!art.auto&&art.officialDither();
