@@ -1278,7 +1278,7 @@ class _WorkspaceState extends State<Workspace>{
     setState(()=>query='');
   }
 
-  Widget desktopSettings(bool waiting){
+  Widget desktopSettings(bool waiting,double railWidth){
     final current=category??_SettingsCategory.appearance;
     final pages=_SettingsCategory.values.where((p)=>p!=_SettingsCategory.reading).toList();
     final colors=Theme.of(context).colorScheme;
@@ -1370,9 +1370,11 @@ class _WorkspaceState extends State<Workspace>{
             textDirection:Directionality.of(context)==TextDirection.ltr?TextDirection.rtl:TextDirection.ltr,
             children:[
               Expanded(child:FocusTraversalOrder(order:const NumericFocusOrder(2),
-                child:FocusScope(node:preferencesFocus,child:detailPane))),
+                child:FocusScope(key:const ValueKey('windows-settings-detail'),
+                   node:preferencesFocus,child:detailPane))),
               const VerticalDivider(width:1),
-              SizedBox(width:234,child:FocusTraversalOrder(order:const NumericFocusOrder(1),child:sidebar)),
+              SizedBox(key:const ValueKey('windows-settings-navigation'),width:railWidth,
+                 child:FocusTraversalOrder(order:const NumericFocusOrder(1),child:sidebar)),
             ]))))),
       ])));
   }
@@ -1428,9 +1430,16 @@ class _WorkspaceState extends State<Workspace>{
             MediaQuery.textScalerOf(ctx).scale(16)<=22&&MediaQuery.of(ctx).displayFeatures.isEmpty){
           return expandedTouchSettings(waiting);
         }
-        if(_desktop&&!widget.storageOnly&&!initialLoading&&settings.isNotEmpty&&
-            box.maxWidth>=680&&box.maxHeight>=360&&MediaQuery.textScalerOf(ctx).scale(16)<=20.8){
-          return desktopSettings(waiting);
+        if(_desktop&&!widget.storageOnly&&!initialLoading&&settings.isNotEmpty){
+          // Large text needs more rail and detail space, not a blanket
+          // switch to the touch index. Use logical dimensions so Windows
+          // display scaling is handled independently from the text scaler.
+          final textScale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+          final railWidth=(180*textScale).clamp(234.0,420.0).toDouble();
+          final detailMin=math.max(445.0,280*textScale);
+          if(box.maxWidth>=railWidth+1+detailMin&&box.maxHeight>=360){
+            return desktopSettings(waiting,railWidth);
+          }
         }
         return Scaffold(
         appBar:AppBar(title:Text(tr(page==null?'Settings':categoryTitle(page)),maxLines:1,overflow:TextOverflow.ellipsis),
