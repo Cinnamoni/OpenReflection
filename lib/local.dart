@@ -187,7 +187,7 @@ class _SelectiveState extends State<_Selective>{
             child:SingleChildScrollView(primary:false,child:status)),
           Expanded(child:SingleChildScrollView(primary:false,child:controlContent)),
         ]));
-        final wide=(_desktop&&viewport.maxWidth>=760)||
+        final wide=(_desktop&&viewport.maxWidth>=720)||
           viewport.maxWidth>=480&&viewport.maxWidth>viewport.maxHeight*1.35;
         final compact=MediaQuery.textScalerOf(context).scale(16)>20&&viewport.maxHeight<700;
         return Flex(direction:wide?Axis.horizontal:Axis.vertical,children:[
