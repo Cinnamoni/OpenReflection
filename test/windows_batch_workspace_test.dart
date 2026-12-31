@@ -281,12 +281,13 @@ void main(){
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     addTearDown(()=>app.selectAppLanguage('en'));
     const folder='D:/exports/2026/very-long-session-name/processed/selected/finished-photos';
+    const identity='[["Default","Anime"],["Off","Skipper"],["Profile default","Adaptive"],["Profile default"],null,null]';
     var saved=app.encodeDesktopBatchQueue([
-      app.DesktopBatchJob('C:/photos/a.png','D:/old','catalog',{'Profile':0}),
-      app.DesktopBatchJob('C:/photos/b.png','D:/old','catalog',{'Profile':0},
+      app.DesktopBatchJob('C:/photos/a.png','D:/old',identity,{'Profile':0}),
+      app.DesktopBatchJob('C:/photos/b.png','D:/old',identity,{'Profile':0},
         state:'Completed',output:'D:/old/b.png'),
     ],presets:[
-      app.DesktopBatchPreset('Studio export',folder,'catalog',{'Profile':1},'ready-[index]'),
+      app.DesktopBatchPreset('Studio export',folder,identity,{'Profile':1},'ready-[index]'),
       app.DesktopBatchPreset('Previous catalogue','D:/archive','old-catalog',{'Profile':0},'archive-[index]'),
     ]);
     final original=saved;
