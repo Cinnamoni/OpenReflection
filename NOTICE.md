@@ -42,4 +42,4 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-Skipper Smooth uses the independently regenerated Skipper Warm table derived from the project camera calibration. See [generation and benchmark details](SKIPPER_WARM.md). The generator and generated table are distributed under GPL-3.0-only.
+The Skipper Warm profile uses an independently regenerated colour table derived from the project camera calibration. See [generation and benchmark details](SKIPPER_WARM.md). The generator and generated table are distributed under GPL-3.0-only.

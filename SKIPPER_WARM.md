@@ -1,7 +1,8 @@
-# Skipper Warm • Skipper Smooth (colour 44)
+# Skipper Warm (profile 53, colour 44)
 
-Skipper Smooth keeps its preset identity on Android and Windows. This revision
-changes its output, including re-renders of existing projects. Use full-strength
+The profile and colour table retain the internal key `Skipper Smooth` on Android
+and Windows. The rename preserves rendering. The earlier table revision
+changed output, including re-renders of existing projects. Use full-strength
 serpentine Floyd–Steinberg with neutral controls. No new runtime corrections.
 
 ## Rebuild from the repository root
