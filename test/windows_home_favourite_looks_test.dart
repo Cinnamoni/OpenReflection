@@ -41,6 +41,13 @@ void main(){
       final a=look(names[0]),b=look(names[1]),long=look(names[2]);
       final minimum=density=='Compact'?34.0:38.0;
       Future<void> verify()async{
+        // At 200% text the rail lazily mounts its lower items. Browse it as
+        // a real user would before measuring the saved-look commands.
+        if(wrap.evaluate().isEmpty){
+          final rail=find.byKey(const PageStorageKey('windows-home-actions'));
+          await tester.scrollUntilVisible(wrap,220,
+            scrollable:find.descendant(of:rail,matching:find.byType(Scrollable)).first);
+        }
         await tester.ensureVisible(wrap);await tester.pumpAndSettle();
         expect(Directionality.of(tester.element(wrap)),code=='ar'?TextDirection.rtl:TextDirection.ltr);
         expect(tester.widget<Wrap>(wrap).spacing,8);
@@ -83,7 +90,12 @@ void main(){
       expect(calls.where((m)=>['render','draft','saveProject','openProject','libraryEdit'].contains(m)),isEmpty);
 
       tester.view.physicalSize=const Size(700,850)*1.25;
-      await tester.pumpAndSettle();await tester.ensureVisible(long);await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
+      if(long.evaluate().isEmpty){
+        await tester.scrollUntilVisible(long,220,scrollable:find.descendant(
+          of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+      }
+      await tester.ensureVisible(long);await tester.pumpAndSettle();
       expect(long.hitTestable(),findsOneWidget);
       expect(tester.widget(long),isA<OutlinedButton>());
       expect(tester.takeException(),isNull);
@@ -109,6 +121,10 @@ void main(){
     });
     app.main();await tester.pumpAndSettle();
     final chip=find.widgetWithText(ActionChip,'Dawn');
+    if(chip.evaluate().isEmpty){
+      await tester.scrollUntilVisible(chip,220,scrollable:find.descendant(
+        of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+    }
     await tester.ensureVisible(chip);await tester.pumpAndSettle();
     expect(wrap,findsNothing);expect(look('Dawn'),findsNothing);
     expect(chip.hitTestable(),findsOneWidget);
