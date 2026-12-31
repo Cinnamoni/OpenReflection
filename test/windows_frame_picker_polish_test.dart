@@ -45,7 +45,9 @@ void main(){
     else expect(action.left,closeTo(third.left,.01));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);await tester.pumpAndSettle();
     expect(tester.widget<RadioListTile<String>>(skipper).groupValue,'skipper');
-    await tester.tap(ringlet);await tester.pumpAndSettle();
+    await tester.tap(ringlet);
+    // The desktop double-click shortcut defers a single click until its gesture timeout.
+    await tester.pump(const Duration(milliseconds:350));await tester.pumpAndSettle();
     expect(tester.widget<RadioListTile<String>>(ringlet).groupValue,'ringlet');
     expect(saves,isEmpty);
     tester.view.physicalSize=const Size(400,380);
