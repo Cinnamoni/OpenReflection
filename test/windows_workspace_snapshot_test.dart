@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:convert';
 import 'dart:ui' as ui;
+import 'support/windows_workspace_baseline.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,16 +50,27 @@ void main(){
         expect(tester.takeException(),isNull);
         if(ratio==1&&direction==TextDirection.ltr){
           final render=tester.renderObject<RenderRepaintBoundary>(find.byKey(boundary));
-          final png=await tester.runAsync(()async{
-            final image=await render.toImage();
-            try{return (await image.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List();}
-            finally{image.dispose();}
+          final difference=await tester.runAsync(()async{
+            final codec=await ui.instantiateImageCodec(base64Decode(windowsWorkspacePng));
+            final reference=(await codec.getNextFrame()).image;
+            final actual=await render.toImage();
+            try{
+              if(actual.width!=reference.width||actual.height!=reference.height){
+                return 'Unexpected screenshot size ${actual.width} x ${actual.height}';
+              }
+              final expected=(await reference.toByteData())!;
+              final painted=(await actual.toByteData())!;
+              int count=0,first=-1;
+              for(int i=0;i<expected.lengthInBytes;i+=4){
+                if(expected.getUint32(i)==painted.getUint32(i))continue;
+                if(first<0)first=i~/4;
+                count++;
+              }
+              return count==0?'': '$count different pixels, first at '
+                  '(${first%actual.width}, ${first~/actual.width})';
+            }finally{reference.dispose();actual.dispose();codec.dispose();}
           });
-          expect(png,isNotNull);
-          final data=base64Encode(png!);
-          for(int i=0;i<data.length;i+=1600){
-            print('ORBASE$i=${data.substring(i,(i+1600).clamp(0,data.length))}');
-          }
+          expect(difference,isEmpty,reason:'Review changed Windows artwork geometry and colours.');
         }
       }
     }

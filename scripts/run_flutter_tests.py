@@ -260,6 +260,9 @@ def main():
     options = parser.parse_args()
     paths = sorted(p.as_posix() for p in Path('test').rglob('*_test.dart') if p.is_file())
     missing = set(BASELINE) - set(paths)
+    snapshot = 'test/windows_workspace_snapshot_test.dart'
+    if snapshot not in paths:
+        missing.add(snapshot)
     if missing:
         parser.error(f'Regression suite removed: {sorted(missing)}')
     weights = {path: estimate_weight(path, Path(path).read_text(encoding='utf-8')) for path in paths}
@@ -305,6 +308,9 @@ def main():
         status = process.wait()
     elapsed = time.monotonic() - start
     problems = results.problems(BASELINE)
+    if snapshot in files and not results.completed[(
+            snapshot, 'Windows workspace screenshot and pane boundaries (variant: TargetPlatform.windows)')]:
+        problems.append('Required Windows workspace screenshot did not pass')
     passed = sum(results.completed.values())
     skipped = sum(results.skipped.values())
     baseline_count = sum(len(BASELINE.get(path, [])) for path in files)
