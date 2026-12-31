@@ -11,7 +11,8 @@ import java.nio.ByteOrder;
 final class Skipper {
     static final String NAME="Skipper";
     static final int ID=40;
-    static final int IDEAL=41, REFINED=42, TONED=43;
+    static final int IDEAL=41, REFINED=42, TONED=43, SMOOTH=44;
+    static final String SMOOTH_NAME="Skipper Smooth";
     static final String TONED_NAME="Skipper Toned";
 
     // Keep Balanced's calibrated error feedback. Substitute only the emitted
@@ -49,6 +50,10 @@ final class Skipper {
         return raw;
     }
 
+    private static final class SmoothHolder {
+        static final Panel TABLE=load("smooth.bin",CameraLut.INTERPOLATE|CameraLut.EXACT);
+    }
+    static Panel smooth(){return SmoothHolder.TABLE;}
     private static final class IdealHolder {
         static final Panel TABLE=load("ideal.bin",CameraLut.INTERPOLATE|CameraLut.EXACT);
     }
