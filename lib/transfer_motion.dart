@@ -167,6 +167,18 @@ class _ReviewState extends State<Review>
     viewerRevision++;
     viewer.value=Matrix4.identity();
   }
+  void accessibleZoom(double factor){
+    final size=reviewSize;
+    if(size==null||!foreground||locked||fileActionPending)return;
+    final scale=(viewer.value.getMaxScaleOnAxis()*factor).clamp(1.0,10.0).toDouble();
+    final centre=size.center(Offset.zero);
+    final shift=centre-viewer.toScene(centre)*scale;
+    setState(()=>viewerRevision++);
+    viewer.value=Matrix4.identity()
+      ..translate(shift.dx.clamp(size.width*(1-scale),0.0),
+        shift.dy.clamp(size.height*(1-scale),0.0))
+      ..scale(scale);
+  }
   void inspectReview(){
     if(locked||fileActionPending)return;
     if(zoomed){fitReview();return;}
@@ -586,7 +598,7 @@ class _ReviewState extends State<Review>
     final hasProgress = percent >= 0 &&
         (phase == TransferPhase.sending || phase == TransferPhase.failed);
     Widget heading() => Semantics(
-        liveRegion: true,
+        header: !_desktop,liveRegion: true,
         child: Text(tr(statusLabel),
             style: theme.titleMedium?.copyWith(
                 color:
@@ -719,8 +731,13 @@ class _ReviewState extends State<Review>
               filterQuality: FilterQuality.medium,
               semanticLabel: tr('Rendered preview'))));
     if(_desktop)return view;
-    return Semantics(customSemanticsActions:zoomed&&!locked&&!fileActionPending?
-      {semantics.CustomSemanticsAction(label:tr('Reset zoom')):fitReview}:null,
+    return Semantics(key:const ValueKey('review-zoom-actions'),
+      container:true,excludeSemantics:true,image:true,label:tr('Rendered preview'),
+      customSemanticsActions:foreground&&!locked&&!fileActionPending?{
+        semantics.CustomSemanticsAction(label:tr('Zoom in')):()=>accessibleZoom(2),
+        if(zoomed)semantics.CustomSemanticsAction(label:tr('Zoom out')):()=>accessibleZoom(.5),
+        if(zoomed)semantics.CustomSemanticsAction(label:tr('Reset zoom')):fitReview,
+      }:null,
       child:GestureDetector(excludeFromSemantics:true,
         onDoubleTapDown:locked||fileActionPending?null:(details)=>tapPoint=details.localPosition,
         onDoubleTap:locked||fileActionPending?null:inspectReview,child:view));
