@@ -880,30 +880,39 @@ class _PhysicalCalibrationDialog extends StatefulWidget {
 }
 class _PhysicalCalibrationDialogState extends State<_PhysicalCalibrationDialog> {
   final length=TextEditingController(),diagonal=TextEditingController();
+  final rulerKey=GlobalKey();
   double? measuredWidth;
+  double? rulerSpan(){
+    final width=rulerKey.currentContext?.size?.width;
+    return width==null?null:math.max(0.0,width-8);
+  }
   double? number(String input)=>double.tryParse(input.trim().replaceAll(',','.'));
   @override void dispose(){length.dispose();diagonal.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>DesktopFormDialog(
-    title:tr('Calibrate physical size'),width:340,
-    content:LayoutBuilder(builder:(context,box){
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
       final theme=Theme.of(context),colors=theme.colorScheme;
-      // The measured distance remains based on the actual laid-out ruler.
-      final ruler=math.min(240.0,math.max(0.0,box.maxWidth-8));
+      // Constrain the form before the AlertDialog's intrinsic measurement.
+      // Both DesktopFormDialog branches reserve these same horizontal
+      // insets, so the ruler's explicit span fits the real content width.
+      final available=box.maxWidth-MediaQuery.viewInsetsOf(context).horizontal-
+        2*_WinSpace.panel-2*_WinSpace.group;
+      final formWidth=math.min(340.0,math.max(0.0,available));
+      final ruler=math.min(240.0,math.max(0.0,formWidth-8));
       final result=measuredWidth==ruler?DesktopPhysicalCalibration.measure(
         monitor:widget.monitor,dpr:widget.dpr,logicalRulerPixels:ruler,
         measuredMm:number(length.text)??double.nan,activeDiagonalInches:number(diagonal.text)??double.nan):null;
-      return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      return DesktopFormDialog(title:tr('Calibrate physical size'),width:formWidth,
+      content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text(tr('Measure the distance between the end marks with a physical ruler.'),style:theme.textTheme.bodyMedium),
         const SizedBox(height:_WinSpace.panel),
         Center(child:DecoratedBox(decoration:BoxDecoration(
           color:colors.surfaceContainerLow,borderRadius:_desktopPanelRadius),
           child:SizedBox(key:const ValueKey('compare-physical-ruler'),
-            width:ruler+8,height:32,child:CustomPaint(painter:_PhysicalRulerPainter(colors.onSurface))))),
+            width:ruler+8,height:32,child:CustomPaint(key:rulerKey,painter:_PhysicalRulerPainter(colors.onSurface))))),
         const SizedBox(height:_WinSpace.group),
         TextField(key:const ValueKey('compare-physical-measured'),controller:length,
           keyboardType:const TextInputType.numberWithOptions(decimal:true),
           decoration:InputDecoration(labelText:tr('Measured length (mm)')),
-          onChanged:(_)=>setState(()=>measuredWidth=ruler)),
+          onChanged:(_)=>setState(()=>measuredWidth=rulerSpan())),
         const SizedBox(height:_WinSpace.related),
         TextField(key:const ValueKey('compare-physical-diagonal'),controller:diagonal,
           keyboardType:const TextInputType.numberWithOptions(decimal:true),
@@ -920,14 +929,15 @@ class _PhysicalCalibrationDialogState extends State<_PhysicalCalibrationDialog> 
         // Both buttons remain in the same scrolling form on short windows.
         Wrap(alignment:WrapAlignment.end,spacing:_WinSpace.related,runSpacing:_WinSpace.related,children:[
           FilledButton(key:const ValueKey('compare-physical-apply'),
-            onPressed:result==null?null:()=>Navigator.pop(context,result),
+            onPressed:result==null?null:(){
+              if(rulerSpan()==ruler)Navigator.pop(context,result);
+              else setState(()=>measuredWidth=null);
+            },
             child:Text(tr('Use physical size'))),
           TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel'))),
         ]),
-      ]);
-    }),
-    actions:const [],
-  );
+      ]),actions:const []);
+    });
 }
 class _PhysicalRulerPainter extends CustomPainter {
   final Color color;
