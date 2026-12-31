@@ -289,7 +289,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final stride=widget.tileWidth+gap;
     if(widget.columns>0){
-      return GridView.builder(
+      final grid=GridView.builder(
         key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),
         controller:scroll,primary:false,
         physics:_desktop?const _ArtworkGridPhysics():null,
@@ -299,6 +299,20 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
           crossAxisCount:widget.columns,mainAxisExtent:widget.height,
           mainAxisSpacing:gap,crossAxisSpacing:gap),
         itemCount:widget.count,itemBuilder:widget.itemBuilder);
+      if(!_desktop)return grid;
+      // A long artwork shelf needs a persistent, draggable scroll cue, even
+      // before the first wheel movement. The existing 12 px trailing gutter
+      // keeps the thumb off the artwork; own exactly one scrollbar rather
+      // than also asking desktop ScrollBehavior to build its automatic one.
+      return Scrollbar(
+        key:ValueKey(widget.projects?'windows-home-project-scrollbar':'windows-home-saved-scrollbar'),
+        controller:scroll,thumbVisibility:true,interactive:true,
+        thickness:8,radius:const Radius.circular(4),
+        scrollbarOrientation:Directionality.of(ctx)==TextDirection.rtl?
+          ScrollbarOrientation.left:ScrollbarOrientation.right,
+        child:ScrollConfiguration(
+          behavior:ScrollConfiguration.of(ctx).copyWith(scrollbars:false),
+          child:grid));
     }
     final maxOffset=math.max(0.0,widget.count*stride-gap-box.maxWidth);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
