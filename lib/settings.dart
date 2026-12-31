@@ -519,27 +519,36 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> chooseProjectLimit()async{
     final form=GlobalKey<FormState>();
     var input=(projectLimit==0?100:projectLimit).toString();
-    final next=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Auto-delete old projects')),
-      content:SingleChildScrollView(child:Form(key:form,child:Column(
-        mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(tr('Older projects move to Recently deleted for seven days. Favourites, original photos and Sent are excluded.')),
-        const SizedBox(height:16),
-        TextFormField(key:const ValueKey('project-limit-input'),initialValue:input,
-          decoration:InputDecoration(labelText:tr('Projects to keep')),
-          keyboardType:TextInputType.number,inputFormatters:[FilteringTextInputFormatter.digitsOnly],
-          onChanged:(value)=>input=value,
-          validator:(value){
-            final number=int.tryParse(value??'');
-            return number==null||number<1||number>10000?tr('Enter a number from 1 to 10000'):null;
-          }),
-      ]))),
-      actions:[
-        if(projectLimit>0)TextButton(onPressed:()=>Navigator.pop(ctx,0),child:Text(tr('Turn off'))),
-        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:(){if(form.currentState!.validate())Navigator.pop(ctx,int.parse(input));},
-          child:Text(tr('Save'))),
-      ]));
+    Widget fields(BuildContext ctx,{required bool desktop})=>Form(key:form,child:Column(
+      mainAxisSize:MainAxisSize.min,crossAxisAlignment:desktop?CrossAxisAlignment.stretch:CrossAxisAlignment.start,children:[
+      Text(tr('Older projects move to Recently deleted for seven days. Favourites, original photos and Sent are excluded.'),
+        style:desktop?Theme.of(ctx).textTheme.bodyMedium:null),
+      const SizedBox(height:_WinSpace.group),
+      TextFormField(key:const ValueKey('project-limit-input'),initialValue:input,
+        textDirection:desktop?TextDirection.ltr:null,
+        decoration:InputDecoration(labelText:tr('Projects to keep')),
+        keyboardType:TextInputType.number,inputFormatters:[FilteringTextInputFormatter.digitsOnly],
+        onChanged:(value)=>input=value,
+        validator:(value){
+          final number=int.tryParse(value??'');
+          return number==null||number<1||number>10000?tr('Enter a number from 1 to 10000'):null;
+        }),
+    ]));
+    List<Widget> actions(BuildContext ctx,{required bool desktop})=>[
+      if(projectLimit>0)
+        if(desktop)OutlinedButton(onPressed:()=>Navigator.pop(ctx,0),child:Text(tr('Turn off')))
+        else TextButton(onPressed:()=>Navigator.pop(ctx,0),child:Text(tr('Turn off'))),
+      TextButton(autofocus:desktop,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+      FilledButton(onPressed:(){if(form.currentState!.validate())Navigator.pop(ctx,int.parse(input));},
+        child:Text(tr('Save'))),
+    ];
+    final next=await (_desktop?_motionActionDialog<int>(context,(ctx)=>DesktopFormDialog(
+      title:tr('Auto-delete old projects'),width:420,content:fields(ctx,desktop:true),
+      actions:actions(ctx,desktop:true)),conserveMotion:conserveMotion):
+      showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(tr('Auto-delete old projects')),
+        content:SingleChildScrollView(child:fields(ctx,desktop:false)),
+        actions:actions(ctx,desktop:false))));
     if(!mounted||next==null||next==projectLimit)return;
     await task(()async{
       if(await bridge.invokeMethod<bool>('setProjectLimit',next)!=true)
