@@ -21,11 +21,20 @@ void main(){
         for(final name in names){'kind':kind,'id':name,'date':1700000000000,'hash':name,'size':100}
       ]}));
       app.main();await tester.pumpAndSettle();
+      // At 200% text the creation actions can push the lazily built
+      // collection row below the initial viewport. Reach it as a user would.
+      final scroll=find.descendant(of:find.byKey(const ValueKey('home-dashboard')),
+        matching:find.byType(Scrollable)).first;
+      Future<void> reveal(Finder target)async{
+        if(target.evaluate().isEmpty)await tester.scrollUntilVisible(target,120,scrollable:scroll);
+        await tester.ensureVisible(target);await tester.pumpAndSettle();
+        expect(target.hitTestable(),findsOneWidget);
+      }
       final tab=find.byKey(ValueKey(stars?'home-favourites':'home-sent'));
-      await tester.ensureVisible(tab);await tester.pumpAndSettle();await tester.tap(tab);await tester.pumpAndSettle();
+      await reveal(tab);await tester.tap(tab);await tester.pumpAndSettle();
       final photo=find.byKey(ValueKey('home-saved-photo-$target'));
       final select=find.byKey(ValueKey('home-select-saved-$target'));
-      await tester.ensureVisible(select);await tester.pumpAndSettle();
+      await reveal(select);
       final bounds=tester.getRect(select),art=tester.getRect(photo);
       expect(bounds.size,const Size(48,48));
       expect(bounds.top,closeTo(art.top,1));
