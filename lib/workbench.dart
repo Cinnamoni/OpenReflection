@@ -489,7 +489,12 @@ extension _Workbench on _StudioState {
     final desktopRailWidth=272.0+160*largeText;
     final desktopWide=_desktop&&math.min(box.maxWidth,2400.0)>=920+160*largeText&&
       box.maxHeight>=420+140*largeText;
-    final expandedTouch=!_desktop&&box.maxWidth>=840&&box.maxHeight>=420&&scale<=1.3;
+    // Wide touch screens can retain their artwork pane at larger text too.
+    // Grow the creation rail with the same space requirement, never at the
+    // expense of the complete 600 px minimum artwork shelf.
+    final touchRailWidth=224.0+160*largeText;
+    final expandedTouch=!_desktop&&math.min(box.maxWidth,1200.0)>=840+160*largeText&&
+      box.maxHeight>=420+140*largeText;
     final cap=desktopWide?2400.0:expandedTouch?1200.0:700.0;
     final inset=math.max(0.0,(box.maxWidth-cap)/2);
     final width=math.min(cap,box.maxWidth);
@@ -497,7 +502,7 @@ extension _Workbench on _StudioState {
     // rather than making users scroll past them to reach the library.
     final splitLayout=desktopWide||expandedTouch||width>=620&&box.maxHeight<520&&
       MediaQuery.textScalerOf(context).scale(16)<=20.8;
-    final railWidth=desktopWide?desktopRailWidth:math.min(224.0,width*.34);
+    final railWidth=desktopWide?desktopRailWidth:expandedTouch?touchRailWidth:math.min(224.0,width*.34);
     final libraryWidth=splitLayout?width-railWidth-16:width;
     // Always fit complete portrait cards; avoid a clipped third/fourth
     // picture at wider sizes and overflow at very narrow sizes.
