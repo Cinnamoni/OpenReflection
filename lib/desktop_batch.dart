@@ -263,7 +263,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       final colors=Theme.of(ctx).colorScheme;
       return DesktopFormDialog(title:tr('Choose profile'),width:360,
         content:Column(mainAxisSize:MainAxisSize.min,children:[
-          for(final i in catalogOptionIds('Profile',names))if(allowed.contains(names[i]))
+          for(final i in catalogOptionIds('Profile',names,catalog:widget.catalog))if(allowed.contains(names[i]))
             ListTile(key:ValueKey('windows-batch-profile-$i'),selected:current==i,
               selectedTileColor:colors.secondaryContainer,selectedColor:colors.onSecondaryContainer,
               contentPadding:_WinSpace.rail,minLeadingWidth:_WinSpace.icon,

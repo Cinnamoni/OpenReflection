@@ -345,7 +345,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     final contents=<Widget>[
       optionChoice(selectionKey(group),base),
       if(group=='Looks')...[sectionTitle('Colour and dithering'),component('Color',base),component('Dither',base)],
-      if(group=='Color'&&(editor.catalog['Color'] as List).where((n)=>n!='').length>1)ListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Compare colours')),
+      if(group=='Color'&&catalogOptionIds('Color',editor.catalog['Color'],catalog:editor.catalog).length>1)ListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Compare colours')),
         leading:_StudioIcon(Icons.compare_outlined,color:_accentInk),trailing:const _StudioIcon(Icons.chevron_right),
         onTap:()=>action('Compare colours')),
       if(_desktop&&group=='Dither')ListTile(contentPadding:EdgeInsets.zero,

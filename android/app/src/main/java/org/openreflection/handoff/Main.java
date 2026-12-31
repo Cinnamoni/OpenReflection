@@ -1986,6 +1986,7 @@ public class Main extends Activity {
   }else if(tab==5){
    for(int i=-1;i<profiles.length;i++){
     if(i>=0&&profiles[i]==null)continue;
+    if(i>=0&&ArchivedOptions.COLORS.contains(SpectraLooks.label(i,profiles)))continue;
     State opt=state.copy();opt.selectTable(i);
     boolean available=i<0||profiles[i]!=null;
     card(cards,i<0?"OFF":SpectraLooks.label(i,profiles),opt,state.calibration==i,batch,group,px,crop,second);
@@ -1998,6 +1999,7 @@ public class Main extends Activity {
    boolean original=isDefault(state);
    card(cards,"Default",neutral,original,batch,group,px,crop,second,true);
    for(Profile profile:Profile.PICKER){
+    if(ArchivedOptions.PROFILES.contains(profile.title))continue;
     State opt=state.copy();opt.pc=false;opt.profile=profile;if(profile==Profile.KUWAHARA||profile==Profile.ORCHID||profile==Profile.CEL_SHADE){opt.auto=true;opt.mode=0;opt.strength=100;}if(profile.full())opt.strength=85;if(profile.full()||profile==Profile.ORCHID){opt.auto=true;opt.mode=0;}if(profile==Profile.MANGA&&(PrintDither.triple(opt.mode)||opt.mode==Tetrahedral.MODE))opt.mode=PrintDither.HALF;if(opt.mode==Look.BASE)opt.mode=0;
     card(cards,profile.title,opt,!original&&!state.pc&&state.profile==profile&&!(state.baselineMode()&&profile==Profile.STANDARD),batch,group,px,crop,second);
    }

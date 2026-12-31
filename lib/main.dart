@@ -563,6 +563,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final seen=<String>{};
       final reserved=<int>[];
       void addDraft(Map<String,num> draft,{bool reserve=false}){
+        // Candidate zero is the actual current edit, even for a saved
+        // project. Only resolve new candidates against the active catalogue.
+        if(candidates.isNotEmpty)draft=suggestionRecipe(catalog,draft);
         draft=autoLockedDraft(draft,originalSettings,locks);
         if(!seen.add(autoDraftKey(draft)))return;
         if(reserve)reserved.add(candidates.length);
@@ -635,6 +638,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         // Each scene gets one complete first-pass draft, then competes
         // for the same shortlist and final five slots as other candidates.
         for(final name in _sceneRecipes.keys){
+          if(_archived(catalog,'Profile',name))continue;
           final recipe=sceneRecipe(name,catalog,primary);
           // Keep the old city-light technique as an Auto-only Classic draft,
           // without offering a second named Neon profile.
@@ -1781,7 +1785,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool comparingInk=false;
   Future<void> compareInk()async{
     if(!ready||!editing||comparingInk)return;
-    final names=(catalog['Color'] as List).cast<String>();
+    final names=[for(final name in (catalog['Color'] as List).cast<String>())
+      _archived(catalog,'Color',name)?'':name];
     final ticket=generation,id=project;
     setState(()=>comparingInk=true);
     try{
@@ -2504,7 +2509,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     return ListTile(shape:RoundedRectangleBorder(borderRadius:_cardRadius),
       tileColor:_interactive,onTap:browse,onLongPress:()=>helpFor(tab),leading:_StudioIcon(categories[tab],color:_accentInk),
       title:Text(currentName(tab),maxLines:2,overflow:TextOverflow.ellipsis),
-      trailing:tab=='Color'&&(catalog['Color'] as List).where((v)=>v!='').length>1
+      trailing:tab=='Color'&&catalogOptionIds('Color',catalog['Color'],catalog:catalog).length>1
         ?IconButton(tooltip:tr('Compare colours'),onPressed:ready&&!comparingInk?compareInk:null,
             icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const _StudioIcon(Icons.compare_outlined))
         :_StudioIcon(Icons.expand_more,color:_accentInk));

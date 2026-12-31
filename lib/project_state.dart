@@ -93,7 +93,7 @@ List<String> openingProfileChoices(Map catalog){
   final profiles=catalog['Profile'] as List? ?? const [];
   final base=editorDefaults(catalog['defaultColor'] as int? ?? 40);
   return [
-    for(final id in _profileIds(profiles))
+    for(final id in catalogOptionIds('Profile',profiles,catalog:catalog))
       if(!_needsRecipe(profiles[id])||
           (catalog['Color'] is List&&catalog['Dither'] is List&&
             sceneRecipe(profiles[id],catalog,base)!=null))profiles[id] as String,

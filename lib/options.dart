@@ -186,8 +186,21 @@ List<int> _profileIds(List names,{bool pro=true}){
 
 // Hide redundant variants without changing stable native catalog IDs.
 const _hiddenDitherVariants={_skipperNightPortrait,'Violet Fidelity','Neon Pop','Pastel Fidelity','Pastel Silk'};
-List<int> catalogOptionIds(String category,List names,{bool pro=true})=>category=='Profile'?_profileIds(names,pro:pro):
-  [for(int i=0;i<names.length;i++)if(names[i]!=''&&(category!='Dither'||!_hiddenDitherVariants.contains(names[i])))i];
+// The native catalogue also serves project restoration. Filter only choices,
+// keeping the same indices even when a saved edit uses an archived recipe.
+bool _archived(Map? catalog,String category,Object? name){
+  final keys=switch(category){
+    'Profile'=>catalog?['archivedProfiles'],
+    'Color'=>catalog?['archivedColors'],
+    _=>null,
+  };
+  return keys is List&&keys.contains(name);
+}
+List<int> catalogOptionIds(String category,List names,{bool pro=true,Map? catalog}){
+  final ids=category=='Profile'?_profileIds(names,pro:pro):
+    [for(int i=0;i<names.length;i++)if(names[i]!=''&&(category!='Dither'||!_hiddenDitherVariants.contains(names[i])))i];
+  return ids.where((i)=>!_archived(catalog,category,names[i])).toList();
+}
 String consolidatedProfile(String name)=>switch(name){
   _skipperNightPortrait=>_skipperBalanced,
   'Violet Fidelity'||'Neon Pop'||'City Lights'=>'Neon Balance',
@@ -284,7 +297,7 @@ class _OptionBrowser extends StatefulWidget {
   final ValueChanged<int>? dockSelect;
   const _OptionBrowser(this.category,this.names,this.selected,this.settings,{super.key,this.catalog,this.dockSelect,this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.conserveMotion=false,this.onInspectedSelection,this.derivativeBase,this.position});
   bool get quickProfile=>category=='Profile'&&!pro;
-  List<int> get availableIds=>catalogOptionIds(category,names,pro:pro);
+  List<int> get availableIds=>catalogOptionIds(category,names,pro:pro,catalog:catalog);
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
@@ -615,10 +628,9 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
     final curated=['Profile','Color','Dither'].contains(widget.category);
     final available=widget.availableIds;
     final groups=['All','Favourites','Recent',
-      if(widget.recommendation!=null&&(!widget.quickProfile||available.contains(widget.recommendation)))'Recommended',
+      if(widget.recommendation!=null&&available.contains(widget.recommendation))'Recommended',
       if(curated)for(final g in (profiles?['Everyday','Skipper','Photography','Illustration','External calibrations']:['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other','Experimental']))
-        if(widget.quickProfile?available.any((i)=>collectionFor(widget.category,list[i])==g):
-          list.any((name)=>name!=''&&collectionFor(widget.category,name)==g))g];
+        if(available.any((i)=>collectionFor(widget.category,list[i])==g))g];
     if(!groups.contains(group)){group='All';restoredOrder=const [];}
     bool include(int i){
       final name=list[i] as String;
@@ -691,7 +703,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
             itemBuilder:(_)=>[for(final g in groups)CheckedPopupMenuItem(value:g,checked:group==g,child:Text(tr(g)))]),
           if(profiles&&widget.allowAudition)IconButton(tooltip:tr('Saved looks'),
             icon:const _StudioIcon(Icons.bookmarks_outlined),onPressed:()=>Navigator.pop(context,-3)),
-          if(widget.allowAudition&&(!widget.quickProfile||available.isNotEmpty))IconButton(tooltip:tr('Try options live'),
+          if(widget.allowAudition&&available.isNotEmpty)IconButton(tooltip:tr('Try options live'),
             icon:const _StudioIcon(Icons.slideshow_outlined),onPressed:()=>Navigator.pop(context,-2)),
           PopupMenuButton<int>(tooltip:tr('Thumbnail size'),initialValue:view,
             icon:_StudioIcon(listTiles?Icons.view_list_outlined:compactTiles?Icons.grid_view_outlined:Icons.apps),

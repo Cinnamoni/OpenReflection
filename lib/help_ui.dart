@@ -485,7 +485,7 @@ class _HelpUiExample extends StatelessWidget {
     title:Text(tr('Automatic updates')),value:true,onChanged:(_){});
 
   // Catalogue rows use its actual searchable list presentation.
-  Widget paletteRows(BuildContext ctx,List<String> names,String active)=>screen(ctx,
+  Widget paletteRows(BuildContext ctx,List<String> names,String active,{String? history})=>screen(ctx,
     active=='Color table'?'Color calibration':active,[
       search('Search options'),choices(['All','Favourites','Recent'],'All'),
       for(int i=0;i<names.length;i++)ListTile(
@@ -494,6 +494,8 @@ class _HelpUiExample extends StatelessWidget {
           painter:_HelpArt(['art','bright','soft'][i%3],Theme.of(ctx).colorScheme))),
         title:Text(tr(names[i])),selected:i==0,selectedTileColor:_lilacWash,
         trailing:icon(Icons.favorite_border,tooltip:'Favourites'),onTap:_noop),
+      if(history!=null)ListTile(leading:const _StudioIcon(Icons.history),
+        title:Text(tr('History')),subtitle:Text(tr(history))),
     ],actions:[icon(Icons.close,tooltip:'Close')]);
   Widget compare(BuildContext ctx,String kind,bool horizontal)=>screen(ctx,'Compare',[
     photo(ctx,kind,height:154,width:116,originalPainter:true),
@@ -778,9 +780,9 @@ class _HelpUiExample extends StatelessWidget {
       case ('profiles',0):
         return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const _StudioIcon(Icons.expand_more))]);
       case ('profiles',1):
-        return paletteRows(ctx,['Anime','Skipper Balanced','Skipper Illustration'],'Profile');
+        return paletteRows(ctx,['Anime','Skipper Balanced'],'Profile',history:'Skipper Illustration');
       case ('profiles',2):
-        return paletteRows(ctx,['Photos','Portrait','Landscape'],'Profile');
+        return paletteRows(ctx,['Photos','Art','Skipper Vivid'],'Profile');
       case ('profiles',3):
         return screen(ctx,'Profile',[
           TextFormField(initialValue:tr('Skipper Balanced'),readOnly:true,
@@ -1183,7 +1185,7 @@ class _HelpUiExample extends StatelessWidget {
           _readerPageNavigation(position:3,count:40,previous:_noop,jump:_noop,next:_noop),
           button('Review page')],actions:[icon(Icons.more_vert)]);
       case ('table_styles',0):
-        return paletteRows(ctx,['Warm Portrait','Skin Correction','Amber Boost'],'Color table');
+        return paletteRows(ctx,['Warm Portrait','Skin Correction','Skipper Warm'],'Color table');
       case ('table_styles',1):
         return paletteRows(ctx,['Natural Vivid','Illustration Vivid','Soft Pastel'],'Color table');
       case ('table_styles',2):

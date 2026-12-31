@@ -32,7 +32,8 @@ class _AuditionState extends State<_Audition>{
       ...available.where((i)=>browser.names[i]==n),...available}.toList();
     // Preserve the selected legacy ID in Pro Edit, but never surface it
     // as an audition choice in Quick Edit.
-    ids=ids.where((i)=>i>=0&&i<browser.names.length&&browser.names[i]!='').toList();
+    ids=ids.where((i)=>i>=0&&i<browser.names.length&&browser.names[i]!=''&&
+      !_archived(browser.catalog,browser.category,browser.names[i])).toList();
     if(!ids.contains(selected))selected=ids.first;
     mainPreview=selectedPreview(selected);
   }

@@ -105,7 +105,7 @@ List<int> desktopDitherComparisonIds(Map catalog,Map<String,num> edit){
 List<int> desktopColourComparisonIds(Map catalog,Map<String,num> edit){
   final names=catalog['Color'];
   if(names is! List)return [];
-  final ids=catalogOptionIds('Color',names);
+  final ids=catalogOptionIds('Color',names,catalog:catalog);
   return <int>{if(edit['Color']!=null)edit['Color']!.toInt(),...ids}.where(ids.contains).toList();
 }
 
@@ -157,7 +157,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
   List options(String key,_Edit config)=>widget.catalog[key=='Dither'&&widget.catalog['Profile'][config['Profile']]=='Manga'?'Mono':key];
   List<int> ids(String key,_Edit config){
     final names=options(key,config);
-    return catalogOptionIds(key,names);
+    return catalogOptionIds(key,names,catalog:widget.catalog);
   }
   @override void initState(){
     super.initState();
@@ -534,7 +534,7 @@ class DesktopLutInspector extends StatefulWidget{
   @override State<DesktopLutInspector> createState()=>_DesktopLutInspectorState();
 }
 class _DesktopLutInspectorState extends State<DesktopLutInspector>{
-  late final ids=catalogOptionIds('Color',widget.catalog['Color'] as List);
+  late final ids=catalogOptionIds('Color',widget.catalog['Color'] as List,catalog:widget.catalog);
   late int a=ids.first,b=ids.last;
   int axis=2,level=128,cell=40,revision=0,sortColumn=0;
   bool ascending=true;
