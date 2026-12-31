@@ -1,6 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
+class AndroidLibraryStatus extends StatelessWidget {
+  final bool busy;
+  final String label;
+  final VoidCallback? clear;
+  const AndroidLibraryStatus({super.key,required this.busy,required this.label,this.clear});
+  @override Widget build(BuildContext context)=>Center(child:SingleChildScrollView(
+    primary:false,padding:const EdgeInsets.all(_gap),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+      ExcludeSemantics(child:_StudioIcon(busy?Icons.hourglass_empty_rounded:
+        clear!=null?Icons.search_off:Icons.photo_library_outlined,
+        color:Theme.of(context).colorScheme.onSurfaceVariant)),
+      const SizedBox(height:_gap),
+      Semantics(liveRegion:true,child:Text(busy?tr('Loading photos'):label,
+        textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleSmall)),
+      if(!busy&&clear!=null)TextButton(onPressed:clear,child:Text(tr('Clear filters'))),
+    ])));
+}
+
 // A legacy host returns true without a recovery handle.
 void _undoLibraryRemoval(BuildContext context,List<String> tokens,Future<void> Function() refresh){
   if(tokens.isEmpty||!context.mounted)return;
@@ -2107,7 +2125,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(_desktop&&tab!=3&&classificationFailed)
             TextButton(onPressed:busy?null:()=>run(()async{}),child:Text(tr('Ratings and colour labels unavailable')+' · '+tr('Retry'))),
           if(_desktop&&smartCollectionsFailed)TextButton(onPressed:busy?null:()=>run(()async{}),child:Text(tr('Smart collections unavailable')+' · '+tr('Retry'))),
-          if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
+          if(failure!=null)Semantics(liveRegion:!_desktop,child:TextButton(
+            onPressed:busy?null:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry')))),
         ]);
         // Keep the filter and collection controls reachable in short Windows
         // windows without letting the header consume the entire photo grid.
@@ -2120,7 +2139,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
         final emptyLabel=tr(filtered?'No matching projects':
           tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted');
         final content=list.isEmpty?(_desktop&&!busy&&!full?desktopEmptyCollection(emptyLabel,filtered):
-          Center(child:Text(busy?'':emptyLabel))):
+          _desktop?Center(child:Text(busy?'':emptyLabel)):
+          failure!=null&&!busy?const SizedBox.shrink():
+          AndroidLibraryStatus(busy:busy,label:emptyLabel,clear:!filtered||tab==3?null:()=>setState((){
+            search.clear();endSelection();filters.clear();rememberBrowse(persist:true);resetGrid();
+          }))):
           showingGallery?(galleryRoom?_MuseumGallery(
             ids:ids,focusedId:galleryFocusedId,animate:_animationPolicy.mode!=null||!studio.economy,
             onFocus:(id)=>galleryFocusedId=id,onCoverFlow:()=>switchGalleryRoom(false),

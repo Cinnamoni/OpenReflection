@@ -14,6 +14,17 @@ void main() {
     expect(app.androidActionDirection({'androidLeft': true}), TextDirection.rtl);
     expect(app.androidActionDirection({'androidRight': true}), TextDirection.ltr);
   });
+  testWidgets('Library only offers to clear after loading', (tester) async {
+    var presses=0;
+    for(final busy in [true,false]){
+      await tester.pumpWidget(MaterialApp(home:Scaffold(body:app.AndroidLibraryStatus(
+        busy:busy,label:'No results',clear:()=>presses++))));
+      expect(find.text('No results'),busy?findsNothing:findsOneWidget);
+      expect(find.byType(TextButton),busy?findsNothing:findsOneWidget);
+    }
+    await tester.tap(find.byType(TextButton));
+    expect(presses,1);
+  });
   for (final brightness in Brightness.values) {
     testWidgets('Android $brightness interface', (tester) async {
       app.appearance.value = brightness == Brightness.dark ? 'Dark' : 'Light';
