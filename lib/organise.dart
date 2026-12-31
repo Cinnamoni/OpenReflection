@@ -154,6 +154,13 @@ class _ProjectPreviews{
     cache[key]=entry;
     while(cache.length>40){cache.remove(cache.keys.first);}
     Widget fallback()=>image(row,width,enabled:enabled);
+    // Only use a preview already available for this project. Starting a
+    // second native request per tile would compete with original reads.
+    Widget pending(){
+      if(row.length>2&&row[2] is Uint8List)return fallback();
+      if(row.length>=5&&cache[keyFor(row)]?.ready!=null)return fallback();
+      return const Center(child:_StudioIcon(Icons.photo_outlined));
+    }
     // FutureBuilder starts in waiting even for a completed future. Reuse
     // the warm fallback immediately when returning from the editor.
     if(entry.settled&&entry.ready==null)return fallback();
@@ -164,10 +171,11 @@ class _ProjectPreviews{
         final bytes=snapshot.data;
         if(bytes!=null&&bytes.isNotEmpty){
           return Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.medium,
+            frameBuilder:_desktop?(_,child,frame,__)=>frame==null?pending():child:null,
             excludeFromSemantics:true,errorBuilder:(_,__,___)=>fallback());
         }
         if(snapshot.connectionState==ConnectionState.done)return fallback();
-        return const SizedBox.expand();
+        return _desktop?pending():const SizedBox.expand();
       });
   }
   _ProjectPreviewEntry load(List row){
