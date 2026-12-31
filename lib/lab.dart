@@ -286,7 +286,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     final compact=width<340||width<440*scale&&scale>1.25||
       currentLanguage.code!='en'&&width<440;
     final across=_desktop&&singleRow;
-    return _toolKeys(Scaffold(appBar:AppBar(title:Text(tr(widget.colourOnly?'Compare colour tables':widget.ditherOnly?'Compare dithering methods':'Lab')),actions:[
+    return _toolKeys(Scaffold(appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr(widget.colourOnly?'Compare colour tables':widget.ditherOnly?'Compare dithering methods':'Lab')),actions:[
       if(_desktop)IconButton(tooltip:across?'2 × 2':'1 × 4',icon:Icon(across?Icons.grid_view:Icons.view_column),
         onPressed:()=>setState(()=>singleRow=!singleRow)),
       IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:resetZoom,icon:const _StudioIcon(Icons.zoom_out_map)),
@@ -349,14 +349,14 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
                 ])))))
           ]);
       })))),
-      if(widget.fixedOnly)Wrap(alignment:WrapAlignment.center,spacing:6,runSpacing:4,children:[
+      if(widget.fixedOnly)Wrap(alignment:WrapAlignment.center,spacing:_desktop?_gap:6,runSpacing:_desktop?_gap:4,children:[
         for(int i=0;i<configs.length;i++)Tooltip(message:methodLabel(i),
           child:ChoiceChip(key:ValueKey('windows-select-${widget.comparisonId}-panel-$i'),
             label:Text('ABCD'[i]),selected:active==i,
             onSelected:makingSheet?null:(_)=>selectPanel(i))),
       ]),
       Text(_desktop?'A–D · Wheel to zoom · Drag to pan · Enter to apply':tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
-      for(final key in widget.fixedOnly?[widget.comparisonKey]:['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
+      for(final key in widget.fixedOnly?[widget.comparisonKey]:['Profile','Color','Dither'])Padding(padding:EdgeInsets.symmetric(horizontal:_desktop?_WinSpace.panel:14),
         child:DropdownButton<int>(key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-choices'):null,
           isExpanded:true,value:choices(key,panel).contains(config[key])?config[key]!.toInt():null,
           hint:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[config[key]!.toInt()])}'),
@@ -581,12 +581,12 @@ class _DesktopLutInspectorState extends State<DesktopLutInspector>{
     items:[for(final id in ids)DropdownMenuItem(value:id,child:Text(name(id),overflow:TextOverflow.ellipsis))],
     onChanged:(v){if(v!=null&&v!=selected){setState(()=>onChange(v));refresh();}});
   @override Widget build(BuildContext context)=>_toolKeys(Scaffold(
-    appBar:AppBar(title:Text(tr('LUT comparison and analysis'))),
+    appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('LUT comparison and analysis'))),
     body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:[
       Text(tr('Explore a 9 × 9 input slice through the actual native colour tables. Targets are before dithering; false colours encode ink coordinates, not measured appearance.')),
       const SizedBox(height:12),
       picker(a,(v)=>a=v,'A'),picker(b,(v)=>b=v,'B'),
-      Wrap(spacing:6,children:[for(int i=0;i<3;i++)ChoiceChip(label:Text(['R','G','B'][i]),
+      Wrap(spacing:_desktop?_gap:6,runSpacing:_desktop?_gap:0,children:[for(int i=0;i<3;i++)ChoiceChip(label:Text(['R','G','B'][i]),
         selected:axis==i,onSelected:(_){if(axis!=i){setState(()=>axis=i);refresh();}})]),
       DropdownButton<int>(key:const ValueKey('lut-slice-level'),value:level,
         items:[for(final v in <int>{0,32,64,96,128,160,192,224,255})DropdownMenuItem(value:v,child:Text('${['R','G','B'][axis]} = $v'))],

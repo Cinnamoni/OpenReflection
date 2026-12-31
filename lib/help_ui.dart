@@ -61,7 +61,7 @@ class _HelpUiExample extends StatelessWidget {
     value:value,onChanged:(_){});
   Widget search(String label)=>TextField(readOnly:true,decoration:InputDecoration(
     prefixIcon:const _StudioIcon(Icons.search),hintText:tr(label),isDense:true));
-  Widget choices(List<String> labels,String selected)=>Wrap(spacing:6,runSpacing:4,children:[
+  Widget choices(List<String> labels,String selected)=>Wrap(spacing:_desktop?_gap:6,runSpacing:_desktop?_gap:4,children:[
     for(final label in labels)ChoiceChip(label:Text(tr(label)),selected:label==selected,
       showCheckmark:false,onSelected:(_){})]);
   Widget photo(BuildContext ctx,String kind,{double height=112,double width=132,bool originalPainter=false})=>
@@ -259,7 +259,7 @@ class _HelpUiExample extends StatelessWidget {
         if(keep)Row(children:[
           for(final (label,glyph) in [('Add to Favorites',Icons.favorite_border),('Save as Profile',Icons.bookmark_add_outlined)])
             Expanded(child:Padding(padding:const EdgeInsets.all(3),child:OutlinedButton(
-              style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:6),
+              style:_desktop?null:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:6),
                 shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
               onPressed:_noop,child:Column(mainAxisSize:MainAxisSize.min,children:[
                 _StudioIcon(glyph,size:18),Text(tr(label),textAlign:TextAlign.center)])))),
@@ -278,7 +278,7 @@ class _HelpUiExample extends StatelessWidget {
   // describe this illustrative scene only; no native proof is requested.
   Widget autoCards(BuildContext ctx,{required bool inspect,required bool refine,bool refresh=false,bool retry=false,bool desktopHelp=false})=>
     LayoutBuilder(builder:(context,box){
-      final width=math.min(desktopHelp?160.0:136.0,box.maxWidth/2);
+      final width=math.min(desktopHelp?160.0:136.0,(box.maxWidth-(desktopHelp?_WinSpace.panel:0))/2);
       final labels=refine?['Too dark 1','Starting point']:['Recommended','Natural'];
       final titles=labels.map(_recipeTitle).toList();
       final inks=refine?['bright','art']:['art','soft'];
@@ -286,7 +286,9 @@ class _HelpUiExample extends StatelessWidget {
       final height=_autoCardTitleHeight(ctx,titles,width:width-18);
       return IntrinsicHeight(child:Row(mainAxisAlignment:MainAxisAlignment.center,
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          for(int i=0;i<2;i++)_autoResultCard(ctx,
+          for(int i=0;i<2;i++)...[
+          if(desktopHelp&&i>0)const SizedBox(width:_WinSpace.panel),
+          _autoResultCard(ctx,
             materialKey:ValueKey('help-auto-card-$i'),selected:i==(inspect?1:0),
             title:titles[i],score:scores[i],titleHeight:height,duration:Duration.zero,width:width,
             artwork:retry&&i==1?Center(child:icon(Icons.broken_image_outlined,tooltip:'Retry preview')):
@@ -303,6 +305,7 @@ class _HelpUiExample extends StatelessWidget {
                 textAlign:TextAlign.center)),
               if(!refine&&i==0)Text(tr('Applied')),
             ]),
+          ],
         ]));
     });
   Widget autoSuggestions(BuildContext ctx,{bool inspect=false,bool refine=false,bool refresh=false,bool retry=false})=>
@@ -361,7 +364,7 @@ class _HelpUiExample extends StatelessWidget {
   // Crop the desktop results grid and inspector into a readable walkthrough.
   // This uses the same cards and labels; all sample scores are illustrative.
   Widget desktopAutoReview(BuildContext ctx)=>screen(ctx,'Auto suggestions',[
-    Wrap(spacing:6,crossAxisAlignment:WrapCrossAlignment.center,children:[
+    Wrap(spacing:_WinSpace.group,runSpacing:_gap,crossAxisAlignment:WrapCrossAlignment.center,children:[
       Text('${tr('Sort')}: '),
       DropdownButton<String>(value:'Quality',onChanged:(_){},items:[
         for(final mode in ['Quality','Saturation','Detail','Smoothness'])
@@ -421,13 +424,13 @@ class _HelpUiExample extends StatelessWidget {
             child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
               for(final (label,glyph) in [('Appearance',Icons.palette_outlined),
                 ('Editor & rendering',Icons.tune),('Software updates',Icons.system_update_outlined),('Help',Icons.help_outline)])
-                ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:6),
-                  horizontalTitleGap:6,minLeadingWidth:18,
-                  leading:_StudioIcon(glyph,size:17),
+                ListTile(shape:_desktopControlShape,contentPadding:_WinSpace.rail,
+                  horizontalTitleGap:_gap,minLeadingWidth:_WinSpace.icon,
+                  leading:_StudioIcon(glyph,size:18),
                   title:Text(tr(label),maxLines:2,overflow:TextOverflow.ellipsis),
                   selected:label=='Software updates',selectedTileColor:_lilacWash,onTap:_noop),
             ])))),
-          const SizedBox(width:10),
+          const SizedBox(width:_inset),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:groups)),
         ]),
       ],actions:[icon(Icons.close,tooltip:'Close')]);
