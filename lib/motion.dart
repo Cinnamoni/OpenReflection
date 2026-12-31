@@ -44,13 +44,17 @@ class OperationFrameStats {
   bool lightweight;
   int samples=0,lateBuild=0,lateRaster=0,lateVsync=0;
   int maxBuild=0,maxRaster=0,maxVsync=0;
+  int overBudget=0,longestStreak=0,_streak=0;
   OperationFrameStats(double hz,{required this.lightweight})
       : refreshRate=hz.isFinite&&hz>0?hz:60;
-  void observe(ui.FrameTiming timing){
+  void observe(ui.FrameTiming timing)=>observeMicros(timing.buildDuration.inMicroseconds,
+    timing.rasterDuration.inMicroseconds,timing.vsyncOverhead.inMicroseconds);
+  void observeMicros(int build,int raster,int vsync){
     final budget=1e6/refreshRate;
-    final build=timing.buildDuration.inMicroseconds,
-      raster=timing.rasterDuration.inMicroseconds,
-      vsync=timing.vsyncOverhead.inMicroseconds;
+    if(build>budget||raster>budget||vsync>budget){
+      overBudget++;
+      longestStreak=math.max(longestStreak,++_streak);
+    }else{_streak=0;}
     samples++;
     if(build>budget)lateBuild++;
     if(raster>budget)lateRaster++;
@@ -62,6 +66,7 @@ class OperationFrameStats {
   String get summary {
     String ms(int us)=>(us/1000).toStringAsFixed(1);
     return '${refreshRate.toStringAsFixed(0)} Hz · ${lightweight?"lightweight":"full"} · $samples sampled frames'
+        '\nOver budget: $overBudget · longest streak $longestStreak'
         '\nUI > budget: $lateBuild · max ${ms(maxBuild)} ms'
         '\nRaster > budget: $lateRaster · max ${ms(maxRaster)} ms'
         '\nVsync delay > budget: $lateVsync · max ${ms(maxVsync)} ms';
@@ -564,6 +569,9 @@ class _OperationBarPainter extends CustomPainter {
   final Animation<double>? flow, outgoingSweep;
   final Color color, track;
   final bool sweep, animate, contrast;
+  late final Paint _trackPaint=Paint()..color=track;
+  late final Paint _fillPaint=Paint()..color=color;
+  final Paint _sweepPaint=Paint();
   _OperationBarPainter(this.progress, this.flow, this.outgoingSweep, this.color, this.track,
       this.sweep, this.animate, this.contrast)
       : super(repaint: sweep && animate ? flow :
@@ -573,14 +581,14 @@ class _OperationBarPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final full = RRect.fromRectAndRadius(Offset.zero & size,
         const Radius.circular(3));
-    canvas.drawRRect(full, Paint()..color = track);
+    canvas.drawRRect(full, _trackPaint);
     canvas.save();
     canvas.clipRRect(full);
     void paintSweep(double phase,double opacity,bool feather){
       final start=phase*size.width,length=.22*size.width;
       if(length<=0||opacity<=0)return;
       final ink=color.withAlpha((color.alpha*opacity).round());
-      final pen=Paint()..color=ink;
+      final pen=_sweepPaint..shader=null..color=ink;
       final radius=Radius.circular(math.min(length,size.height)/2);
       // Paint the entire capsule on both sides of the wrap: clipping at
       // the track edge must not restart the gradient or round a seam.
@@ -607,7 +615,7 @@ class _OperationBarPainter extends CustomPainter {
       if(width>0){
         final radius=Radius.circular(math.min(width,size.height)/2);
         canvas.drawRRect(RRect.fromRectAndRadius(
-          Rect.fromLTWH(0,0,width,size.height),radius),Paint()..color=color);
+          Rect.fromLTWH(0,0,width,size.height),radius),_fillPaint);
       }
     }
     canvas.restore();

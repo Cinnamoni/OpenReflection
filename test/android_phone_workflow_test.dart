@@ -6,6 +6,20 @@ import 'support/home_refinement_fixture.dart';
 
 void main(){
   final home=HomeRefinementFixture();
+  for(final hz in [60.0,90.0,120.0]){
+    test('Frame budget and streaks at $hz Hz',(){
+      final stats=app.OperationFrameStats(hz,lightweight:false);
+      final limit=(1e6/hz).floor();
+      stats.observeMicros(limit+1,limit+1,0);
+      stats.observeMicros(0,0,limit+1);
+      stats.observeMicros(limit,limit,0);
+      stats.observeMicros(0,limit+1,0);
+      expect(stats.overBudget,3);
+      expect(stats.longestStreak,2);
+      expect(stats.lateRaster,2);
+      expect(stats.samples,4);
+    });
+  }
   testWidgets('Landscape Home spends available width on artwork',(tester)async{
     home.size(tester,const Size(880,420));
     home.mock(count:8,animationMode:'Off');

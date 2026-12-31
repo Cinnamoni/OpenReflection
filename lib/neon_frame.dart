@@ -147,6 +147,7 @@ class NeonFramePainter extends CustomPainter {
   final bool _animate, _lightweight, _contrast, _completionRim;
   final bool waitingForTap, showsTrail;
   final NeonFrameStyle style;
+  final _rimPaint=Paint()..style=PaintingStyle.stroke;
   NeonFramePainter._(this._clock, this._geometry, this._accepted,
       this._animate, this._lightweight, this._contrast,
       this.waitingForTap, this.showsTrail, this._completionRim, this.style) : super(repaint: _clock);
@@ -162,7 +163,7 @@ class NeonFramePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.shortestSide <= 2 * spill + 2) return;
     _geometry.prepare(size, style);
-    final pen = Paint()..style = PaintingStyle.stroke;
+    final pen = _rimPaint;
     final center = size.center(Offset.zero);
     void stroke(ui.Shader shader, double width, double strength) {
       if (strength <= 0) return;
