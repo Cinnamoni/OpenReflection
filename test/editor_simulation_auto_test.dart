@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
@@ -108,4 +109,83 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for(final language in ['en','ar'])testWidgets('Windows frame simulation is a responsive explicit preview form ($language)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,900);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final png=onePixelPng();
+    final recipes=<Map>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':language,'projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off','languageCode':language};
+        case 'projects':case 'list':return [];
+        case 'pick':case 'saveProject':return true;
+        case 'source':return [77,800,1000,1];
+        case 'snapshot':return png;
+        case 'draft':return {'texture':300};
+        case 'render':recipes.add(Map.of(call.arguments as Map));return {'texture':1200,'thumb':png};
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-choose-photo')));
+    await tester.pumpAndSettle();
+    expect(recipes,isNotEmpty);
+    final dialog=find.byKey(const ValueKey('windows-form-dialog'));
+    Finder chip(String key,int id)=>find.byKey(ValueKey('windows-simulation-$key-$id'));
+    Future<void> tap(Finder target)async{
+      await tester.ensureVisible(target);await tester.pumpAndSettle();
+      expect(target.hitTestable(),findsOneWidget);
+      await tester.tap(target);await tester.pumpAndSettle();
+    }
+    Future<void> open()async{
+      await tap(find.widgetWithText(SubmenuButton,app.tr('View')));
+      await tap(find.widgetWithText(MenuItemButton,app.tr('Frame simulation')));
+      expect(dialog,findsOneWidget);
+    }
+    await open();
+    final lighting=find.byKey(const ValueKey('windows-simulation-light'));
+    final distance=find.byKey(const ValueKey('windows-simulation-distanceSim'));
+    expect(tester.getRect(lighting).left,closeTo(tester.getRect(distance).left,1));
+    expect(tester.getRect(lighting).width,closeTo(tester.getRect(distance).width,1));
+    final before=Map.of(recipes.last);
+    await tap(chip('light',1));await tap(chip('distanceSim',1));
+    expect(recipes.last,before);
+    tester.view.physicalSize=const Size(560,640);tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull);
+    expect(tester.widget<ChoiceChip>(chip('light',1)).selected,isTrue);
+    expect(tester.widget<ChoiceChip>(chip('distanceSim',1)).selected,isTrue);
+    final afterResize=recipes.length;
+    await tap(find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Cancel'))));
+    expect(recipes.length,afterResize,reason:'Cancel does not render a new edit');
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    tester.view.physicalSize=const Size(1280,900);await tester.pumpAndSettle();
+    await open();
+    expect(tester.widget<ChoiceChip>(chip('light',0)).selected,isTrue);
+    expect(tester.widget<ChoiceChip>(chip('distanceSim',0)).selected,isTrue);
+    final original=Map.of(recipes.last);
+    await tap(chip('light',1));await tap(chip('distanceSim',1));
+    await tap(find.descendant(of:dialog,matching:find.widgetWithText(FilledButton,app.tr('Preview on frame'))));
+    final applied=recipes.last;
+    expect(applied['paper'],1);
+    expect(applied['light'],1);
+    expect(applied['distanceSim'],1);
+    for(final e in original.entries)if(!['paper','light','distanceSim'].contains(e.key))
+      expect(applied[e.key],e.value,reason:'Simulation cannot change ${e.key}');
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+    app.selectAppLanguage('en');
+  });
+
 }
