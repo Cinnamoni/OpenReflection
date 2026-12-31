@@ -46,8 +46,29 @@ extension _Gallery on _StudioState {
     final collage=action(key:'home-create-collage',label:'Create collage',detail:'2–12 photos',
       icon:Icons.dashboard_outlined,command:'collage',onTap:(!homeVisualReady&&(picking||busy))||(returningHome&&!homeReturnPrepared)||catalog.isEmpty?null:createCollage);
     return LayoutBuilder(builder:(context,constraints){
-      final scale=MediaQuery.textScalerOf(context).scale(17)/17;
-      if(constraints.maxWidth<300||scale>1.3){
+      final scaler=MediaQuery.textScalerOf(context);
+      final scale=scaler.scale(17)/17;
+      // Keep the normal phone and Windows layouts unchanged. Enlarged
+      // Android labels normally need a vertical pair, but avoid spending
+      // two rows on creation when a wider touch viewport can fit both.
+      bool expandedPairFits(){
+        if(_desktop||constraints.maxWidth<300*scale)return false;
+        // Same horizontal padding, icon and gap as the actual action tile.
+        final textWidth=(constraints.maxWidth-_artworkGap)/2-20-34-8;
+        final defaults=DefaultTextStyle.of(context).style;
+        bool fits(String label,TextStyle? style){
+          final painter=TextPainter(text:TextSpan(text:tr(label),style:defaults.merge(style)),
+            textDirection:Directionality.of(context),textScaler:scaler,
+            locale:Localizations.maybeLocaleOf(context),maxLines:2)..layout(maxWidth:textWidth);
+          final result=!painter.didExceedMaxLines;
+          painter.dispose();
+          return result;
+        }
+        final detail=theme.bodySmall?.copyWith(fontSize:12);
+        return fits('Choose photo',theme.titleSmall)&&fits('Create collage',theme.titleSmall)&&
+          fits('Single photo',detail)&&fits('2–12 photos',detail);
+      }
+      if(constraints.maxWidth<300||(scale>1.3&&!expandedPairFits())){
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           photo,const SizedBox(height:8),collage,
         ]);
