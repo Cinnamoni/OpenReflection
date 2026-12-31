@@ -675,19 +675,29 @@ class _LayoutEditorState extends State<LayoutEditor>{
             // changes; the 3:4 board never shrinks when the status wraps.
             final captionHeight=math.min(box.maxHeight*.34,
               math.max(48.0,MediaQuery.textScalerOf(context).scale(13)*2.8));
+            // On a desktop-sized workstation, give the artwork the
+            // available canvas rather than devoting 60% of the window to
+            // short tool rails. Grow the dock with text scale, retaining
+            // the existing split for smaller windows and Android.
+            final workstation=_desktop&&box.maxWidth>=900;
+            final dockWidth=math.min((box.maxWidth-12)*.6,
+              math.max(360.0,320*MediaQuery.textScalerOf(context).scale(16)/16));
+            final controls=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Expanded(child:AbsorbPointer(absorbing:busy,child:dock)),
+              const SizedBox(height:10),
+              action,
+            ]);
             return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              Expanded(flex:2,child:Column(children:[
+              Expanded(flex:workstation?1:2,child:Column(children:[
                 Expanded(child:AbsorbPointer(absorbing:busy,child:board())),
                 // Preparation locks the tools, but long translated progress
                 // messages may still be scrolled to read them in full.
                 caption(captionHeight),
               ])),
               const SizedBox(width:12),
-              Expanded(flex:3,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                Expanded(child:AbsorbPointer(absorbing:busy,child:dock)),
-                const SizedBox(height:10),
-                action,
-              ])),
+              if(workstation)SizedBox(key:const ValueKey('windows-collage-tool-panel'),
+                width:dockWidth,child:controls)
+              else Expanded(flex:3,child:controls),
             ]);
           }
           // Portrait also keeps the board and dock still throughout a
