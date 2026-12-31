@@ -615,18 +615,25 @@ extension _Workbench on _StudioState {
         ],
         if(desktopWide)...looks,
     ];
+    final VoidCallback? openLibrary=enabled?()=>libraryManager():null;
+    final libraryHeadingAction=Tooltip(message:desktopCommandTooltip('Manage library','library',enabled:enabled),child:InkWell(
+      onTap:openLibrary,
+      key:const ValueKey('home-library-heading-action'),
+      // Saved shelves have a distinct View all action and no Recent
+      // resume row, leaving room for a full Library heading touch target.
+      // Keep the compact populated Recent artwork position unchanged.
+      child:ConstrainedBox(constraints:BoxConstraints(
+        minHeight:!_desktop&&(splitLayout||homeShelf!=0||projects.isEmpty)?_target:0),
+        child:Row(mainAxisSize:MainAxisSize.min,children:[
+          Flexible(child:homeHeading('Library','home-library-heading')),
+          const _StudioIcon(Icons.chevron_right,size:20)]))));
     final heading=Wrap(spacing:8,runSpacing:_desktop?_gap:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
-      Tooltip(message:desktopCommandTooltip('Manage library','library',enabled:enabled),child:InkWell(
-        onTap:enabled?()=>libraryManager():null,
-        key:const ValueKey('home-library-heading-action'),
-        // Saved shelves have a distinct View all action and no Recent
-        // resume row, leaving room for a full Library heading touch target.
-        // Keep the compact populated Recent artwork position unchanged.
-        child:ConstrainedBox(constraints:BoxConstraints(
-          minHeight:!_desktop&&(splitLayout||homeShelf!=0||projects.isEmpty)?_target:0),
-          child:Row(mainAxisSize:MainAxisSize.min,children:[
-            Flexible(child:homeHeading('Library','home-library-heading')),
-            const _StudioIcon(Icons.chevron_right,size:20)])))),
+      // The heading is a command, not merely text with a gesture. Expose one
+      // button node to TalkBack while keeping the visual tooltip and hit area.
+      _desktop?libraryHeadingAction:Semantics(
+        key:const ValueKey('android-home-library-heading-semantics'),
+        container:true,button:true,enabled:enabled,label:tr('Manage library'),
+        excludeSemantics:true,onTap:openLibrary,child:libraryHeadingAction),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
       if(homeShelf==2&&hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),
@@ -732,7 +739,7 @@ extension _Workbench on _StudioState {
                     child:_PhotoActionMenu(key:ValueKey('home-project-actions-${row[0]}'),
                       // Identify the specific artwork to a screen reader
                       // without adding a title overlay to the image itself.
-                      tooltip:_desktop?tr('Project options'):'${tr('Project options')}: $name',
+                      tooltip:'${tr('Project options')}: $name',
                       enabled:projectEnabled,conserveMotion:motionConserve,
                       icon:_projectActionIcon(Icons.more_vert),
                       onSelected:(s,exit)=>projectAction(row[0],s,menuExit:exit),
