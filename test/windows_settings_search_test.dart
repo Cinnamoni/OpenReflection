@@ -9,6 +9,77 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
+  for(final (lang,dpr,density) in [
+    ('en',1.25,VisualDensity.standard),('ar',2.0,VisualDensity.compact),
+  ])testWidgets('Windows retains Settings navigation where large text fits ($lang, $dpr)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    app.selectAppLanguage(lang);
+    addTearDown((){debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');});
+    tester.view.devicePixelRatio=dpr;
+    tester.view.physicalSize=Size(1280*dpr,900*dpr);
+    tester.platformDispatcher.textScaleFactorTestValue=1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final calls=<String>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      calls.add(call.method);
+      if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Dark',
+        'animationMode':'Off','startupAnimation':false};
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark).copyWith(visualDensity:density),
+      builder:(_,child)=>Directionality(textDirection:lang=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
+      home:const app.Workspace(null,null)));
+    await tester.pumpAndSettle();
+    final rail=find.byKey(const ValueKey('windows-settings-navigation'));
+    final detail=find.byKey(const ValueKey('windows-settings-detail'));
+    final frame=find.byKey(const ValueKey('settings-category-frame'));
+    final search=find.byKey(const ValueKey('settings-search'));
+    expect(tester.getSize(rail).width,234);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    final railRect=tester.getRect(rail),detailRect=tester.getRect(detail);
+    expect(railRect.width,360);
+    expect(detailRect.width,greaterThanOrEqualTo(560));
+    expect(lang=='ar'?railRect.left-detailRect.right:detailRect.left-railRect.right,closeTo(1,1));
+    expect(frame.hitTestable(),findsOneWidget);
+    Future<void> key(LogicalKeyboardKey k)async{
+      await tester.sendKeyEvent(k);await tester.pumpAndSettle();
+    }
+    await key(LogicalKeyboardKey.f6);
+    await key(LogicalKeyboardKey.arrowDown);
+    await key(LogicalKeyboardKey.enter);
+    expect(tester.widget<ListTile>(frame).selected,isTrue);
+    expect(find.text(app.tr('Frame hardware')),findsOneWidget);
+    // Reflow to one column only when the logical workspace really is too
+    // narrow, retaining the selected category across both transitions.
+    tester.view.physicalSize=Size(700*dpr,560*dpr);
+    await tester.pumpAndSettle();
+    expect(rail,findsNothing);
+    expect(find.text(app.tr('Frame hardware')),findsOneWidget);
+    tester.view.physicalSize=Size(1280*dpr,900*dpr);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(frame).selected,isTrue);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await key(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(tester.widget<TextField>(search).focusNode!.hasFocus,isTrue);
+    await tester.enterText(search,app.tr('Startup animation'));
+    await tester.pumpAndSettle();
+    final result=find.widgetWithText(ListTile,app.tr('Startup animation'));
+    expect(result,findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    final toggle=find.byKey(const ValueKey('settings-startup-animation'));
+    expect(toggle.hitTestable(),findsOneWidget);
+    expect(tester.widget<SwitchListTile>(toggle).value,isFalse);
+    expect(calls,['settings'],reason:'Navigation, search and reflow must not write preferences');
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('Windows search exposes startup animation as its own preference',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
