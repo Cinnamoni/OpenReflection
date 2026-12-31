@@ -118,6 +118,11 @@ String catalogDisplayName(String category,String name){
 // Only the active recipe can distinguish the special renderers behind the
 // shared Hybrid picker entry. Keep the stored method and search aliases intact.
 String recipeLabel(String category,String name,Map catalog,Map edit){
+  final special=_specialisedFinish(category,name,catalog,edit);
+  return special==null?catalogDisplayName(category,name):tr(special);
+}
+
+String? _specialisedFinish(String category,String name,Map catalog,Map edit){
   if(category=='Dither'&&name==_skipperBalanced&&edit['PC-98']!=1&&
       (edit['Strength']??100)>=70){
     String? entry(String key){
@@ -128,12 +133,12 @@ String recipeLabel(String category,String name,Map catalog,Map edit){
     final colour=edit['Color'];
     if(colour is int&&(edit[tableBrightnessKey(colour)]??0)==0){
       if(table==_skipperRefined&&const [_skipperRefined,_photosOptimized,_animeOptimized].contains(profile)){
-        return tr('Six-pigment coverage');
+        return 'Six-pigment coverage';
       }
-      if(table=='Ideal'&&profile==_skipperIdeal)return tr('Scene-aware diffusion');
+      if(table=='Ideal'&&profile==_skipperIdeal)return 'Scene-aware diffusion';
     }
   }
-  return catalogDisplayName(category,name);
+  return null;
 }
 
 bool optionMatches(String category,String name,String query){
@@ -156,7 +161,12 @@ const _derivedColours={'Portrait Soft','Landscape','Cel Colour','Pastel Wash',
   'Night Glow','Adaptive','Reduced','Amber Light','Leaf Green','Petal Pink',
   'Shadow Detail','Neon Contrast','Poster Colour','Skin Natural'};
 
-String optionDescription(String category,String name,{String? derivativeBase}){
+String optionDescription(String category,String name,{String? derivativeBase,Map? catalog,Map? edit}){
+  if(catalog!=null&&edit!=null){
+    final finish=_specialisedFinish(category,name,catalog,edit);
+    if(finish=='Six-pigment coverage')return tr(_profileDetails[_skipperRefined]!.features);
+    if(finish=='Scene-aware diffusion')return tr(_profileDetails[_skipperIdeal]!.features);
+  }
   final note=_optionNote(category,name);
   if(category=='Color'&&_derivedColours.contains(name)&&derivativeBase!=null&&derivativeBase.isNotEmpty){
     final origin=tr('Based on {table}').replaceAll('{table}',catalogDisplayName('Color',derivativeBase));
@@ -223,5 +233,5 @@ const _ditherDetails={
   'Star Tone':'Repeating five-pointed stars.',
   'Sakura':'Five rounded cherry blossom petals.',
   'Truchet':'Interlocking quarter-circle tiles with curved shading.',
-  'Pocket 1-bit':'Chunky black-and-white pixels with 4 × 4 shading.',
+  'Pocket 1-bit':'Groups pixels into blocks and shades them with a 4 × 4 pattern.',
 };
