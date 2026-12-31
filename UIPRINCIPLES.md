@@ -37,6 +37,10 @@ Reserve the strong accent for Choose photo. Keep collage available with a neutra
 
 Use flat 16 dp cards, outlined dropdown fields and visible two-pixel focus rings. Give enabled switches and checkboxes the active editor accent. Leave disabled and unselected controls to Material. Keep the shared button sizing and selection roles.
 
+### Android 12 · Keep the artwork surround neutral
+
+Use neutral grey around the resting proof and Review frame. Use black in OLED and black or white at high contrast. Preserve the active transfer lighting, image transform and bezel geometry. Reduce the inactive caption gaps.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles

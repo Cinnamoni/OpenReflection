@@ -2249,11 +2249,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // final size; only the secondary Ready controls acknowledge arrival.
     return TweenAnimationBuilder<double>(key:ValueKey(project),duration:settledArtwork||motionConserve?Duration.zero:_motion(context,200),
       tween:Tween(begin:settledArtwork?1:.975,end:1),curve:_Motion.settle,
-      builder:(_,scale,child)=>Transform.scale(key:const ValueKey('editor-artwork-scale'),scale:scale,child:child),
+      builder:(_,scale,child){
+        final proofView=Transform.scale(key:const ValueKey('editor-artwork-scale'),scale:scale,child:child);
+        return _desktop?proofView:ColoredBox(color:rounded?Colors.transparent:_androidArtworkMat,child:proofView);
+      },
       child:Center(child:HeroMode(enabled:editing&&!motionConserve&&_decorativeMotionEnabled(context),
         child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(key:_desktop&&editing?stationProofKey:null,aspectRatio:.75,child:Stack(
         fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
-      decoration:BoxDecoration(borderRadius:radius,boxShadow:const [
+      decoration:BoxDecoration(borderRadius:radius,boxShadow:!_desktop&&(_oled||highContrast)?null:const [
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
       child:ValueListenableBuilder<int>(valueListenable:previewMotion,builder:(_,__,___)=>LayoutBuilder(builder:(_,box){
       final factor=1200/box.maxWidth;

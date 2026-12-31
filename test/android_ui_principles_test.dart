@@ -69,6 +69,10 @@ void main() {
             final artwork = find.byKey(const ValueKey('transfer-artwork'));
             final bounds = tester.getRect(action);
             final proof = tester.getRect(artwork);
+            final mat = tester.widget<Container>(find.byKey(const ValueKey('review-artwork-mat'))).color!;
+            expect(mat.red, mat.green);
+            expect(mat.blue, mat.green);
+            if (mode == 'OLED') expect(mat, Colors.black);
             expect(bounds.height, greaterThanOrEqualTo(48));
             expect(bounds.width, greaterThanOrEqualTo(48));
             expect(bounds.intersect(Offset.zero & size), bounds);
