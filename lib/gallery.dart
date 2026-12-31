@@ -14,13 +14,7 @@ extension _Gallery on _StudioState {
       final tinted=primary&&!highContrast&&!_oled;
       final foreground=enabled&&(_desktop||primary)?_regularAccentInk:scheme.onSurfaceVariant;
       final quiet=!_desktop&&!primary&&!highContrast;
-      final tile=Material(
-        key:ValueKey(key),
-        color:tinted?_regularWash:surface,
-        shape:RoundedRectangleBorder(borderRadius:_artworkRadius,
-          side:BorderSide(color:quiet?Colors.transparent:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_regularHairline)),
-        clipBehavior:Clip.antiAlias,
-        child:InkWell(onTap:onTap,child:ConstrainedBox(
+      final content=InkWell(onTap:onTap,child:ConstrainedBox(
           constraints:const BoxConstraints(minHeight:72),
           child:Padding(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(10),
             child:Row(children:[
@@ -36,8 +30,14 @@ extension _Gallery on _StudioState {
                   const SizedBox(height:2),
                   Text(tr(detail),style:theme.bodySmall?.copyWith(fontSize:12)),
                 ])),
-            ])))),
-
+            ]))));
+      final tile=Material(
+        key:ValueKey(key),
+        color:tinted?_regularWash:surface,
+        shape:RoundedRectangleBorder(borderRadius:_artworkRadius,
+          side:BorderSide(color:quiet?Colors.transparent:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_regularHairline)),
+        clipBehavior:Clip.antiAlias,
+        child:_desktop?MergeSemantics(child:Semantics(button:true,enabled:enabled,child:content)):content,
       );
       // The custom creation tile is an actionable button, not a heading
       // followed by unrelated text. Keep its detail available to TalkBack.
