@@ -38,7 +38,13 @@ void main(){
         }
       }
       checkTarget();checkLabel();
-      final proofCalls=fixture.calls.where((c)=>['render','draft','saveProject','refreshProof'].contains(c.method)).length;
+      // pumpAndSettle advances animations but can finish before the
+      // existing 320 ms deferred project save (and 750 ms suggestions timer).
+      // Capture the stable post-open baseline, not an in-flight normal save.
+      await tester.pump(const Duration(seconds:1));await tester.pumpAndSettle();
+      List<String> proofCalls()=>fixture.calls.where((c)=>
+        ['render','draft','saveProject','refreshProof'].contains(c.method)).map((c)=>c.method).toList();
+      final initialCalls=proofCalls();
       expect(fixture.calls.where((c)=>c.method=='render'),isNotEmpty);
       final semantics=tester.ensureSemantics();
       try{
@@ -58,7 +64,8 @@ void main(){
         tester.platformDispatcher.textScaleFactorTestValue=1;
         await tester.pumpAndSettle();
         checkTarget();checkLabel();
-        expect(fixture.calls.where((c)=>['render','draft','saveProject','refreshProof'].contains(c.method)).length,proofCalls);
+        await tester.pump(const Duration(seconds:1));await tester.pumpAndSettle();
+        expect(proofCalls(),initialCalls);
         expect(tester.takeException(),isNull);
       }finally{semantics.dispose();}
       await tester.pumpWidget(const SizedBox.shrink());
