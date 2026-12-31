@@ -266,7 +266,7 @@ class _WorkspaceState extends State<Workspace>{
     var enabled=DesktopNotifications.enabled;
     final capability=DesktopNotifications.capability();
     final applied=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
-      builder:(ctx,update)=>AlertDialog(scrollable:true,title:Text(tr('Windows notifications')),
+      builder:(ctx,update)=>DesktopFormDialog(title:tr('Windows notifications'),
         content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
           SwitchListTile(key:const ValueKey('windows-notifications-toggle'),
             value:enabled,title:Text(tr('Notify when an export or batch finishes')),
@@ -297,8 +297,8 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> chooseWindowsAppearance()async{
     var next=_desktopVisual;
     final applied=await showDialog<DesktopVisualSettings>(context:context,builder:(ctx)=>StatefulBuilder(
-      builder:(ctx,update)=>AlertDialog(
-        title:Text(tr('Windows appearance')),scrollable:true,
+      builder:(ctx,update)=>DesktopFormDialog(
+        title:tr('Windows appearance'),
         content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Style')),
           for(final style in DesktopVisualSettings.styles)RadioListTile<String>(
@@ -772,11 +772,8 @@ class _WorkspaceState extends State<Workspace>{
         dense:columns,leading:columns?_StudioIcon(icon):null,
         title:Text(tr(label),style:labelStyle),subtitle:Text(tr(description)),
         enabled:enabled,onTap:enabled?()=>Navigator.pop(ctx,id):null);
-      return AlertDialog(
-        title:Text(tr('Desktop storage locations')),scrollable:true,
-        titlePadding:const EdgeInsetsDirectional.fromSTEB(20,16,20,0),
-        contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,8),
-        actionsPadding:const EdgeInsetsDirectional.fromSTEB(16,0,16,12),
+      return DesktopFormDialog(
+        title:tr('Desktop storage locations'),
         content:SizedBox(width:520,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,
           mainAxisSize:MainAxisSize.min,children:[
             Text(tr(portable?'Portable mode active':'Standard mode'),style:theme.textTheme.labelLarge?.copyWith(
@@ -1270,8 +1267,8 @@ class _WorkspaceState extends State<Workspace>{
       },child:ListTile(
         autofocus:page==current,key:ValueKey('settings-category-${page.name}'),focusNode:categoryFocus[page],
         selected:selected,selectedTileColor:colors.secondaryContainer,
-        selectedColor:colors.onSecondaryContainer,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5)),
-        contentPadding:const EdgeInsets.symmetric(horizontal:10),minLeadingWidth:18,horizontalTitleGap:10,
+        selectedColor:colors.onSecondaryContainer,shape:_desktopControlShape,
+        contentPadding:_WinSpace.rail,minLeadingWidth:_WinSpace.icon,horizontalTitleGap:_gap,
         leading:_StudioIcon(page.icon,size:18),title:Text(tr(categoryTitle(page))),
         onTap:()=>select(page)));
     }
@@ -1287,11 +1284,11 @@ class _WorkspaceState extends State<Workspace>{
             if(category==null&&_settingsRecent.isNotEmpty)...searchResults(),
           ]));
     final sidebar=Material(color:colors.surfaceContainerLow,child:Padding(
-      padding:const EdgeInsets.fromLTRB(8,10,8,8),child:Column(children:[
+      padding:const EdgeInsets.all(_gap),child:Column(children:[
         searchBox(compact:true),
         Expanded(child:Scrollbar(controller:navigationScroll,thumbVisibility:true,
           child:SingleChildScrollView(controller:navigationScroll,
-            padding:const EdgeInsetsDirectional.only(end:9),
+            padding:const EdgeInsetsDirectional.only(end:_gap),
             child:Column(children:[for(final page in pages)navigationItem(page)])))),
       ])));
     return CallbackShortcuts(bindings:{
@@ -1303,10 +1300,10 @@ class _WorkspaceState extends State<Workspace>{
           const SingleActivator(LogicalKeyboardKey.arrowLeft,alt:true):query.isNotEmpty?clearFilter:backToIndex,
       },
     },child:Scaffold(
-      appBar:AppBar(toolbarHeight:42,automaticallyImplyLeading:false,
+      appBar:AppBar(toolbarHeight:_WinSpace.toolbarHeight(context),automaticallyImplyLeading:false,
         leading:category==null&&!Navigator.canPop(context)?null:BackButton(
           onPressed:waiting?null:category==null?()=>Navigator.maybePop(context):backToIndex),
-        title:Text(tr('Settings'),style:Theme.of(context).textTheme.titleMedium),
+        title:Text(tr('Settings')),
         titleSpacing:16,
         actions:[IconButton(key:const ValueKey('settings-close'),tooltip:tr('Close'),
           icon:const _StudioIcon(Icons.close,size:18),
@@ -1528,11 +1525,11 @@ class _SettingsGroup extends StatelessWidget{
     final theme=Theme.of(context).textTheme;
     final compact=_desktop&&Theme.of(context).visualDensity.vertical<0;
     bool selected(Widget item)=>target!=null&&target!.label==_settingsLabel(item);
-    return Padding(padding:EdgeInsets.only(bottom:compact?14:22),child:Column(
+    return Padding(padding:EdgeInsets.only(bottom:_desktop?(compact?_inset:_WinSpace.section):22),child:Column(
       crossAxisAlignment:CrossAxisAlignment.start,children:[
         Padding(padding:const EdgeInsets.fromLTRB(4,0,4,8),child:Text(tr(title),
           style:theme.titleSmall?.copyWith(color:_accentInk,fontWeight:FontWeight.w700))),
-        if(description!=null)Padding(padding:const EdgeInsets.fromLTRB(4,0,4,10),
+        if(description!=null)Padding(padding:EdgeInsets.fromLTRB(4,0,4,_desktop?_gap:10),
           child:Text(tr(description!),style:theme.bodySmall)),
         Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_desktop?_desktopPanelRadius:_panelRadius,
           side:BorderSide(color:_hairline)),clipBehavior:Clip.antiAlias,
