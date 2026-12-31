@@ -66,6 +66,7 @@ void main(){
         expect(viewers,findsNWidgets(4));
         expect(tester.takeException(),isNull);
       }
+      expect(rail,findsOneWidget);
       expect(Theme.of(tester.element(rail)).visualDensity.vertical,density=='Compact'?-1:0);
       expect(Directionality.of(tester.element(rail)),language=='ar'?TextDirection.rtl:TextDirection.ltr);
       void wide(){
@@ -80,7 +81,9 @@ void main(){
           final chip=find.widgetWithText(ChoiceChip,letter);
           expect(chip.hitTestable(),findsOneWidget);
         }
-        expect(tester.widget<AppBar>(find.byType(AppBar)).toolbarHeight,scale==2?56:48);
+        final toolbar=find.ancestor(of:reset,matching:find.byType(AppBar));
+        expect(toolbar,findsOneWidget);
+        expect(tester.widget<AppBar>(toolbar).toolbarHeight,scale==2?56:48);
       }
       wide();
       final cellA=by('library-difference-Brightness-0'),cellB=by('library-difference-Brightness-1');
