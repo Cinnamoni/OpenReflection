@@ -55,7 +55,7 @@ void main(){
     final captures=<List<int>>[];
     for(final (index,labels,values,selected,group) in [
       (4,cpuLabels,[0,1,2,3,4],0,'Desktop CPU utilisation'),
-      (5,['16 MiB','32 MiB','64 MiB','128 MiB'],[16,32,64,128],32,'Image cache budget'),
+      (5,[for(final mib in app.desktopCacheBudgets)'$mib MiB'],[16,32,64,128,256,512,1024,2048,4096],512,'Image cache budget'),
     ]){
       pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
       final example=find.byKey(ValueKey('help-example-settings-$index'));

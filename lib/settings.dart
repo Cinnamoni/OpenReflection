@@ -967,6 +967,24 @@ class _WorkspaceState extends State<Workspace>{
                 })),
             ],
           ],description:'Limits parallel render work, including the caller. Power saving may use fewer threads. Serial dithering and other app tasks are unchanged.'),
+          if(_desktop&&desktopDiskBudgets.contains(settings['desktopDiskGiB']))section('Disk cache',[
+            ListTile(title:Text(tr('Disk cache')),trailing:DropdownButton<int>(
+              key:const ValueKey('windows-disk-cache-budget'),
+              value:settings['desktopDiskGiB'] as int,
+              items:[for(final gib in desktopDiskBudgets)DropdownMenuItem(value:gib,child:Text(_diskLabel(gib)))],
+              onChanged:loading?null:(value)=>task(()async{
+                if(value==null)return;
+                if(await bridge.invokeMethod<bool>('saveDesktopDiskGiB',value)!=true)
+                  throw StateError(tr('Could not save preferences'));
+                if(mounted)setState(()=>settings['desktopDiskGiB']=value);
+              }))),
+            ListTile(key:const ValueKey('windows-disk-cache-clear'),leading:const _StudioIcon(Icons.delete_outline),
+              title:Text(tr('Clear disk cache')),enabled:!loading,onTap:()=>task(()async{
+                if(await bridge.invokeMethod<bool>('clearDesktopDiskCache')!=true)
+                  throw StateError(tr('Could not save preferences'));
+                if(mounted)notice(context,tr('Disk cache cleared'));
+              })),
+          ],description:'Stores thumbnails and renders between sessions. Off clears the cache. Originals are preserved.'),
           if(_desktop)section('Image cache budget',[
             for(final mib in desktopCacheBudgets)RadioListTile<int>(
               key:ValueKey('desktop-cache-budget-$mib'),
@@ -1478,6 +1496,7 @@ class _SettingsHit{
       'rendering budget':'performance preview speed efficiency',
       if(_desktop)'desktop cpu utilisation':'cpu utilization processor threads performance worker',
       if(_desktop)'image cache budget':'memory ram cache decoded thumbnails',
+      if(_desktop)'disk cache':'storage drive thumbnails renders gib',
       'animations':'motion effects smoothness reduce motion startup launch splash',
       'profile':'presets profiles looks',
       'my calibration':'my frame',

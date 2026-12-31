@@ -147,16 +147,23 @@ class _ProjectPreviewEntry{
 class _ProjectPreviews{
   final queue=_ThumbnailQueue();
   final cache=<String,_ProjectPreviewEntry>{};
+  _ProjectPreviewEntry _get(String key,String method,String id){
+    final warm=queue.warm.remove(key)?.target;
+    final entry=cache.remove(key)??(warm==null
+      ? _ProjectPreviewEntry(bridge.invokeMethod<Uint8List>(method,id))
+      : (_ProjectPreviewEntry(Future.value(warm))..ready=warm..settled=true));
+    cache[key]=entry;
+    while(cache.length>40){
+      final oldest=cache.keys.first;
+      queue.evicted(oldest,cache.remove(oldest)?.ready);
+    }
+    return entry;
+  }
+  void clear(){cache.clear();queue.warm.clear();}
   String keyFor(List row)=>'${row[0]}/${row[1]}/${row[4]}';
   Widget homeImage(List row,int width,{required bool enabled}){
     final key='original/${row[0]}/${row[1]}';
-    Future<Uint8List?> read(){
-      final entry=cache.remove(key)??_ProjectPreviewEntry(
-        bridge.invokeMethod<Uint8List>('homeOriginal',row[0]));
-      cache[key]=entry;
-      while(cache.length>40){cache.remove(cache.keys.first);}
-      return entry.future;
-    }
+    Future<Uint8List?> read()=>_get(key,'homeOriginal',row[0]).future;
     Widget fallback()=>image(row,width,enabled:enabled);
     // Only use a preview already available for this project. Starting a
     // second native request per tile would compete with original reads.
@@ -185,14 +192,6 @@ class _ProjectPreviews{
         });
     });
   }
-  _ProjectPreviewEntry load(List row){
-    final key=keyFor(row);
-    final cached=cache.remove(key);
-    final result=cached??_ProjectPreviewEntry(bridge.invokeMethod<Uint8List>('projectThumb',row[0]));
-    cache[key]=result;
-    while(cache.length>40){cache.remove(cache.keys.first);}
-    return result;
-  }
   Widget image(List row,int width,{required bool enabled}){
     Widget recover(Widget failure)=>_desktop?_DesktopThumbnailSource(row[0],width,failure,
       key:ValueKey('source/${row[0]}/${row[1]}')):failure;
@@ -202,7 +201,7 @@ class _ProjectPreviews{
     if(row.length<5||row[4]==0)return recover(const Center(child:_StudioIcon(Icons.photo_outlined)));
     final key=keyFor(row);
     return StatefulBuilder(key:ValueKey(key),builder:(_,refresh){
-      return queue.tile(key,cached:cache.containsKey(key),read:()=>load(row).future,paint:(request){
+      return queue.tile(key,cached:cache.containsKey(key),read:()=>_get(key,'projectThumb',row[0]).future,paint:(request){
         final entry=cache[key];
         return _SavedPhotoPreview(recoverySource:row[0],thumbnail:request,initialBytes:entry?.ready,decodeWidth:width,
           warmDecodeWidth:entry?.paintedWidth,onDecoded:(bytes,painted){
@@ -210,7 +209,7 @@ class _ProjectPreviews{
             if(current!=null&&identical(current.ready,bytes))current.paintedWidth=painted;
           },
           retryKey:ValueKey('retry-project-thumbnail-${row[0]}'),retryAlignment:Alignment.topLeft,
-          retry:enabled?()=>refresh((){cache.remove(key);}):null);
+          retry:enabled?()=>refresh((){queue.warm.remove(key);cache.remove(key);}):null);
       });
     });
   }

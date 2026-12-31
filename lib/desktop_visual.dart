@@ -115,7 +115,10 @@ Future<void> _restoreDesktopVisual()async{
 
 /// Bound only Flutter's evictable decoded-image cache. Live images, Java
 /// rendering, exact proofs, workspace data and Android behaviour stay intact.
-const desktopCacheBudgets=[16,32,64,128];
+const desktopCacheBudgets=[16,32,64,128,256,512,1024,2048,4096];
+const desktopDiskBudgets=[0,8,32,64,128];
+const _desktopDefaultMemoryMiB=512;
+String _diskLabel(int gib)=>gib==0?tr('Off'):'$gib GiB';
 int desktopCacheBudget(Object? value)=>value is int&&desktopCacheBudgets.contains(value)?value:32;
 int get _desktopCacheMiB=>desktopCacheBudget(PaintingBinding.instance.imageCache.maximumSizeBytes~/1048576);
 void _applyDesktopCacheBudget(Object? value){
@@ -126,7 +129,7 @@ Future<void> _restoreDesktopCacheBudget()async{
   final owner=_accentOwner;
   Object? value;
   try{value=await bridge.invokeMethod<int>('desktopCacheMiB');}catch(_){/* Legacy host: default. */}
-  if(identical(owner,_accentOwner))_applyDesktopCacheBudget(value);
+  if(identical(owner,_accentOwner))_applyDesktopCacheBudget(value??_desktopDefaultMemoryMiB);
 }
 
 // Windows geometry is independent of the palette. See UIPRINCICPLES.

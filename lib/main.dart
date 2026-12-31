@@ -86,6 +86,7 @@ final tableLevels={
   tableBrightnessKey(39):const [-15,15,-5], // My Frame
   tableBrightnessKey(41):const [-15,15,0], // Ideal
   tableBrightnessKey(42):const [-15,15,0], // Skipper Refined
+  tableBrightnessKey(43):const [-15,15,0], // Skipper Toned
   tableBrightnessKey(40):const [-15,15,0], // Skipper
   for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],
 };
@@ -123,8 +124,8 @@ void main([List<String> arguments=const []]){
   // Decoded photos are much larger than their compressed PNG thumbnails.
   // Bound the non-live Flutter cache; visible proofs retain full resolution.
   PaintingBinding.instance.imageCache
-    ..maximumSize=128
-    ..maximumSizeBytes=32*1024*1024;
+    ..maximumSize=_desktop?16384:128
+    ..maximumSizeBytes=(_desktop?_desktopDefaultMemoryMiB:32)*1024*1024;
   runApp(ValueListenableBuilder<bool>(valueListenable:contrastMode,
   builder:(_,contrast,child)=>ValueListenableBuilder<String>(valueListenable:appearance,
   builder:(_,mode,child)=>ValueListenableBuilder<String>(valueListenable:appLanguageCode,
@@ -1055,7 +1056,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // These are reproducible thumbnails/snapshots, not the active proof,
     // comparison reference, original source or persisted project state.
     miniatures.clear();optionCache.clear();savedSnapshot=null;
-    projectPreviews.cache.clear();libraryPhotoPreviews.clear();
+    projectPreviews.clear();libraryPhotoPreviews.clear();
     for(final cache in homeSavedCaches){cache.previews.clear();cache.ready.clear();}
     PaintingBinding.instance.imageCache.clear();
   }

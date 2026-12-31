@@ -479,12 +479,22 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
 // mounted grid until the host has capacity. A skipped row never enters the
 // native FIFO or displaces a completed image from the byte cache.
 class _ThumbnailQueue {
+  // MemoryImage keys compare the byte object by identity. Reuse it while
+  // Flutter still holds a decoded frame without pinning a second RAM cache.
+  final warm=<String,WeakReference<Uint8List>>{};
+  void evicted(String id,Uint8List? bytes){
+    if(!_desktop||bytes==null)return;
+    warm[id]=WeakReference(bytes);
+    while(warm.length>PaintingBinding.instance.imageCache.maximumSize&&warm.isNotEmpty){
+      warm.remove(warm.keys.first);
+    }
+  }
   final _waiting=<_WaitingThumbnailState>{};
   bool _busy=false;
 
   Widget tile(String id,{required bool cached,required Future<Uint8List?> Function() read,
       required Widget Function(Future<Uint8List?>) paint}){
-    if(!_desktop||cached)return paint(read());
+    if(!_desktop||cached||warm[id]?.target!=null)return paint(read());
     return _WaitingThumbnail(key:ValueKey((this,id)),queue:this,read:read,paint:paint);
   }
 
@@ -561,7 +571,11 @@ class _SavedThumbnailCache {
   }
   Future<Uint8List?> load(String name,bool stars,{String? identity}){
     final key=identity??name;
+    final bytes=queue.warm.remove(key)?.target;
     var entry=_entries.remove(key)??_evicted.remove(key);
+    if(entry==null&&bytes!=null){
+      entry=_SavedThumbnailRequest(Future.value(bytes),pending:false,bytes:bytes);
+    }
     if(entry==null){
       final request=bridge.invokeMethod<Uint8List>('thumb',{'name':name,'stars':stars});
       final created=_SavedThumbnailRequest(request);
@@ -585,18 +599,20 @@ class _SavedThumbnailCache {
     while(_entries.length>limit){
       final key=_entries.keys.first;
       final item=_entries.remove(key)!;
+      queue.evicted(key,item.bytes);
       if(item.pending){
         _evicted[key]=item;
         while(_evicted.length>pendingLimit){_evicted.remove(_evicted.keys.first);}
       }
     }
   }
-  void remove(String name){_entries.remove(name);_evicted.remove(name);}
+  void remove(String name){queue.warm.remove(name);_entries.remove(name);_evicted.remove(name);}
   void retain(Set<String> names){
+    queue.warm.removeWhere((name,_)=>!names.contains(name));
     _entries.removeWhere((name,_)=>!names.contains(name));
     _evicted.removeWhere((name,_)=>!names.contains(name));
   }
-  void clear(){_entries.clear();_evicted.clear();}
+  void clear(){queue.warm.clear();_entries.clear();_evicted.clear();}
 }
 
 // Only mounted failed tiles request a source. Keep full PNGs out of
@@ -836,7 +852,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
                 excludeFromSemantics:true,
                 child:widget.cache.previews.queue.tile(name,cached:widget.cache.previews.containsKey(name),
                   read:()=>widget.cache.thumbnail(name),
-                  paint:(request)=>_SavedPhotoPreview(recoverySource:{'name':name,'stars':widget.stars},thumbnail:request,decodeWidth:decodeWidth,initialBytes:widget.cache.ready[name],
+                  paint:(request)=>_SavedPhotoPreview(recoverySource:{'name':name,'stars':widget.stars},thumbnail:request,decodeWidth:decodeWidth,initialBytes:widget.cache.previews.readyBytes(name),
                   retryKey:ValueKey('home-retry-thumbnail-$name'),
                   retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null))),{
                     if(widget.enabled)'Open':()=>widget.onPhoto(name),
