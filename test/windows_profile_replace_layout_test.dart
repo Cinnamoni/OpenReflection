@@ -66,6 +66,13 @@ void main(){
         final inspector=find.byKey(const PageStorageKey('windows-adjustment-list'));
         if(browse.evaluate().isEmpty)await tester.scrollUntilVisible(browse,-160,
           scrollable:find.descendant(of:inspector,matching:find.byType(Scrollable)).first);
+        // Classic is a legacy profile in the unified Editor. Opt in before
+        // opening the dock, so the later full-profile choice stays available.
+        final legacy=find.byKey(const ValueKey('windows-legacy-profiles'));
+        if(legacy.evaluate().isEmpty)await tester.scrollUntilVisible(legacy,-160,
+          scrollable:find.descendant(of:inspector,matching:find.byType(Scrollable)).first);
+        if(!tester.widget<CheckboxListTile>(legacy).value!)await tap(legacy);
+        expect(tester.widget<CheckboxListTile>(legacy).value,isTrue);
         await tap(browse);
       }
       await tap(find.descendant(of:list,matching:find.byKey(ValueKey(id))));
@@ -88,16 +95,6 @@ void main(){
     expect(dialog,findsNothing);
     expect(renders.length,before+1);expect(renders.last['Profile'],1);expect(renders.last['Brightness'],1);
     expect(renders.last['Color'],2);
-    // Classic is now opt-in in the unified Editor. Return from the dock
-    // and explicitly enable Legacy profiles before selecting it.
-    final show=find.widgetWithText(TextButton,app.tr('Show adjustments'));
-    if(show.evaluate().isNotEmpty)await tap(show);
-    final legacy=find.byKey(const ValueKey('windows-legacy-profiles'));
-    final inspector=find.byKey(const PageStorageKey('windows-adjustment-list'));
-    if(legacy.evaluate().isEmpty)await tester.scrollUntilVisible(legacy,-160,
-      scrollable:find.descendant(of:inspector,matching:find.byType(Scrollable)).first);
-    if(!tester.widget<CheckboxListTile>(legacy).value!)await tap(legacy);
-    expect(tester.widget<CheckboxListTile>(legacy).value,isTrue);
     await choose(0);
     await tap(apply);
     expect(dialog,findsNothing);
