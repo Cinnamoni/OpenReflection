@@ -86,6 +86,59 @@ void main(){
     app.selectAppLanguage('en');
   });
 
+  for(final language in ['en','ar'])testWidgets('Measured ink form reflows without losing values or applying calibration ($language)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    app.selectAppLanguage(language);
+    addTearDown((){debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');});
+    tester.view.physicalSize=const Size(1280,900);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final applied=<Int32List>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      if(call.method=='settings')return {'presets':'{}','hardware':'skipper','animationMode':'Off','measured':false};
+      if(call.method=='desktopApplyMeasuredInks'){applied.add(call.arguments as Int32List);return true;}
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(builder:(_,child)=>Directionality(
+      textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
+      home:app.Workspace(null,null,initialCategory:'camera')));
+    await tester.pumpAndSettle();
+    final open=find.text(app.tr('Enter measured inks'));
+    await tester.ensureVisible(open);await tester.tap(open);await tester.pumpAndSettle();
+    Finder field(int i)=>find.byKey(ValueKey('windows-measured-ink-$i'));
+    for(int i=0;i<6;i+=2){
+      expect(tester.getRect(field(i)).top,closeTo(tester.getRect(field(i+1)).top,1));
+      expect(tester.getRect(field(i)).width,closeTo(tester.getRect(field(i+1)).width,1));
+    }
+    final values=['303030','E0E0E0','E0C040','B04040','405880','407048'];
+    for(int i=0;i<6;i++){
+      await tester.ensureVisible(field(i));await tester.enterText(field(i),values[i]);
+    }
+    tester.view.physicalSize=const Size(560,640);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();expect(tester.takeException(),isNull);
+    for(int i=0;i<6;i++){
+      await tester.ensureVisible(field(i));await tester.pumpAndSettle();
+      final input=find.descendant(of:field(i),matching:find.byType(TextField));
+      expect(tester.widget<TextField>(input).controller!.text,values[i]);
+      expect(tester.widget<TextField>(input).textDirection,TextDirection.ltr);
+      if(i>0)expect(tester.getRect(field(i)).top,greaterThanOrEqualTo(tester.getRect(field(i-1)).bottom));
+      expect(field(i).hitTestable(),findsOneWidget);
+    }
+    final cancel=find.widgetWithText(TextButton,app.tr('Cancel'));
+    await tester.ensureVisible(cancel);await tester.pumpAndSettle();
+    expect(cancel.hitTestable(),findsOneWidget);
+    await tester.tap(cancel);await tester.pumpAndSettle();
+    expect(applied,isEmpty);
+    expect(field(0),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+    app.selectAppLanguage('en');
+  });
+
   testWidgets('Windows calibration workspace validates explicit six-ink measurement',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
