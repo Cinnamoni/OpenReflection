@@ -305,26 +305,46 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> chooseWindowsAppearance()async{
     var next=_desktopVisual;
     final applied=await showDialog<DesktopVisualSettings>(context:context,builder:(ctx)=>StatefulBuilder(
-      builder:(ctx,update)=>DesktopFormDialog(
-        title:tr('Windows appearance'),
-        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Text(tr('Style')),
-          for(final style in DesktopVisualSettings.styles)RadioListTile<String>(
-            value:style,groupValue:next.style,title:Text(tr(style)),
-            onChanged:(value)=>update(()=>next=next.copyWith(style:value))),
-          const Divider(),Text(tr('Interface density')),
-          for(final density in DesktopVisualSettings.densities)RadioListTile<String>(
-            value:density,groupValue:next.density,title:Text(tr(density)),
-            onChanged:(value)=>update(()=>next=next.copyWith(density:value))),
-          SwitchListTile(title:Text(tr('Use Windows accent colour')),value:next.systemAccent,
-            onChanged:next.fluent?(value)=>update(()=>next=next.copyWith(systemAccent:value)):null),
-          SwitchListTile(title:Text(tr('Mica title bar')),value:next.mica,
-            subtitle:Text(tr('Requires Windows 11 22H2 or later and transparency effects. The image area stays opaque.')),
-            onChanged:next.fluent?(value)=>update(()=>next=next.copyWith(mica:value)):null),
-        ]),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,next),child:Text(tr('Apply')))],
-      )));
+      builder:(ctx,update){
+        final theme=Theme.of(ctx);
+        Widget choices(String id,String label,List<String> values,String selected,ValueChanged<String?> changed)=>
+          Column(key:ValueKey('windows-appearance-$id'),mainAxisSize:MainAxisSize.min,
+            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Text(tr(label),style:theme.textTheme.titleSmall),
+              const SizedBox(height:_WinSpace.micro),
+              for(final value in values)RadioListTile<String>(
+                key:ValueKey('windows-appearance-$id-$value'),contentPadding:EdgeInsets.zero,
+                value:value,groupValue:selected,selected:value==selected,title:Text(tr(value)),
+                onChanged:changed),
+          ]);
+        final styles=choices('style','Style',DesktopVisualSettings.styles,next.style,
+          (value)=>update(()=>next=next.copyWith(style:value)));
+        final densities=choices('density','Interface density',DesktopVisualSettings.densities,next.density,
+          (value)=>update(()=>next=next.copyWith(density:value)));
+        final media=MediaQuery.of(ctx);
+        final columns=media.size.width-media.padding.horizontal>=640&&media.textScaler.scale(16)<=18;
+        return DesktopFormDialog(
+          title:tr('Windows appearance'),width:560,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            if(columns)Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(child:styles),const SizedBox(width:_WinSpace.group),Expanded(child:densities),
+            ])else ...[styles,const SizedBox(height:_WinSpace.group),densities],
+            const SizedBox(height:_WinSpace.related),
+            const Divider(height:1),
+            const SizedBox(height:_WinSpace.related),
+            SwitchListTile(key:const ValueKey('windows-appearance-accent'),contentPadding:EdgeInsets.zero,
+              title:Text(tr('Use Windows accent colour')),value:next.systemAccent,
+              onChanged:next.fluent?(value)=>update(()=>next=next.copyWith(systemAccent:value)):null),
+            SwitchListTile(key:const ValueKey('windows-appearance-mica'),contentPadding:EdgeInsets.zero,
+              title:Text(tr('Mica title bar')),value:next.mica,
+              subtitle:Text(tr('Requires Windows 11 22H2 or later and transparency effects. The image area stays opaque.'),
+                style:theme.textTheme.bodySmall),
+              onChanged:next.fluent?(value)=>update(()=>next=next.copyWith(mica:value)):null),
+          ]),
+          actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,next),child:Text(tr('Apply')))],
+        );
+      }));
     if(!mounted||applied==null)return;
     await task(()async{
       if(await bridge.invokeMethod<bool>('saveDesktopVisual',jsonEncode(applied.toJson()))!=true)
