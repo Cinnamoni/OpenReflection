@@ -215,7 +215,7 @@ class Look {
    if(idealSofteningActive(panels))IdealSoftening.apply(pixels,idealSoftening);
    byte[] levels=!pc&&profile!=Profile.MANGA&&!tablesOff&&calibration==SpectraLooks.slot(Skipper.TONED)
        ?Skipper.luminance(pixels):null;
-   int[] coolSource=null,paleSource=null,cobaltSource=null,shoulderSource=null;
+   int[] coolSource=null,paleSource=null,cobaltSource=null,shoulderSource=null,goldenBacklightSource=null;
    if(!pc&&!auto&&mode==SkipperHybrid.BALANCED&&calibration==SpectraLooks.slot(Skipper.IDEAL)
        &&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
     Panel map=renderingTable(panels);
@@ -230,6 +230,8 @@ class Look {
       cobaltSource=pixels.clone();
      else if(IdealCobaltShadowShoulder.accepts(sourceStats))
       shoulderSource=pixels.clone();
+     else if(IdealGoldenBacklightCoverage.accepts(sourceStats))
+      goldenBacklightSource=pixels.clone();
     }
    }
    byte[] raw=renderIdealTrials(pixels,panels,paper,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true);
@@ -256,6 +258,13 @@ class Look {
    }
    if(shoulderSource!=null){
     byte[] candidate=IdealCobaltShadowShoulder.choose(shoulderSource,raw);
+    if(candidate!=raw){
+     raw=candidate;
+     for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+    }
+   }
+   if(goldenBacklightSource!=null){
+    byte[] candidate=IdealGoldenBacklightCoverage.choose(goldenBacklightSource,raw);
     if(candidate!=raw){
      raw=candidate;
      for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
