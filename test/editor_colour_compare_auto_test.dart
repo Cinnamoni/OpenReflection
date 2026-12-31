@@ -70,7 +70,7 @@ void main(){
     expect(last['Color'],0);
     final winner=Map.of(last),count=renders;
     // Open the real comparison shortcut after Auto unlocks.
-    final colorRail=find.text('Color').last;
+    final colorRail=find.text('Colour').last;
     await tester.ensureVisible(colorRail);
     await tester.pump(const Duration(milliseconds:100));
     await tester.tap(colorRail);

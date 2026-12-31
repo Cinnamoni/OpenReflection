@@ -43,7 +43,7 @@ void main(){
     }
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     if(colour){
-      await tap(find.text('Color'));
+      await tap(find.text(app.tr('Color')));
       await tap(find.byTooltip('Compare colours'));
       expect(proofs.length,2);
     }else{

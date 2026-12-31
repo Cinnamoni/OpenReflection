@@ -17,7 +17,7 @@ void main(){
           'Compare original and rendered','Preview analysis','Colour calibration workspace',
           'Send to Skipper via phone NFC','Show filmstrip','Default export folder']){
         expect(pack.strings,contains(key));
-        if(pack.code!='en')expect(app.tr(key),isNot(key),reason:'${pack.code} $key');
+        if(pack.locale.languageCode!='en')expect(app.tr(key),isNot(key),reason:'${pack.code} $key');
       }
       expect(command.matches('${app.tr(command.menu)} ${app.tr(command.label)}'),isTrue);
       expect(command.id,'newTab');

@@ -17,11 +17,11 @@ void main(){
     size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
     final globe=find.byKey(const ValueKey('home-language'));
     final writes=()=>calls.where((c)=>c.method=='setLanguage');
-    expect(find.byTooltip('Language: English'),findsOneWidget);
+    expect(find.byTooltip('Language: English (UK)'),findsOneWidget);
     expect(find.text('Norsk'),findsNothing);
     await tester.tap(globe);await tester.pumpAndSettle();
     expect(find.text('Choose language'),findsOneWidget);
-    final en=find.widgetWithText(ListTile,'English');
+    final en=find.widgetWithText(ListTile,'English (UK)');
     final nb=find.widgetWithText(ListTile,'Norsk (Bokmål)');
     expect(tester.widget<ListTile>(en).selected,isTrue);
     expect(find.descendant(of:en,matching:find.text('Current language')),findsOneWidget);
@@ -44,12 +44,27 @@ void main(){
     expect(writes().length,2);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('US English persists across a restart and can switch back to UK',(tester)async{
+    size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
+    final globe=find.byKey(const ValueKey('home-language'));
+    await tester.tap(globe);await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile,'English (US)'));await tester.pumpAndSettle();
+    expect(calls.lastWhere((c)=>c.method=='setLanguage').arguments,'en-US');
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    app.main();await tester.pumpAndSettle();
+    expect(find.byTooltip('Language: English (US)'),findsOneWidget);
+    expect(app.tr('Colours'),'Colors');
+    await tester.tap(globe);await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile,'English (UK)'));await tester.pumpAndSettle();
+    expect(calls.lastWhere((c)=>c.method=='setLanguage').arguments,'en');
+    expect(app.tr('Colours'),'Colours');
+  });
   testWidgets('Failed language save retains the current language at narrow size and large text',(tester)async{
     size(tester,const Size(320,700),scale:1.8);mock(languageSaveSucceeds:false);
     app.main();await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-language')));await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile,'Norsk (Bokmål)'));await tester.pumpAndSettle();
-    expect(find.byTooltip('Language: English'),findsOneWidget);
+    expect(find.byTooltip('Language: English (UK)'),findsOneWidget);
     expect(find.text('Could not save language. Try again.'),findsOneWidget);
     expect(find.text('Velg bilde'),findsNothing);
     expect(tester.takeException(),isNull);

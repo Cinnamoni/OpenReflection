@@ -9,7 +9,33 @@ void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {await app.loadLanguagePacks();});
   tearDown(()=>app.selectAppLanguage('en'));
-  const languages=['en','nb','zh','hi','es','ar','fr','ja','vi'];
+  test('English uses British UI copy and keeps stable catalogue keys',(){
+    app.selectAppLanguage('en');
+    expect(app.widgetLocale,const Locale('en','GB'));
+    expect(app.tr('Color calibration'),'Colour calibration');
+    expect(app.tr('Color table'),'Colour table');
+    expect(app.tr('Add to Favorites'),'Add to Favourites');
+    expect(app.tr('Grayscale Diffusion'),'Greyscale Diffusion');
+    final american=RegExp(r'\b(colors?|favorites?|gray(scale)?|artifacts?|prioritizes?|synchronizing|checkmark)\b',caseSensitive:false);
+    for(final text in app.currentLanguage.strings.values){
+      expect(text.replaceAll(RegExp(r'\{\w+\}'),''),isNot(matches(american)),reason:text);
+    }
+  });
+  test('US English restores separately and keeps file extensions intact',(){
+    app.selectAppLanguage(app.savedAppLanguage({'languageCode':'en-US'}));
+    expect(app.widgetLocale,const Locale('en','US'));
+    expect(app.currentLanguage.name,'English (US)');
+    expect(app.tr('Colours'),'Colors');
+    expect(app.tr('Color calibration'),'Color calibration');
+    expect(app.tr('Add to Favorites'),'Add to Favorites');
+    expect(app.tr('Grayscale Diffusion'),'Grayscale Diffusion');
+    expect(app.tr('Export .bin'),'Export .bin');
+    expect(app.trFormat('Favourite {name}',{'name':'Grey'}),'Favorite Grey');
+    app.selectAppLanguage(app.savedAppLanguage({}));
+    expect(app.currentLanguage.name,'English (UK)');
+    expect(app.tr('Colours'),'Colours');
+  });
+  const languages=['en','en-US','nb','zh','hi','es','ar','fr','ja','vi'];
   test('Windows Home actions and drop instructions are translated in every pack',(){
     const labels=[
       'Open folder','Paste from clipboard','Process multiple photos',
@@ -19,7 +45,7 @@ void main(){
       for(final label in labels){
         final translated=pack.strings[label];
         expect(translated,isNotNull,reason:'${pack.code}: $label');
-        if(pack.code!='en')expect(translated,isNot(label),reason:pack.code);
+        if(pack.locale.languageCode!='en')expect(translated,isNot(label),reason:pack.code);
       }
     }
   });
@@ -40,7 +66,7 @@ void main(){
       app.selectAppLanguage(code);
       expect(app.currentLanguage.code,code);
       expect(app.currentLanguage.rtl,code=='ar');
-      if(code!='en')expect(app.tr('Choose photo'),isNot('Choose photo'),reason:code);
+      if(pack.locale.languageCode!='en')expect(app.tr('Choose photo'),isNot('Choose photo'),reason:code);
       expect(app.tr('Unknown label without a pack entry'),'Unknown label without a pack entry');
       expect(app.trFormat('Delete {count} projects?',{'count':12}),contains('12'));
     }

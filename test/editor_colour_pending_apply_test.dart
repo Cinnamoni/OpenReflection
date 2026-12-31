@@ -48,7 +48,7 @@ void main(){
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     await tap(find.text('Adjust'));
     await tap(find.byTooltip('Brightness +1'));
-    await tap(find.text('Color'));
+    await tap(find.text(app.tr('Color')));
     await tap(find.byTooltip('Compare colours'));
     final route=find.byType(app.ColourComparison);
     final use=find.widgetWithText(FilledButton,'Use $side');
