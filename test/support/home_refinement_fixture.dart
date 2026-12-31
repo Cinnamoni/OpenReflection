@@ -19,6 +19,8 @@ class HomeRefinementFixture {
   late final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=onePixelPng();
   final calls=<MethodCall>[];
+  Future<Uint8List?> Function(String)? homeOriginal;
+  Uint8List? recoveryPng;
   // The saved-photo route now waits for the actual PNG. Allow the engine's
   // async codec to finish before advancing the route's fake clock.
   Future<void> settleSavedReview(WidgetTester tester)async{
@@ -42,6 +44,8 @@ class HomeRefinementFixture {
             if(olderTags&&i==count-1)'star':true},...?customTags});
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
+      if(call.method=='homeOriginal'&&homeOriginal!=null)return homeOriginal!(call.arguments as String);
+      if(call.method=='desktopThumbnailSource')return recoveryPng;
       if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':currentCode=='nb','languageCode':currentCode,
         'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
         'projectTags':customTags==null?(cachedTags??=tags()):tags()};

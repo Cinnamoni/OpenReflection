@@ -293,7 +293,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
         key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),
         controller:scroll,primary:false,
         physics:_desktop?const _HomeGridPhysics():null,
-        cacheExtent:_desktop?math.max(widget.height,box.maxHeight):widget.height,
+        cacheExtent:widget.height,
         padding:const EdgeInsetsDirectional.only(end:_WinSpace.panel,bottom:_WinSpace.panel),
         gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount:widget.columns,mainAxisExtent:widget.height,
@@ -548,8 +548,32 @@ class _SavedThumbnailCache {
   void clear(){_entries.clear();_evicted.clear();}
 }
 
+// Only mounted failed tiles request a source. Keep full PNGs out of
+// the thumbnail caches and bound both dimensions of the decoded image.
+class _DesktopThumbnailSource extends StatefulWidget{
+  final Object source;
+  final Widget failure;
+  final int width;
+  const _DesktopThumbnailSource(this.source,this.width,this.failure,{required super.key});
+  @override State<_DesktopThumbnailSource> createState()=>_DesktopThumbnailSourceState();
+}
+class _DesktopThumbnailSourceState extends State<_DesktopThumbnailSource>{
+  late final request=bridge.invokeMethod<Uint8List>('desktopThumbnailSource',widget.source);
+  @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(
+    future:request,builder:(_,snapshot){
+      if(snapshot.connectionState!=ConnectionState.done)
+        return const Center(child:_StudioIcon(Icons.hourglass_empty_rounded));
+      final bytes=snapshot.data;
+      if(bytes==null||bytes.isEmpty)return widget.failure;
+      return Image(image:ResizeImage(MemoryImage(bytes),width:widget.width,
+        height:(widget.width*4/3).ceil(),policy:ResizeImagePolicy.fit),
+        fit:BoxFit.contain,excludeFromSemantics:true,errorBuilder:(_,__,___)=>widget.failure);
+    });
+}
+
 /// A failed thumbnail never prevents opening the original saved photo.
 class _SavedPhotoPreview extends StatelessWidget{
+  final Object? recoverySource;
   final Future<Uint8List?> thumbnail;
   final int decodeWidth;
   final VoidCallback? retry;
@@ -558,17 +582,19 @@ class _SavedPhotoPreview extends StatelessWidget{
   final Uint8List? initialBytes;
   final int? warmDecodeWidth;
   final void Function(Uint8List,int)? onDecoded;
-  const _SavedPhotoPreview({required this.thumbnail,required this.decodeWidth,
+  const _SavedPhotoPreview({this.recoverySource,required this.thumbnail,required this.decodeWidth,
     required this.retry,required this.retryKey,this.retryAlignment=Alignment.bottomRight,this.initialBytes,
     this.warmDecodeWidth,this.onDecoded});
   @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(future:thumbnail,initialData:initialBytes,
     builder:(_,state){
       const waiting=Center(child:_StudioIcon(Icons.hourglass_empty_rounded));
-      Widget unavailable()=>Stack(fit:StackFit.expand,children:[
+      Widget failure()=>Stack(fit:StackFit.expand,children:[
         const Center(child:_StudioIcon(Icons.broken_image_outlined)),
         Align(alignment:retryAlignment,child:IconButton(key:retryKey,
           tooltip:tr('Retry thumbnail'),onPressed:retry,icon:const _StudioIcon(Icons.refresh_rounded))),
       ]);
+      Widget unavailable()=>_desktop&&recoverySource!=null?
+        _DesktopThumbnailSource(recoverySource!,decodeWidth,failure(),key:ObjectKey(thumbnail)):failure();
       if(state.connectionState!=ConnectionState.done&&initialBytes==null)
         return waiting;
       final bytes=state.data;
@@ -757,7 +783,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
               child:_desktopActions(InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
                 onLongPress:widget.enabled?()=>widget.onSelect(name):null,
                 excludeFromSemantics:true,
-                child:_SavedPhotoPreview(thumbnail:widget.cache.thumbnail(name),decodeWidth:decodeWidth,initialBytes:widget.cache.ready[name],
+                child:_SavedPhotoPreview(recoverySource:{'name':name,'stars':widget.stars},thumbnail:widget.cache.thumbnail(name),decodeWidth:decodeWidth,initialBytes:widget.cache.ready[name],
                   retryKey:ValueKey('home-retry-thumbnail-$name'),
                   retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null)),{
                     if(widget.enabled)'Open':()=>widget.onPhoto(name),
