@@ -264,7 +264,9 @@ void main(){
     final manage=find.text('Administrer');
     if(manage.evaluate().isEmpty)await tester.scrollUntilVisible(manage,120,scrollable:find.descendant(
       of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
-    await tester.ensureVisible(manage);await tester.tap(manage);await tester.pumpAndSettle();
+    await tester.ensureVisible(manage);await tester.pumpAndSettle();
+    expect(manage.hitTestable(),findsOneWidget);
+    await tester.tap(manage);await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Favoritter'));await tester.pumpAndSettle();
     final clear=find.byKey(const ValueKey('manage-clear-filters'));
     expect(clear.hitTestable(),findsOneWidget);
