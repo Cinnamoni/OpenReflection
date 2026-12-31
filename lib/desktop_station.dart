@@ -67,18 +67,38 @@ extension _Station on _StudioState {
     if(changes.isNotEmpty){
       const compatible={'Brightness','Contrast','Saturation','Clarity','Exposure'};
       final keep=changes.where(compatible.contains).toList();
-      final result=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
-        title:Text(tr('Replace adjustments?')),
-        content:SizedBox(width:430,child:ListView(shrinkWrap:true,children:[
-          for(final k in changes)ListTile(title:Text(sectionName(k)),
-            subtitle:Text('${stationValue(k,values)} → ${stationValue(k,next)}')),
-          if(keep.isNotEmpty)Text(keep.map((k)=>sectionName(k)).join(', ')),
-        ])),
-        actions:[
-          TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-          if(keep.isNotEmpty)TextButton(onPressed:()=>Navigator.pop(ctx,1),child:Text(tr('Keep tone adjustments'))),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,2),child:Text(tr('Apply entire profile'))),
-        ]));
+      final result=await _motionActionDialog<int>(context,(ctx){
+        final theme=Theme.of(ctx),media=MediaQuery.of(ctx);
+        final inline=media.size.width>=560&&media.textScaler.scale(16)<=20.8;
+        Widget changeRow(String k){
+          final label=Text(sectionName(k),style:theme.textTheme.titleSmall);
+          final value=Text('${stationValue(k,values)} → ${stationValue(k,next)}',
+            key:ValueKey('windows-profile-change-$k'),style:theme.textTheme.bodyMedium?.copyWith(
+              fontFeatures:const [ui.FontFeature.tabularFigures()]));
+          return Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.related),
+            child:inline?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(child:label),const SizedBox(width:_WinSpace.related),Expanded(child:value),
+            ]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              label,const SizedBox(height:_WinSpace.micro),value,
+            ]));
+        }
+        return DesktopFormDialog(title:tr('Replace adjustments?'),width:460,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            for(int i=0;i<changes.length;i++)...[
+              if(i>0)const Divider(height:1),changeRow(changes[i]),
+            ],
+            if(keep.isNotEmpty)...[
+              const SizedBox(height:_WinSpace.group),
+              Text('${tr("Keep tone adjustments")}: ${keep.map((k)=>sectionName(k)).join(", ")}',
+                style:theme.textTheme.bodySmall),
+            ],
+          ]),
+          actions:[
+            TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            if(keep.isNotEmpty)OutlinedButton(onPressed:()=>Navigator.pop(ctx,1),child:Text(tr('Keep tone adjustments'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,2),child:Text(tr('Apply entire profile'))),
+          ]);
+      },conserveMotion:motionConserve);
       if(result==null||!mounted||!desktopCommandsAvailable||!editing||ticket!=generation||id!=project)return false;
       if(result==1)next={...next,for(final k in keep)k:values[k]!};
     }
