@@ -69,6 +69,10 @@ Check system accents once on import. Require opaque colours and at least 4.5 to 
 
 Use synthetic input on the pinned Flutter runner. Compare full RGBA screenshots of Home, Library, Quick, Pro, Auto preferences, Settings, Help, Review and transfer. Inspect changes before updating baselines. Keep geometry and interaction tests alongside the screenshot checks.
 
+### Android 20 · Check real font metrics and translated labels
+
+Load the pinned Flutter SDK’s Roboto family in isolated tests. Check proportional advances, centred labels and containment at double scale. Use shipped English, Norwegian and Arabic strings and a German length fixture. Arabic glyph fallback and OEM fonts still require device review.
+
 ### Android regression checks
 
 Run `flutter test test/android_ui_principles_test.dart` for Android theme roles
