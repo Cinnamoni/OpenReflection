@@ -34,14 +34,18 @@ Bluetooth LE adapter on the PC.
    not panel refresh. After **Photo accepted**, choose **Done** to finish or
    **Send again** to repeat the same photo with a new phone tap. Check the
    physical panel separately against the preview.
-   Leave the remote open until Android confirms the copy. After Skipper
-   accepts the photo, Windows sends the exact 1200 × 1600 frame raster back
-   over the encrypted Wi-Fi link. Recent contains a flattened working copy.
-   Sent holds the frame data if **Keep sent photos** is on. The original
-   file and edit history stay on the PC. Existing retention limits apply.
-   Closing the remote early can prevent the copy. If Windows reports an
-   unconfirmed save, check Android before repeating a successful send.
-   Older builds still support tap-only operation. Windows sends to Skipper over BLE
+   Close the remote after the tap. Windows records accepted photos in Sent
+   if **Keep sent photos** is enabled. Only Library Sync copies photos between devices.
+
+   To receive requests with the screen off, enable **Listen while locked**
+   in the paired Android remote. Allow notifications and keep Wi-Fi connected.
+   Tap the alert and unlock the phone before scanning. The listener checks
+   the paired PC every five seconds while the app is in the background.
+   Android deep sleep and battery restrictions can delay alerts beyond the
+   90-second window. If needed, open the app and restart the Windows request.
+   Choose **Stop** on the ongoing notification to stop background checks.
+
+   Windows sends to Skipper over BLE
    with the independent open-mode checks. Reliable writes are the default.
    Only after successful physical reliable-mode tests, optionally enable
    **Fast Bluetooth transfer** in **Settings → Frame & transfer → Transfer**

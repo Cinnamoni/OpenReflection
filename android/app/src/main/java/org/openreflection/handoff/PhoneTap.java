@@ -18,7 +18,7 @@ final class PhoneTap {
     }
     String status() { return status; }
     boolean paired() { return prefs.contains("key"); }
-    void forget() { stop(); prefs.edit().clear().apply(); }
+    void forget() { RemoteListener.disable(host); stop(); prefs.edit().clear().apply(); }
     void stop() { host.transport.stopRemote(this); }
 
     void arm(String address, String code) {
@@ -28,7 +28,7 @@ final class PhoneTap {
         }
         String qr = "openreflection:tap:1:" + address + ":" + code;
         Remote.validatePairing(qr);
-        host.transport.handoff(this, qr, host::saveWindowsPhoto);
+        host.transport.handoff(this, qr);
         prefs.edit().putString("key", code).putString("address", address).apply();
     }
 

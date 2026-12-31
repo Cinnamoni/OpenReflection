@@ -370,11 +370,6 @@ public class FlutterHome extends TransferHost {
             catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Could not save history",0).show());}
         });
     }
-    // Called by the phone link thread only after the frame accepted the photo.
-    // Do not replace the editor source, its undo history or the current project.
-    int saveWindowsPhoto(byte[] raw) throws Exception {
-        return worker.submit(() -> WindowsPhoto.save(getFilesDir(),prefs(),raw,this::pruneProjects)).get();
-    }
     private byte[] png(byte[] raw,boolean thumb){
         Bitmap b=Bitmap.createBitmap(Studio.preview(raw,Photo.palette),1200,1600,Bitmap.Config.ARGB_8888);
         if(thumb){Bitmap small=Bitmap.createScaledBitmap(b,180,240,true);b.recycle();b=small;}
@@ -1083,6 +1078,15 @@ public class FlutterHome extends TransferHost {
     }
     private boolean automaticSyncEnabled(){return LibrarySyncJob.enabled(this);}
     private boolean automaticSync(boolean enable){return LibrarySyncJob.configure(this,enable);}
+    private MethodChannel.Result notificationReply;
+    @Override public void onRequestPermissionsResult(int request, String[] names, int[] grants) {
+        super.onRequestPermissionsResult(request, names, grants);
+        if (request == 7164 && notificationReply != null) {
+            MethodChannel.Result reply = notificationReply;
+            notificationReply = null;
+            reply.success(grants.length > 0 && grants[0] == 0 && RemoteListener.enable(this));
+        }
+    }
     private PhoneTap phoneTap;
     private LibrarySyncSession librarySync;
     private LibrarySyncSession librarySync(){
@@ -1090,6 +1094,7 @@ public class FlutterHome extends TransferHost {
         return librarySync;
     }
     @Override protected void onPause() {
+        RemoteListener.visible(false);
         if (phoneTap != null) phoneTap.stop();
         if (librarySync != null) librarySync.stopManual();
         super.onPause();
@@ -1134,6 +1139,20 @@ public class FlutterHome extends TransferHost {
                 }
                 break;
             }
+            case "tapOpened":
+                getSharedPreferences("phoneTap",0).edit().putString("openedRequest",(String)call.arguments).apply();
+                result.success(true);break;
+            case "tapListening": result.success(RemoteListener.enabled(this)); break;
+            case "tapListen":
+                if (!Boolean.TRUE.equals(call.arguments)) {
+                    RemoteListener.disable(this);
+                    result.success(false);
+                } else if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) {
+                    notificationReply = result;
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7164);
+                } else result.success(RemoteListener.enable(this));
+                break;
             case "tapPending": {
                 SharedPreferences pair = getSharedPreferences("phoneTap", 0);
                 String key = pair.getString("key", "");
@@ -1143,7 +1162,8 @@ public class FlutterHome extends TransferHost {
                     String request = org.openreflection.Remote.pendingTap(
                         "openreflection:tap:1:" + address + ":" + key);
                     runOnUiThread(() -> result.success(!sending() && key.equals(pair.getString("key", ""))
-                        && address.equals(pair.getString("address", "")) ? request : null));
+                        && address.equals(pair.getString("address", ""))
+                        && !pair.getString("openedRequest", "").equals(request) ? request : null));
                 }, "PendingWindowsTap").start();
                 break;
             }
@@ -2130,6 +2150,8 @@ public class FlutterHome extends TransferHost {
     }
     @Override protected void onResume(){
         super.onResume();
+        RemoteListener.visible(true);
+        RemoteListener.restore(this);
         memoryPressure=false;
         worker.execute(()->{
             for(PreviewCache cache:previewCaches())cache.memo.restoreBudget();

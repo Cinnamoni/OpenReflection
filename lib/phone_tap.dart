@@ -7,13 +7,14 @@ class PhoneTapRequests {
   String? _last;
   bool _checking=false;
 
-  Future<void> check(bool Function() available,Future<void> Function() open)async{
-    if(_checking||_phoneTapOpen||!available())return;
+  Future<void> check(bool Function() available,Future<void> Function() open,{bool inDialog=false})async{
+    if(_checking||(_phoneTapOpen&&!inDialog)||!available())return;
     _checking=true;
     try{
       final request=await bridge.invokeMethod<String>('tapPending');
-      if(request==null||request.isEmpty||request==_last||_phoneTapOpen||!available())return;
+      if(request==null||request.isEmpty||request==_last||(_phoneTapOpen&&!inDialog)||!available())return;
       _last=request;
+      if(Platform.isAndroid)unawaited(bridge.invokeMethod<bool>('tapOpened',request).catchError((_)=>false));
       await open();
     }on PlatformException{
       // A later poll can recover after a connection failure.
@@ -56,10 +57,12 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   final address=TextEditingController(),code=TextEditingController();
   List<String> addresses=[];
   String selected='',secret='',message='';
+  bool listening=false;
   bool fast=false,paired=false,busy=false,manual=false,loaded=false;
   TapPhase phase=TapPhase.setup;
   int? percent;
-  Timer? poll;
+  Timer? poll,requestsTimer;
+  final requests=PhoneTapRequests();
   int epoch=0,seconds=90;
   final waiting=Stopwatch();
   String? get transferStats{
@@ -84,6 +87,15 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   void initState(){
     super.initState();
     perform(load);
+    if(Platform.isAndroid){
+      requestsTimer=Timer.periodic(const Duration(seconds:2),(_){
+        unawaited(requests.check(
+          ()=>mounted&&loaded&&paired&&!busy&&!running&&!manual&&
+            WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed&&
+            ModalRoute.of(context)?.isCurrent==true,
+          ()=>perform(start),inDialog:true));
+      });
+    }
   }
   Future<void> load() async {
     paired=await bridge.invokeMethod<bool>('tapPaired')==true;
@@ -95,6 +107,9 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       // A missing value keeps acknowledged writes as the reliable default.
       final prefs=await bridge.invokeMethod<Object?>('settings');
       fast=prefs is Map&&prefs['fast']==true;
+    }
+    if(Platform.isAndroid&&paired){
+      listening=await bridge.invokeMethod<bool>('tapListening')==true;
     }
     loaded=true;
     if(mounted&&widget.autoArm&&paired&&!_desktop&&ModalRoute.of(context)?.isCurrent==true){
@@ -114,6 +129,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   @override
   void dispose(){
     epoch++;
+    requestsTimer?.cancel();
     poll?.cancel();
     address.dispose();
     code.dispose();
@@ -204,6 +220,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     if(!mounted||confirm!=true)return;
     await bridge.invokeMethod<bool>('tapForget');
     if(!mounted)return;
+    listening=false;
     paired=false;
     secret='';
     code.clear();
@@ -290,10 +307,10 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         'On Android, choose the NFC icon on Home. Scan this private code, then start NFC and tap Skipper.':
         'Scan this private code in Windows NFC remote. Choose Wait for tap here before starting NFC.'),
       _ when _desktop&&!paired=>(Icons.devices,'Pair your phone','Use the same trusted Wi-Fi network. Choose the NFC icon on Android’s Home screen.'),
-      _ when _desktop=>(Icons.phone_android,'Ready for a tap','Keep Skipper near your PC. Leave the Android remote open to save a copy of the photo after transfer.'),
+      _ when _desktop=>(Icons.phone_android,'Ready for a tap','Keep Skipper near your PC. After the tap, follow progress here. Library Sync handles photos.'),
       _ when needsScan=>(Icons.qr_code_scanner,'Pair with Windows','Join the same trusted Wi-Fi network. On your PC, choose File → Send to Skipper via phone NFC → Pair and wait for tap.'),
       _ when valid=>(Icons.computer,'Check your PC','Use ${address.text.trim()} only if it matches the PC waiting for your tap.'),
-      _=>(Icons.nfc,'Ready to tap','Choose Wait for tap on your PC, then start NFC here. Keep this screen open to receive the finished photo.'),
+      _=>(Icons.nfc,'Ready to tap','Choose Wait for tap on your PC, then start NFC here. You can close the remote once the tap is confirmed.'),
     };
     final label=done?'Done':!loaded||offline?'Refresh':_desktop?
       (!paired?'Pair and wait for tap':failed?'Try again':'Wait for tap'):
@@ -356,6 +373,23 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
             if(phase==TapPhase.accepted&&message.contains('\n'))
               ExpansionTile(title:Text(tr('Transfer details')),children:[
                 SelectableText(message.split('\n').skip(1).join('\n'))]),
+            if(Platform.isAndroid&&paired&&!running&&loaded)
+              SwitchListTile(
+                contentPadding:EdgeInsets.zero,
+                title:Text(tr('Listen while locked')),
+                subtitle:Text(tr('Get a notification from your paired PC. Unlock to tap Skipper. Uses battery and Wi-Fi.')),
+                value:listening,
+                onChanged:busy?null:(value)async{
+                  setState(()=>busy=true);
+                  try{
+                    final active=await bridge.invokeMethod<bool>('tapListen',value)==true;
+                    if(!mounted)return;
+                    setState(()=>listening=active);
+                    if(value&&!active)notice(context,tr('Allow notifications to receive NFC requests.'));
+                  }on PlatformException{
+                    if(mounted)notice(context,tr('Could not change NFC notifications.'));
+                  }finally{if(mounted)setState(()=>busy=false);}
+                }),
             if(!running&&!done&&loaded)...[
               if(!failed&&message.isNotEmpty)Text(tr(message),style:TextStyle(color:Theme.of(context).colorScheme.error)),
               if(!_desktop&&!paired)...[
