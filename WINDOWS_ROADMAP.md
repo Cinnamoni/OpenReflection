@@ -1,4 +1,4 @@
-# Windows development roadmap (215 improvements)
+# Windows development roadmap (220 improvements)
 
 **Phase 9** adds 20 Windows UI items under claim #703. The [previous audit](docs/windows-roadmap-audit.md) covers items 1–166 through Phase 8. Phase 9 evidence below distinguishes source coverage from physical acceptance.
 
@@ -276,6 +276,11 @@ not authorize unrelated changes or bypass normal review and CI.
 | 213 | 10 | Remove duplicate Ready export and labels (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
 | 214 | 10 | Prioritise edit and file actions (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
 | 215 | 10 | Task-based menu sections (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
+| 216 | 10 | Announce artwork loading (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 217 | 10 | Actionable empty searches (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 218 | 10 | Recover failed reads and copy operations (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 219 | 10 | Notification severity and dismissal (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
+| 220 | 10 | Interaction recovery regression checks (#950) | Physical checks pending | test/windows_feedback_recovery_test.dart and workflow CI. |
 
 ## Phase 9 verification
 

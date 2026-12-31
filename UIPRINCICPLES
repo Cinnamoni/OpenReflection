@@ -203,3 +203,15 @@ for Save to file on Ready while keeping Export PNG searchable and bound.
 In the editor, Save project and Export PNG remain distinct. Suppress a
 palette subtitle if it repeats the title. Preserve unclassified commands
 at the end and separate only populated groups.
+
+## Make Windows feedback and recovery actionable · WR-216–220
+
+Announce loading and Home status changes as live regions without stealing
+focus. Keep empty and error states distinct. Offer Clear search on empty
+command results and return focus to the field. Show read failures inline
+with Retry and retain previously loaded artwork. Keep recovery accessible
+in short windows. Use dismissible floating notices, normally four seconds
+for information and eight for explicit errors, subject to accessibility
+preferences. Pair error colour with an icon and text. Retry clipboard copy
+only on explicit request against the same project and render generation.
+Exercise keyboard, selection, loading, retry and dismissal paths in CI.
