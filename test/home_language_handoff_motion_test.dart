@@ -91,6 +91,18 @@ void main(){
     expect(writes(),['ar','en']);
     await openPicker();await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(sheet,findsNothing);expect(writes(),['ar','en']);
+    // Combined integration of UK/US language selection and the enlarged
+    // Android Home layout: switch direction, choose US, restart and retain it.
+    if(large&&!desktop){
+      await select('en-US','English (US)');
+      expect(writes(),['ar','en','en-US']);
+      await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+      app.main();await tester.pumpAndSettle();
+      expect(app.currentLanguage.code,'en-US');
+      expect(direction(),TextDirection.ltr);
+      expect(app.tr('Colours'),'Colors');
+      expect(writes(),['ar','en','en-US']);
+    }
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     if(desktop)debugDefaultTargetPlatformOverride=null;
