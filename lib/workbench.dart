@@ -649,17 +649,21 @@ extension _Workbench on _StudioState {
         if(desktopWide)...looks,
     ];
     final VoidCallback? openLibrary=enabled?()=>libraryManager():null;
-    final libraryHeadingAction=Tooltip(message:desktopCommandTooltip('Manage library','library',enabled:enabled),child:InkWell(
-      onTap:openLibrary,
-      key:const ValueKey('home-library-heading-action'),
-      // Saved shelves have a distinct View all action and no Recent
-      // resume row, leaving room for a full Library heading touch target.
-      // Keep the compact populated Recent artwork position unchanged.
-      child:ConstrainedBox(constraints:BoxConstraints(
-        minHeight:!_desktop&&(splitLayout||homeShelf!=0||projects.isEmpty)?_target:0),
-        child:Row(mainAxisSize:MainAxisSize.min,children:[
-          Flexible(child:homeHeading('Library','home-library-heading')),
-          const _StudioIcon(Icons.chevron_right,size:20)]))));
+    // Saved shelves have a distinct View all action and no Recent
+    // resume row, leaving room for a full Library heading touch target.
+    // Keep the compact populated Recent artwork position unchanged.
+    final libraryHeadingContent=ConstrainedBox(constraints:BoxConstraints(
+      minHeight:!_desktop&&(splitLayout||homeShelf!=0||projects.isEmpty)?_target:0),
+      child:Row(mainAxisSize:MainAxisSize.min,children:[
+        Flexible(child:homeHeading('Library','home-library-heading')),
+        const _StudioIcon(Icons.chevron_right,size:20)]));
+    final libraryHeadingTooltip=desktopCommandTooltip('Manage library','library',enabled:enabled);
+    final libraryHeadingAction=_desktop?_WindowsHomeActionButton(
+      actionKey:const ValueKey('home-library-heading-action'),
+      onTap:openLibrary,tooltip:libraryHeadingTooltip,child:libraryHeadingContent):
+      Tooltip(message:libraryHeadingTooltip,child:InkWell(
+        key:const ValueKey('home-library-heading-action'),
+        onTap:openLibrary,child:libraryHeadingContent));
     final heading=Wrap(spacing:8,runSpacing:_desktop?_gap:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
       // The heading is a command, not merely text with a gesture. Expose one
       // button node to TalkBack while keeping the visual tooltip and hit area.
@@ -732,8 +736,8 @@ extension _Workbench on _StudioState {
           else if(projects.isEmpty&&!projectsFailed)
             desktopWide?Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:12,bottom:12),
               child:Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_artworkRadius,
-                side:BorderSide(color:_regularHairline)),child:InkWell(
-                  key:const ValueKey('windows-home-drop'),borderRadius:_artworkRadius,
+                side:BorderSide(color:_regularHairline)),child:_WindowsHomeActionButton(
+                  actionKey:const ValueKey('windows-home-drop'),borderRadius:_artworkRadius,
                   onTap:enabled?pick:null,child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
                     _StudioIcon(Icons.add_photo_alternate_outlined,color:_regularAccentInk,size:44),
                     const SizedBox(height:_inset),

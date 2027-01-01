@@ -4,24 +4,31 @@ part of 'main.dart';
 double get _artworkGap=>_desktop?_WinSpace.gutter:_gap;
 BorderRadius get _artworkRadius=>_desktop?_desktopPanelRadius:_cardRadius;
 
-// One desktop semantic node describes the existing creation InkWell.
+// One desktop semantic node describes an existing Home action InkWell.
 // Observe that control's own focus callback; do not add a second FocusNode,
 // duplicate its tap action, alter geometry or affect Android's touch branch.
-class _WindowsHomeCreationButton extends StatefulWidget {
+class _WindowsHomeActionButton extends StatefulWidget {
   final VoidCallback? onTap;
   final Widget child;
-  const _WindowsHomeCreationButton({required this.onTap,required this.child});
-  @override State<_WindowsHomeCreationButton> createState()=>_WindowsHomeCreationButtonState();
+  final Key? actionKey;
+  final BorderRadius? borderRadius;
+  final String? tooltip;
+  const _WindowsHomeActionButton({required this.onTap,required this.child,
+    this.actionKey,this.borderRadius,this.tooltip});
+  @override State<_WindowsHomeActionButton> createState()=>_WindowsHomeActionButtonState();
 }
 
-class _WindowsHomeCreationButtonState extends State<_WindowsHomeCreationButton> {
+class _WindowsHomeActionButtonState extends State<_WindowsHomeActionButton> {
   bool focused=false;
   @override Widget build(BuildContext context){
     final enabled=widget.onTap!=null;
+    final ink=InkWell(key:widget.actionKey,borderRadius:widget.borderRadius,onTap:widget.onTap,
+      onFocusChange:(value){if(focused!=value)setState(()=>focused=value);},child:widget.child);
+    // Merge the heading's existing shortcut tooltip into the same button
+    // node, rather than reporting it as an unrelated semantic ancestor.
     return MergeSemantics(child:Semantics(button:true,enabled:enabled,focusable:enabled,
-      focused:enabled&&focused,child:InkWell(onTap:widget.onTap,
-        onFocusChange:(value){if(focused!=value)setState(()=>focused=value);},
-        child:widget.child)));
+      focused:enabled&&focused,child:widget.tooltip==null?ink:
+        Tooltip(message:widget.tooltip!,child:ink)));
   }
 }
 
@@ -52,7 +59,7 @@ extension _Gallery on _StudioState {
                   Text(tr(detail),style:theme.bodySmall?.copyWith(fontSize:12)),
                 ])),
             ])));
-      final content=_desktop?_WindowsHomeCreationButton(onTap:onTap,child:visual):
+      final content=_desktop?_WindowsHomeActionButton(onTap:onTap,child:visual):
         InkWell(onTap:onTap,child:visual);
       final tile=Material(
         key:ValueKey(key),
