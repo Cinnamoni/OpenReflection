@@ -3,6 +3,13 @@
   "name": "English (US)",
   "rtl": false,
   "strings": {
+    "Variations": "Variations",
+    "Stack images": "Stack images",
+    "Expand stack": "Expand stack",
+    "Collapse stack": "Collapse stack",
+    "Unstack": "Unstack",
+    "Remove from stack": "Remove from stack",
+    "Could not save stacks": "Could not save stacks",
     "Legacy profiles": "Legacy profiles",
     "Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.": "Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.",
     "Choose a profile in the Editor. Enable Legacy profiles to include older choices.": "Choose a profile in the Editor. Enable Legacy profiles to include older choices.",

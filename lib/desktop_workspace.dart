@@ -446,29 +446,33 @@ extension _DesktopStudioWorkspace on _StudioState{
     }
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[
-        IconButton(tooltip:hint(false),onPressed:usable&&current>0?()=>step(false):null,
+        IconButton(key:const ValueKey('windows-history-undo'),tooltip:hint(false),onPressed:usable&&current>0?()=>step(false):null,
           icon:const _StudioIcon(Icons.undo)),
-        IconButton(tooltip:hint(true),onPressed:usable&&current<all.length-1?()=>step(true):null,
+        IconButton(key:const ValueKey('windows-history-redo'),tooltip:hint(true),onPressed:usable&&current<all.length-1?()=>step(true):null,
           icon:const _StudioIcon(Icons.redo)),
-        if(future.isNotEmpty)IconButton(tooltip:tr('Latest'),icon:const Icon(Icons.last_page),
-          onPressed:usable?()=>restoreHistoryStage(all.length-1):null),
+        // Reserve the same command slots before and after Undo. The available
+        // history range must not move the tools or the adjacent commands.
+        IconButton(key:const ValueKey('windows-history-latest'),tooltip:tr('Latest'),
+          icon:const _StudioIcon(Icons.last_page),
+          onPressed:usable&&future.isNotEmpty?()=>restoreHistoryStage(all.length-1):null),
         const Spacer(),
-        Flexible(child:TextButton(onPressed:usable&&ready?timeline:null,child:Text(tr('History tools')))),
+        Flexible(child:TextButton(key:const ValueKey('windows-history-tools'),
+          onPressed:usable&&ready?timeline:null,child:Text(tr('History tools')))),
       ]),
-      const Divider(),
+      const Divider(height:_WinSpace.related),
       for(var index=0;index<all.length;index++)
         MouseRegion(onEnter:usable&&index!=current?(_)=>stationPreviewStage(all[index]):null,
           onExit:(_)=>stationPreviewStage(null),
-          child:ListTile(key:ValueKey('windows-history-stage-$index'),dense:true,
-          selected:index==current,selectedTileColor:_lilacWash,
+          child:ListTile(key:ValueKey('windows-history-stage-$index'),
+          selected:index==current,
           leading:_StudioIcon(index==current?Icons.check_circle_outline:
-            index>current?Icons.redo:Icons.history_outlined),
+            index>current?Icons.redo:Icons.history_outlined,size:_WinSpace.icon),
           title:Text(stationBookmarks[stationStageId(all[index])]??
             (index==0?tr('Start'):describeStage(all[index-1],all[index]))),
           onLongPress:usable?()=>stationNameStage(all[index]):null,
           subtitle:index==current?Text(tr('Current')):null,
           trailing:checkpoints.any((saved)=>mapEquals(saved,all[index]))?
-            const _StudioIcon(Icons.bookmark_outline):null,
+            const _StudioIcon(Icons.bookmark_outline,size:_WinSpace.icon):null,
           enabled:usable,onTap:usable&&index!=current?()=>restoreHistoryStage(index):null)),
     ]);
   }
