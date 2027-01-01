@@ -43,8 +43,12 @@ void main(){
         find.byTooltip(app.tr('Calibration profile options'));
       Future<void> reveal(Finder target)async{
         if(target.evaluate().isEmpty){
-          final scroll=desktop?find.descendant(of:find.byKey(const ValueKey('windows-settings-detail')),matching:find.byType(Scrollable)).first:
-            find.byType(Scrollable).first;
+          final scroll=find.descendant(of:find.byKey(const PageStorageKey('settings-camera')),
+            matching:find.byType(Scrollable)).first;
+          // The 200% compact fallback replaces the split desktop FocusScope.
+          // Target the same live camera settings viewport in either layout.
+          tester.state<ScrollableState>(scroll).position.jumpTo(0);
+          await tester.pumpAndSettle();
           await tester.scrollUntilVisible(target,130,scrollable:scroll);
         }
         await tester.ensureVisible(target);await tester.pumpAndSettle();
