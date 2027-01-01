@@ -331,6 +331,8 @@ AUI-05/06/13/20 are closely coupled. Develop them in compatible small PRs; AUI-0
 
 **Regression:** `test/editor_fullscreen_controls_test.dart`, `test/editor_save_keyboard_lock_test.dart`, `test/editor_option_precision_layout_test.dart`, `test/transfer_layout_test.dart`, `test/settings_category_motion_test.dart`; Home title scaling and simulated cutout/navigation-bar geometry are covered by `test/android_home_header_test.dart`. Extend mock viewPadding/viewInsets and PopScope cases beyond Home; device checks for gesture/three-button nav remain pending.
 
+**Scoped follow-up ([claim #1050](https://github.com/Cinnamoni/OpenReflection/issues/1050)).** The Android guided calibration wizard measures the full enlarged title on a separate safe row, below the Back and Restart slots. The standard toolbar is unchanged. The focused widget regression exercises English and Arabic RTL at phone and narrow enlarged-text geometry, plus restart cancellation without draft or measurement changes. Physical cutout, gesture navigation and TalkBack verification remain pending.
+
 **Maintainer decision.** Retain portrait orientation and defer outstanding Phase 4 device checks. Phases 5 and 6 may proceed.
 
 **Phase 4 gate.** Verify portrait resizing, process recreation, share, picker and transfer safety on a device. General rotation remains deferred until a separate maintainer decision.

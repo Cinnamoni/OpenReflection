@@ -108,9 +108,32 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
     final position=stages.indexOf(step).clamp(0,stages.length-1);
     final theme=Theme.of(context).textTheme;
     final animate=_decorativeMotionEnabled(context)&&!widget.lightweight;
+    final title=tr('Camera calibration');
+    final scaler=MediaQuery.textScalerOf(context);
+    final flexibleHeading=!_desktop&&scaler.scale(20)>26;
+    PreferredSizeWidget? enlargedHeading;
+    if(flexibleHeading){
+      // Two independent safe rows instead of forcing full-sized text
+      // between both Back and Restart targets. AppBar owns the system
+      // insets for its toolbar and bottom; do not apply them twice.
+      final style=(Theme.of(context).appBarTheme.titleTextStyle??
+        Theme.of(context).textTheme.titleLarge??const TextStyle(fontSize:20)).copyWith(inherit:false);
+      const inset=16.0;
+      final titleWidth=math.max(1.0,MediaQuery.sizeOf(context).width-
+        MediaQuery.paddingOf(context).horizontal-2*inset);
+      final text=TextPainter(text:TextSpan(text:title,style:style),
+        textDirection:Directionality.of(context),textScaler:scaler,
+        textAlign:TextAlign.center)..layout(maxWidth:titleWidth);
+      final height=text.height.ceilToDouble()+8;
+      text.dispose();
+      enlargedHeading=PreferredSize(preferredSize:Size.fromHeight(height),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:inset,vertical:4),
+          child:Semantics(header:true,namesRoute:true,
+            child:Text(title,style:style,textScaler:scaler,softWrap:true,textAlign:TextAlign.center))));
+    }
 
     return PopScope(canPop:!busy,child:Scaffold(
-      appBar:AppBar(title:Text(tr('Camera calibration')),actions:[
+      appBar:AppBar(title:flexibleHeading?null:Text(title),bottom:enlargedHeading,actions:[
         IconButton(tooltip:tr('Restart calibration'),onPressed:busy?null:()=>run(restart),icon:const _StudioIcon(Icons.restart_alt))]),
       bottomNavigationBar:_SettingsActions([
         if(step==0)action('Continue',Icons.arrow_forward,()=>advance(1),primary:true)
