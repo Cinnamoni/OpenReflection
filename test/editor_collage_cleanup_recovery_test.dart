@@ -94,6 +94,15 @@ void main(){
     expect(keeps.last,[1,3,4,2]);expect(nativeIds,{1,3,4,2});
     await tester.tapAt(position(0));await tester.pumpAndSettle();
     expect(tester.widget<Slider>(slider).value,zoom,reason:'Cleanup does not change the retained crop');
+    if(failOnKeep==1){
+      await tap(find.byTooltip('Tools'));await tap(find.text('Text and borders'));
+      await tester.enterText(find.byType(TextFormField).first,'Winter light');
+      await tester.pumpAndSettle();
+      await tap(find.text('Apply'));
+      await tap(find.byTooltip('Tools'));await tap(find.text('Text and borders'));
+      expect(find.text('Winter light'),findsOneWidget);
+      await tap(find.text('Cancel'));
+    }
     await tester.tap(find.text('Open in editor'));await tester.pump();
     await waitFor(()=>designs==1&&renders>0&&find.text('Done').evaluate().isNotEmpty);
     expect(crops.map((c)=>c['id']),[1,3,4]);

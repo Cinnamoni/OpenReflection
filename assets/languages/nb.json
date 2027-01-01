@@ -2501,6 +2501,22 @@
     "If enabled, vibration confirms the NFC tap, not delivery. Move the phone away when the app confirms the tap and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "Hvis vibrasjon er aktivert, bekrefter den NFC-berøringen, ikke at bildet er levert. Flytt telefonen bort når appen bekrefter berøringen, og følg Sender bilde på Windows. Skrevne byte og hastighet viser overføringsaktivitet, ikke at skjermen er oppdatert. Hvis sendingen stopper opp, slå av Rask Bluetooth-overføring i Overføringsvalg og velg Prøv igjen.",
     "Settings › Appearance › Theme offers Light, Dark, OLED and System. System follows your phone’s light or dark theme; OLED uses black where supported.": "Innstillinger › Utseende › Tema tilbyr Lyst, Mørkt, OLED og System. System følger telefonens lyse eller mørke tema; OLED bruker svart der det støttes.",
     "Use wallpaper colours where available, or Disable editing haptics to turn off editing vibrations. High contrast increases text and control separation. Prefer Android Photo Picker uses the system photo picker on supported devices; turn it off to use Files.": "Bruk farger fra bakgrunnsbildet der det er tilgjengelig, eller velg Slå av vibrasjon ved redigering for å slippe vibrasjoner under redigering. Høy kontrast gjør tekst og kontroller tydeligere. Foretrekk Androids bildevelger bruker systemets bildevelger på støttede enheter; slå av for å bruke Filer.",
-    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "Innstillinger › Utseende › Plassering av kontroller tilbyr Standard, Kontroller for venstrehendte og Kontroller for høyrehendte. Velg plasseringen som er lettest å nå. Androids innstillinger for tekststørrelse og bevegelse gjelder fortsatt."
+    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "Innstillinger › Utseende › Plassering av kontroller tilbyr Standard, Kontroller for venstrehendte og Kontroller for høyrehendte. Velg plasseringen som er lettest å nå. Androids innstillinger for tekststørrelse og bevegelse gjelder fortsatt.",
+    "Resize sections": "Endre feltstørrelse",
+    "Save collage": "Lagre kollasj",
+    "Could not save project": "Kunne ikke lagre prosjektet",
+    "Blurred background": "Uskarp bakgrunn",
+    "Shadow": "Skygge",
+    "Text and borders": "Tekst og rammer",
+    "Saved collages": "Lagrede kollasjer",
+    "Smart layout": "Smart oppsett",
+    "Hold and drag to swap": "Hold inne og dra for å bytte plass",
+    "Title": "Tittel",
+    "Location": "Sted",
+    "Caption": "Bildetekst",
+    "Text size": "Tekststørrelse",
+    "Background": "Bakgrunn",
+    "Border colour": "Rammefarge",
+    "Corners": "Hjørner"
   }
 }

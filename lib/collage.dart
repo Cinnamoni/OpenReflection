@@ -214,6 +214,11 @@ class _Photo {
   double zoom=1;
   Offset focus=const Offset(.5,.5);
   _Photo(this.id,this.size,this.thumb,{this.proof});
+  String caption='';
+  double border=0;
+  int borderColour=0xffffffff;
+  double? corners;
+  bool? shadow;
   double brightness=0,contrast=0,saturation=0;
   int turns=0;
   bool mirror=false;
@@ -226,6 +231,7 @@ class _Photo {
     return ColorFilter.matrix([a+amount,b,c,0,offset,a,b+amount,c,0,offset,a,b,c+amount,0,offset,0,0,0,1,0]);
   }
   _Photo copy()=>_Photo(id,size,thumb,proof:proof)..zoom=zoom..focus=focus
+    ..caption=caption..border=border..borderColour=borderColour..corners=corners..shadow=shadow
     ..brightness=brightness..contrast=contrast..saturation=saturation..turns=turns..mirror=mirror;
   double scale(Rect rect)=>math.max(rect.width/oriented.width,rect.height/oriented.height)*zoom;
   // Normalized crop centre follows the photo across template and order changes.
@@ -244,6 +250,11 @@ class _Collage {
   int style=0,paper=0,seed=0;
   double margin=42,gap=20,radius=12;
   int get count=>photos.isEmpty?5:photos.length;
+  String title='',date='',location='';
+  double fontSize=36;
+  bool blur=false;
+  int? background;
+  int backdrop=0;
   bool landscape=false;
   Size get canvas=>landscape?const Size(1600,1200):_page;
   List<Rect>? custom;
@@ -251,6 +262,8 @@ class _Collage {
     [for(final rect in custom!)CollagePrint(rect,layout)]:collagePlan(count,layout,margin,gap,seed,canvas:canvas);
   List<CollagePrint> get frames=>plan(style);
   void copyFrom(_Collage other){
+    title=other.title;date=other.date;location=other.location;fontSize=other.fontSize;
+    blur=other.blur;background=other.background;backdrop=other.backdrop;
     custom=other.custom;style=other.style;paper=other.paper;seed=other.seed;landscape=other.landscape;
     margin=other.margin;gap=other.gap;radius=other.radius;
     photos..clear()..addAll(other.photos.map((p)=>p.copy()));
@@ -273,8 +286,29 @@ class _BoardPainter extends CustomPainter{
     c.save();
     c.scale(size.width/canvas.width,size.height/canvas.height);
     c.clipRect(_zero&canvas);
-    fill(_zero&canvas,Color(_colors[model.paper]));
-    if(model.paper==5&&!miniature){
+    fill(_zero&canvas,Color(model.background??_colors[model.paper]));
+    void label(String text,Rect area,double size,{bool bottom=false}){
+      if(text.trim().isEmpty||area.width<12||area.height<12)return;
+      final font=math.min(size,area.height*.22);
+      final painter=TextPainter(text:TextSpan(text:text.trim(),style:TextStyle(
+        fontSize:font,fontWeight:FontWeight.bold,color:const Color(0xff000000))),
+        textDirection:RegExp(r'[\u0590-\u08ff]').hasMatch(text)?TextDirection.rtl:TextDirection.ltr,
+        textAlign:TextAlign.center,maxLines:1,ellipsis:'…')..layout(maxWidth:area.width-10);
+      final height=painter.height+font*.36;
+      final band=Rect.fromLTWH(area.left,bottom?area.bottom-height:area.top,area.width,height);
+      fill(band,const Color(0xffffffff));
+      painter.paint(c,band.center-Offset(painter.width/2,painter.height/2));
+      painter.dispose();
+    }
+    if(model.blur&&model.photos.isNotEmpty){
+      final image=model.photos[model.backdrop.clamp(0,model.photos.length-1)].thumb;
+      final size=Size(image.width.toDouble(),image.height.toDouble());
+      final src=Alignment.center.inscribe(applyBoxFit(BoxFit.cover,size,canvas).source,_zero&size);
+      c.drawImageRect(image,src,_zero&canvas,Paint()..imageFilter=ui.ImageFilter.blur(
+        sigmaX:24,sigmaY:24,tileMode:TileMode.clamp));
+    }
+
+    if(model.paper==5&&!miniature&&model.background==null&&!model.blur){
       final rng=math.Random(437);
       for(int i=0;i<6200;i++){
         c.drawCircle(Offset(rng.nextDouble()*canvas.width,rng.nextDouble()*canvas.height),1+rng.nextDouble()*2,
@@ -291,11 +325,12 @@ class _BoardPainter extends CustomPainter{
     for(int i=0;i<frames.length;i++){
       final tile=frames[i],r=tile.frame,inner=tile.photo;
       c.save();c.translate(r.center.dx,r.center.dy);c.rotate(tile.angle);c.translate(-r.center.dx,-r.center.dy);
-      final corner=Radius.circular(math.min(model.radius,style>=7?tile.edge*.38:inner.shortestSide*.30));
-      if(style>=7){
-        final card=RRect.fromRectAndRadius(r,corner);
-        if(!miniature)c.drawRRect(card.shift(const Offset(3,8)),Paint()
+      final decor=model.photos.isEmpty?null:model.photos[i];
+      final corner=Radius.circular(math.min(decor?.corners??model.radius,style>=7?tile.edge*.38:inner.shortestSide*.30));
+      final card=RRect.fromRectAndRadius(r,corner);
+      if(!miniature&&(decor?.shadow??style>=7))c.drawRRect(card.shift(const Offset(3,8)),Paint()
           ..color=const Color(0x58000000)..maskFilter=const MaskFilter.blur(BlurStyle.normal,7));
+      if(style>=7){
         c.drawRRect(card,pen..color=style==7?const Color(0xff17171b):const Color(0xfffffdf6));
         if(style==7){
           final d=tile.edge*.54;
@@ -347,12 +382,21 @@ class _BoardPainter extends CustomPainter{
         fill(Rect.fromCenter(center:_zero,width:r.width*.32,height:tile.edge*1.22),const Color(0xbce9dabc));
         c.restore();
       }
+      if(decor!=null){
+        c.save();c.clipRRect(clip);
+        label(decor.caption,inner.deflate(decor.border),model.fontSize,bottom:true);
+        if(decor.border>0)c.drawRRect(clip,Paint()..color=Color(decor.borderColour)
+          ..style=PaintingStyle.stroke..strokeWidth=decor.border*2);
+        c.restore();
+      }
       if(i==selected&&!miniature&&full==null){
         for(final dark in [true,false])c.drawRRect(clip,Paint()..style=PaintingStyle.stroke
           ..color=dark?Colors.black54:accent..strokeWidth=dark?11:6);
       }
       c.restore();
     }
+    label(model.title,_zero&canvas,model.fontSize*1.35);
+    label([model.date,model.location].where((s)=>s.trim().isNotEmpty).join(' · '),_zero&canvas,model.fontSize,bottom:true);
     c.restore();
   }
 }
@@ -671,7 +715,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         if(mode=='Replace'){
           model.photos[selected]=fresh.first;
         }else{
-          if(mode!='Add'){model.photos.clear();}
+          if(mode!='Add'){model.photos.clear();model.backdrop=0;}
           selected=model.photos.length;model.photos.addAll(fresh);
         }
         if(mode!='Replace')model.custom=null;
@@ -688,7 +732,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
   void remove(){
     if(busy)return;
     endCropGesture();
-    remember();model.custom=null;model.photos.removeAt(selected);
+    remember();model.custom=null;
+    if(model.backdrop==selected)model.blur=false;
+    if(model.backdrop>selected)model.backdrop--;
+    model.photos.removeAt(selected);
     update(()=>selected=math.min(selected,model.photos.length-1));
     collect();
     unawaited(prune());
@@ -697,8 +744,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
     if(busy)return;
     endCropGesture();
     edit((){
+      final back=model.photos[model.backdrop.clamp(0,model.count-1)];
       final next=(selected+direction)%model.count;
-      final p=model.photos.removeAt(selected);model.photos.insert(next,p);selected=next;
+      final p=model.photos.removeAt(selected);model.photos.insert(next,p);selected=next;model.backdrop=model.photos.indexOf(back);
     });
   }
   Future<void> saveCollage()async{
@@ -717,10 +765,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
     try{
       await CollageStore.local().save({
         'name':name.trim().isEmpty?initial:name.trim(),
+        'title':model.title,'date':model.date,'location':model.location,'fontSize':model.fontSize,
+        'background':model.background,'blur':model.blur,'backdrop':model.backdrop,
         'style':model.style,'paper':model.paper,'seed':model.seed,'landscape':model.landscape,
         'margin':model.margin,'gap':model.gap,'radius':model.radius,
         'sections':model.custom?.map((r)=>[r.left,r.top,r.right,r.bottom]).toList(),
         'photos':[for(final p in model.photos){
+          'caption':p.caption,'border':p.border,'borderColour':p.borderColour,'corners':p.corners,'shadow':p.shadow,
           'brightness':p.brightness,'contrast':p.contrast,'saturation':p.saturation,'turns':p.turns,'mirror':p.mirror,
           'width':p.size.width,'height':p.size.height,'x':p.focus.dx,'y':p.focus.dy,'zoom':p.zoom,
         }],
@@ -747,6 +798,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
         if(!n.isFinite||n<min||n>max)throw const FormatException();
         return n;
       }
+      board.title=data['title']??'';board.date=data['date']??'';board.location=data['location']??'';
+      board.fontSize=number(data['fontSize']??36,24,64);
+      board.background=data['background'];board.blur=data['blur']==true;board.backdrop=data['backdrop']??0;
       board.style=number(data['style'],0,_styles.length-1.0).toInt();
       board.paper=number(data['paper'],0,_papers.length-1.0).toInt();
       board.seed=data['seed'] as int;
@@ -771,6 +825,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
         try{
           board.photos.add(_Photo(null,size,(await codec.getNextFrame()).image,proof:bytes)
             ..focus=focus..zoom=zoom
+            ..caption=row['caption']??''..border=number(row['border']??0,0,24)
+            ..borderColour=row['borderColour']??0xffffffff..shadow=row['shadow']
+            ..corners=row['corners']==null?null:number(row['corners'],0,80)
             ..brightness=number(row['brightness']??0,-1,1)..contrast=number(row['contrast']??0,-1,1)
             ..saturation=number(row['saturation']??0,-1,1)..turns=number(row['turns']??0,0,3).toInt()
             ..mirror=row['mirror']==true);
@@ -835,6 +892,69 @@ class _LayoutEditorState extends State<LayoutEditor>{
     }
     return -1;
   }
+  Future<void> creative()async{
+    if(current==null||busy)return;
+    endCropGesture();
+    final board=_Collage()..copyFrom(model);
+    final index=selected,p=board.photos[selected];
+    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(ctx,refresh){
+        Widget field(String label,String initial,ValueChanged<String> change)=>Padding(
+          padding:const EdgeInsets.only(bottom:8),child:TextFormField(initialValue:initial,
+            maxLength:64,decoration:InputDecoration(labelText:tr(label),counterText:''),
+            onChanged:(v)=>refresh(()=>change(v))));
+        Widget slider(String label,double value,double max,ValueChanged<double> change)=>Column(children:[
+          Text('${tr(label)} · ${value.round()+(label=='Text size'?24:0)}'),
+          Slider(value:value,max:max,onChanged:(v)=>refresh(()=>change(v))),
+        ]);
+        Widget colour(String label,int value,ValueChanged<int> change)=>ExpansionTile(
+          title:Text(tr(label)),leading:CircleAvatar(backgroundColor:Color(value)),children:[
+            Wrap(children:[for(final swatch in [0xff000000,0xffffffff,..._colors])
+              IconButton(tooltip:'#${swatch.toRadixString(16).substring(2)}',
+                onPressed:()=>refresh(()=>change(swatch)),
+                icon:CircleAvatar(backgroundColor:Color(swatch),radius:12,
+                  child:swatch==value?const _StudioIcon(Icons.check):null))]),
+            for(int channel=0;channel<3;channel++)
+              slider(['Red','Green','Blue'][channel],((value>>((2-channel)*8))&255).toDouble(),255,(v){
+                final shift=(2-channel)*8;
+                change((value&~(255<<shift))|(v.round()<<shift));
+              }),
+          ]);
+        final controls=ListView(primary:false,padding:const EdgeInsets.all(12),children:[
+          field('Title',board.title,(v)=>board.title=v),
+          field('Date',board.date,(v)=>board.date=v),
+          field('Location',board.location,(v)=>board.location=v),
+          field('Caption',p.caption,(v)=>p.caption=v),
+          slider('Text size',board.fontSize-24,40,(v)=>board.fontSize=v+24),
+          colour('Background',board.background??_colors[board.paper],(v){board.background=v;board.blur=false;}),
+          SwitchListTile(title:Text(tr('Blurred background')),value:board.blur,
+            onChanged:(v)=>refresh((){board.blur=v;board.backdrop=index;})),
+          const Divider(),
+          Text("${tr('Photo')} ${index+1} / ${board.count}",style:Theme.of(ctx).textTheme.titleSmall),
+          slider('Border',p.border,24,(v)=>p.border=v),
+          colour('Border colour',p.borderColour,(v)=>p.borderColour=v),
+          slider('Corners',p.corners??board.radius,80,(v)=>p.corners=v),
+          SwitchListTile(title:Text(tr('Shadow')),value:p.shadow??board.style>=7,
+            onChanged:(v)=>refresh(()=>p.shadow=v)),
+          TextButton(onPressed:()=>refresh((){
+            p.border=0;p.corners=null;p.shadow=null;board.background=null;board.blur=false;
+          }),child:Text(tr('Reset'))),
+        ]);
+        final preview=Center(child:AspectRatio(aspectRatio:board.canvas.aspectRatio,
+          child:CustomPaint(painter:_BoardPainter(board))));
+        return Dialog(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:940,maxHeight:780),
+          child:Column(children:[
+            Expanded(child:LayoutBuilder(builder:(_,box)=>box.maxWidth>=700?
+              Row(children:[Expanded(child:preview),Expanded(child:controls)]):
+              Column(children:[Expanded(flex:2,child:preview),Expanded(flex:3,child:controls)]))),
+            OverflowBar(children:[
+              TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+              FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply'))),
+            ]),
+          ])));
+      }));
+    if(mounted&&accepted==true)edit(()=>model.copyFrom(board));
+  }
   bool ink=false;
   Future<void> adjustments()async{
     if(current==null||busy)return;
@@ -877,7 +997,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final ordered=[for(final i in plan.order)model.photos[i]];
     edit((){
       model.custom=null;model.style=plan.style;
+      final back=model.photos[model.backdrop.clamp(0,model.count-1)];
       model.photos..clear()..addAll(ordered);
+      model.backdrop=ordered.indexOf(back);
       selected=ordered.indexOf(chosen);
       tab=0;
     });
@@ -925,6 +1047,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         if(a<0||b<0||a==b||current==null||a>=model.photos.length)return;
         edit((){
           final photo=model.photos[a];model.photos[a]=model.photos[b];model.photos[b]=photo;selected=b;
+          if(model.backdrop==a){model.backdrop=b;}else if(model.backdrop==b){model.backdrop=a;}
         });
       },
       onSecondaryTapUp:_desktop?(d)async{
@@ -1024,7 +1147,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     itemBuilder:(_,i)=>paperChoice(i)));
   Widget paperChoice(int i)=>_CollageChoiceTile(label:_papers[i],
       width:_collageChoiceWidth(context,_papers[i],82),
-      selected:model.paper==i,duration:choiceMotion,onTap:()=>edit(()=>model.paper=i),
+      selected:model.paper==i,duration:choiceMotion,onTap:()=>edit((){model.paper=i;model.background=null;model.blur=false;}),
       preview:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
         border:Border.all(color:model.paper==i?_accentInk:_hairline,width:3)),child:model.paper==i?
           _StudioIcon(Icons.check,color:i==1?Colors.white:Colors.black):null));
@@ -1068,6 +1191,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
               case 1:history(true);
               case 2:edit((){model.custom=null;model.landscape=!model.landscape;});
               case 3:smart();
+              case 9:creative();
               case 7:adjustments();
               case 8:update(()=>ink=!ink);
               case 5:saveCollage();
@@ -1075,6 +1199,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
               case 4:update(()=>resizing=!resizing);
             }
           },itemBuilder:(_)=>[
+            PopupMenuItem(value:9,enabled:!empty,child:Text(tr('Text and borders'))),
             PopupMenuItem(value:7,enabled:!empty,child:Text(tr('Adjustments'))),
             CheckedPopupMenuItem(value:8,enabled:!empty,checked:ink,child:Text(tr('E Ink preview'))),
             PopupMenuItem(value:5,enabled:!empty,child:Text(tr('Save collage'))),

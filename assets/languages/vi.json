@@ -2501,6 +2501,22 @@
     "If enabled, vibration confirms the NFC tap, not delivery. Move the phone away when the app confirms the tap and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "Nếu bật, rung xác nhận thao tác chạm NFC, không phải ảnh đã đến khung. Đưa điện thoại ra xa khi ứng dụng xác nhận thao tác chạm và theo dõi Đang gửi ảnh trên Windows. Số byte đã ghi và tốc độ cho biết hoạt động truyền, không phải màn hình đã làm mới. Nếu quá trình gửi bị đình trệ, tắt Truyền Bluetooth nhanh trong Tùy chọn truyền và chọn Thử lại.",
     "Settings › Appearance › Theme offers Light, Dark, OLED and System. System follows your phone’s light or dark theme; OLED uses black where supported.": "Cài đặt › Giao diện › Chủ đề có Sáng, Tối, OLED và Hệ thống. Hệ thống theo chủ đề sáng hoặc tối của điện thoại; OLED dùng màu đen ở nơi được hỗ trợ.",
     "Use wallpaper colours where available, or Disable editing haptics to turn off editing vibrations. High contrast increases text and control separation. Prefer Android Photo Picker uses the system photo picker on supported devices; turn it off to use Files.": "Chọn Dùng màu hình nền nếu được hỗ trợ, hoặc Tắt rung khi chỉnh sửa để ngừng rung khi chỉnh sửa. Tương phản cao giúp phân biệt văn bản và nút điều khiển dễ hơn. Ưu tiên trình chọn ảnh Android dùng trình chọn ảnh hệ thống trên thiết bị được hỗ trợ; tắt tùy chọn này để dùng Tệp.",
-    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "Cài đặt › Giao diện › Vị trí điều khiển có Mặc định, Điều khiển cho người thuận tay trái và Điều khiển cho người thuận tay phải. Chọn bố cục dễ với tới nhất. Cài đặt kích thước chữ và chuyển động của Android vẫn được áp dụng."
+    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "Cài đặt › Giao diện › Vị trí điều khiển có Mặc định, Điều khiển cho người thuận tay trái và Điều khiển cho người thuận tay phải. Chọn bố cục dễ với tới nhất. Cài đặt kích thước chữ và chuyển động của Android vẫn được áp dụng.",
+    "Resize sections": "Đổi kích thước các ô",
+    "Save collage": "Lưu ảnh ghép",
+    "Could not save project": "Không thể lưu dự án",
+    "Blurred background": "Nền mờ",
+    "Shadow": "Bóng đổ",
+    "Text and borders": "Văn bản và viền",
+    "Saved collages": "Ảnh ghép đã lưu",
+    "Smart layout": "Bố cục thông minh",
+    "Hold and drag to swap": "Nhấn giữ và kéo để hoán đổi",
+    "Title": "Tiêu đề",
+    "Location": "Địa điểm",
+    "Caption": "Chú thích",
+    "Text size": "Cỡ chữ",
+    "Background": "Nền",
+    "Border colour": "Màu viền",
+    "Corners": "Góc"
   }
 }

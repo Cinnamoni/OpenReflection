@@ -2501,6 +2501,22 @@
     "If enabled, vibration confirms the NFC tap, not delivery. Move the phone away when the app confirms the tap and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "Si elle est activée, la vibration confirme le contact NFC, pas la livraison de la photo. Éloignez le téléphone une fois le contact confirmé par l’app et suivez Envoi de la photo sur Windows. Les octets écrits et le débit indiquent l’activité de transfert, pas l’actualisation de l’écran. Si l’envoi se bloque, désactivez Transfert Bluetooth rapide dans Options de transfert, puis choisissez Réessayer.",
     "Settings › Appearance › Theme offers Light, Dark, OLED and System. System follows your phone’s light or dark theme; OLED uses black where supported.": "Paramètres › Apparence › Thème propose Clair, Sombre, OLED et Système. Système suit le thème clair ou sombre du téléphone ; OLED utilise le noir lorsque c’est possible.",
     "Use wallpaper colours where available, or Disable editing haptics to turn off editing vibrations. High contrast increases text and control separation. Prefer Android Photo Picker uses the system photo picker on supported devices; turn it off to use Files.": "Choisissez Utiliser les couleurs du fond d’écran si cette option est disponible, ou Désactiver les vibrations pendant la retouche pour supprimer ces vibrations. Contraste élevé facilite la distinction du texte et des commandes. Préférer le sélecteur de photos Android utilise le sélecteur du système sur les appareils compatibles ; désactivez cette option pour utiliser Fichiers.",
-    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "Paramètres › Apparence › Position des commandes propose Par défaut, Commandes pour gauchers et Commandes pour droitiers. Choisissez la disposition la plus facile à atteindre. Les paramètres de taille du texte et d’animations d’Android restent appliqués."
+    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "Paramètres › Apparence › Position des commandes propose Par défaut, Commandes pour gauchers et Commandes pour droitiers. Choisissez la disposition la plus facile à atteindre. Les paramètres de taille du texte et d’animations d’Android restent appliqués.",
+    "Resize sections": "Redimensionner les sections",
+    "Save collage": "Enregistrer le collage",
+    "Could not save project": "Impossible d’enregistrer le projet",
+    "Blurred background": "Arrière-plan flou",
+    "Shadow": "Ombre",
+    "Text and borders": "Texte et bordures",
+    "Saved collages": "Collages enregistrés",
+    "Smart layout": "Disposition intelligente",
+    "Hold and drag to swap": "Maintenez et faites glisser pour intervertir",
+    "Title": "Titre",
+    "Location": "Lieu",
+    "Caption": "Légende",
+    "Text size": "Taille du texte",
+    "Background": "Arrière-plan",
+    "Border colour": "Couleur de bordure",
+    "Corners": "Coins"
   }
 }
