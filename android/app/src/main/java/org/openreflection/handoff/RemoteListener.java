@@ -17,6 +17,16 @@ public final class RemoteListener extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private String announced;
     private int misses;
+    private final ProbeDelay delay=new ProbeDelay();
+    static boolean connected(Context context){
+        try{
+            var manager=context.getSystemService(android.net.ConnectivityManager.class);
+            var caps=manager.getNetworkCapabilities(manager.getActiveNetwork());
+            return caps!=null && (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                ||caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
+                ||caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN));
+        }catch(RuntimeException unavailable){return false;}
+    }
 
     static void visible(boolean resumed) {
         foreground = resumed;
@@ -85,11 +95,14 @@ public final class RemoteListener extends Service {
     }
 
     private void poll() {
-        if (foreground || !enabled(this)) return;
+        if (foreground || !enabled(this)){delay.reset();return;}
+        if(!connected(this)){delay.reset();return;}
+        if(!delay.due(android.os.SystemClock.elapsedRealtime()))return;
         SharedPreferences prefs = getSharedPreferences("phoneTap", 0);
         String key = prefs.getString("key", "");
         String address = prefs.getString("address", "");
         String request = Remote.pendingTap("openreflection:tap:1:" + address + ":" + key);
+        delay.complete(android.os.SystemClock.elapsedRealtime(),request!=null);
         main.post(() -> {
             if (instance != this || foreground || !enabled(this)
                 || !key.equals(prefs.getString("key", "")) || !address.equals(prefs.getString("address", ""))) return;

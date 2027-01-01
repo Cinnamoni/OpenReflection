@@ -83,7 +83,10 @@ public class FlutterHome extends TransferHost {
     }
 
     private final ExecutorService worker = LibrarySyncJob.studio;
-    private final SavedThumbnailQueue savedThumbnails = new SavedThumbnailQueue(worker);
+    private final SavedThumbnailQueue savedThumbnails = new SavedThumbnailQueue(task->
+        LibrarySyncJob.studio.thumbnail(task));
+    private static final ExecutorService remoteChecks=new ThreadPoolExecutor(0,1,15,TimeUnit.SECONDS,
+        new ArrayBlockingQueue<Runnable>(1),r->new Thread(r,"PendingWindowsTap"));
     private DerivedTableBank tables;
     private volatile Bitmap source;
     private byte[] approved;
@@ -161,7 +164,13 @@ public class FlutterHome extends TransferHost {
             "org.openreflection/studio").setMethodCallHandler(this::call);
     }
     private void submit(MethodChannel.Result result, Callable<Object> work) {
-        worker.execute(studioTask(result,work));
+        long queued=android.os.SystemClock.elapsedRealtime();
+        worker.execute(()->{
+            long delay=android.os.SystemClock.elapsedRealtime()-queued;
+            if(delay>=250&&android.util.Log.isLoggable("StudioQueue",android.util.Log.DEBUG))
+                android.util.Log.d("StudioQueue","Queue wait ms="+delay);
+            studioTask(result,work).run();
+        });
     }
     private Runnable studioTask(MethodChannel.Result result, Callable<Object> work) {
         return () -> {
@@ -1230,13 +1239,13 @@ public class FlutterHome extends TransferHost {
                 String key = pair.getString("key", "");
                 String address = pair.getString("address", "");
                 if (key.isEmpty() || sending()) { result.success(null); break; }
-                new Thread(() -> {
-                    String request = org.openreflection.Remote.pendingTap(
-                        "openreflection:tap:1:" + address + ":" + key);
+                try{remoteChecks.execute(() -> {
+                    String request = RemoteListener.connected(this)?org.openreflection.Remote.pendingTap(
+                        "openreflection:tap:1:" + address + ":" + key):null;
                     runOnUiThread(() -> result.success(!sending() && key.equals(pair.getString("key", ""))
                         && address.equals(pair.getString("address", ""))
                         && !pair.getString("openedRequest", "").equals(request) ? request : null));
-                }, "PendingWindowsTap").start();
+                });}catch(RejectedExecutionException busy){result.success(null);}
                 break;
             }
             case "tapPaired": case "tapForget": case "tapStart": case "tapStatus": case "tapStop":{
@@ -1641,7 +1650,16 @@ public class FlutterHome extends TransferHost {
             }
             Uri destination=intent.getData();
             if(destination==null||inputs==null){result.success(null);return;}
-            submit(result,()->exportBatch(recipe,inputs,destination));return;
+            if(exportActive){result.error("busy","Export in progress",null);return;}
+            final int ticket=revision;
+            exportDone=0;exportCancelled=false;exportCommitting=false;exportActive=true;
+            try{
+                exports.execute(studioTask(result,()->{
+                    try{return exportBatch(recipe,inputs,destination,ticket);}
+                    finally{exportActive=false;}
+                }));
+            }catch(RejectedExecutionException closed){exportActive=false;result.error("busy","Export unavailable",null);}
+            return;
         }
         final String exportProfile=outgoingCalibration;
         outgoingCalibration=null;
@@ -1730,23 +1748,30 @@ public class FlutterHome extends TransferHost {
                 decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
             });
     }
-    private int exportBatch(MethodCall recipe,List<Uri> inputs,Uri destination)throws java.io.IOException{
-        final int ticket=revision;
+    private int exportBatch(MethodCall recipe,List<Uri> inputs,Uri destination,int ticket)throws Exception{
         java.io.File temp=java.io.File.createTempFile("batch",".zip",getCacheDir());
         try{
             try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(temp))){
                 zip.setLevel(0);
                 int index=0;
                 for(Uri item:inputs){
+                    if(exportCancelled)return 0;
                     if(isDestroyed()||revision!=ticket)throw new java.io.IOException("Batch interrupted");
                     Bitmap image=decodeInput(item);
                     try{
-                        byte[] raw=(byte[])computePreview(recipe,ticket,1200,image,true,null);
+                        // Only the renderer needs the serial studio worker. Yield between photos.
+                        byte[] raw=worker.submit(()->(byte[])computePreview(recipe,ticket,1200,image,true,null)).get();
+                        if(exportCancelled)return 0;
                         if(raw==null)throw new java.io.IOException("Batch interrupted");
                         zip.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"Photo-%02d.png",++index)));
-                        zip.write(png(raw,false));zip.closeEntry();
+                        zip.write(png(raw,false));zip.closeEntry();exportDone=index;
                     }finally{image.recycle();}
                 }
+            }
+            synchronized(this){
+                if(exportCancelled)return 0;
+                if(isDestroyed()||revision!=ticket)throw new java.io.IOException("Batch interrupted");
+                exportCommitting=true;
             }
             try(java.io.OutputStream out=getContentResolver().openOutputStream(destination,"wt")){
                 if(out==null)throw new java.io.IOException("Cannot write ZIP");
@@ -2219,6 +2244,11 @@ public class FlutterHome extends TransferHost {
     }
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
+        if(level==android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN){
+            // A picker or app switch is not a low-memory signal.
+            for(PreviewCache cache:new PreviewCache[]{tileCache,screenCache,optionCache})cache.memo.trim(false);
+            return;
+        }
         if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
             trimPreviews(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
     }

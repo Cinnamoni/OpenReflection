@@ -9,7 +9,7 @@ import java.util.concurrent.*;
 
 /** One process-wide studio lane prevents a scheduled import racing an Activity save. */
 public final class LibrarySyncJob extends JobService {
-    static final ExecutorService studio=Executors.newSingleThreadExecutor();
+    static final StudioWorker studio=new StudioWorker();
     private static final int PERIODIC=43874, INITIAL=43875;
     private static LibrarySyncSession session;
     static synchronized LibrarySyncSession session(Context context){
