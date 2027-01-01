@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/help_fixture.dart';
@@ -104,4 +105,32 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 
+  for(final language in ['en','ar'])
+  testWidgets('Windows welcome tour uses desktop width and bounded actions ($language)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    fixture.viewport(tester,const Size(1280,800));
+    app.selectAppLanguage(language);addTearDown(()=>app.selectAppLanguage('en'));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.light),
+      builder:(_,child)=>Directionality(textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
+      home:const app.WelcomeTour()));
+    await tester.pumpAndSettle();
+    final heading=find.text(app.tr('Choose photo')),icon=find.byIcon(Icons.add_photo_alternate_outlined);
+    final next=find.widgetWithText(FilledButton,app.tr('Next'));
+    final skip=find.text(app.tr('Skip'));
+    final art=tester.getRect(icon),copy=tester.getRect(heading);
+    expect(language=='ar'?art.left-copy.right:copy.left-art.right,greaterThan(0));
+    expect(tester.getRect(next).width,lessThan(640));
+    expect(tester.getRect(next).height,greaterThanOrEqualTo(34));
+    tester.view.physicalSize=const Size(640,360);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    expect(next.hitTestable(),findsOneWidget);expect(skip.hitTestable(),findsOneWidget);
+    expect(tester.getRect(next).bottom,lessThanOrEqualTo(360));
+    await tester.tap(next);await tester.pumpAndSettle();
+    expect(find.text(app.tr('Frame your photo')).hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
 }

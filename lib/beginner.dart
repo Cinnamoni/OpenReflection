@@ -68,12 +68,20 @@ class _TourState extends State<WelcomeTour>{
     ];
     final last=page==steps.length-1;
     void close()=>Navigator.pop(context);
-    return Scaffold(appBar:AppBar(title:Text(tr('Getting started')),automaticallyImplyLeading:false,
+    return Scaffold(appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,
+      centerTitle:_desktop?false:null,title:Text(tr('Getting started')),automaticallyImplyLeading:false,
       actions:[TextButton(onPressed:close,child:Text(tr('Skip')))]),
       body:SafeArea(child:LayoutBuilder(builder:(context,viewport){
         // Preserve the original portrait tour. In a short, wide window put
         // the same framed icon beside the scrollable text, not above it.
-        final wide=viewport.maxWidth>=520&&viewport.maxHeight<420;
+        final scale=MediaQuery.textScalerOf(context).scale(16)/16;
+        final wide=viewport.maxWidth>=520&&viewport.maxHeight<420||
+          _desktop&&viewport.maxWidth>=math.max(740,440*scale);
+        Widget next()=>FilledButton(onPressed:last?close:(){
+          if(!pages.hasClients)return;
+          if(!_decorativeMotionEnabled(context)){pages.jumpToPage(page+1);}
+          else{pages.animateToPage(page+1,duration:_motion(context,_Motion.emphasis),curve:_Motion.settle);}
+        },child:Text(tr(last?'Get started':'Next'),textAlign:TextAlign.center));
         return Column(children:[
           Expanded(child:PageView.builder(controller:pages,itemCount:steps.length,
             onPageChanged:(i)=>setState(()=>page=i),itemBuilder:(context,i){
@@ -86,8 +94,9 @@ class _TourState extends State<WelcomeTour>{
                 mainAxisSize:MainAxisSize.min,crossAxisAlignment:wide?CrossAxisAlignment.start:CrossAxisAlignment.center,
                 children:[
                   Semantics(header:true,child:Text(tr(step.$2),textAlign:align,style:Theme.of(context).textTheme.headlineSmall)),
-                  SizedBox(height:wide?8:14),
-                  Text(tr(step.$3),textAlign:align,style:const TextStyle(fontSize:17,height:1.45)),
+                  SizedBox(height:wide?_WinSpace.related:14),
+                  Text(tr(step.$3),textAlign:align,style:_desktop?Theme.of(context).textTheme.bodyMedium:
+                    const TextStyle(fontSize:17,height:1.45)),
                 ]);
               if(wide)return LayoutBuilder(builder:(context,box){
                 final height=math.min(190.0,math.max(0.0,box.maxHeight-16));
@@ -105,12 +114,13 @@ class _TourState extends State<WelcomeTour>{
                 child:Column(children:[illustration(156,190),const SizedBox(height:32),copy(TextAlign.center)])));
             })),
           _TourPageDots(controller:pages,page:page,count:steps.length,keyPrefix:'tour-dot'),
-          Padding(padding:EdgeInsets.symmetric(horizontal:20,vertical:wide?8:20),child:SizedBox(width:double.infinity,
-            child:FilledButton(onPressed:last?close:(){
-              if(!pages.hasClients)return;
-              if(!_decorativeMotionEnabled(context)){pages.jumpToPage(page+1);}
-              else{pages.animateToPage(page+1,duration:_motion(context,_Motion.emphasis),curve:_Motion.settle);}
-            },child:Text(tr(last?'Get started':'Next'),textAlign:TextAlign.center))))
+          if(_desktop)Padding(padding:_WinSpace.panelInsets,child:ConstrainedBox(
+            constraints:const BoxConstraints(maxWidth:720),child:SizedBox(width:double.infinity,
+              child:Align(alignment:AlignmentDirectional.centerEnd,child:ConstrainedBox(
+                constraints:BoxConstraints(minWidth:math.min(140*scale,math.min(360.0,math.max(0.0,viewport.maxWidth-24))),
+                  maxWidth:math.min(360.0,math.max(0.0,viewport.maxWidth-24))),child:next())))))
+          else Padding(padding:EdgeInsets.symmetric(horizontal:20,vertical:wide?8:20),
+            child:SizedBox(width:double.infinity,child:next()))
         ]);
       })));
   }
