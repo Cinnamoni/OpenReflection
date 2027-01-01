@@ -9,6 +9,39 @@ import 'support/home_refinement_fixture.dart';
 
 void main(){
   final f=HomeRefinementFixture();
+  testWidgets('A large stack scrolls at 200% text without moving the Library', (tester)async{
+    f.size(tester,const Size(320,700),scale:2);
+    f.mock(code:'en',count:20,animationMode:'Off',libraryIndex:jsonEncode({
+      'tags':{'a':{'name':'Sunflower study'}},'trash':[],'photos':[],
+      'stacks':{'0':[['project/a','project/b',for(int i=2;i<20;i++)'project/p$i']]},
+    }));
+    final semantics=tester.ensureSemantics();
+    try{
+      app.main();await tester.pumpAndSettle();
+      final launch=find.byKey(const ValueKey('home-library-heading-action'));
+      final vertical=find.descendant(of:find.byKey(const ValueKey('home-dashboard')),
+        matching:find.byType(Scrollable)).first;
+      if(launch.evaluate().isEmpty)await tester.scrollUntilVisible(launch,120,scrollable:vertical);
+      await tester.ensureVisible(launch);await tester.pumpAndSettle();
+      await tester.tap(launch);await tester.pumpAndSettle();
+      final cover=find.byKey(const ValueKey('record-project/a'));
+      final before=tester.getRect(cover);
+      await tester.tap(cover);await tester.pumpAndSettle();
+      final grid=find.byKey(const ValueKey('stack-folder-grid'));
+      final first=find.byKey(const ValueKey('stack-item-project/a'));
+      expect(tester.getSemantics(first).label,contains('Sunflower study'));
+      final menu=find.byKey(const ValueKey('stack-options-project/a'));
+      expect(tester.getSize(menu),const Size.square(48));
+      final last=find.byKey(const ValueKey('stack-item-project/p19'));
+      await tester.scrollUntilVisible(last,180,scrollable:find.descendant(of:grid,matching:find.byType(Scrollable)).first);
+      await tester.pumpAndSettle();
+      expect(last.hitTestable(),findsOneWidget);
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      expect(grid,findsNothing);
+      expect(tester.getRect(cover),before);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }finally{semantics.dispose();}
+  });
   for(final desktop in [true,false]){
     for(final variants in [false,true]){
     final scenario=variants?'Choose and delete only one Variation':'Drag onto a photo, expand, reopen and unstack';
@@ -113,14 +146,29 @@ void main(){
       await drop(1);
       expect(stacks,{'0':[['project/p2','project/p3','project/p1']]});
       await tester.tap(record(2));await tester.pumpAndSettle();
-      expect(record(3),findsOneWidget);
+      if(desktop){
+        expect(record(3),findsOneWidget);
+      }else{
+        expect(record(3),findsNothing);
+        expect(find.byKey(const ValueKey('stack-item-project/p3')),findsOneWidget);
+        await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+        expect(badge,findsOneWidget);
+      }
       await tester.pageBack();await tester.pumpAndSettle();
       await tester.tap(entry);await tester.pumpAndSettle();
       expect(record(3),findsNothing);
       await tester.tap(badge);await tester.pumpAndSettle();
       Future<void> choose(int member,String action)async{
-        await tester.longPress(record(member));await tester.pumpAndSettle();
-        await tester.tap(find.text('Actions'));await tester.pumpAndSettle();
+        if(desktop){
+          await tester.longPress(record(member));await tester.pumpAndSettle();
+          await tester.tap(find.text('Actions'));
+        }else{
+          if(find.byKey(const ValueKey('stack-folder')).evaluate().isEmpty){
+            await tester.tap(badge);await tester.pumpAndSettle();
+          }
+          await tester.tap(find.byKey(ValueKey('stack-options-project/p$member')));
+        }
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.text(action));
         await tester.tap(find.text(action));await tester.pumpAndSettle();
       }

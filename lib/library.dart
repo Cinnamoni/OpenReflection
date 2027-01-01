@@ -493,6 +493,37 @@ mixin _ArtworkGroups<T extends StatefulWidget> on State<T>{
   int get tab;
   bool get stackView;
   bool get variationView;
+  Future<void> changeStack(List<_RowData> items,{bool split=false,bool removeOne=false});
+
+  // Resolve the visible covers in saved stack order. A family remains one
+  // tile and is handed back to the usual variation picker after dismissal.
+  Future<_RowData?> mobileStack(List<String> group,Iterable<_RowData> source)async{
+    final lookup={for(final row in source)keyOf(row):row};
+    final members=[for(final id in group)if(lookup.containsKey(id))lookup[id]!];
+    if(members.isEmpty||ModalRoute.isCurrentOf(context)!=true)return null;
+    final scope=tab;
+    final duration=studio.motionConserve?Duration.zero:_motion(context,_Motion.normal);
+    final route=RawDialogRoute<(_RowData,String)>(
+      barrierDismissible:true,barrierLabel:MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      transitionDuration:duration,
+      transitionBuilder:(_,animation,__,child){
+        final eased=animation.drive(CurveTween(curve:_Motion.settle));
+        return FadeTransition(opacity:eased,child:ScaleTransition(
+          scale:eased.drive(Tween(begin:.88,end:1.0)),child:child));
+      },
+      pageBuilder:(ctx,_,__)=>_StackFolder(members:members,artwork:libraryArtwork,
+        counts:{for(final row in members)row:variations[keyOf(row)]?.length??1}),
+    );
+    final result=await Navigator.of(context).push(route);
+    await route.completed;
+    if(result==null||!mounted||scope!=tab||!studio.foreground||ModalRoute.isCurrentOf(context)!=true)return null;
+    final (row,action)=result;
+    if(!listEquals(stackFor[keyOf(row)],group))return null;
+    if(action=='open')return row;
+    await changeStack([row],split:action=='split',removeOne:action=='remove');
+    return null;
+  }
+
   _StudioState get studio;
   String keyOf(Map row);
   Widget libraryArtwork(_RowData row,int decodeWidth);
@@ -1237,6 +1268,18 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
     }
   }
 
+  Future<void> openMobileStack(List<String> group)async{
+    if(busy||pinning||openingActions||selectionMode||!stackView)return;
+    final member=await mobileStack(group,rows);
+    if(member!=null&&currentLibrary&&rows.contains(member)&&!busy&&!pinning)openArtwork(member);
+  }
+
+  void openArtwork(_RowData row){
+    if(variations.containsKey(keyOf(row))||tab==3||(!direct&&!full)){actions([row]);return;}
+    if(tab==0){Navigator.pop(context,row['project']);return;}
+    run(()=>preview(row));
+  }
+
   Widget stackTarget(_RowData row,Widget child){
     final id=keyOf(row),group=stackFor[id];
     final expanded=group!=null&&expandedStacks.contains(group.first);
@@ -1255,7 +1298,7 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
         child,
         if(group!=null)Align(alignment:AlignmentDirectional.bottomStart,
           child:Tooltip(message:tr(expanded?'Collapse stack':'Expand stack'),child:InkResponse(
-            onTap:busy||pinning||selectionMode?null:()=>setState((){
+            onTap:busy||pinning||selectionMode?null:!_desktop?()=>openMobileStack(group):()=>setState((){
               if(expanded)expandedStacks.remove(group.first);else expandedStacks.add(group.first);
             }),
             child:Container(key:ValueKey('stack-$id'),height:48,width:56,alignment:Alignment.center,
@@ -2240,11 +2283,10 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
           if(selectionMode){toggle(r);return;}
           final group=stackFor[id];
           if(stackView&&group!=null&&!expandedStacks.contains(group.first)){
+            if(!_desktop){openMobileStack(group);return;}
             setState(()=>expandedStacks.add(group.first));return;
           }
-          if(variations.containsKey(id)||tab==3||(!direct&&!full)){actions([r]);return;}
-          if(tab==0){Navigator.pop(context,r['project']);return;}
-          run(()=>preview(r));
+          openArtwork(r);
         },
         child:rowView!=DesktopLibraryView.grid?desktopRow(r,artwork,rowView,checked):Stack(fit:StackFit.expand,children:[
           if(galleryMotion!=null)AnimatedBuilder(animation:galleryChanges(galleryMotion),child:artwork,builder:(_,child)=>
