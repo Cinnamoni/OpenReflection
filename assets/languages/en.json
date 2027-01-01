@@ -3,6 +3,12 @@
   "name": "English (UK)",
   "rtl": false,
   "strings": {
+    "Variations and stacks": "Variations and stacks",
+    "Group library images without losing individual edits.": "Group library images without losing individual edits.",
+    "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.",
+    "Drag one image onto another, or select several and choose Actions › Stack images. Tap the stack to expand it.": "Drag one image onto another, or select several and choose Actions › Stack images. Tap the stack to expand it.",
+    "Use Remove from stack or Unstack in Actions. Clear search and filters, and leave Smart collections to see your stacks.": "Use Remove from stack or Unstack in Actions. Clear search and filters, and leave Smart collections to see your stacks.",
+    "Stacks are local to each device and collection. Grouping does not merge or delete saved projects.": "Stacks are local to each device and collection. Grouping does not merge or delete saved projects.",
     "Six-colour raster · Render complete": "Six-colour raster · Render complete",
     "Source": "Source",
     "Source will be enlarged": "Source will be enlarged",

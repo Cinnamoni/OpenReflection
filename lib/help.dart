@@ -408,7 +408,7 @@ const _exampleSteps = <String,List<int>>{
   'auto':[0,1,4,5,6,8,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3,4],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
-  'looks':[0,0,1,2], 'collage':[0,1,2,4,3], 'reading':[0,1,2], 'table_styles':[0,1,2,4],
+  'library-groups':[0,1,2], 'looks':[0,0,1,2], 'collage':[0,1,2,4,3], 'reading':[0,1,2], 'table_styles':[0,1,2,4],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1,1,4,5],
   'frameprefs':[0,1,2,3], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
 };

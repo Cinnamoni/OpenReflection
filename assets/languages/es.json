@@ -3,6 +3,12 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Variations and stacks": "Variaciones y pilas",
+    "Group library images without losing individual edits.": "Agrupa imágenes de la biblioteca sin perder ediciones individuales.",
+    "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "Toca una imagen agrupada y elige una versión en Variaciones. Puedes previsualizar, editar o eliminar cada versión por separado. Las ediciones del mismo archivo original se agrupan automáticamente.",
+    "Drag one image onto another, or select several and choose Actions › Stack images. Tap the stack to expand it.": "Arrastra una imagen sobre otra o selecciona varias y elige Acciones › Apilar imágenes. Toca la pila para expandirla.",
+    "Use Remove from stack or Unstack in Actions. Clear search and filters, and leave Smart collections to see your stacks.": "Usa Quitar de la pila o Desapilar en Acciones. Borra la búsqueda y los filtros y sal de Colecciones inteligentes para ver tus pilas.",
+    "Stacks are local to each device and collection. Grouping does not merge or delete saved projects.": "Las pilas son locales a cada dispositivo y colección. Agrupar no combina ni elimina proyectos guardados.",
     "Six-colour raster · Render complete": "Trama de seis colores · Renderizado completo",
     "Source": "Origen",
     "Source will be enlarged": "Se ampliará la imagen de origen",

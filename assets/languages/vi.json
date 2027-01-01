@@ -3,6 +3,12 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Variations and stacks": "Biến thể và chồng ảnh",
+    "Group library images without losing individual edits.": "Nhóm ảnh trong thư viện mà không mất các bản chỉnh sửa riêng.",
+    "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "Chạm vào ảnh đã nhóm rồi chọn một phiên bản trong Biến thể. Bạn có thể xem trước, chỉnh sửa hoặc xóa riêng từng phiên bản. Các bản chỉnh sửa từ cùng một tệp gốc được nhóm tự động.",
+    "Drag one image onto another, or select several and choose Actions › Stack images. Tap the stack to expand it.": "Kéo một ảnh lên ảnh khác hoặc chọn nhiều ảnh rồi chọn Thao tác › Xếp chồng ảnh. Chạm vào chồng ảnh để mở rộng.",
+    "Use Remove from stack or Unstack in Actions. Clear search and filters, and leave Smart collections to see your stacks.": "Dùng Lấy ra khỏi chồng ảnh hoặc Tách chồng ảnh trong Thao tác. Xóa tìm kiếm và bộ lọc, rồi thoát Bộ sưu tập thông minh để xem các chồng ảnh.",
+    "Stacks are local to each device and collection. Grouping does not merge or delete saved projects.": "Chồng ảnh được lưu cục bộ theo từng thiết bị và bộ sưu tập. Việc nhóm không hợp nhất hay xóa dự án đã lưu.",
     "Six-colour raster · Render complete": "Ảnh raster sáu màu · Kết xuất hoàn tất",
     "Source": "Nguồn",
     "Source will be enlarged": "Ảnh nguồn sẽ được phóng to",

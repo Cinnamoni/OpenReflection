@@ -3,6 +3,12 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Variations and stacks": "バリエーションとスタック",
+    "Group library images without losing individual edits.": "個別の編集を失わずにライブラリの画像をまとめます。",
+    "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "まとめられた画像をタップし、バリエーションから編集版を選びます。各編集版は個別にプレビュー、編集、削除できます。同じ元ファイルの編集版は自動的にまとまります。",
+    "Drag one image onto another, or select several and choose Actions › Stack images. Tap the stack to expand it.": "画像を別の画像にドラッグするか、複数選択して操作 › 画像をスタックにまとめるを選びます。スタックをタップすると展開します。",
+    "Use Remove from stack or Unstack in Actions. Clear search and filters, and leave Smart collections to see your stacks.": "操作からスタックから外す、またはスタックを解除を選びます。スタックを見るには検索とフィルターを解除し、スマートコレクションから戻ります。",
+    "Stacks are local to each device and collection. Grouping does not merge or delete saved projects.": "スタックは端末とコレクションごとに保存されます。まとめても保存済みプロジェクトが結合されたり削除されたりすることはありません。",
     "Six-colour raster · Render complete": "6色ラスター · レンダリング完了",
     "Source": "元画像",
     "Source will be enlarged": "元画像が拡大されます",

@@ -3,6 +3,12 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Variations and stacks": "रूपांतर और समूह",
+    "Group library images without losing individual edits.": "अलग-अलग संपादन खोए बिना लाइब्रेरी के चित्र समूहित करें।",
+    "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "समूहित चित्र पर टैप करें, फिर रूपांतर में कोई संस्करण चुनें। आप हर संस्करण का अलग से पूर्वावलोकन, संपादन या विलोपन कर सकते हैं। उसी मूल फ़ाइल के संपादन अपने आप समूहित होते हैं।",
+    "Drag one image onto another, or select several and choose Actions › Stack images. Tap the stack to expand it.": "एक चित्र को दूसरे पर खींचें, या कई चित्र चुनकर कार्रवाइयाँ › चित्रों का समूह बनाएँ चुनें। समूह खोलने के लिए उस पर टैप करें।",
+    "Use Remove from stack or Unstack in Actions. Clear search and filters, and leave Smart collections to see your stacks.": "कार्रवाइयाँ में समूह से हटाएँ या समूह भंग करें चुनें। अपने समूह देखने के लिए खोज और फ़िल्टर साफ़ करें और स्मार्ट संग्रह से बाहर जाएँ।",
+    "Stacks are local to each device and collection. Grouping does not merge or delete saved projects.": "समूह हर डिवाइस और संग्रह तक सीमित हैं। समूह बनाने से सहेजे गए प्रोजेक्ट न तो मिलते हैं और न मिटते हैं।",
     "Six-colour raster · Render complete": "छह-रंग रास्टर · रेंडर पूरा",
     "Source": "स्रोत",
     "Source will be enlarged": "मूल छवि बड़ी की जाएगी",

@@ -3,6 +3,12 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Variations and stacks": "Varianter og bildestabler",
+    "Group library images without losing individual edits.": "Grupper bilder i biblioteket uten å miste enkeltredigeringer.",
+    "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "Trykk på et gruppert bilde, og velg en versjon i Varianter. Du kan forhåndsvise, redigere eller slette hver versjon separat. Redigeringer av den samme originalfilen grupperes automatisk.",
+    "Drag one image onto another, or select several and choose Actions › Stack images. Tap the stack to expand it.": "Dra ett bilde over et annet, eller velg flere og bruk Handlinger › Stable bilder. Trykk på stabelen for å vise den.",
+    "Use Remove from stack or Unstack in Actions. Clear search and filters, and leave Smart collections to see your stacks.": "Bruk Fjern fra stabel eller Løs opp stabel under Handlinger. Fjern søk og filtre, og gå ut av Smarte samlinger for å se stablene.",
+    "Stacks are local to each device and collection. Grouping does not merge or delete saved projects.": "Bildestabler er lokale for hver enhet og samling. Gruppering slår ikke sammen eller sletter lagrede prosjekter.",
     "Six-colour raster · Render complete": "Seksfargers raster · Gjengivelse fullført",
     "Source": "Kilde",
     "Source will be enlarged": "Kildebildet blir forstørret",
