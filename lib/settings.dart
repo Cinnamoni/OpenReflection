@@ -660,10 +660,38 @@ class _WorkspaceState extends State<Workspace>{
         final rest=Map.of(profiles)..remove(name);
         profiles..clear()..[name]=presets[name]..addAll(rest);
       }else if(action=='Update from current edit'){
-        final ok=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(title:Text(name),
-          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(action)))]),conserveMotion:conserveMotion);
-        if(!mounted||ok!=true)return;
+        final ok=await _motionActionDialog<bool>(context,(ctx){
+          if(!_desktop)return AlertDialog(title:Text(name),
+            actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+              FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(action)))]);
+          final theme=Theme.of(ctx);
+          return DesktopFormDialog(title:tr('Replace'),width:420,
+            content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                const _StudioIcon(Icons.tune,size:_WinSpace.icon),
+                const SizedBox(width:_WinSpace.related),
+                Expanded(child:Text(tr('Current edit'),style:theme.textTheme.titleSmall)),
+              ]),
+              Padding(padding:const EdgeInsetsDirectional.only(start:_WinSpace.icon+_WinSpace.related,
+                top:_WinSpace.micro,bottom:_WinSpace.micro),
+                child:Align(alignment:AlignmentDirectional.centerStart,
+                  child:_StudioIcon(Icons.arrow_downward,size:_WinSpace.icon,color:theme.colorScheme.onSurfaceVariant))),
+              Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                const _StudioIcon(Icons.bookmark_outline,size:_WinSpace.icon),
+                const SizedBox(width:_WinSpace.related),
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text(tr('Preset name'),style:theme.textTheme.titleSmall),
+                  const SizedBox(height:_WinSpace.micro),
+                  Text(name,key:const ValueKey('windows-update-look-name'),style:theme.textTheme.bodyMedium),
+                ])),
+              ]),
+            ]),
+            actions:[
+              TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+              FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Replace'))),
+            ]);
+        },conserveMotion:conserveMotion);
+        if(!mounted||ok!=true||_desktop&&ModalRoute.isCurrentOf(context)!=true)return;
         profiles[name]=Map.of(widget.edit!)..removeWhere((k,_)=>_framing.contains(k)||k.startsWith('@'));
       }
       await task(()async{
