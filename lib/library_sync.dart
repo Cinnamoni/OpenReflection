@@ -4,7 +4,7 @@ part of 'main.dart';
 /// Explicit, foreground sync using the existing phone pairing. No NFC read or
 /// frame send is triggered. A dismissed dialog closes the LAN session.
 Future<String?> showLibrarySync(BuildContext context,{required bool conserveMotion}) async {
-  final route=_motionDialogRoute<String>(context,(_)=>const _LibrarySyncDialog(),
+  final route=_motionDialogRoute<String>(context,(_)=>_LibrarySyncDialog(conserveMotion),
     conserveMotion:conserveMotion,barrierDismissible:false);
   try{return await Navigator.of(context,rootNavigator:true).push<String>(route);}
   finally{
@@ -14,7 +14,8 @@ Future<String?> showLibrarySync(BuildContext context,{required bool conserveMoti
 }
 
 class _LibrarySyncDialog extends StatefulWidget {
-  const _LibrarySyncDialog();
+  final bool conserveMotion;
+  const _LibrarySyncDialog(this.conserveMotion);
   @override State<_LibrarySyncDialog> createState()=>_LibrarySyncDialogState();
 }
 
@@ -98,7 +99,7 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
   };
 
   Future<void> allowReimport(String key)async{
-    final accepted=await showDialog<bool>(context:context,builder:(ctx){
+    final accepted=await _motionActionDialog<bool>(context,(ctx){
       final actions=<Widget>[
         TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Allow reimport'))),
@@ -106,8 +107,8 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
       final content=Text(tr('The next sync may restore this record from the paired device.'));
       return _desktop?DesktopFormDialog(title:tr('Allow reimport?'),content:content,actions:actions):
         AlertDialog(title:Text(tr('Allow reimport?')),content:content,actions:actions);
-    });
-    if(accepted!=true||!mounted)return;
+    },conserveMotion:widget.conserveMotion);
+    if(accepted!=true||!mounted||ModalRoute.isCurrentOf(context)!=true)return;
     setState(()=>pending=true);
     try{
       if(await bridge.invokeMethod<bool>('librarySyncAllowReimport',key)!=true)throw StateError('Reimport unavailable');
