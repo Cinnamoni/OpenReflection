@@ -2917,9 +2917,22 @@ Future<int?> androidBatchExport(BuildContext context,Map recipe)async{
   final progress=ValueNotifier<Map>(const {});
   DialogRoute<void>? dialog;
   bool finished=false,reading=false;
-  Future<void> decide(bool retry)async{
-    try{await bridge.invokeMethod<bool>('batchDecision',retry);}
-    on PlatformException catch(e){if(context.mounted)notice(context,e);}
+  int? requestedRetry;
+  Future<void> decide(bool retry,{int? retryId})async{
+    if(finished)return;
+    if(retry&&retryId!=null){
+      if(retryId<=0||retryId!=(progress.value['retryId'] as int?)||requestedRetry==retryId)return;
+      requestedRetry=retryId;
+      progress.value=Map.of(progress.value);
+    }
+    try{await bridge.invokeMethod<bool>('batchDecision',retry?(retryId??true):false);}
+    on PlatformException catch(e){
+      if(!finished&&retryId!=null&&requestedRetry==retryId){
+        requestedRetry=null;
+        progress.value=Map.of(progress.value);
+      }
+      if(context.mounted)notice(context,e);
+    }
   }
   final timer=Timer.periodic(const Duration(milliseconds:300),(_)async{
     if(finished||reading||!context.mounted)return;
@@ -2934,6 +2947,7 @@ Future<int?> androidBatchExport(BuildContext context,Map recipe)async{
           builder:(_,state,__){
             final total=state['total'] as int,done=state['done'] as int;
             final failed=state['failed']==true,writing=state['writing']==true;
+            final retryId=state['retryId'] as int?;
             final current=math.min(total,done+1);
             return AlertDialog(scrollable:true,title:Text(tr('Batch export')),
               content:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -2943,7 +2957,8 @@ Future<int?> androidBatchExport(BuildContext context,Map recipe)async{
                 LinearProgressIndicator(value:writing?null:done/total),
               ]),actions:[
                 if(!writing)TextButton(onPressed:()=>decide(false),child:Text(tr('Cancel'))),
-                if(failed)FilledButton(onPressed:()=>decide(true),child:Text(tr('Retry'))),
+                if(failed)FilledButton(onPressed:retryId!=null&&requestedRetry==retryId?null:
+                  ()=>decide(true,retryId:retryId),child:Text(tr('Retry'))),
               ]);
           })));
       unawaited(Navigator.of(context,rootNavigator:true).push<void>(dialog!));
