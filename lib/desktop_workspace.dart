@@ -1156,7 +1156,18 @@ extension _DesktopStudioWorkspace on _StudioState{
       final stripRows=stationRows();
       final ids=[for(final row in stripRows)row[0] as String];
       final filmstrip=stationFavourites&&stripRows.isEmpty
-        ?TextButton(onPressed:()=>setState(()=>stationFavourites=false),child:Text(tr('Show all projects')))
+        // Keep the selected strip height when a filter has no matches. This
+        // preserves the canvas and avoids presenting an unexplained command.
+        ?SizedBox(key:const ValueKey('windows-filmstrip-empty'),height:stripHeight,
+          child:Padding(padding:const EdgeInsets.symmetric(horizontal:_WinSpace.related,vertical:_WinSpace.micro),
+            child:Center(child:SingleChildScrollView(primary:false,child:Wrap(
+              alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,
+              spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[
+                Semantics(liveRegion:true,child:Text(tr('No favourites yet'),
+                  style:Theme.of(ctx).textTheme.bodyMedium)),
+                TextButton(key:const ValueKey('windows-filmstrip-show-all'),
+                  onPressed:()=>setState(()=>stationFavourites=false),child:Text(tr('Show all projects'))),
+              ])))))
         :projects.isEmpty?const SizedBox.shrink():SizedBox(height:stripHeight,
         child:ListView.builder(
           key:const ValueKey('windows-editor-filmstrip'),primary:false,scrollDirection:Axis.horizontal,
@@ -1185,7 +1196,8 @@ extension _DesktopStudioWorkspace on _StudioState{
                             Align(alignment:AlignmentDirectional.topEnd,child:DesktopArtworkBadge(
                               stationSelection.contains(id)?Icons.check_circle:Icons.favorite)),
                         ])),
-                        if(stationNames)Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
+                        if(stationNames)Text(name,key:ValueKey('windows-filmstrip-name-$id'),
+                          style:Theme.of(context).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis),
                       ])))),
                   builder:(ctx,progress,child)=>Material(
                     key:ValueKey('windows-filmstrip-card-$id'),
@@ -1208,7 +1220,7 @@ extension _DesktopStudioWorkspace on _StudioState{
             changeDesktopLayout(desktopLayout.copyWith(filmstripVisible:!desktopLayout.filmstripVisible));
             saveDesktopLayout();
           }),
-        if(stationFavourites)IconButton(tooltip:tr('Show all projects'),icon:const Icon(Icons.filter_alt_off),
+        if(stationFavourites)IconButton(tooltip:tr('Show all projects'),icon:const _StudioIcon(Icons.filter_alt_off),
           onPressed:()=>setState(()=>stationFavourites=false)),
         if(stationSelection.isNotEmpty)IconButton(tooltip:'${tr("Prepare favourites")} (${stationSelection.length})',onPressed:canOpen&&!dragging
             ?()=>stationBatch(ids.where(stationSelection.contains).toList()):null,
