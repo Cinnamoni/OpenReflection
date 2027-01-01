@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
@@ -70,11 +71,17 @@ void main(){
       await tap(find.widgetWithText(TextButton,'Looks'));
       expect(find.byTooltip('Looks options'),findsOneWidget);
       await tap(tool);
-      expect(find.byKey(const ValueKey('windows-tool-dialog')),findsOneWidget);
+      expect(find.byKey(const ValueKey('windows-tool-dialog')),findsNothing);
+      expect(find.widgetWithText(MenuItemButton,'History'),findsOneWidget);
+      expect(find.widgetWithText(MenuItemButton,'Tools'),findsNothing);
       for(final label in ['Quick Edit','Pro Edit','Switch to Quick Edit','Switch to Pro Edit']){
         expect(find.text(label),findsNothing);
       }
-      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
+      await tap(tool);
+      await tap(find.widgetWithText(MenuItemButton,'Options'));
+      expect(find.byKey(const ValueKey('option-panel-Looks')),findsOneWidget);
+      await tap(find.byKey(const ValueKey('option-done')));
       await tap(find.widgetWithText(TextButton,'Frame'));
       expect(find.byTooltip('Rotate').hitTestable(),findsOneWidget);
       expect(writes,isEmpty);

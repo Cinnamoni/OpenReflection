@@ -74,6 +74,7 @@ List<List<DesktopCommand>> desktopTaskGroups(String menu,Iterable<DesktopCommand
     {required bool editor,required bool pro,required bool ready}){
   final visible=source.where((c){
     if(menu!='Recent'&&c.menu!=menu)return false;
+    if(menu=='Tools'&&c.id=='tools')return false;
     if(c.id=='sectionOptions'&&(!editor||!pro))return false;
     if(!editor&&const {'dockHistory','splitCompare','loupe','simulationPreview','simulationSettings'}.contains(c.id))return false;
     // Both actions dispatch the same file export on Ready. Keep both
@@ -91,7 +92,9 @@ List<List<DesktopCommand>> desktopTaskGroups(String menu,Iterable<DesktopCommand
       ['focus','fullscreen','preview','resetZoom','loupe'],
       ['historyPanel','dockHistory'],['originalCompare','compareColour','compareDither','splitCompare'],
       ['simulationPreview','simulationSettings'],['detachPreview','detachOtherDisplay']],
-    'Tools'=>const [['auto','tools','sectionOptions'],['colourCalibration','settings']],
+    'Tools'=>const [['auto','sectionOptions','tool-Auto preferences'],
+      ['tool-History','tool-Lab','tool-Simulation','tool-Shadow inspection','tool-Report'],
+      ['tool-Legacy profiles','tool-Send','tool-Reset'],['colourCalibration','settings']],
     'Help'=>const [['help','diagnostics'],['palette','shortcuts'],['favouriteCommands','customToolbar']],
     _=>const <List<String>>[],
   };
@@ -442,7 +445,15 @@ extension _DesktopCommands on _StudioState{
         run:edit&&!dragging?()=>desktopSelectSection(key):null),
       DesktopCommand('auto','Tools','Auto',shortcut:const SingleActivator(LogicalKeyboardKey.keyA,control:true,shift:true),
         run:edit&&settled&&!savingAutoPreferences?smartAuto:null),
-      DesktopCommand('tools','Tools','Tools',run:edit?()=>editorMenu('Tools'):null),
+      // Keep existing shortcut and favourite IDs while flattening the menu.
+      DesktopCommand('tools','Tools','Tools',run:edit?(){
+        if(desktopToolsAnchor.currentContext!=null)desktopToolsMenu.open();
+      }:null),
+      if(editing&&hasPhoto)for(final action in [...editorToolItems,
+          if(options('Profile').any((name)=>_legacyProfiles.contains(name)))'Legacy profiles'])
+        DesktopCommand('tool-$action','Tools',action,
+          shortcut:action=='History'?const SingleActivator(LogicalKeyboardKey.keyH,control:true):null,
+          run:edit&&!dragging&&!toolDisabled(action)?()=>runEditorAction(action,'Tools'):null),
       DesktopCommand('settings','Tools','Settings',shortcut:const SingleActivator(LogicalKeyboardKey.comma,control:true),
         run:available&&!catalog.isEmpty?()=>studio():null),
       DesktopCommand('help','Help','Help',shortcut:const SingleActivator(LogicalKeyboardKey.f1),
@@ -478,8 +489,16 @@ extension _DesktopCommands on _StudioState{
         DesktopCommand('preview-$stage','Preview',stage,
           run:stageAvailable?()=>stationSwitchView(stage):null),
       DesktopCommand('sectionOptions','Tools','Options',
-        run:previewEdit&&proEdit?()=>editorMenu(section):null),
+        run:previewEdit&&proEdit?()=>openDesktopOptions(section):null),
     ];
+  }
+
+  Future<void> openDesktopOptions(String group)async{
+    if(desktopWorkspaceKey.currentContext!=null){
+      desktopSelectSection(group,showOptions:true);
+      return;
+    }
+    await editorOptions(group);
   }
 
   Future<void> openDesktopDiagnostics()async{
@@ -1007,6 +1026,10 @@ extension _DesktopCommands on _StudioState{
       final keyboard=HardwareKeyboard.instance;
       final key=event.logicalKey;
       final menus=showHome?homeMenus:editorMenus;
+      if(editing&&key==LogicalKeyboardKey.escape&&desktopToolsAnchor.currentContext!=null&&desktopToolsMenu.isOpen){
+        desktopToolsMenu.close();
+        return KeyEventResult.handled;
+      }
       if(key==LogicalKeyboardKey.f6&&!keyboard.isControlPressed&&!keyboard.isAltPressed&&
           !keyboard.isMetaPressed&&
           !desktopShortcutOverrides.containsValue(keyboard.isShiftPressed?'Shift+F6':'F6')&&
@@ -1050,6 +1073,12 @@ extension _DesktopCommands on _StudioState{
       }
       if(_desktopMenuKey(event)){
         unawaited(desktopPreviewMenu(FocusManager.instance.primaryFocus!.rect.center,workspace:true));
+        return KeyEventResult.handled;
+      }
+      if(key==LogicalKeyboardKey.escape&&editing&&desktopOptionsVisible&&!desktopHistoryVisible&&
+          desktopPropertyFocus.context!=null&&desktopLayout.inspectorVisible&&!desktopFocusMode&&!dragging&&
+          (menus.fileKey.currentContext==null||!menus.bar.isOpen)){
+        setState(()=>desktopOptionsVisible=false);
         return KeyEventResult.handled;
       }
       if(key==LogicalKeyboardKey.escape&&editing&&desktopHistoryVisible&&
@@ -1149,6 +1178,7 @@ extension _DesktopCommands on _StudioState{
   // Shared selection state for the menu bar and right-click menu. Null
   // means an ordinary action rather than a checked/toggleable item.
   bool? desktopCommandChecked(String id)=>switch(id){
+    'tool-Legacy profiles'=>includeLegacyProfiles,
     'grid'=>showGrid,'fullscreen'=>desktopFullscreen,'focus'=>desktopFocusMode,
     'historyPanel'=>desktopHistoryVisible,'dockHistory'=>stationHistory,
     'workspaceComfort'=>stationComfort,'splitCompare'=>referenceSettings!=null,
@@ -1163,7 +1193,11 @@ extension _DesktopCommands on _StudioState{
       'open'=>Icons.folder_open,'save'=>Icons.save_alt,'phoneTap'=>Icons.nfc,'library'=>Icons.photo_library_outlined,
       'undo'=>Icons.undo,'redo'=>Icons.redo,'copy'=>Icons.copy,'paste'=>Icons.paste,
       'settings'=>Icons.settings_outlined,'help'=>Icons.help_outline,'palette'=>Icons.search,
-      'home'=>Icons.home_outlined,'auto'=>Icons.auto_awesome_outlined,_=>null,
+      'home'=>Icons.home_outlined,'auto'=>Icons.auto_awesome_outlined,
+      'sectionOptions'=>Icons.tune,'tool-History'=>Icons.history,'tool-Send'=>Icons.send_outlined,
+      'tool-Reset'=>Icons.restart_alt,'tool-Auto preferences'=>Icons.auto_fix_high_outlined,
+      'tool-Simulation'=>Icons.preview_outlined,'tool-Report'=>Icons.description_outlined,
+      'tool-Lab'=>Icons.science_outlined,'tool-Shadow inspection'=>Icons.tonality,_=>null,
     };
     final reason=switch(command.id){
       'reveal'=>'Export a file first','phoneTap'||'save'=>'Finish editing a photo first',
@@ -1244,7 +1278,8 @@ extension _DesktopCommands on _StudioState{
                       controller:menu=='File'?menus.file:null,
                       menuStyle:const MenuStyle(padding:WidgetStatePropertyAll(EdgeInsets.all(4))),
                       menuChildren:[
-                        ...desktopMenuGroups(menu,menu=='Recent'?recent:commands,button,
+                        ...desktopMenuGroups(menu,menu=='Recent'?recent:commands,
+                          menu=='Tools'?button.copyWith(minimumSize:const WidgetStatePropertyAll(Size(0,32))):button,
                           editor:!showHome&&editing,ready:!showHome&&!editing&&ready),
                         if(menu=='View'&&!showHome&&editing)...[
                           const Divider(height:5),

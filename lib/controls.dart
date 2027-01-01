@@ -187,9 +187,9 @@ extension _Precision on _StudioState {
     if(answer!=values[key])change({key:answer});
   }
 
-  Widget precision(String key,{bool finish=false,bool desktopInline=false})=>ValueListenableBuilder<int>(
-    valueListenable:sliderMotion,builder:(_,__,___)=>precisionControl(key,finish:finish,desktopInline:desktopInline));
-  Widget precisionControl(String key,{bool finish=false,bool desktopInline=false}){
+  Widget precision(String key,{bool finish=false,bool desktopInline=false,int? resetValue})=>ValueListenableBuilder<int>(
+    valueListenable:sliderMotion,builder:(_,__,___)=>precisionControl(key,finish:finish,desktopInline:desktopInline,resetValue:resetValue));
+  Widget precisionControl(String key,{bool finish=false,bool desktopInline=false,int? resetValue}){
     final range=sliders[key]!,value=values[key]!.round();
     final title=finish?currentName('Dither'):sectionName(key);
     final label=sectionName(key);
@@ -212,20 +212,20 @@ extension _Precision on _StudioState {
       sliderMotion.value++;
       draft(interactiveWidth);
     }
-    void reset()=>set(range.last);
+    void reset()=>set(resetValue??range.last);
     if(desktopInline){
       final color=Theme.of(context).colorScheme;
-      return Padding(padding:const EdgeInsets.symmetric(horizontal:_gap,vertical:_WinSpace.micro),child:Column(
+      return _desktopActions(Padding(padding:const EdgeInsets.symmetric(horizontal:_gap,vertical:_WinSpace.micro),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
-          SizedBox(width:_WinSpace.panel,child:modified(key)?const Align(
+          SizedBox(width:_WinSpace.panel,child:(resetValue==null?modified(key):value!=resetValue)?const Align(
             alignment:AlignmentDirectional.centerStart,child:_ChangeDot(active:false)):null),
           Expanded(child:Tooltip(message:label,child:Text(label,key:ValueKey('windows-label-$key'),softWrap:true))),
           if(range[1]-range.first>1)_DesktopInlineValue(key:ValueKey('windows-inline-value-$key'),
             value:value,minimum:range.first,maximum:range[1],label:label,onCommit:set)
           else Text(shown),
           IconButton(tooltip:'${tr("Reset")} · $label',key:ValueKey('windows-reset-$key'),
-            icon:const _StudioIcon(Icons.restart_alt_outlined,size:17),onPressed:value==range.last?null:reset),
+            icon:const _StudioIcon(Icons.restart_alt_outlined,size:17),onPressed:value==(resetValue??range.last)?null:reset),
         ]),
         Row(children:[
           IconButton(tooltip:'$label -1',
@@ -252,7 +252,7 @@ extension _Precision on _StudioState {
             padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.add,size:16),
             onPressed:value<range[1]?()=>set(value+1):null),
         ]),
-      ]));
+      ])),{'Reset':reset,'Help':()=>helpFor(key)});
     }
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
       Expanded(child:Row(children:[
@@ -534,7 +534,18 @@ class _DesktopInlineValueState extends State<_DesktopInlineValue>{
   },child:Column(mainAxisSize:MainAxisSize.min,children:[
     SizedBox(width:68+math.max(0.0,MediaQuery.textScalerOf(context).scale(14)-14)*3,child:Tooltip(
     message:'${widget.label} · ${widget.minimum} – ${widget.maximum}',
-    child:TextField(scrollController:fieldScroll,controller:controller,focusNode:focus,textAlign:TextAlign.center,
+    child:Listener(onPointerSignal:(event){
+      if(!focus.hasFocus||event is! PointerScrollEvent||event.scrollDelta.dy==0)return;
+      GestureBinding.instance.pointerSignalResolver.register(event,(_){
+        if(!mounted||!focus.hasFocus)return;
+        final value=_parseEditorWholeNumber(controller.text);
+        if(value==null||value<widget.minimum||value>widget.maximum)return;
+        final step=HardwareKeyboard.instance.isShiftPressed?10:1;
+        final next=(value+(event.scrollDelta.dy<0?step:-step)).clamp(widget.minimum,widget.maximum).toInt();
+        widget.onCommit(next);
+        controller.text='$next';
+      });
+    },child:TextField(scrollController:fieldScroll,controller:controller,focusNode:focus,textAlign:TextAlign.center,
       keyboardType:const TextInputType.numberWithOptions(signed:true),
       style:Theme.of(context).textTheme.bodyMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]),
       decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.all(_WinSpace.micro),
@@ -542,7 +553,7 @@ class _DesktopInlineValueState extends State<_DesktopInlineValue>{
         semanticCounterText:invalid?tr('Enter a whole number in range'):null,
         focusedBorder:invalid?OutlineInputBorder(borderRadius:_desktopControlRadius,borderSide:BorderSide(color:Theme.of(context).colorScheme.error,width:2)):null,
         enabledBorder:invalid?OutlineInputBorder(borderRadius:_desktopControlRadius,borderSide:BorderSide(color:Theme.of(context).colorScheme.error,width:2)):null),
-      onSubmitted:submit,onEditingComplete:(){},onChanged:(_){if(invalid)setState(()=>invalid=false);} ))),
+      onSubmitted:submit,onEditingComplete:(){},onChanged:(_){if(invalid)setState(()=>invalid=false);} )))),
     if(invalid)Semantics(liveRegion:true,child:Text('${widget.minimum} … ${widget.maximum}',
       style:Theme.of(context).textTheme.labelSmall?.copyWith(color:Theme.of(context).colorScheme.error))),
   ]));
