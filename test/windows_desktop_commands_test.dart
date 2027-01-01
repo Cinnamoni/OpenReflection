@@ -112,12 +112,12 @@ void main(){
     await tester.sendKeyEvent(LogicalKeyboardKey.f10);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.pumpAndSettle();
-    expect(find.text('Import image folder'),findsOneWidget);
+    expect(find.widgetWithText(PopupMenuItem<String>,'Import image folder'),findsOneWidget);
     expect(find.text('Export PNG'),findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-choose-photo')),buttons:kSecondaryMouseButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import image folder'));await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>,'Import image folder'));await tester.pumpAndSettle();
     expect(queue,isNull);
     await tester.tap(find.widgetWithText(FilledButton,'Choose folder'));await tester.pumpAndSettle();
     final jobs=app.readDesktopBatchQueue(queue);

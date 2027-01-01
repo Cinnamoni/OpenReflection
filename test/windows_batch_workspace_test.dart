@@ -149,7 +149,7 @@ void main(){
     Future<void> enter()async{
       exited=false;
       await tester.tap(find.widgetWithText(SubmenuButton,app.tr('File')));await tester.pumpAndSettle();
-      await tester.tap(find.text(app.tr('Import image folder')));await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MenuItemButton,app.tr('Import image folder')));await tester.pumpAndSettle();
       expect(dialog,findsOneWidget);
       final route=ModalRoute.of(tester.element(dialog))!;
       route.completed.then((_)=>exited=true);
@@ -237,7 +237,7 @@ void main(){
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField),app.tr('Batch processing'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile,app.tr('Batch processing')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('windows-palette-batchWorkspace')));await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar,app.tr('Batch processing')),findsOneWidget);
     expect(tester.getRect(find.widgetWithText(AppBar,app.tr('Batch processing'))).height,greaterThanOrEqualTo(48));
     final dialog=find.widgetWithText(AlertDialog,app.tr('Batch rename'));
@@ -339,7 +339,7 @@ void main(){
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField),app.tr('Batch processing'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile,app.tr('Batch processing')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('windows-palette-batchWorkspace')));await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar,app.tr('Batch processing')),findsOneWidget);
     final dialog=find.widgetWithText(AlertDialog,app.tr('Export presets'));
     final list=find.byKey(const ValueKey('windows-batch-preset-list'));
@@ -480,7 +480,7 @@ void main(){
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last,'Batch processing');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Batch processing').last);
+      await tester.tap(find.byKey(const ValueKey('windows-palette-batchWorkspace')));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AppBar,'Batch processing'),findsOneWidget);
     }
@@ -732,7 +732,7 @@ void main(){
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last,'Batch processing');await tester.pumpAndSettle();
-    await tester.tap(find.text('Batch processing').last);await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('windows-palette-batchWorkspace')));await tester.pumpAndSettle();
     expect(find.textContaining('Existing file retained.'),findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('windows-batch-add'))).onPressed,isNull);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Start batch')).onPressed,isNull);
