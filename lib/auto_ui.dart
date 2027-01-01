@@ -13,7 +13,7 @@ class _DesktopAutoGestureState extends State<_DesktopAutoGesture>{
   int? pointer;
   Timer? hold;
   bool held=false,requested=false;
-  void activate(){
+  void activatePrimary(){
     if(pointer!=null){requested=true;return;}
     widget.run?.call();
   }
@@ -42,7 +42,7 @@ class _DesktopAutoGestureState extends State<_DesktopAutoGesture>{
     },
     onPointerUp:(event)=>finish(event.pointer),
     onPointerCancel:(event)=>finish(event.pointer,cancelled:true),
-    child:widget.button(widget.run==null?null:activate,widget.inspect==null?null:inspect));
+    child:widget.button(widget.run==null?null:activatePrimary,widget.inspect==null?null:inspect));
 }
 
 // Keep the source draft and sample one nearby point in Adjust space.

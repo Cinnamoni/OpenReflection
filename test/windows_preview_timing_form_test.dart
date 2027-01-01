@@ -37,7 +37,12 @@ void main(){
         final renders=calls('render'),drafts=calls('draft'),scored=calls('scorePreview'),smart=calls('smartImage');
         expect(renders,greaterThan(0));
         debugPrint('Timing fixture before opening: renders=$renders drafts=$drafts scored=$scored auto=$smart');
-        await tester.longPress(auto);await tester.pumpAndSettle();
+        final gesture=await tester.startGesture(tester.getCenter(auto));
+        await tester.pump(const Duration(milliseconds:200));
+        debugPrint('Timing fixture 200ms: auto=${calls('smartImage')}');
+        await tester.pump(const Duration(milliseconds:350));
+        debugPrint('Timing fixture held: auto=${calls('smartImage')}');
+        await gesture.up();await tester.pumpAndSettle();
         expect(form,findsOneWidget);expect(report,findsOneWidget);
         expect(calls('smartImage'),smart,reason:'Opening timing must not start Auto');
         final original=text();

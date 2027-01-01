@@ -526,6 +526,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   Set<String> autoLocks={'Framing'};
   Future<void> smartAuto()async{
+    assert((){if(_desktop)debugPrint('TIMING ACTIVATION TRACE: ${StackTrace.current.toString().split('\n').take(12).join('\n')}');return true;}());
     if(_desktopTimingOpen||!ready||savingAutoPreferences||openingAutoResults||!editing||ModalRoute.isCurrentOf(context)!=true)return;
     final ticket=generation;
     cancelIdeas();
