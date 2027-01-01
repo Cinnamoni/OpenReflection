@@ -1628,9 +1628,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(!current())return;
         final recipe={...values,'zoom':1.0,'x':0,'y':0,'rotation':0,'flip':0}
           ..removeWhere((k,v)=>k.startsWith('@'));
-        final count=await bridge.invokeMethod<int>(desktopInputs==null?'batchZip':'batchPaths',
+        final count=Platform.isAndroid?await androidBatchExport(context,recipe):
+          await bridge.invokeMethod<int>(desktopInputs==null?'batchZip':'batchPaths',
           desktopInputs==null?recipe:{'recipe':recipe,'paths':desktopInputs});
-        if(mounted&&count!=null)notice(context,'$count PNG · ZIP');
+        if(mounted&&count!=null)notice(context,Platform.isAndroid&&count==0?tr('Cancelled'):'$count PNG · ZIP');
         return;
       }
       if(await bridge.invokeMethod(action,false)==true&&mounted){
@@ -2888,3 +2889,53 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
 
 
 
+
+// Wait for a real native batch before showing progress. The two system pickers
+// own the screen until then. Close only our route, never a later notification.
+Future<int?> androidBatchExport(BuildContext context,Map recipe)async{
+  final progress=ValueNotifier<Map>(const {});
+  DialogRoute<void>? dialog;
+  bool finished=false,reading=false;
+  Future<void> decide(bool retry)async{
+    try{await bridge.invokeMethod<bool>('batchDecision',retry);}
+    on PlatformException catch(e){if(context.mounted)notice(context,e);}
+  }
+  final timer=Timer.periodic(const Duration(milliseconds:300),(_)async{
+    if(finished||reading||!context.mounted)return;
+    reading=true;
+    try{
+      final next=await bridge.invokeMethod<Map>('batchProgress');
+      if(next==null||finished||!context.mounted)return;
+      progress.value=next;
+      if(dialog!=null)return;
+      dialog=DialogRoute<void>(context:context,barrierDismissible:false,builder:(ctx)=>
+        PopScope(canPop:false,child:ValueListenableBuilder<Map>(valueListenable:progress,
+          builder:(_,state,__){
+            final total=state['total'] as int,done=state['done'] as int;
+            final failed=state['failed']==true,writing=state['writing']==true;
+            final current=math.min(total,done+1);
+            return AlertDialog(scrollable:true,title:Text(tr('Batch export')),
+              content:Column(mainAxisSize:MainAxisSize.min,children:[
+                Semantics(liveRegion:true,child:Text(writing?'ZIP · $total / $total':
+                  '${failed?tr("Could not open photo"):tr("Photo")} $current / $total')),
+                const SizedBox(height:12),
+                LinearProgressIndicator(value:writing?null:done/total),
+              ]),actions:[
+                if(!writing)TextButton(onPressed:()=>decide(false),child:Text(tr('Cancel'))),
+                if(failed)FilledButton(onPressed:()=>decide(true),child:Text(tr('Retry'))),
+              ]);
+          })));
+      unawaited(Navigator.of(context,rootNavigator:true).push<void>(dialog!));
+    }on PlatformException{/* A transient status failure does not cancel the export. */}
+    on MissingPluginException{/* An older host has no progress API. */}
+    finally{reading=false;}
+  });
+  try{return await bridge.invokeMethod<int>('batchZip',recipe);}
+  finally{
+    finished=true;timer.cancel();
+    final route=dialog;
+    if(route!=null&&route.isActive)route.navigator?.removeRoute(route);
+    if(route!=null)await route.completed;
+    progress.dispose();
+  }
+}
