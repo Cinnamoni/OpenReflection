@@ -108,9 +108,31 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
     final position=stages.indexOf(step).clamp(0,stages.length-1);
     final theme=Theme.of(context).textTheme;
     final animate=_decorativeMotionEnabled(context)&&!widget.lightweight;
+    final title=tr('Camera calibration');
+    final scaler=MediaQuery.textScalerOf(context);
+    final flexibleHeading=!_desktop&&scaler.scale(20)>26;
+    double? headingHeight;
+    if(flexibleHeading){
+      // Reserve space for both the Back and Restart targets inside the
+      // safe toolbar, using the same full text scaler as the painted title.
+      final barTheme=Theme.of(context).appBarTheme;
+      final spacing=barTheme.titleSpacing??16.0;
+      final titleWidth=math.max(1.0,MediaQuery.sizeOf(context).width-
+        MediaQuery.paddingOf(context).horizontal-56-_target-2*spacing);
+      final style=barTheme.titleTextStyle??Theme.of(context).textTheme.titleLarge??const TextStyle(fontSize:20);
+      final text=TextPainter(text:TextSpan(text:title,style:style),
+        textDirection:Directionality.of(context),textScaler:scaler,
+        textAlign:TextAlign.center)..layout(maxWidth:titleWidth);
+      headingHeight=math.max(kToolbarHeight,text.height.ceilToDouble()+8);
+      text.dispose();
+    }
 
     return PopScope(canPop:!busy,child:Scaffold(
-      appBar:AppBar(title:Text(tr('Camera calibration')),actions:[
+      appBar:AppBar(toolbarHeight:headingHeight,
+        title:Text(title,softWrap:flexibleHeading?true:null,
+          textScaler:flexibleHeading?scaler:null,
+          overflow:flexibleHeading?TextOverflow.clip:null,
+          textAlign:flexibleHeading?TextAlign.center:null),actions:[
         IconButton(tooltip:tr('Restart calibration'),onPressed:busy?null:()=>run(restart),icon:const _StudioIcon(Icons.restart_alt))]),
       bottomNavigationBar:_SettingsActions([
         if(step==0)action('Continue',Icons.arrow_forward,()=>advance(1),primary:true)
