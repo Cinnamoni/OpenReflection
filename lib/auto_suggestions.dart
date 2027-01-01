@@ -642,6 +642,34 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       final profiles=studio.catalog['Profile'];
       final compatible=(profiles[mixed['Profile']]=='Manga')==
         (profiles[batch.choices[ids['Dither']!]['Profile']]=='Manga');
+      ValueChanged<int?>? select(String key)=>studio.autoLocks.contains(key)||
+        key=='Profile'&&studio.autoLocks.contains('Dither')?null:
+        (value){if(value!=null)update(()=>ids[key]=value);};
+      if(_desktop)return DesktopFormDialog(title:tr('Combine'),width:520,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          for(final key in ids.keys)...[
+            if(key!='Profile')const SizedBox(height:_WinSpace.panel),
+            DropdownButtonFormField<int>(key:ValueKey('windows-auto-combine-$key'),
+              isExpanded:true,isDense:false,itemHeight:null,value:ids[key],
+              decoration:InputDecoration(labelText:tr(key)),
+              items:[for(final i in batch.rankedIds)DropdownMenuItem(value:i,
+                key:ValueKey('windows-auto-combine-$key-choice-$i'),
+                child:Text(_recipeTitle(batch.labels[i])))],
+              onChanged:select(key)),
+          ],
+          if(!compatible)...[
+            const SizedBox(height:_WinSpace.related),
+            Text(tr('Incompatible dithering'),style:Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+              color:Theme.of(ctx).colorScheme.error)),
+          ],
+        ]),
+        actions:[
+          TextButton(key:const ValueKey('windows-auto-combine-cancel'),autofocus:true,
+            onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(key:const ValueKey('windows-auto-combine-preview'),
+            onPressed:compatible?()=>Navigator.pop(ctx,autoLockedDraft(mixed,edit,studio.autoLocks)):null,
+            child:Text(tr('Preview'))),
+        ]);
       return AlertDialog(title:Text(tr('Combine')),scrollable:true,content:Column(mainAxisSize:MainAxisSize.min,children:[
         for(final k in ids.keys)DropdownButton<int>(isExpanded:true,value:ids[k],
           items:[for(final i in batch.rankedIds)DropdownMenuItem(value:i,
