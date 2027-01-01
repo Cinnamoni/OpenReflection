@@ -63,6 +63,30 @@ void main(){
       expect(tester.getRect(panel(i)).top,closeTo(tester.getRect(panel(0)).top,1));
       expect(tester.getRect(panel(i)).width,closeTo(tester.getRect(panel(0)).width,1));
     }
+    Finder heading(int i)=>find.byKey(ValueKey('windows-lut-heading-$i'));
+    Finder swatches(int i)=>find.descendant(of:panel(i),matching:find.byType(GridView));
+    void verifyNames(){
+      expect(tester.widget<Text>(heading(0)).data,app.tr('Input RGB'));
+      expect(tester.widget<Text>(heading(1)).data,'A · ${app.catalogDisplayName('Color',names[0])}');
+      expect(tester.widget<Text>(heading(2)).data,'B · ${app.catalogDisplayName('Color',names[40])}');
+      expect(find.descendant(of:panel(1),matching:find.text(app.tr('RGB target'))),findsOneWidget);
+      expect(find.descendant(of:panel(2),matching:find.text(app.tr('Ink coordinates (false colour)'))),findsOneWidget);
+    }
+    verifyNames();
+    for(int i=1;i<3;i++){
+      expect(tester.getRect(swatches(i)).top,closeTo(tester.getRect(swatches(0)).top,1));
+    }
+    expect(calls.length,2);
+    // At double text on a wide monitor, even a wrapped explanation must
+    // not shift a swatch grid below its corresponding sample.
+    tester.view.physicalSize=const Size(1440,1000);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    verifyNames();
+    for(int i=1;i<3;i++){
+      expect(tester.getRect(swatches(i)).top,closeTo(tester.getRect(swatches(0)).top,1));
+    }
+    expect(tester.takeException(),isNull);
     expect(calls.length,2);
     // Reflowing does not request new samples or change either table.
     tester.view.physicalSize=const Size(560,700);
@@ -80,6 +104,14 @@ void main(){
     expect(calls.skip(2).map((c)=>c['axis']),[0,0]);
     expect(calls.skip(2).map((c)=>c['id']),[0,40]);
     expect(find.byKey(const ValueKey('lut-slice-level')),findsOneWidget);
+    // Each stacked panel identifies its own LUT even far below the controls.
+    for(int i=1;i<3;i++){
+      await tester.ensureVisible(heading(i));await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(const ValueKey('lut-inspector-scroll'))).contains(tester.getRect(heading(i)).center),isTrue);
+      expect(tester.getRect(panel(i)).contains(tester.getRect(heading(i)).center),isTrue);
+    }
+    verifyNames();
+    expect(calls.length,4);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
