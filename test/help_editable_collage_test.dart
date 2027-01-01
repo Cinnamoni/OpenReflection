@@ -11,8 +11,8 @@ void main(){
   final f=HelpFixture();
   const title="Save and reopen collages";
   const summary="Keep the editable board separate from the finished picture.";
-  const bodies=["Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.","Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board."];
-  const tip="Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards.";
+  const bodies=["Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.","Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.","Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten."];
+  const tip="Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.";
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi','en-US'].indexed)
     testWidgets('Editable collage Help distinguishes boards, finished exports and backups ($code)',(tester)async{
       final desktop=i.isEven;
@@ -33,15 +33,16 @@ void main(){
       }
       for(final (body,labels) in [(bodies[0],['Create collage','Library','Tools','Save collage','Save']),
         (bodies[1],['Saved collages','Project options','Save collage','Save as','Open in editor']),
-        (tip,['Back up workspace','Library sync'])])
+        (bodies[2],['Settings','Photo library','Back up workspace','Saved collages','Restore workspace']),
+        (tip,['Library sync'])])
         for(final label in labels)expect(app.tr(body),contains(app.tr(label)),reason:'$code: $label');
       await tester.enterText(find.byKey(const ValueKey('help-search')),app.tr(title));await tester.pumpAndSettle();
       await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-collage-boards')));
       expect(find.byKey(const ValueKey('help-title-collage-boards')),findsOneWidget);
       expect(find.text(app.tr(summary)),findsOneWidget);expect(find.text(app.tr(tip)),findsOneWidget);
-      final kinds=['collage-board-save','collage-board-pick'];
+      final kinds=['collage-board-save','collage-board-pick','collage-board-backup'];
       final images=<List<int>>[];
-      for(int panel=0;panel<2;panel++){
+      for(int panel=0;panel<3;panel++){
         await f.visibleTap(tester,find.byKey(const ValueKey('help-next-slide')));
         final example=find.byKey(ValueKey('help-example-collage-boards-$panel'));
         expect(example,findsOneWidget);
@@ -49,9 +50,20 @@ void main(){
           expect(find.descendant(of:example,matching:find.text(app.tr('Save collage'))),findsOneWidget);
           expect(find.descendant(of:example,matching:find.byType(TextFormField)),findsOneWidget);
           expect(find.descendant(of:example,matching:find.widgetWithText(FilledButton,app.tr('Save'))),findsOneWidget);
-        }else{
+        }else if(panel==1){
           expect(find.descendant(of:example,matching:find.text(app.tr('Saved collages'))),findsOneWidget);
           expect(find.descendant(of:example,matching:find.byType(ListTile)),findsNWidgets(2));
+          final open=find.descendant(of:example,matching:find.widgetWithText(OutlinedButton,app.tr('Open')));
+          expect(open,desktop?findsNWidgets(2):findsNothing);
+          expect(open.hitTestable(),findsNothing);
+        }else{
+          expect(find.descendant(of:example,matching:find.text(app.tr('Back up workspace'))),findsOneWidget);
+          final checks=find.descendant(of:example,matching:find.byType(CheckboxListTile));
+          expect(checks,findsNWidgets(6));
+          final rows=tester.widgetList<CheckboxListTile>(checks).toList();
+          expect(rows.map((w)=>(w.title as Text).data),['Projects','Favourites','Sent photos','Saved collages','LUT','Settings'].map(app.tr));
+          expect(rows.map((w)=>w.value),[false,false,false,true,false,false]);
+          expect(checks.hitTestable(),findsNothing);
         }
         expect(find.descendant(of:example,matching:find.byType(FilledButton)).hitTestable(),findsNothing);
         expect(tester.takeException(),isNull);
@@ -66,7 +78,11 @@ void main(){
           });images.add(bytes!);
         }
       }
-      if(images.isNotEmpty)expect(images[0],isNot(equals(images[1])));
+      if(images.isNotEmpty){
+        expect(images[0],isNot(equals(images[1])));
+        expect(images[2],isNot(equals(images[0])));
+        expect(images[2],isNot(equals(images[1])));
+      }
       for(final body in [...bodies,tip])await f.readDetails(tester,app.tr(body),title:app.tr(title));
       expect(f.calls.length,calls);expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;

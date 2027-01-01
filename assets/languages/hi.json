@@ -3,6 +3,9 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "सेटिंग › फ़ोटो लाइब्रेरी › वर्कस्पेस का बैकअप लें खोलें। सहेजे गए कोलाज चुनें, फिर जारी रखें और ZIP सुरक्षित जगह पर सहेजें। बोर्ड वापस पाने के लिए वर्कस्पेस पुनर्स्थापित करें खोलें और सहेजे गए कोलाज चुनें। मौजूदा बोर्ड ओवरराइट नहीं होते।",
+    "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "लाइब्रेरी सिंक में संपादन योग्य कोलाज शामिल नहीं होते। Windows में केवल पोर्टेबल वर्कस्पेस फ़ोल्डर से बोर्ड साथ नहीं जाते।",
+    "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "टूल्स › सेटिंग › फ़ोटो लाइब्रेरी › वर्कस्पेस का बैकअप लें खोलें। शामिल किए जाने वाले समूह चुनें, जिनमें संपादन योग्य बोर्डों के लिए सहेजे गए कोलाज भी हों। जारी रखें और ZIP सुरक्षित स्थान पर सहेजें। आर्काइव एन्क्रिप्ट नहीं है।",
     "Run Auto from the options panel": "विकल्प पैनल से ऑटो चलाएँ",
     "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "दाएँ विकल्प पैनल के शीर्ष पर ऑटो चुनें; पास का गियर ऑटो की प्राथमिकताएँ खोलता है। पैनल छिपा हो तो हेडर में ऑटो इस्तेमाल करें। लागू करें, A इस्तेमाल करें या B इस्तेमाल करें परिणाम लागू होने के बाद एडिटर में लौटाते हैं। तुलना करें से वापस जाने पर सुझाव खुलते हैं।",
     "Save and reopen collages": "कोलाज सहेजें और फिर खोलें",

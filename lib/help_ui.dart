@@ -1280,9 +1280,25 @@ class _HelpUiExample extends StatelessWidget {
       case ('collage-boards',1):
         return screen(ctx,'Saved collages',[
           for(final n in [1,2])ListTile(contentPadding:EdgeInsets.zero,
-            title:Text('${tr('Collage')} $n'),subtitle:Text('2026-12-28 18:30'),
-            onTap:_noop,trailing:icon(Icons.delete_outline,tooltip:'Delete')),
+            title:Text('${tr('Collage')} $n'),
+            subtitle:_desktop?Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+              const Text('2026-12-28 18:30',textDirection:TextDirection.ltr),
+              Wrap(spacing:_WinSpace.related,runSpacing:_WinSpace.micro,
+                crossAxisAlignment:WrapCrossAlignment.center,children:[
+                  OutlinedButton(onPressed:_noop,child:Text(tr('Open'))),
+                  icon(Icons.delete_outline,tooltip:'Delete'),
+                ]),
+            ]):const Text('2026-12-28 18:30'),
+            onTap:_noop,trailing:_desktop?null:icon(Icons.delete_outline,tooltip:'Delete')),
           action('Cancel'),
+        ],back:false);
+      case ('collage-boards',2):
+        return screen(ctx,'Back up workspace',[
+          Text(tr('This unencrypted ZIP contains private images, projects and settings. Store it securely.')),
+          for(final group in _workspaceArchiveLabels.keys)
+            CheckboxListTile(contentPadding:const EdgeInsets.symmetric(horizontal:4),dense:true,
+              title:Text(tr(_workspaceArchiveLabels[group]!)),value:group=='collages',onChanged:(_){}),
+          Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:4,children:[action('Cancel'),button('Continue')]),
         ],back:false);
       case ('reading',0):
         return settings(ctx,'Reading','Books',[tile('Open book',Icons.menu_book_outlined,detail:'EPUB, CBZ or PDF'),

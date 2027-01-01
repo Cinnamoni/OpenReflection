@@ -3,6 +3,9 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "設定 › 写真ライブラリ › ワークスペースをバックアップを開きます。保存したコラージュを選択し、続けてZIPを安全な場所に保存します。ボードを復元するには、ワークスペースを復元を開き、保存したコラージュを選択します。既存のボードは上書きされません。",
+    "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "ライブラリ同期には編集可能なコラージュは含まれません。Windowsでは、ポータブルワークスペースのフォルダーだけではボードは引き継がれません。",
+    "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "ツール › 設定 › 写真ライブラリ › ワークスペースをバックアップを開きます。含めるグループを選択します。編集可能なボードを含めるには保存したコラージュを選択します。続けてZIPを安全な場所に保存します。アーカイブは暗号化されていません。",
     "Run Auto from the options panel": "オプションパネルから自動最適化を実行",
     "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "右側のオプションパネル上部で自動最適化を選びます。隣の歯車で自動最適化の設定を開きます。パネルが隠れている場合はヘッダーの自動最適化を使います。適用、A を使用、B を使用で結果を適用するとエディターに戻ります。比較で戻るを選ぶと候補に戻ります。",
     "Save and reopen collages": "コラージュを保存して再編集",

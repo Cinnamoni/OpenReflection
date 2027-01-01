@@ -3,6 +3,9 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "افتح الإعدادات › مكتبة الصور › نسخ مساحة العمل احتياطيًا. حدد الصور المجمعة المحفوظة، ثم تابع واحفظ ملف ZIP في مكان آمن. لاستعادة لوحة، افتح استعادة مساحة العمل وحدد الصور المجمعة المحفوظة. لا يتم استبدال اللوحات الموجودة.",
+    "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "لا تشمل مزامنة المكتبة الصور المجمعة القابلة للتحرير. في Windows، لا ينقل مجلد مساحة العمل المحمول وحده اللوحات.",
+    "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "افتح الأدوات › الإعدادات › مكتبة الصور › نسخ مساحة العمل احتياطيًا. حدد المجموعات التي تريد تضمينها، ومنها الصور المجمعة المحفوظة للوحات القابلة للتحرير. تابع واحفظ ملف ZIP في مكان آمن. الأرشيف غير مشفر.",
     "Run Auto from the options panel": "تشغيل الوضع التلقائي من لوحة الخيارات",
     "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "اختر تلقائي أعلى لوحة الخيارات اليمنى؛ يفتح الترس المجاور تفضيلات الوضع التلقائي. إذا كانت اللوحة مخفية، استخدم تلقائي في الشريط العلوي. يعيد تطبيق أو استخدام A أو استخدام B إلى المحرر بعد تطبيق النتيجة. رجوع من مقارنة يعيدك إلى الاقتراحات.",
     "Save and reopen collages": "حفظ الصور المجمعة وإعادة فتحها",

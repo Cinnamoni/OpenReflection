@@ -14,11 +14,11 @@ void main(){
   const summary='Keep a separate copy of your projects and preferences.';
   const warning='A backup cannot recover edits made after it was saved. Keep your original files.';
   const bodies=[
-    'Open Tools › Settings › Photo library › Back up workspace. Continue and save the ZIP in a safe location. The archive is not encrypted.',
+    'Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.',
     'Choose Restore workspace and select the groups you need. For media only, leave LUT and Settings unchecked. Continue and select your own backup ZIP. Existing files or conflicting settings stop the restore. Restart after a successful restore.',
   ];
-  const labels=[['Back up workspace','This unencrypted ZIP contains private images, projects and settings. Store it securely.','Cancel','Continue'],
-    ['Restore workspace','Only open your own backups. Existing files or conflicting settings stop the restore.','Projects','Favourites','Sent photos','LUT','Settings','Cancel','Continue']];
+  const labels=[['Back up workspace','This unencrypted ZIP contains private images, projects and settings. Store it securely.','Saved collages','Cancel','Continue'],
+    ['Restore workspace','Only open your own backups. Existing files or conflicting settings stop the restore.','Projects','Favourites','Sent photos','Saved collages','LUT','Settings','Cancel','Continue']];
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed)
   testWidgets('Windows backup Help is localized and read-only ($code)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;

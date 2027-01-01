@@ -3,6 +3,9 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "打开设置 › 照片图库 › 备份工作区。选中已保存的拼图，继续并安全保存 ZIP 文件。要恢复拼图画板，请打开恢复工作区并选中已保存的拼图。现有画板不会被覆盖。",
+    "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "图库同步不包含可编辑的拼图。在 Windows 上，仅使用便携工作区文件夹不会携带这些画板。",
+    "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "打开工具 › 设置 › 照片图库 › 备份工作区。选择要包含的分组；如需保留可编辑画板，请选中已保存的拼图。继续并将 ZIP 文件保存在安全位置。存档未加密。",
     "Run Auto from the options panel": "从选项面板运行自动优化",
     "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "在右侧选项面板顶部选择自动优化；旁边的齿轮可打开自动优化首选项。如果面板隐藏，请使用标题栏中的自动优化。应用、使用 A 或 使用 B 成功应用结果后返回编辑器。从比较中返回则回到建议。",
     "Save and reopen collages": "保存和重新打开拼贴画",
