@@ -545,27 +545,30 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       if(mounted&&processing)setState((){});
     });
     bool pausedStatus=false;
-    Future<void> checkpoint(DesktopBatchJob job)async{
+    Future<void> checkpoint(int index)async{
+      final job=jobs[index];
       if(!Platform.isWindows||job.state!='Rendering'&&
           ((runProcessed+1)%32==0||runProcessed+1==total)){
         await persist(jobs);return;
       }
       if(await bridge.invokeMethod<bool>('desktopBatchProgressSave',{
-        'index':jobs.indexOf(job),'state':job.state,'output':job.output,'error':job.error,
+        'index':index,'state':job.state,'output':job.output,'error':job.error,
       })!=true)throw StateError(tr('Could not save batch queue'));
     }
     try{
       await persist(jobs);
-      for(final job in jobs.where((j)=>j.state=='Queued')){
+      for(var index=0;index<jobs.length;index++){
+        final job=jobs[index];
+        if(job.state!='Queued')continue;
         if(!mounted)return;
         if(stopMode!=null)break;
         if(job.catalogIdentity!=widget.identity){
           setState((){job.state='Failed';job.error='Catalogue changed; add the image again with the current look.';});
-          await checkpoint(job);acknowledge(job);continue;
+          await checkpoint(index);acknowledge(job);continue;
         }
         setState((){job.state='Rendering';job.error='';});
         // Persist before work; a crash cannot silently become a completed item.
-        await checkpoint(job);
+        await checkpoint(index);
         if(!mounted)return;
         if(stopMode!=null){setState(()=>job.state='Queued');break;}
         final requestId='${DateTime.now().microsecondsSinceEpoch}-${++requestSequence}';
@@ -587,7 +590,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           if(!mounted)return;
           setState((){job.state='Failed';job.error=e is StateError&&e.message=='Export not acknowledged'?e.message:e.toString();});
         }finally{activeRequestId=null;clock.stop();activeClock=null;}
-        await checkpoint(job);acknowledge(job);
+        await checkpoint(index);acknowledge(job);
       }
       if(!mounted)return;
       if(stopMode!=null){

@@ -738,16 +738,19 @@ final class DesktopHost extends Context {
             }
             case "desktopThumbnailSource":{
                 // Read only. Neither replaceSource nor showSaved is safe in a grid.
-                byte[] png;
-                if(m.arguments instanceof String project){
+                Object input=m.hasArgument("source")?m.argument("source"):m.arguments;
+                int edge=m.argument("edge") instanceof Number n?Math.max(64,Math.min(1024,n.intValue())):640;
+                if(input instanceof String project){
                     File file=new Projects(home).file(project,".png");
                     if(file.length()>48L*1024*1024)throw new IOException("Project image too large");
-                    png=Files.readAllBytes(file.toPath());
-                }else{
-                    byte[] raw=Studio.read(item(m));
-                    png=savedProofPng(Studio.preview(raw,paper()),Photo.W,Photo.H);
+                    try(var stream=javax.imageio.ImageIO.createImageInputStream(file)){
+                        return bitmapPng(decodePhoto(stream,1,edge));
+                    }
                 }
-                return png;
+                byte[] raw=Studio.read(item(new MethodCall("thumb",input)));
+                Bitmap proof=Bitmap.createBitmap(Studio.preview(raw,paper()),Photo.W,Photo.H,Bitmap.Config.ARGB_8888);
+                double scale=Math.min(1,edge/(double)Math.max(Photo.W,Photo.H));
+                return bitmapPng(Bitmap.createScaledBitmap(proof,Math.max(1,(int)(Photo.W*scale)),Math.max(1,(int)(Photo.H*scale)),true));
             }
             case "homeOriginal":{
                 File file=new Projects(home).file((String)m.arguments,".png");
@@ -2022,9 +2025,10 @@ final class DesktopHost extends Context {
     private void verifyDesktopThumbnailAdmission(String project)throws Exception{
         String favorite=library().list(true)[0].getName();
         Map<String,Object> saved=Map.of("name",favorite,"stars",true);
-        byte[] sourcePng=(byte[])action(new MethodCall("desktopThumbnailSource",project));
+        byte[] sourcePng=(byte[])action(new MethodCall("desktopThumbnailSource",Map.of("source",project,"edge",128)));
         byte[] proofPng=(byte[])action(new MethodCall("desktopThumbnailSource",saved));
-        if(!Arrays.equals(sourcePng,Files.readAllBytes(new Projects(home).file(project,".png").toPath()))||
+        var recovered=BitmapFactory.decodeByteArray(sourcePng,0,sourcePng.length);
+        if(recovered==null||Math.max(recovered.getWidth(),recovered.getHeight())>128||
                 BitmapFactory.decodeByteArray(proofPng,0,proofPng.length)==null)
             throw new AssertionError("Desktop thumbnail recovery");
         byte[] projectPng=(byte[])action(new MethodCall("projectThumb",project));
@@ -2360,7 +2364,7 @@ final class DesktopHost extends Context {
         // Opt-in per known preview request. Older clients receive the exact
         // existing stream and older hosts can ignore the new request field.
         boolean binary=Boolean.TRUE.equals(request.opt("binaryPreview"))&&
-            Set.of("render","draft","refreshProof","optionPreview","shadowProof","inkProof","collageCrop","libraryProof","copyImage","snapshot","homeOriginal","projectThumb","thumb").contains(name);
+            Set.of("render","draft","refreshProof","optionPreview","shadowProof","inkProof","collageCrop","libraryProof","copyImage","snapshot","homeOriginal","projectThumb","thumb","desktopThumbnailSource").contains(name);
         List<String> paths=new ArrayList<>();
         JSONArray selected=request.optJSONArray("paths");
         if(selected!=null)for(int i=0;i<selected.length();i++)paths.add(selected.getString(i));

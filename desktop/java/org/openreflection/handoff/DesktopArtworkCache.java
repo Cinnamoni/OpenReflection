@@ -159,7 +159,12 @@ final class DesktopArtworkCache {
                         byte[] bytes=new byte[(int)n],tag=new byte[32];
                         in.readFully(bytes);in.readFully(tag);
                         if(in.read()!=-1||!MessageDigest.isEqual(tag,checksum(bytes)))return null;
-                        Files.setLastModifiedTime(file,FileTime.fromMillis(System.currentTimeMillis()));
+                        // Approximate LRU. Metadata maintenance must never invalidate a hit.
+                        try{
+                            long now=System.currentTimeMillis();
+                            if(now-Files.getLastModifiedTime(file,LinkOption.NOFOLLOW_LINKS).toMillis()>=3600000L)
+                                Files.setLastModifiedTime(file,FileTime.fromMillis(now));
+                        }catch(IOException|SecurityException ignored){}
                         return bytes;
                     }
                 }catch(IOException|SecurityException ignored){return null;}
@@ -204,6 +209,14 @@ final class DesktopArtworkCache {
             byte[] data={1,2,3,4};
             var slot=store.preview(src,"test");
             slot.write(data);
+            var recent=FileTime.fromMillis(System.currentTimeMillis()-60000);
+            Files.setLastModifiedTime(slot.file,recent);
+            var stamp=Files.getLastModifiedTime(slot.file);
+            if(!Arrays.equals(slot.load(),data)||!stamp.equals(Files.getLastModifiedTime(slot.file)))
+                throw new AssertionError("Warm read rewrote timestamp");
+            Files.setLastModifiedTime(slot.file,FileTime.fromMillis(1000));
+            if(slot.load()==null||Files.getLastModifiedTime(slot.file).toMillis()<=1000)
+                throw new AssertionError("Old entry not refreshed");
             var again=new DesktopArtworkCache(root,root,32);
             if(!Arrays.equals(data,again.preview(src,"test").load()))throw new AssertionError("Cold restart");
             if(again.preview(src,"other").load()!=null)throw new AssertionError("Wrong palette");

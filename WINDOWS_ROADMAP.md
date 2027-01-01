@@ -1,4 +1,4 @@
-# Windows development roadmap (240 improvements)
+# Windows development roadmap (243 improvements)
 
 WR-236 through WR-245 are reserved for later phases and excluded from the total.
 
@@ -303,6 +303,9 @@ not authorize unrelated changes or bypass normal review and CI.
 | 248 | 11 | Inline style detection (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
 | 249 | 11 | Clipping and overlap checks (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
 | 250 | 11 | Windows UI quality report (#961) | Physical checks pending | test/windows_workspace_snapshot_test.dart and workflow CI. |
+| 251 | 12 | Bounded thumbnail recovery (#1130) | Physical checks pending | Java recovery size smoke test and windows_home_scroll_test.dart. |
+| 252 | 12 | Coalesce artwork access timestamps (#1130) | Hardware measurement pending | DesktopArtworkCache.selfTest covers warm and aged entries. |
+| 253 | 12 | Indexed batch checkpoints (#1130) | Physical checks pending | desktop_batch.dart retains original queue positions and checkpoint cadence. |
 
 ## Phase 9 verification
 

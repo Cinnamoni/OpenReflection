@@ -747,8 +747,41 @@ class _DesktopThumbnailSource extends StatefulWidget{
   const _DesktopThumbnailSource(this.source,this.width,this.failure,{required super.key});
   @override State<_DesktopThumbnailSource> createState()=>_DesktopThumbnailSourceState();
 }
+class _RecoveryRequest {
+  int users=0;
+  late final Future<Uint8List?> future;
+}
 class _DesktopThumbnailSourceState extends State<_DesktopThumbnailSource>{
-  late final request=bridge.invokeMethod<Uint8List>('desktopThumbnailSource',widget.source);
+  // The primary future identifies a shelf revision. Let its recovery bytes
+  // expire with it, and skip queued work if every interested tile has left.
+  static final _recoveries=Expando<_RecoveryRequest>();
+  static Future<void> _tail=Future<void>.value();
+  late _RecoveryRequest entry;
+  late Future<Uint8List?> request;
+  @override void initState(){
+    super.initState();
+    final revision=(widget.key as ObjectKey).value!;
+    final existing=_recoveries[revision];
+    if(existing!=null){
+      entry=existing;
+    }else{
+      final source=widget.source,edge=(widget.width*4/3).ceil();
+      final created=_RecoveryRequest();
+      entry=created;
+      _recoveries[revision]=created;
+      created.future=_tail.then((_)async{
+        if(created.users==0)return null;
+        return bridge.invokeMethod<Uint8List>('desktopThumbnailSource',{'source':source,'edge':edge});
+      });
+      void discard(){if(identical(_recoveries[revision],created))_recoveries[revision]=null;}
+      _tail=created.future.then<void>((bytes){
+        if(bytes==null||bytes.isEmpty)discard();
+      },onError:(Object _,StackTrace __)=>discard());
+    }
+    entry.users++;
+    request=entry.future;
+  }
+  @override void dispose(){entry.users--;super.dispose();}
   @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(
     future:request,builder:(_,snapshot){
       if(snapshot.connectionState!=ConnectionState.done)
