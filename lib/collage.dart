@@ -920,7 +920,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
                 change((value&~(255<<shift))|(v.round()<<shift));
               }),
           ]);
-        final controls=ListView(primary:false,padding:const EdgeInsets.all(12),children:[
+        final fields=<Widget>[
           field('Title',board.title,(v)=>board.title=v),
           field('Date',board.date,(v)=>board.date=v),
           field('Location',board.location,(v)=>board.location=v),
@@ -939,9 +939,52 @@ class _LayoutEditorState extends State<LayoutEditor>{
           TextButton(onPressed:()=>refresh((){
             p.border=0;p.corners=null;p.shadow=null;board.background=null;board.blur=false;
           }),child:Text(tr('Reset'))),
-        ]);
+        ];
+        final controls=ListView(primary:false,padding:_WinSpace.panelInsets,children:fields);
         final preview=Center(child:AspectRatio(aspectRatio:board.canvas.aspectRatio,
           child:CustomPaint(painter:_BoardPainter(board))));
+        if(_desktop){
+          final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+          final heading=Padding(padding:_WinSpace.pageInsets,child:Semantics(header:true,
+            child:Text(tr('Text and borders'),key:const ValueKey('windows-collage-creative-title'),
+              style:Theme.of(ctx).textTheme.titleLarge)));
+          final artwork=KeyedSubtree(key:const ValueKey('windows-collage-creative-preview'),child:preview);
+          final actions=Padding(padding:_WinSpace.panelInsets,child:OverflowBar(
+            alignment:MainAxisAlignment.end,spacing:_WinSpace.related,overflowSpacing:_WinSpace.related,
+            children:[
+              TextButton(key:const ValueKey('windows-collage-creative-cancel'),autofocus:true,
+                onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+              FilledButton(key:const ValueKey('windows-collage-creative-apply'),
+                onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply'))),
+            ]));
+          return Dialog(key:const ValueKey('windows-collage-creative-dialog'),
+            insetPadding:_WinSpace.panelInsets,child:ConstrainedBox(
+              constraints:const BoxConstraints(maxWidth:940,maxHeight:780),
+              child:LayoutBuilder(builder:(_,box){
+                // At enlarged text reserve enough width for a readable inspector.
+                // In very short windows scroll the complete form, not a tiny pane.
+                final short=box.maxHeight<330||box.maxHeight<190*scale;
+                if(short)return SingleChildScrollView(child:Column(
+                  crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                    heading,const Divider(height:1),
+                    Padding(padding:_WinSpace.panelInsets,child:SizedBox(height:144,child:artwork)),
+                    Padding(padding:_WinSpace.panelInsets,child:Column(
+                      key:const ValueKey('windows-collage-creative-controls'),
+                      crossAxisAlignment:CrossAxisAlignment.stretch,children:fields)),
+                    const Divider(height:1),actions,
+                  ]));
+                final inspector=KeyedSubtree(key:const ValueKey('windows-collage-creative-controls'),child:controls);
+                final wide=box.maxWidth>=math.max(700,340+340*scale);
+                return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  heading,const Divider(height:1),
+                  Expanded(child:Padding(padding:_WinSpace.panelInsets,child:wide?
+                    Row(children:[Expanded(child:artwork),const SizedBox(width:_WinSpace.related),Expanded(child:inspector)]):
+                    Column(children:[Expanded(flex:2,child:artwork),const SizedBox(height:_WinSpace.related),
+                      Expanded(flex:3,child:inspector)]))),
+                  const Divider(height:1),actions,
+                ]);
+              })));
+        }
         return Dialog(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:940,maxHeight:780),
           child:Column(children:[
             Expanded(child:LayoutBuilder(builder:(_,box)=>box.maxWidth>=700?

@@ -99,12 +99,55 @@ void main(){
     expect(tester.widget<Slider>(slider).value,zoom,reason:'Cleanup does not change the retained crop');
     if(failOnKeep==1){
       await tap(find.byTooltip('Tools'));await tap(find.text('Text and borders'));
+      final dialog=find.byKey(const ValueKey('windows-collage-creative-dialog'));
+      final title=find.byKey(const ValueKey('windows-collage-creative-title'));
+      final preview=find.byKey(const ValueKey('windows-collage-creative-preview'));
+      final controls=find.byKey(const ValueKey('windows-collage-creative-controls'));
+      final apply=find.byKey(const ValueKey('windows-collage-creative-apply'));
+      final cancel=find.byKey(const ValueKey('windows-collage-creative-cancel'));
+      expect(dialog,desktop?findsOneWidget:findsNothing);
+      if(desktop){
+        expect(title,findsOneWidget);
+        expect(tester.getRect(preview).right,lessThan(tester.getRect(controls).left));
+        expect(tester.widget<TextButton>(cancel).autofocus,isTrue);
+      }
       await tester.enterText(find.byType(TextFormField).first,'Winter light');
       await tester.pumpAndSettle();
-      await tap(find.text('Apply'));
-      await tap(find.byTooltip('Tools'));await tap(find.text('Text and borders'));
+      final beforeRenders=renders,beforeCrops=crops.length;
+      if(desktop){
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize=const Size(640,320);await tester.pumpAndSettle();
+        expect(tester.getRect(preview).bottom,lessThanOrEqualTo(tester.getRect(controls).top));
+        await tester.ensureVisible(apply);await tester.pumpAndSettle();
+        expect(apply.hitTestable(),findsOneWidget);expect(tester.takeException(),isNull);
+      }
+      await tap(desktop?apply:find.text('Apply'));
+      if(desktop){
+        tester.platformDispatcher.textScaleFactorTestValue=1;
+        tester.view.physicalSize=const Size(980,680);await tester.pumpAndSettle();
+        app.selectAppLanguage('ar');addTearDown(()=>app.selectAppLanguage('en'));await tester.pumpAndSettle();
+      }
+      await tap(find.byTooltip(app.tr('Tools')));await tap(find.text(app.tr('Text and borders')));
       expect(find.text('Winter light'),findsOneWidget);
-      await tap(find.text('Cancel'));
+      if(desktop){
+        expect(Directionality.of(tester.element(dialog)),TextDirection.rtl);
+        await tester.enterText(find.byType(TextFormField).first,'Cancelled edit');await tester.pumpAndSettle();
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        tester.view.physicalSize=const Size(640,320);await tester.pumpAndSettle();
+        await tester.ensureVisible(cancel);await tester.pumpAndSettle();
+        expect(cancel.hitTestable(),findsOneWidget);expect(tester.takeException(),isNull);
+      }
+      await tap(desktop?cancel:find.text('Cancel'));
+      if(desktop){
+        tester.platformDispatcher.textScaleFactorTestValue=1;
+        tester.view.physicalSize=const Size(980,680);app.selectAppLanguage('en');await tester.pumpAndSettle();
+        await tap(find.byTooltip('Tools'));await tap(find.text('Text and borders'));
+        expect(find.text('Winter light'),findsOneWidget);
+        expect(find.text('Cancelled edit'),findsNothing);
+        await tap(cancel);
+        expect(renders,beforeRenders);expect(crops.length,beforeCrops);
+      }
     }
     await tester.tap(find.text('Open in editor'));await tester.pump();
     await waitFor(()=>designs==1&&renders>0&&find.text('Done').evaluate().isNotEmpty);
