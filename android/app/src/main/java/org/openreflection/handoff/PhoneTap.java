@@ -32,7 +32,7 @@ final class PhoneTap {
         prefs.edit().putString("key", code).putString("address", address).apply();
     }
 
-    void changed(String phase, boolean running) {
+    void changed(String phase, boolean running, int percent) {
         int flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
         if ("handoff".equals(phase) && (host.getWindow().getAttributes().flags & flag) == 0) {
             host.getWindow().addFlags(flag);
@@ -46,6 +46,11 @@ final class PhoneTap {
             case "prepare", "prompt", "tap" -> "Tap Skipper now";
             case "retry" -> "Lift the phone and tap Skipper again";
             case "lift", "handoff" -> "Contacting Windows…";
+            case "permission" -> "Allow Bluetooth access to send from this phone.";
+            case "permission_denied", "bluetooth" -> "Transfer stopped. Enable Bluetooth and grant access on this phone.";
+            case "commit" -> "Sending photo · 99%";
+            case "upload" -> "Sending photo · " + percent + "%";
+            case "accepted" -> "Frame accepted the photo. Check the display.";
             case "copy_wait" -> "Windows is sending to Skipper. Keep this screen open to save the photo.";
             case "selected" -> "Tap sent. Check Windows for progress.";
             case "copy_unknown" -> "Tap sent. No copy received. Check the transfer on Windows.";
@@ -56,7 +61,9 @@ final class PhoneTap {
             case "cancelled" -> "Stopped";
             case "timeout" -> "Tap timed out. Try again.";
             case "nfc" -> "Could not send tap. Enable NFC and retry.";
-            default -> "Could not send tap. Check Wi-Fi, pairing and Windows firewall.";
+            case "handoff_failed" -> "Transfer stopped. Check Wi-Fi and pairing. Check the frame before retrying.";
+            default -> running ? "Connecting to Skipper. Keep this phone nearby."
+                : "Transfer stopped. Check Bluetooth and the frame before retrying.";
         };
     }
 }

@@ -36,8 +36,11 @@ python3 scripts/run_java_tests.py "$out:android/app/src/main/resources" "$pkg" "
 frame_out=$(mktemp -d)
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$frame_out" \
   "$src"/org/openreflection/{Wire,Transfer,Remote}.java tests/frame/Checks.java \
-  desktop/java/org/openreflection/WindowsRadio.java tests/frame/WindowsRadioChecks.java
+  desktop/java/org/openreflection/WindowsRadio.java tests/frame/WindowsRadioChecks.java \
+  "$src"/org/openreflection/handoff/TapLink.java desktop/java/org/openreflection/handoff/WindowsTap.java \
+  tests/frame/RelayChecks.java
 java -cp "$frame_out" org.openreflection.Checks
 java -cp "$frame_out" org.openreflection.WindowsRadioChecks
+java -cp "$frame_out" org.openreflection.handoff.RelayChecks
 rm -rf -- "$frame_out"
 

@@ -22,8 +22,8 @@ String tapPairingQr(String ip, String key) => 'openreflection:tap:1:$ip:$key';
   return null;
 }
 
-// Keep the native bridge vocabulary in one place. A phone can confirm
-// handoff to the PC, but only Windows can confirm frame acceptance.
+// Keep the native bridge vocabulary in one place. The Bluetooth sender
+// confirms frame acceptance. A tap alone only confirms handoff.
 enum TapPhase { setup, waiting, reading, connecting, sending, handedOff, accepted, failed }
 
 ({TapPhase phase, int? percent}) tapProgress(String status) {
