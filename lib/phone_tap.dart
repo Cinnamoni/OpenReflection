@@ -40,7 +40,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   String selected='',secret='',message='';
   bool phoneBluetooth=false;
   bool listening=false;
-  bool qrManualExpanded=false;
+  bool qrManualExpanded=false,transferOptionsExpanded=false;
   bool fast=false,paired=false,busy=false,manual=false,loaded=false;
   TapPhase phase=TapPhase.setup;
   int? percent;
@@ -207,6 +207,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     paired=true;
     if(Platform.isAndroid&&armed==true)await _phoneTransfer.armed();
     if(!mounted)return;
+    if(_desktop)transferOptionsExpanded=false;
     waiting..reset()..start();
     seconds=90;
     phase=_desktop?TapPhase.waiting:TapPhase.reading;
@@ -272,7 +273,8 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
           ]),
         ],
         if(failed)Padding(padding:const EdgeInsets.only(top:_WinSpace.related),
-          child:Text(tr('Check Wi-Fi and Bluetooth. If sending stalls, turn off Fast Bluetooth transfer in Transfer options.'),
+          child:Text(tr(phoneBluetooth?'Keep the Android remote open near Skipper and stay connected to Wi-Fi.':
+            'Check Wi-Fi and Bluetooth. If sending stalls, turn off Fast Bluetooth transfer in Transfer options.'),
             style:theme.textTheme.bodySmall,textAlign:TextAlign.center)),
       ]));
   }
@@ -313,6 +315,8 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     }));
 
   Widget options()=>ExpansionTile(
+    initiallyExpanded:_desktop&&transferOptionsExpanded,
+    onExpansionChanged:_desktop?(value)=>transferOptionsExpanded=value:null,
     tilePadding:EdgeInsets.zero,title:Text(tr('Transfer options')),
     leading:const _StudioIcon(Icons.tune),
     children:[
@@ -322,22 +326,30 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
           decoration:InputDecoration(labelText:tr('PC address')),
           items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text(ip,textDirection:TextDirection.ltr))],
           onChanged:busy?null:(ip)=>setState(()=>selected=ip!)),
-        SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Use phone Bluetooth')),
+        const SizedBox(height:_WinSpace.related),
+        SwitchListTile(key:const ValueKey('windows-tap-phone-bluetooth'),
+          contentPadding:EdgeInsets.zero,title:Text(tr('Use phone Bluetooth')),
           subtitle:Text(tr('Send the photo over Wi-Fi. Keep the Android remote open near Skipper.')),
           value:phoneBluetooth,onChanged:busy?null:(value)=>setState(()=>phoneBluetooth=value)),
         if(!phoneBluetooth)SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Fast Bluetooth transfer')),
           subtitle:Text(tr('Turn off if sending stalls.')),value:fast,
           onChanged:busy?null:setFast),
-        if(paired&&selected.isNotEmpty)TextButton.icon(icon:const _StudioIcon(Icons.qr_code),
-          onPressed:busy?null:()=>perform(()async{
-            qrManualExpanded=false;
-             secret=await bridge.invokeMethod<String>('tapShowCode')??'';
-            if(mounted)phase=TapPhase.setup;
-          }),label:Text(tr('Show QR code'))),
-        TextButton(onPressed:busy?null:()=>perform(load),child:Text(tr('Refresh addresses'))),
-      ] else if(paired)
+        const SizedBox(height:_WinSpace.related),
+        SizedBox(width:double.infinity,child:Wrap(key:const ValueKey('windows-tap-option-actions'),
+          spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[
+            if(paired&&selected.isNotEmpty)TextButton.icon(icon:const _StudioIcon(Icons.qr_code),
+              onPressed:busy?null:()=>perform(()async{
+                qrManualExpanded=false;
+                secret=await bridge.invokeMethod<String>('tapShowCode')??'';
+                if(mounted)phase=TapPhase.setup;
+              }),label:Text(tr('Show QR code'))),
+            TextButton(onPressed:busy?null:()=>perform(load),child:Text(tr('Refresh addresses'))),
+            if(paired)TextButton(onPressed:busy?null:()=>perform(forget),child:Text(tr('Forget pairing'))),
+          ])),
+      ] else if(paired)...[
         TextButton(onPressed:busy?null:()=>perform(scan),child:const Text('Scan another QR code')),
-      if(paired)TextButton(onPressed:busy?null:()=>perform(forget),child:Text(tr('Forget pairing'))),
+        TextButton(onPressed:busy?null:()=>perform(forget),child:Text(tr('Forget pairing'))),
+      ],
     ]);
 
   Widget fields()=>panel([
