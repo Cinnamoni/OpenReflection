@@ -97,7 +97,12 @@ void main(){
         element.widget.key==ValueKey('windows-auto-combine-Color-choice-$other')&&
         ModalRoute.of(element)!=formRoute);
       expect(choice,findsOneWidget);
-      await tap(choice);
+      // The menu item wrapper is aligned to the leading edge and its empty
+      // centre need not itself participate in the hit test. Click the
+      // rendered option label within the popup's real InkWell instead.
+      final optionLabel=find.descendant(of:choice,matching:find.byType(Text));
+      expect(optionLabel,findsOneWidget);
+      await tap(optionLabel);
       expect(selected('Color'),other);
       expect(selected('Profile'),original['Profile']);expect(selected('Dither'),original['Dither']);
       expect((renders,scores,drafts,writes),counts);
