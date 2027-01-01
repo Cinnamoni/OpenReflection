@@ -23,7 +23,7 @@ void main(){
       final form=by('windows-form-dialog'),detail=by('windows-open-retry-detail'),
         cancel=by('windows-open-retry-cancel'),retry=by('windows-open-retry-confirm');
       int calls(String method)=>f.calls.where((c)=>c.method==method).length;
-      final entry=failure=='project'?by('home-open-project-a'):by('windows-home-drop');
+      final entry=failure=='project'?by('home-open-project-a'):by('home-choose-photo');
       final request=failure=='picker'?'pick':failure=='source'?'source':'openProject';
       final message=failure=='picker'?'Try choosing the photo again. Your library has not changed.':
         failure=='source'?'Try loading the selected image again. Your library has not changed.':
