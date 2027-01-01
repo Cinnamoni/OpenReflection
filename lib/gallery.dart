@@ -744,7 +744,8 @@ class _DesktopThumbnailSource extends StatefulWidget{
   final Object source;
   final Widget failure;
   final int width;
-  const _DesktopThumbnailSource(this.source,this.width,this.failure,{required super.key});
+  final Object revision;
+  const _DesktopThumbnailSource(this.source,this.width,this.failure,{required this.revision,required super.key});
   @override State<_DesktopThumbnailSource> createState()=>_DesktopThumbnailSourceState();
 }
 class _RecoveryRequest {
@@ -760,7 +761,7 @@ class _DesktopThumbnailSourceState extends State<_DesktopThumbnailSource>{
   late Future<Uint8List?> request;
   @override void initState(){
     super.initState();
-    final revision=(widget.key as ObjectKey).value!;
+    final revision=widget.revision;
     final existing=_recoveries[revision];
     if(existing!=null){
       entry=existing;
@@ -817,7 +818,7 @@ class _SavedPhotoPreview extends StatelessWidget{
           tooltip:tr('Retry thumbnail'),onPressed:retry,icon:const _StudioIcon(Icons.refresh_rounded))),
       ]);
       Widget unavailable()=>_desktop&&recoverySource!=null?
-        _DesktopThumbnailSource(recoverySource!,decodeWidth,failure(),key:ObjectKey(thumbnail)):failure();
+        _DesktopThumbnailSource(recoverySource!,decodeWidth,failure(),revision:thumbnail,key:ObjectKey(thumbnail)):failure();
       if(state.connectionState!=ConnectionState.done&&initialBytes==null)
         return waiting;
       final bytes=state.data;
