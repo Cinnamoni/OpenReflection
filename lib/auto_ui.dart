@@ -571,19 +571,31 @@ class _AutoWorkspace extends StatefulWidget {
   const _AutoWorkspace(this.results,this.catalog,this.pro,{this.conserveMotion=false,this.initial});
   @override State<_AutoWorkspace> createState()=>_AutoWorkspaceState();
 }
-class _AutoWorkspaceState extends State<_AutoWorkspace>{
+class _AutoWorkspaceState extends State<_AutoWorkspace> with WidgetsBindingObserver{
   late int a,b;
   bool simulated=true;
   final textures=_ProofTextures();
   final viewport=_ProofViewport();
   final comparisonFocus=FocusNode(debugLabel:'Auto comparison shortcut focus');
+  bool restoreScoreShortcuts=false;
+  void restoreComparisonFocus(){
+    if(mounted&&ModalRoute.isCurrentOf(context)==true&&comparisonFocus.context!=null)
+      comparisonFocus.requestFocus();
+  }
+  @override void didChangeMetrics(){
+    // Resizing after dismissing a keyboard-invoked score dialog may rebuild
+    // the previously focused control. Restore only the same current route.
+    if(_desktop&&restoreScoreShortcuts)WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(restoreScoreShortcuts)restoreComparisonFocus();
+    });
+  }
   final slots=<String,({String key,Future<_ProofFrame?> future})>{};
   late Future<List<_ProofFrame?>> pair;
   @override void initState(){
-    super.initState();a=widget.initial??widget.results.selected;
+    super.initState();WidgetsBinding.instance.addObserver(this);a=widget.initial??widget.results.selected;
     b=widget.results.rankedIds.firstWhere((id)=>id!=a);refresh();
   }
-  @override void dispose(){comparisonFocus.dispose();textures.close();super.dispose();}
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);comparisonFocus.dispose();textures.close();super.dispose();}
   Future<_ProofFrame?> proof(String slot,int id){
     final key='$id/$simulated';
     final existing=slots[slot];
@@ -631,6 +643,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
       // previews, reorder candidates or mutate the approved image.
       final first=a,second=b;
       final wasPrimary=comparisonFocus.hasPrimaryFocus;
+      restoreScoreShortcuts=shortcut;
       await _motionActionDialog<void>(context,(ctx){
         final theme=Theme.of(ctx);
         final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
@@ -683,15 +696,10 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
       },conserveMotion:widget.conserveMotion);
       // A compact resize can rebuild the controls while the modal owns
       // focus. Restore the comparison shortcut scope only if appropriate.
-      if(mounted&&ModalRoute.isCurrentOf(context)==true&&
-          (shortcut||wasPrimary||!comparisonFocus.hasFocus)){
-        comparisonFocus.requestFocus();
-        // Focus restoration by the outgoing route may still be queued.
-        // Reassert keyboard-invoked focus after the next frame only while
-        // the same comparison is current and no new modal owns focus.
+      if(mounted&&(shortcut||wasPrimary||!comparisonFocus.hasFocus)){
+        restoreComparisonFocus();
         if(shortcut)WidgetsBinding.instance.addPostFrameCallback((_){
-          if(mounted&&ModalRoute.isCurrentOf(context)==true&&!comparisonFocus.hasPrimaryFocus)
-            comparisonFocus.requestFocus();
+          if(restoreScoreShortcuts)restoreComparisonFocus();
         });
       }
       return;
@@ -751,12 +759,13 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
           });
     });
     if(!_desktop)return content;
-    return Focus(focusNode:comparisonFocus,autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
+    return Listener(onPointerDown:(_)=>restoreScoreShortcuts=false,child:Focus(focusNode:comparisonFocus,autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
       final keys=HardwareKeyboard.instance;
       if(event is! KeyDownEvent||keys.isAltPressed||keys.isControlPressed||
           keys.isMetaPressed||keys.isShiftPressed||ModalRoute.isCurrentOf(context)!=true){
         return KeyEventResult.ignored;
       }
+      restoreScoreShortcuts=false;
       switch(event.logicalKey){
         case LogicalKeyboardKey.keyS:swapPair();return KeyEventResult.handled;
         case LogicalKeyboardKey.keyI:
@@ -764,7 +773,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
         case LogicalKeyboardKey.keyD:explain(shortcut:true);return KeyEventResult.handled;
         default:return KeyEventResult.ignored;
       }
-    },child:content);
+    },child:content));
   }
 }
 
