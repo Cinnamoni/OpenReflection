@@ -40,7 +40,9 @@ void main(){
       }
       Future<void> tap(Finder target)async{
         if(target.evaluate().isEmpty){
-          await tester.scrollUntilVisible(target,130,scrollable:find.byType(Scrollable).last);
+          final scroll=desktop?find.descendant(of:find.byKey(const ValueKey('windows-settings-detail')),matching:find.byType(Scrollable)).first:
+            find.byType(Scrollable).first;
+          await tester.scrollUntilVisible(target,130,scrollable:scroll);
         }
         await tester.ensureVisible(target);await settle();
         expect(target.hitTestable(),findsOneWidget);
