@@ -62,7 +62,9 @@ void main(){
         expect(form,findsNothing);
         expect(f.calls.where((c)=>c.method=='saved').map((c)=>c.arguments),
           List.filled(3,{'name':'a.e13','stars':true}));
-        await tester.pageBack();await tester.pumpAndSettle();
+        final back=find.descendant(of:find.byType(app.Review),matching:find.byType(BackButton));
+        expect(back.hitTestable(),findsOneWidget);
+        await tester.tap(back);await tester.pumpAndSettle();
         expect(photo,findsOneWidget);expect(calls('list'),lists);expect(calls('thumb'),thumbs);
         expect(f.calls.where((c)=>['remove','libraryTrash','projectTags','saveProject','render'].contains(c.method)),isEmpty);
         expect(tester.takeException(),isNull);
