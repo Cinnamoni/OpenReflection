@@ -120,6 +120,7 @@ void main(){
       tester.view.physicalSize=const Size(390,340);
       tester.platformDispatcher.textScaleFactorTestValue=2;
       await tester.pumpAndSettle();
+      expect(group,findsOneWidget,reason:'Expanded options survive the short-window fallback');
       final refresh=find.descendant(of:group,matching:find.text(app.tr('Refresh addresses')));
       await tester.ensureVisible(refresh);await tester.pumpAndSettle();
       expect(refresh.hitTestable(),findsOneWidget);expect(tester.takeException(),isNull);

@@ -40,7 +40,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   String selected='',secret='',message='';
   bool phoneBluetooth=false;
   bool listening=false;
-  bool qrManualExpanded=false;
+  bool qrManualExpanded=false,transferOptionsExpanded=false;
   bool fast=false,paired=false,busy=false,manual=false,loaded=false;
   TapPhase phase=TapPhase.setup;
   int? percent;
@@ -314,6 +314,8 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     }));
 
   Widget options()=>ExpansionTile(
+    initiallyExpanded:_desktop&&transferOptionsExpanded,
+    onExpansionChanged:_desktop?(value)=>transferOptionsExpanded=value:null,
     tilePadding:EdgeInsets.zero,title:Text(tr('Transfer options')),
     leading:const _StudioIcon(Icons.tune),
     children:[
