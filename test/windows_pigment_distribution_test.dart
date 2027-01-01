@@ -53,9 +53,11 @@ void main(){
     indices[0]=6;
     expect(()=>DesktopPigmentDistribution.scan(indices),throwsArgumentError);
   });
-  for(final available in [true,false]){
-    testWidgets('Windows actual comparison distribution available=$available',(tester)async{
+  for(final (available,language) in [(true,'en'),(false,'en'),(true,'ar')]){
+    testWidgets('Windows actual comparison distribution available=$available ($language)',(tester)async{
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+      app.selectAppLanguage(language);
+      addTearDown(()=>app.selectAppLanguage('en'));
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
       tester.view.physicalSize=const Size(1280,900);
       tester.view.devicePixelRatio=1;
@@ -70,8 +72,8 @@ void main(){
         switch(call.method){
           case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
             'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
-            'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
-          case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+            'Texture':['Off'],'Filter':['Natural'],'languageCode':language,'projectTags':'{}'};
+          case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off','languageCode':language};
           case 'claimLaunchAnimation':return false;
           case 'projects':case 'list':return [];
           case 'pick':case 'saveProject':return true;
@@ -94,9 +96,9 @@ void main(){
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
-      await tester.enterText(find.descendant(of:find.byType(app.DesktopCommandPalette),matching:find.byType(TextField)),'Compare original and rendered');
+      await tester.enterText(find.descendant(of:find.byType(app.DesktopCommandPalette),matching:find.byType(TextField)),app.tr('Compare original and rendered'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile,'Compare original and rendered'));
+      await tester.tap(find.widgetWithText(ListTile,app.tr('Compare original and rendered')));
       await tester.pumpAndSettle();
       expect(indexRequests,1);
       final original=find.byKey(const ValueKey('compare-original-image'));
@@ -108,10 +110,10 @@ void main(){
       await tester.pump();
       final originalRect=tester.getRect(original),renderedRect=tester.getRect(rendered);
       final section=find.byKey(const ValueKey('compare-distribution-section'));
-      final label=find.descendant(of:section,matching:find.text('Pigment distribution'));
+      final label=find.descendant(of:section,matching:find.text(app.tr('Pigment distribution')));
       await tester.ensureVisible(label);await tester.pump();await tester.tap(label);await tester.pump(const Duration(milliseconds:250));
       if(!available){
-        expect(find.text('Pigment distribution unavailable'),findsOneWidget);
+        expect(find.text(app.tr('Pigment distribution unavailable')),findsOneWidget);
         expect(find.byKey(const ValueKey('compare-distribution-grid')),findsNothing);
       }else{
         final grid=find.byKey(const ValueKey('compare-distribution-grid'));
@@ -129,6 +131,24 @@ void main(){
         expect(tester.widget<Text>(total).data,endsWith('1920000'));
         expect(value(0),'426800 · 22.23%');
         expect(value(4),'106600 · 5.55%');
+        final readouts=find.byKey(const ValueKey('compare-distribution-readouts'));
+        Rect labelRect(int i)=>tester.getRect(find.byKey(ValueKey('compare-distribution-label-$i')));
+        Rect valueRect(int i)=>tester.getRect(find.byKey(ValueKey('compare-distribution-count-$i')));
+        final stackedAtNormal=valueRect(0).top>=labelRect(0).bottom;
+        expect(Directionality.of(tester.element(readouts)),language=='ar'?TextDirection.rtl:TextDirection.ltr);
+        for(int i=0;i<6;i++){
+          final swatch=tester.getRect(find.byKey(ValueKey('compare-distribution-swatch-$i')));
+          expect(swatch.size,const Size(20,20));
+          expect(language=='ar'?swatch.left-labelRect(i).right:labelRect(i).left-swatch.right,8);
+          if(stackedAtNormal){
+            expect(valueRect(i).top,greaterThanOrEqualTo(labelRect(i).bottom));
+          }else{
+            expect(valueRect(i).center.dy,closeTo(labelRect(i).center.dy,1));
+          }
+          expect(language=='ar'?valueRect(i).left:valueRect(i).right,
+            closeTo(language=='ar'?valueRect(0).left:valueRect(0).right,1));
+        }
+        expect(readouts,findsOneWidget);
         final cell=find.byKey(const ValueKey('compare-distribution-cell-4'));
         await tester.ensureVisible(cell);await tester.pump();
         expect(cell.hitTestable(),findsOneWidget);
@@ -139,7 +159,7 @@ void main(){
         expect(value(0),'0 · 0.00%');
         final picker=find.byKey(const ValueKey('compare-distribution-ink'));
         await tester.ensureVisible(picker);await tester.pump();await tester.tap(picker);await tester.pump();await tester.pump(const Duration(milliseconds:350));
-        await tester.tap(find.text('Blue').hitTestable().last);await tester.pump();await tester.pump(const Duration(milliseconds:350));
+        await tester.tap(find.text(app.tr('Blue')).hitTestable().last);await tester.pump();await tester.pump(const Duration(milliseconds:350));
         expect(find.descendant(of:cell,matching:find.text('50.00%')),findsOneWidget);
         expect(value(4),'106600 · 50.00%');
         final whole=find.byKey(const ValueKey('compare-distribution-whole'));
@@ -152,7 +172,7 @@ void main(){
         final rail=find.byKey(const ValueKey('compare-analysis-rail'));
         expect(tester.getSize(rail).width,300);
         await tester.ensureVisible(picker);await tester.pump();await tester.tap(picker);await tester.pump();await tester.pump(const Duration(milliseconds:350));
-        await tester.tap(find.text('Black').hitTestable().last);await tester.pump();await tester.pump(const Duration(milliseconds:350));
+        await tester.tap(find.text(app.tr('Black')).hitTestable().last);await tester.pump();await tester.pump(const Duration(milliseconds:350));
         tester.platformDispatcher.textScaleFactorTestValue=2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await tester.pump(const Duration(milliseconds:400));await tester.pump();
@@ -164,7 +184,8 @@ void main(){
         expect(rect.width,greaterThan(110));
         final cell1=find.byKey(const ValueKey('compare-distribution-cell-1'));
         final cell3=find.byKey(const ValueKey('compare-distribution-cell-3'));
-        expect(tester.getRect(cell1).left-rect.right,8);
+        final next=tester.getRect(cell1);
+        expect(language=='ar'?rect.left-next.right:next.left-rect.right,8);
         expect(tester.getRect(cell3).top-rect.bottom,8);
         final fullPercent=find.descendant(of:cell0,
           matching:find.text('100.00%'));
@@ -180,11 +201,22 @@ void main(){
         expect(cell.hitTestable(),findsOneWidget);
         await tester.tap(cell);await tester.pump(const Duration(milliseconds:400));await tester.pump();
         expect(tester.widget<Text>(total).data,endsWith('213200'));
+        // At 200% in a narrow bottom inspector all six precise values
+        // stay inside the panel and use a consistent stacked layout.
+        tester.view.physicalSize=const Size(320,600);
+        await tester.pump(const Duration(milliseconds:400));await tester.pump();
+        final bounds=tester.getRect(readouts);
+        for(int i=0;i<6;i++){
+          expect(valueRect(i).top,greaterThanOrEqualTo(labelRect(i).bottom));
+          expect(valueRect(i).left,greaterThanOrEqualTo(bounds.left));
+          expect(valueRect(i).right,lessThanOrEqualTo(bounds.right));
+        }
+        expect(value(4),'106600 · 50.00%');
       }
       expect(renders,count);expect(lastRecipe,recipe);expect(indices,distributionFixture());
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
-      debugDefaultTargetPlatformOverride=null;
+      debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
     });
   }
 }

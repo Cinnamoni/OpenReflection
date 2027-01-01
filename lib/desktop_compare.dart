@@ -543,8 +543,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           Text('${tr('Pixels')}: ${result.total(distributionRegion)}',
             key:const ValueKey('compare-distribution-total')),
           const SizedBox(height:4),
-          for(int ink=0;ink<6;ink++)
-            distributionCount(result,ink),
+          distributionCounts(result),
           const SizedBox(height:8),
         ],
         ],
@@ -571,19 +570,53 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
               child:Text(percent,style:percentageStyle.copyWith(color:foreground)))))))));
   }
 
-  Widget distributionCount(DesktopPigmentDistribution result,int ink){
-    final count=result.counts(distributionRegion)[ink];
-    final percent='${result.percentage(ink,distributionRegion).toStringAsFixed(2)}%';
-    final selected=distributionInk==ink;
-    return Padding(padding:const EdgeInsets.symmetric(vertical:2),child:Row(children:[
-      Container(width:12,height:12,decoration:BoxDecoration(color:_DesktopPigmentCoverage.colours[ink],
-        border:Border.all(color:Theme.of(context).colorScheme.outline),borderRadius:BorderRadius.circular(2))),
-      const SizedBox(width:7),
-      Expanded(child:Text(tr(_DesktopPigmentCoverage.names[ink]),
-        style:selected?const TextStyle(fontWeight:FontWeight.bold):null)),
-      Expanded(child:Text('$count · $percent',key:ValueKey('compare-distribution-count-$ink'),
-        textAlign:TextAlign.end)),
-    ]));
+  Widget distributionCounts(DesktopPigmentDistribution result){
+    final theme=Theme.of(context);
+    final labelStyle=theme.textTheme.bodyMedium!;
+    final valueStyle=theme.textTheme.labelMedium!.copyWith(
+      fontFeatures:const [ui.FontFeature.tabularFigures()]);
+    final selectedStyle=labelStyle.copyWith(fontWeight:FontWeight.w600);
+    final names=[for(final name in _DesktopPigmentCoverage.names)tr(name)];
+    final counts=result.counts(distributionRegion);
+    final values=[for(int i=0;i<6;i++)
+      '${counts[i]} · ${result.percentage(i,distributionRegion).toStringAsFixed(2)}%'];
+    double width(String text,TextStyle style,TextDirection direction){
+      final painter=TextPainter(text:TextSpan(text:text,style:style),
+        textDirection:direction,textScaler:MediaQuery.textScalerOf(context))..layout();
+      final measured=painter.width;painter.dispose();return measured;
+    }
+    final labelWidth=names.map((name)=>width(name,selectedStyle,Directionality.of(context))).reduce(math.max);
+    final valueWidth=values.map((value)=>width(value,valueStyle,TextDirection.ltr)).reduce(math.max);
+    return LayoutBuilder(builder:(ctx,box){
+      // Keep all six rows aligned. Stack as a group rather than compressing
+      // translated pigment names or precise numerical readings into half-width columns.
+      final stacked=box.maxWidth<_WinSpace.icon+2*_WinSpace.related+labelWidth+valueWidth;
+      return Column(key:const ValueKey('compare-distribution-readouts'),children:[
+        for(int ink=0;ink<6;ink++)
+          Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),child:Row(
+            crossAxisAlignment:stacked?CrossAxisAlignment.start:CrossAxisAlignment.center,children:[
+              SizedBox(width:_WinSpace.icon,height:_WinSpace.icon,
+                key:ValueKey('compare-distribution-swatch-$ink'),child:Center(
+                  child:Container(width:12,height:12,decoration:BoxDecoration(
+                    color:_DesktopPigmentCoverage.colours[ink],
+                    border:Border.all(color:theme.colorScheme.outline),borderRadius:BorderRadius.circular(2))))),
+              const SizedBox(width:_WinSpace.related),
+              Expanded(child:stacked?Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(names[ink],key:ValueKey('compare-distribution-label-$ink'),
+                  style:distributionInk==ink?selectedStyle:labelStyle),
+                const SizedBox(height:_WinSpace.micro),
+                Align(alignment:AlignmentDirectional.centerEnd,child:Text(values[ink],
+                  key:ValueKey('compare-distribution-count-$ink'),textDirection:TextDirection.ltr,style:valueStyle)),
+              ]):Row(children:[
+                Expanded(child:Text(names[ink],key:ValueKey('compare-distribution-label-$ink'),
+                  style:distributionInk==ink?selectedStyle:labelStyle)),
+                const SizedBox(width:_WinSpace.related),
+                Text(values[ink],key:ValueKey('compare-distribution-count-$ink'),
+                  textDirection:TextDirection.ltr,style:valueStyle),
+              ])),
+            ])),
+      ]);
+    });
   }
 
   Widget statisticLine(String label,String value,String key)=>Padding(
