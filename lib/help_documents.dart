@@ -270,6 +270,14 @@ const _helpGroups=<_HelpGroup>[
         _HelpStep(_HelpText("Review and send"),_HelpText("Inspect small details and faces before sending. The combined working copy appears in Recent after editing. The originals remain separate in your phone’s gallery.")),
         _HelpStep(_HelpText("Shuffle a layout"),_HelpText("Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.")),
       ],_HelpText("Use fewer photos if faces or text need to remain readable from a distance."),warning:false),
+    _HelpGuide("collage-boards",_HelpText("Save and reopen collages"),
+      _HelpText("Keep the editable board separate from the finished picture."),Icons.dashboard_customize_outlined,[
+        _HelpPanel(_HelpText("Save collage"),Icons.save_alt_rounded,"collage-board-save"),
+        _HelpPanel(_HelpText("Saved collages"),Icons.photo_library_outlined,"collage-board-pick"),
+      ],[
+        _HelpStep(_HelpText("Save collage"),_HelpText("Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.")),
+        _HelpStep(_HelpText("Saved collages"),_HelpText("Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.")),
+      ],_HelpText("Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards."),warning:true),
     _HelpGuide("reading",_HelpText("Read and send book pages"),
       _HelpText("Open an EPUB, CBZ or PDF and send one page at a time."),Icons.menu_book_outlined,[
         _HelpPanel(_HelpText("Open book"),Icons.menu_book_outlined,"icon"),

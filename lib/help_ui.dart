@@ -1226,7 +1226,8 @@ class _HelpUiExample extends StatelessWidget {
         return windowsSavePreview(ctx,ready:false,artKind:'collage-output');
       case ('collage',0):
         return screen(ctx,'Collage',[photo(ctx,'collage',height:140,width:120),
-          button('Choose 2–12 photos',glyph:Icons.collections_outlined)]);
+          button('Choose 2–12 photos',glyph:Icons.collections_outlined),
+          button('Library',glyph:Icons.photo_library_outlined,primary:false)]);
       case ('collage',1):
       case ('collage',2):
         final arranging=index==1;
@@ -1243,6 +1244,19 @@ class _HelpUiExample extends StatelessWidget {
                 onZoom:(_){},reset:_noop)),
           button('Open in editor',glyph:Icons.arrow_forward)],
           actions:[icon(Icons.add_photo_alternate_outlined,tooltip:'Add photos')]);
+      case ('collage-boards',0):
+        return screen(ctx,'Save collage',[
+          TextFormField(initialValue:tr('Collage'),readOnly:true,maxLength:80,
+            decoration:InputDecoration(labelText:tr('Name'))),
+          Wrap(alignment:WrapAlignment.end,spacing:8,children:[action('Cancel'),button('Save')]),
+        ],back:false);
+      case ('collage-boards',1):
+        return screen(ctx,'Saved collages',[
+          for(final n in [1,2])ListTile(contentPadding:EdgeInsets.zero,
+            title:Text('${tr('Collage')} $n'),subtitle:Text('2026-12-28 18:30'),
+            onTap:_noop,trailing:icon(Icons.delete_outline,tooltip:'Delete')),
+          action('Cancel'),
+        ],back:false);
       case ('reading',0):
         return settings(ctx,'Reading','Books',[tile('Open book',Icons.menu_book_outlined,detail:'EPUB, CBZ or PDF'),
           tile('Continue reading',Icons.bookmark_border)]);

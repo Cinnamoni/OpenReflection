@@ -3,6 +3,12 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Save and reopen collages": "Guardar y reabrir collages",
+    "Keep the editable board separate from the finished picture.": "Separa el collage editable de la imagen terminada.",
+    "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "Abre Crear collage en Inicio. Elige de 2 a 12 fotos del dispositivo o de Biblioteca. En Herramientas, selecciona Guardar collage, escribe un nombre y elige Guardar.",
+    "Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.": "Busca Collages guardados en Herramientas del collage o Biblioteca › Opciones del proyecto. Guardar collage actualiza el mismo collage, incluido su nombre; usa Guardar como para conservar ambas versiones. Abrir en el editor crea una imagen combinada que puedes enviar o exportar, pero no reabrir como collage editable.",
+    "Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards.": "Los collages editables permanecen en este dispositivo. Copia de seguridad del espacio de trabajo y Sincronización de biblioteca no los incluyen. En Windows, tampoco los lleva una carpeta de espacio de trabajo portátil.",
+    "Save as": "Guardar como",
     "Variations and stacks": "Variaciones y pilas",
     "Group library images without losing individual edits.": "Agrupa imágenes de la biblioteca sin perder ediciones individuales.",
     "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "Toca una imagen agrupada y elige una versión en Variaciones. Puedes previsualizar, editar o eliminar cada versión por separado. Las ediciones del mismo archivo original se agrupan automáticamente.",

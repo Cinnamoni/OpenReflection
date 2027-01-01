@@ -3,6 +3,12 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Save and reopen collages": "कोलाज सहेजें और फिर खोलें",
+    "Keep the editable board separate from the finished picture.": "संपादन योग्य कोलाज को तैयार चित्र से अलग रखें।",
+    "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "होम पर कोलाज बनाएँ खोलें। डिवाइस या लाइब्रेरी से 2–12 फ़ोटो चुनें। टूल में कोलाज सहेजें चुनें, नाम दर्ज करें और सहेजें चुनें।",
+    "Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.": "कोलाज के टूल या लाइब्रेरी › प्रोजेक्ट विकल्प में सहेजे गए कोलाज खोजें। कोलाज सहेजें से उसी कोलाज और उसके नाम को अपडेट किया जाता है; दोनों संस्करण रखने के लिए इस रूप में सहेजें चुनें। एडिटर में खोलें से एक संयुक्त चित्र बनता है जिसे भेज या निर्यात कर सकते हैं, लेकिन संपादन योग्य कोलाज के रूप में नहीं खोल सकते।",
+    "Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards.": "संपादन योग्य कोलाज इसी डिवाइस पर रहते हैं। वर्कस्पेस का बैकअप लें और लाइब्रेरी सिंक में वे शामिल नहीं हैं। Windows में पोर्टेबल वर्कस्पेस फ़ोल्डर भी उन्हें नहीं ले जाता।",
+    "Save as": "इस रूप में सहेजें",
     "Variations and stacks": "रूपांतर और समूह",
     "Group library images without losing individual edits.": "अलग-अलग संपादन खोए बिना लाइब्रेरी के चित्र समूहित करें।",
     "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "समूहित चित्र पर टैप करें, फिर रूपांतर में कोई संस्करण चुनें। आप हर संस्करण का अलग से पूर्वावलोकन, संपादन या विलोपन कर सकते हैं। उसी मूल फ़ाइल के संपादन अपने आप समूहित होते हैं।",

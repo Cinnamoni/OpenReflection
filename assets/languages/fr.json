@@ -3,6 +3,12 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Save and reopen collages": "Enregistrer et rouvrir des collages",
+    "Keep the editable board separate from the finished picture.": "Gardez le collage modifiable séparé de l’image finale.",
+    "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "Ouvrez Créer un collage sur l’accueil. Choisissez de 2 à 12 photos de l’appareil ou de Bibliothèque. Dans Outils, sélectionnez Enregistrer le collage, saisissez un nom et choisissez Enregistrer.",
+    "Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.": "Retrouvez Collages enregistrés dans Outils du collage ou Bibliothèque › Options des projets. Enregistrer le collage met à jour le même collage, y compris son nom ; utilisez Enregistrer sous pour conserver les deux versions. Ouvrir dans l’éditeur crée une image combinée que vous pouvez envoyer ou exporter, mais pas rouvrir comme collage modifiable.",
+    "Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards.": "Les collages modifiables restent sur cet appareil. Sauvegarder l’espace de travail et Synchronisation de la bibliothèque ne les incluent pas. Sous Windows, même un dossier d’espace de travail portable ne les emporte pas.",
+    "Save as": "Enregistrer sous",
     "Variations and stacks": "Variantes et piles",
     "Group library images without losing individual edits.": "Regroupez les images de la bibliothèque sans perdre les retouches individuelles.",
     "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "Touchez une image regroupée, puis choisissez une version dans Variantes. Chaque version peut être prévisualisée, modifiée ou supprimée séparément. Les retouches du même fichier d’origine sont regroupées automatiquement.",

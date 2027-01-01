@@ -3,6 +3,12 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Save and reopen collages": "حفظ الصور المجمعة وإعادة فتحها",
+    "Keep the editable board separate from the finished picture.": "احتفظ باللوحة القابلة للتحرير منفصلة عن الصورة النهائية.",
+    "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "افتح إنشاء صور مجمعة من الرئيسية. اختر 2–12 صورة من الجهاز أو المكتبة. في الأدوات اختر حفظ الصورة المجمعة، وأدخل اسمًا ثم اختر حفظ.",
+    "Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.": "اعثر على الصور المجمعة المحفوظة في الأدوات أو المكتبة › خيارات المشروع. يؤدي حفظ الصورة المجمعة إلى تحديث اللوحة نفسها بما في ذلك اسمها؛ استخدم حفظ باسم للاحتفاظ بالإصدارين. ينشئ فتح في المحرر صورة واحدة مدمجة يمكن إرسالها أو تصديرها، ولكن لا يمكن إعادة فتحها كصورة مجمعة قابلة للتحرير.",
+    "Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards.": "تبقى الصور المجمعة القابلة للتحرير على هذا الجهاز. لا يشملها نسخ مساحة العمل احتياطيًا ولا مزامنة المكتبة. وفي Windows لا ينقلها حتى مجلد مساحة العمل المحمولة.",
+    "Save as": "حفظ باسم",
     "Variations and stacks": "التنويعات والمجموعات",
     "Group library images without losing individual edits.": "جمّع صور المكتبة دون فقد التعديلات الفردية.",
     "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "اضغط على صورة مجمّعة ثم اختر إصدارًا في التنويعات. يمكنك معاينة كل إصدار أو تحريره أو حذفه منفردًا. تُجمّع تعديلات الملف الأصلي نفسه تلقائيًا.",
