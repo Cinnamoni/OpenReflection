@@ -82,7 +82,7 @@ def import_shared():
 
 
 def run(ordinary, optimized):
-    if shell('getprop', 'ro.kernel.qemu') != '1':
+    if '1' not in [shell('getprop', key) for key in ('ro.kernel.qemu', 'ro.boot.qemu')]:
         raise RuntimeError('Disposable emulator required')
     rows = []
     shell('logcat', '-c')

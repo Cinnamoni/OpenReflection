@@ -4,7 +4,13 @@ set -euo pipefail
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 image='system-images;android-34;google_apis;x86_64'
 sdkmanager --install emulator "$image" >/dev/null
-echo no | avdmanager create avd -f -n reflection -k "$image" -d pixel_5
+export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd -f -n reflection -p "$ANDROID_AVD_HOME/reflection.avd" -k "$image" -d pixel_5
+# Some command-line tools write the locator to a separate preferences directory.
+test -s "$ANDROID_AVD_HOME/reflection.avd/config.ini"
+printf 'avd.ini.encoding=UTF-8\npath=%s/reflection.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/reflection.ini"
+emulator -list-avds | grep -x reflection
 if [[ ! -w /dev/kvm ]]; then sudo chown "$USER" /dev/kvm; fi
 emulator -avd reflection -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >"$RUNNER_TEMP/emulator.log" 2>&1 &
 device=$!
