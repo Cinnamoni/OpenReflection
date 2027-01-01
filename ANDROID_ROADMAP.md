@@ -277,6 +277,8 @@ The source files and test paths are existing starting points, not exclusive edit
 
 **Regression:** `test/editor_original_hold_done_test.dart`, `test/editor_inspection_resize_zoom_test.dart`, `test/editor_reference_native_zoom_test.dart`, `test/editor_fullscreen_resize_zoom_test.dart`, `test/editor_crop_section_test.dart`, `test/windows_physical_preview_test.dart`; add multitouch/cancellation widget and device tests.
 
+**Scoped follow-up ([claim #1066](https://github.com/Cinnamoni/OpenReflection/issues/1066)).** Android saved artwork comparison identifies the split and side-by-side destinations and Reset zoom with existing localised accessibility names, labels the split slider, and indicates the selected send version in the split controls. The regression checks the real comparison route, full touch targets, Arabic RTL/double text and safe insets, stable selection and transform-only navigation without new native operations. Windows remains unchanged; physical TalkBack and device verification are pending.
+
 **Phase 3 gate:** Specialist tools are usable, current proof remains authoritative, comparison/apply/cancel and original/crop gesture regressions pass. Verify small-screen and large-text behavior.
 
 ### Phase 4 — Adaptive Android layouts
