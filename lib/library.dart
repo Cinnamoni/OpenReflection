@@ -1641,14 +1641,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         ])))));
     if(mounted){rememberBrowse(persist:true);resetGrid();}
   }
-  Future<_RowData> prepare(_RowData r)async{
-    if(r['kind']=='project'&&r['edit']==null){
-      final raw=await bridge.invokeMethod<String>('libraryEdit',r['id']);
-      r['edit']=restoreEdit(jsonDecode(raw!) as Map,studio.defaults,studio.catalog);
-    }
-    return {'id':r['id'],'kind':r['kind'],'edit':r['edit'],
-      'details':jsonEncode({for(final k in ['project','edit','album'])if(r[k]!=null)k:r[k]})};
-  }
+  Future<_RowData> prepare(_RowData r)=>_prepareLibraryRecord(r,studio.defaults,studio.catalog);
   bool get currentLibrary=>mounted&&ModalRoute.isCurrentOf(context)==true;
   Future<void> send(_RowData r,{Future<dynamic>? actionExit})async{
     final bytes=await bridge.invokeMethod<Uint8List>('libraryReview',await prepare(r));
@@ -3598,3 +3591,12 @@ class _SplitClip extends CustomClipper<Rect>{
   @override Rect getClip(Size size)=>Rect.fromLTWH(0,0,size.width*split,size.height);
   @override bool shouldReclip(_SplitClip oldClipper)=>oldClipper.split!=split;
 }
+
+Future<_RowData> _prepareLibraryRecord(_RowData r,Map<String,num> defaults,Map catalog)async{
+    if(r['kind']=='project'&&r['edit']==null){
+      final raw=await bridge.invokeMethod<String>('libraryEdit',r['id']);
+      r['edit']=restoreEdit(jsonDecode(raw!) as Map,defaults,catalog);
+    }
+    return {'id':r['id'],'kind':r['kind'],'edit':r['edit'],
+      'details':jsonEncode({for(final k in ['project','edit','album'])if(r[k]!=null)k:r[k]})};
+  }

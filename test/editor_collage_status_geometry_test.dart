@@ -72,7 +72,8 @@ void main(){
     final board=find.byKey(const Key('collage-board'));
     final open=find.text(app.tr('Open in editor'));
     final action=find.ancestor(of:open,matching:find.byWidgetPredicate((w)=>w is FilledButton)).first;
-    Finder rail()=>find.descendant(of:find.byType(ListView).last,matching:find.byType(Scrollable));
+    Finder rail()=>find.descendant(of:desktop&&size.width>=1000?
+      find.byType(GridView):find.byType(ListView).last,matching:find.byType(Scrollable));
     Future<void> chooseLayout(String label,{required bool forward})async{
       final tile=find.text(label);
       if(tile.evaluate().isEmpty)await tester.scrollUntilVisible(tile,(forward?1:-1)*150.0,scrollable:rail());
