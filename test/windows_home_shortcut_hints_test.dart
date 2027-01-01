@@ -34,13 +34,13 @@ void main(){
       app.main();await tester.pumpAndSettle();
       final action=find.byKey(const ValueKey('windows-home-paste'));
       final grid=find.byKey(const ValueKey('home-project-gallery'));
-      final label=find.descendant(of:action,matching:find.text(app.tr('Paste from clipboard')));
+      final label=find.descendant(of:action,matching:find.text(app.tr('Paste photo')));
       final hint=find.descendant(of:action,matching:find.text(chord));
       expect(action,findsOneWidget);
       expect(label,findsOneWidget);expect(hint,findsOneWidget);
       expect(tester.widget<ListTile>(action).trailing,isNotNull);
       expect(tester.widget<ListTile>(action).subtitle,isNull);
-      expect(find.ancestor(of:action,matching:find.byTooltip('${app.tr('Paste from clipboard')} ($chord)')),findsOneWidget);
+      expect(find.ancestor(of:action,matching:find.byTooltip('${app.tr('Paste photo')} ($chord)')),findsOneWidget);
       final normalRailWidth=tester.getSize(find.byKey(const PageStorageKey('windows-home-actions'))).width;
       expect(normalRailWidth,272);
       calls.clear();

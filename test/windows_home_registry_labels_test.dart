@@ -44,12 +44,24 @@ void main(){
           await tester.ensureVisible(rail);await tester.pumpAndSettle();
           expect(rail.hitTestable(),findsOneWidget);
           final railLabel=(tester.widget<ListTile>(rail).title as Text).data;
+          // The desktop menu intentionally hides at enlarged text; compare
+          // its localized label at ordinary scale, then restore the actual
+          // wide rail and searchable palette at the requested text scale.
+          if(scale>1.3){
+            tester.platformDispatcher.textScaleFactorTestValue=1;
+            await tester.pumpAndSettle();
+          }
           final menuButton=find.widgetWithText(SubmenuButton,app.tr(menu));
           await tester.tap(menuButton);await tester.pumpAndSettle();
           final menuEntry=find.widgetWithText(MenuItemButton,expected);
           expect(menuEntry,findsOneWidget,reason:'Resolved menu label for $id');
           final menuLabel=(tester.widget<MenuItemButton>(menuEntry).child as Text).data;
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
+          if(scale>1.3){
+            tester.platformDispatcher.textScaleFactorTestValue=scale;
+            await tester.pumpAndSettle();await tester.ensureVisible(rail);await tester.pumpAndSettle();
+          }
+          expect((tester.widget<ListTile>(rail).title as Text).data,railLabel);
 
           await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
           await tester.sendKeyEvent(LogicalKeyboardKey.keyK);

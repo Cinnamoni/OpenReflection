@@ -552,8 +552,10 @@ extension _Workbench on _StudioState {
           '${tr('Continue editing')}: ${_projectTitle(projects.first,tags)}',
         excludeSemantics:true,onTap:continueProject,child:resumeButton));
     final commands=desktopWide?desktopCommands():const <DesktopCommand>[];
-    Widget quick(String id,String label,IconData icon){
+    Widget quick(String id,IconData icon){
       final command=commands.firstWhere((entry)=>entry.id==id);
+      // Use the resolved registry label just like the menu and palette.
+      final label=command.label;
       // The Home handoff blocks input above this rail. Keep its resting
       // colours and shortcut widths while the editor releases its surface.
       final binding=DesktopShortcutBindings.token(command.shortcut);
@@ -626,12 +628,12 @@ extension _Workbench on _StudioState {
         homeActions(context),
         if(desktopWide)...[
           SizedBox(height:_desktop?_gap:10),
-          quick('folder','Open folder',Icons.folder_open_outlined),
-          quick('paste','Paste from clipboard',Icons.content_paste_outlined),
-          quick('batchWorkspace','Process multiple photos',Icons.layers_outlined),
+          quick('folder',Icons.folder_open_outlined),
+          quick('paste',Icons.content_paste_outlined),
+          quick('batchWorkspace',Icons.layers_outlined),
           const Divider(height:_inset),
-          quick('library','Library',Icons.photo_library_outlined),
-          quick('settings','Settings',Icons.settings_outlined),
+          quick('library',Icons.photo_library_outlined),
+          quick('settings',Icons.settings_outlined),
         ],
         if(splitLayout&&homeShelf==0&&projects.isNotEmpty)...[
           const SizedBox(height:8),resume,
