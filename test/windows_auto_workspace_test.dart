@@ -88,6 +88,11 @@ void main(){
       if(choice.isNotEmpty){
         final count=renders;
         await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
+        // B starts on the current edit. Swap so either button commits a change.
+        if(choice=='Use B'){
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+          await tester.pumpAndSettle();
+        }
         final selected=proofs[choice=='Use A'?'a':'b']!;
         await tap(find.widgetWithText(FilledButton,app.tr(choice)));
         await tester.pump(const Duration(milliseconds:100));
@@ -102,6 +107,7 @@ void main(){
         }
         expect(tester.takeException(),isNull);
         await tester.pumpWidget(const SizedBox.shrink());
+        debugDefaultTargetPlatformOverride=null;
         return;
       }
       if(language=='ar'){
