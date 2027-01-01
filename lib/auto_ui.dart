@@ -353,7 +353,7 @@ extension _AutoUI on _StudioState {
     final size=Size(media.size.width-media.padding.horizontal-12,
         media.size.height-media.padding.vertical-media.viewInsets.bottom-112);
     final scale=media.textScaler.scale(16);
-    return !desktopFocusMode&&desktopLayout.inspectorVisible&&
+    return !desktopFocusMode&&
         (DesktopWorkspaceLayout.fits(size,scale)||DesktopWorkspaceLayout.snapped(size,scale));
   }
 
@@ -365,15 +365,21 @@ extension _AutoUI on _StudioState {
   Widget desktopPinnedAuto(bool locked){
     final enabled=!locked&&ready&&!analysing&&!openingTransfer&&!savingAutoPreferences;
     final summary=desktopAutoSummary;
+    final theme=Theme.of(context);
+    final colors=theme.colorScheme;
     return Padding(key:const ValueKey('windows-pinned-auto'),
       padding:const EdgeInsets.fromLTRB(12,8,12,8),
       child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
           Expanded(child:desktopCommandHint('Auto','auto',SizedBox(width:double.infinity,
-            child:FilledButton.icon(key:const ValueKey('windows-run-auto'),
+            child:TextButton(key:const ValueKey('windows-run-auto'),
+              style:TextButton.styleFrom(backgroundColor:colors.primary,foregroundColor:colors.onPrimary,
+                disabledBackgroundColor:colors.onSurface.withAlpha(30)).merge(theme.filledButtonTheme.style),
               onPressed:enabled?smartAuto:null,onLongPress:locked||autoLocked?null:timing,
-              icon:const _StudioIcon(Icons.auto_awesome_outlined,size:20),
-              label:Text(tr('Auto')))),enabled:enabled)),
+              child:Row(mainAxisSize:MainAxisSize.min,children:[
+                const _StudioIcon(Icons.auto_awesome_outlined,size:20),const SizedBox(width:8),
+                Flexible(child:Text(tr('Auto'))),
+              ]))),enabled:enabled)),
           const SizedBox(width:8),
           IconButton(key:const ValueKey('windows-pinned-auto-settings'),
             tooltip:'${tr("Auto")} · ${tr("Settings")}',
@@ -388,7 +394,7 @@ extension _AutoUI on _StudioState {
   }
 
   Widget desktopAutoButton(bool denseHeader)=>LayoutBuilder(builder:(ctx,box){
-    if(desktopAutoDocked)return Align(alignment:AlignmentDirectional.centerStart,
+    if(desktopAutoDocked&&desktopLayout.inspectorVisible)return Align(alignment:AlignmentDirectional.centerStart,
       child:desktopEditorHeaderButton(key:const ValueKey('windows-auto-preferences'),
         tooltip:tr('Auto preferences'),icon:Icons.tune_rounded,
         onPressed:autoLocked||savingAutoPreferences||openingTransfer?null:configureAuto));

@@ -255,6 +255,17 @@ void main(){
       expect(find.byKey(const ValueKey('auto-result-strip')),findsOneWidget);
       expect(last,applied);expect(renders,appliedRenders);
       expect(tester.takeException(),isNull);
+      if(language=='en'){
+        tester.view.physicalSize=const Size(1440,960);
+        await tester.pumpAndSettle();
+        expect(grid,findsOneWidget);
+      }
+      await tap(find.widgetWithText(FilledButton,app.tr('Apply')));
+      await tester.pump(const Duration(milliseconds:100));
+      await tester.pumpAndSettle();
+      expect(find.text(app.tr('Auto suggestions')),findsNothing);
+      expect(auto,findsOneWidget);
+      expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       debugDefaultTargetPlatformOverride=null;
   });

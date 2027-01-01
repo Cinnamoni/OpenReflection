@@ -780,18 +780,18 @@ extension _DesktopStudioWorkspace on _StudioState{
           MediaQuery.textScalerOf(context).scale(16)>20.8))desktopTabStrip(),
     Expanded(child:LayoutBuilder(builder:(ctx,box){
       final intermediate=DesktopWorkspaceLayout.snapped(box.biggest,MediaQuery.textScalerOf(ctx).scale(16));
-      if(intermediate)return desktopEditorCanvas(intermediate:true);
+      if(intermediate)return KeyedSubtree(key:desktopWorkspaceKey,child:desktopEditorCanvas(intermediate:true));
       if(!(desktopFullscreen&&desktopFocusMode)&&
         !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
         return editorCanvas();
       }
-      return desktopEditorCanvas();
+      return KeyedSubtree(key:desktopWorkspaceKey,child:desktopEditorCanvas());
     })),
   ]);
 
   // Magnification is relative to the fitted proof. Listen only here so
   // panning and wheel zoom never rebuild the surrounding workspace.
-  void desktopSelectSection(String key){
+  void desktopSelectSection(String key,{bool showOptions=false}){
     if(!desktopCommandsAvailable||dragging)return;
     if(!desktopLayout.inspectorVisible){
       changeDesktopLayout(desktopLayout.copyWith(inspectorVisible:true));
@@ -801,9 +801,10 @@ extension _DesktopStudioWorkspace on _StudioState{
       desktopFocusMode=false;
       stationCatalog=null;stationChanges=false;
       desktopHistoryVisible=false;
+      desktopOptionsVisible=showOptions;
     });
     stationPreviewStage(null);
-    selectSection(key);
+    if(!showOptions||section!=key)selectSection(key);
   }
 
   List<double> get desktopZoomStops=>const [1,1.5,2,3,4,6,8,10];
@@ -894,7 +895,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       ]));
   });
 
-  Widget desktopOptionSelector(String key,bool enabled){
+  Widget desktopOptionSelector(String key,bool enabled,{bool showBrowser=true}){
     final label=sectionName(key),name=currentName(key);
     return desktopChoiceRow(key=='Profile'?tr('Current'):label,Tooltip(message:'$label · $name',child:OutlinedButton(
         key:ValueKey('windows-editor-choice-$key'),
@@ -904,7 +905,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           Expanded(child:Text(name,softWrap:true)),
           const _StudioIcon(Icons.expand_more,size:16),
         ]))),
-      action:IconButton(key:ValueKey('windows-browse-$key'),
+      action:!showBrowser?null:IconButton(key:ValueKey('windows-browse-$key'),
         tooltip:'${tr("Browse in panel")} · $label',icon:const _StudioIcon(Icons.grid_view,size:_WinSpace.icon),
         onPressed:enabled?()=>setState(()=>stationCatalog=key):null));
   }
@@ -924,7 +925,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       expansionAnimationStyle:AnimationStyle(duration:motionConserve||highContrast?Duration.zero:_motion(context,_Motion.normal),curve:_Motion.settle),
       onExpansionChanged:(value)=>rememberDesktopGroup(id,value),children:children);
 
-  Widget desktopSectionControls(BuildContext ctx,bool enabled){
+  Widget desktopSectionControls(BuildContext ctx,bool enabled,{bool inOptions=false}){
     final group=section;
     final keys=commands(group);
     const extra={'Exposure','S-curve','Lab range','Text protection'};
@@ -984,7 +985,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         // Let longer translated captions wrap onto separate rows rather
         // than squeezing the Options icon into an impossibly narrow button.
         Wrap(alignment:WrapAlignment.spaceBetween,spacing:_gap,runSpacing:_gap,children:[
-          TextButton.icon(onPressed:enabled?()=>editorMenu(group):null,
+          if(!inOptions)TextButton.icon(onPressed:enabled?()=>editorMenu(group):null,
             icon:const _StudioIcon(Icons.tune,size:16),label:Text(tr('Options'))),
           TextButton(onPressed:enabled&&modified(group)?()=>resetSection(group):null,child:Text(tr('Reset section'))),
         ]),
@@ -1074,10 +1075,12 @@ extension _DesktopStudioWorkspace on _StudioState{
           'historyPanel',enabled:!locked),
         icon:_StudioIcon(desktopHistoryVisible?Icons.tune:Icons.history,size:_WinSpace.icon),
         onPressed:locked?null:desktopToggleHistory);
+      final optionsOpen=desktopOptionsVisible&&!desktopHistoryVisible&&!stationChanges;
       Widget inspector=ExcludeFocus(excluding:locked,child:AbsorbPointer(absorbing:locked,
         // Each view retains its scroll offset. Switching to history from the
         // bottom of the inspector must not open halfway down the timeline.
-        child:_EditorTrayReveal(tab:desktopHistoryVisible?'history':'adjustments',
+        child:optionsOpen?_EditorOptionsPanel(key:ValueKey((project,section)),owner:this,
+          initial:section,docked:true):_EditorTrayReveal(tab:desktopHistoryVisible?'history':'adjustments',
           revealKey:const ValueKey('windows-adjustment-history-reveal'),
           animate:!locked&&!dragging&&!motionConserve&&!highContrast,
           child:Column(children:[
@@ -1245,18 +1248,22 @@ extension _DesktopStudioWorkspace on _StudioState{
       final theme=Theme.of(ctx);
       final layout=intermediate?desktopLayout.copyWith(navigationVisible:desktopSnapNavigation):desktopLayout;
       return DesktopWorkspaceShell(layout:layout,navigationTitle:'Tools',
-        inspectorTitle:'Editor',
+        inspectorTitle:optionsOpen?'Options':'Editor',
         navigation:FocusScope(node:desktopToolFocus,child:navigation),
         inspector:FocusScope(node:desktopPropertyFocus,child:Theme(
           data:theme.copyWith(visualDensity:inspectorDensity,
             iconButtonTheme:IconButtonThemeData(style:theme.iconButtonTheme.style?.copyWith(
               visualDensity:inspectorDensity))),
           child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            // Keep the offstage panel's viewport stable while the rail closes.
             if(desktopAutoDocked)desktopPinnedAuto(locked||dragging),
             Expanded(child:stationDock(inspector,locked||dragging)),
           ]))),
         inspectorAction:Row(mainAxisSize:MainAxisSize.min,children:[
-          if(!desktopHistoryVisible)IconButton(key:const ValueKey('windows-modified-only'),tooltip:tr(stationChanges?'Show adjustments':'Show modified only'),
+          if(optionsOpen)IconButton(key:const ValueKey('windows-close-options'),
+            tooltip:tr('Show adjustments'),icon:const _StudioIcon(Icons.close,size:_WinSpace.icon),
+            onPressed:locked||dragging?null:()=>setState(()=>desktopOptionsVisible=false))
+          else if(!desktopHistoryVisible)IconButton(key:const ValueKey('windows-modified-only'),tooltip:tr(stationChanges?'Show adjustments':'Show modified only'),
             isSelected:stationChanges,icon:const _StudioIcon(Icons.filter_list,size:_WinSpace.icon),
             onPressed:locked||dragging?null:()=>setState((){stationChanges=!stationChanges;stationCatalog=null;})),
           historyAction]),showingHistory:desktopHistoryVisible,

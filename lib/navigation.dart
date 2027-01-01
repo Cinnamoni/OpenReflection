@@ -130,8 +130,24 @@ extension _Navigation on _StudioState {
     finally{switchingEditorMode=false;}
   }
 
+  List<String> get editorToolItems=>[
+    if(!_desktop)'Edit mode','Send','History','Auto preferences',
+    if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&
+        catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',
+    if(proEdit)...['Lab','Simulation',if(advanced)'Report'],
+    'Reset',if(!_desktop)'Settings',
+  ];
+
+  bool toolDisabled(String key)=>(key=='Send'&&(!ready||analysing||openingTransfer))||
+    (key=='Report'&&openingReport)||(key=='Auto preferences'&&savingAutoPreferences)||
+    reason(key)!=null||(!ready&&const ['Lab','History','Mixer','Selective','Report','Shadow inspection'].contains(key));
+
   Future<void> editorMenu(String group)async{
     if(autoLocked)return;
+    if(_desktop&&group!='Tools'){
+      await openDesktopOptions(group);
+      return;
+    }
     if(const ['Looks','Color','Dither'].contains(group)){
       await editorOptions(group);
       return;
@@ -142,7 +158,7 @@ extension _Navigation on _StudioState {
       menuPositions=PageStorageBucket();
     }
     final menuKey='editor-menu-$proEdit-$group';
-    final items=general?[if(!_desktop)'Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset',if(!_desktop)'Settings']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
+    final items=general?editorToolItems:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
     final sourceProject=project;
     ModalRoute<dynamic>? menuRoute;
     Widget menu(BuildContext ctx){
@@ -172,7 +188,7 @@ extension _Navigation on _StudioState {
                 subtitle:fixedOfficial&&key=='Sharpening'?Text(tr('Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.')):null,
                 onChanged:fixedOfficial?null:(_)=>Navigator.pop(ctx,key));
             }
-            final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||(key=='Report'&&openingReport)||(key=='Auto preferences'&&savingAutoPreferences)||help!=null||(!ready&&const ['Lab','History','Mixer','Selective','Report','Shadow inspection'].contains(key));
+            final disabled=toolDisabled(key);
             final detail=help??(key=='Edit mode'?(proEdit?'Switch to Quick Edit':'Switch to Pro Edit'):
                 key=='Report'?(openingReport?'Preparing…':'Rendering diagnostics'):
                 key=='Auto preferences'&&savingAutoPreferences?'Saving…':null);
@@ -230,6 +246,10 @@ extension _Navigation on _StudioState {
       await studio(destination:selection.substring(9));
       return;
     }
+    await runEditorAction(selection,group,menuRoute:menuRoute);
+  }
+
+  Future<void> runEditorAction(String selection,String group,{ModalRoute<dynamic>? menuRoute})async{
     switch(selection){
       case 'Edge damping':case 'Sharpening':
         final enable=!finishSwitch(selection);

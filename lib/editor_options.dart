@@ -82,6 +82,10 @@ extension _EditorOptions on _StudioState{
     // focus. Do not open a new dedicated tool behind another application.
     if(!mounted||!foreground||!editing||project!=sourceProject||autoLocked||returningHome||
         finishingEditor||openingTransfer||picking||ModalRoute.isCurrentOf(context)!=true)return;
+    await runOptionAction(selection);
+  }
+
+  Future<void> runOptionAction(String selection)async{
     switch(selection){
       case 'Saved looks':await looks();return;
       case 'Mixer':if(ready)await mixer();else notice(context,tr('Wait for the preview'));return;
@@ -96,7 +100,8 @@ extension _EditorOptions on _StudioState{
 class _EditorOptionsPanel extends StatefulWidget{
   final _StudioState owner;
   final String initial;
-  const _EditorOptionsPanel({required this.owner,required this.initial});
+  final bool docked;
+  const _EditorOptionsPanel({super.key,required this.owner,required this.initial,this.docked=false});
   @override State<_EditorOptionsPanel> createState()=>_EditorOptionsPanelState();
 }
 
@@ -151,6 +156,10 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
   void action(String key){
     finishDrag();
     if(key=='Try options live')editor.setState(()=>editor.tab=selectionKey(group));
+    if(widget.docked){
+      unawaited(editor.runOptionAction(key));
+      return;
+    }
     Navigator.pop(context,key);
   }
   void change(Map<String,num> delta){
@@ -255,11 +264,14 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     final on=finish?editor.finishSwitch(key):editor.values[key]==1;
     return SwitchListTile(key:ValueKey('option-control-$key'),contentPadding:EdgeInsets.zero,
       title:Row(children:[changed(key,base),Flexible(child:Text(editor.sectionName(key)))]),
-      value:on,onChanged:(enable)=>change({key:enable?1:0,
+      value:on,onChanged:(enable)=>setToggle(key,enable));
+  }
+  void setToggle(String key,bool enable){
+    change({key:enable?1:0,
         if(enable&&key=='Sharpening'&&editor.values['Sharpness']==0&&editor.values['Adaptive sharpening']==0)
           'Adaptive sharpening':5,
         if(enable&&key=='Edge damping'&&(editor.values['Edges']??-1)<=0)'Edges':70,
-      }));
+      });
   }
   Widget binaryInkPicker(Map<String,num> base){
     const colours=[Color(0xff303030),Color(0xffb04040),Color(0xffe0c040),
@@ -335,6 +347,76 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     return keys.toList();
   }
 
+  Widget desktopPanel(Map<String,List<String>> groups,Map<String,num> base,Map<String,int> reset){
+    final enabled=editor.ready&&!editor.dragging&&!editor.busy&&!opening;
+    final primary=_optionPanelGroups.contains(group);
+    Widget command(String label,IconData icon,{bool available=true,Key? key})=>
+      Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(key:key,
+        onPressed:enabled&&available?()=>action(label):null,
+        icon:_StudioIcon(icon,size:16),label:Text(tr(label))));
+    Widget property(String key){
+      if(key=='Filter'||key=='Texture')return editor.desktopOptionSelector(key,enabled,showBrowser:widget.docked);
+      if(key=='Saved looks'||key=='Mixer')return command(key,key=='Mixer'?Icons.color_lens_outlined:Icons.bookmarks_outlined);
+      if(key=='1-bit ink'||key=='1-bit threshold'){
+        final ink=key=='1-bit ink';
+        return editor.desktopChoiceRow(editor.sectionName(key),DropdownButton<int>(
+          isExpanded:true,isDense:true,value:editor.values[key]!.toInt(),
+          items:[for(int i=0;i<(ink?5:3);i++)DropdownMenuItem(value:i,
+            child:Text(tr(ink?binaryInkName(i):binaryThresholdName(i))))],
+          onChanged:(v){if(v!=null)change({key:v});}));
+      }
+      if(_finishSwitches.contains(key)){
+        final finish=key=='Edge damping'||key=='Sharpening';
+        return CheckboxListTile(key:ValueKey('option-control-$key'),dense:true,
+          contentPadding:_WinSpace.inspectorLabel,title:Text(editor.sectionName(key)),
+          value:finish?editor.finishSwitch(key):editor.values[key]==1,
+          onChanged:finish&&editor.fixedOfficial?null:(v)=>setToggle(key,v==true));
+      }
+      return editor.precision(key,desktopInline:true,resetValue:referenceValue(key,base));
+    }
+    final tabs=Wrap(spacing:4,runSpacing:4,children:[
+      for(final name in _optionPanelGroups)Semantics(selected:group==name,child:TextButton(
+        key:ValueKey('option-tab-$name'),style:TextButton.styleFrom(
+          padding:const EdgeInsets.symmetric(horizontal:8),backgroundColor:group==name?_lilacWash:null),
+        onPressed:()=>selectGroup(name),child:Text(editor.railName(name)))),
+    ]);
+    final header=Row(children:[
+      Expanded(child:tabs),
+      if(primary)IconButton(tooltip:tr('Try options live'),onPressed:enabled?()=>action('Try options live'):null,
+        icon:const _StudioIcon(Icons.slideshow_outlined)),
+      if(!widget.docked)IconButton(key:const ValueKey('option-done'),tooltip:tr('Close'),
+        onPressed:()=>Navigator.pop(context),icon:const _StudioIcon(Icons.close)),
+    ]);
+    return LayoutBuilder(builder:(ctx,box){
+      final compact=box.maxHeight<320||MediaQuery.textScalerOf(ctx).scale(16)>20.8;
+      final list=ListView(key:ValueKey('option-panel-$group'),controller:scrollFor(group),
+        padding:_WinSpace.rail,children:[
+          if(compact)header,
+          if(!primary)...[
+            Padding(padding:_WinSpace.inspectorLabel,child:Text(editor.railName(group),
+              style:Theme.of(context).textTheme.titleSmall)),
+            editor.desktopSectionControls(context,!editor.dragging,inOptions:true),
+          ]else editor.desktopOptionSelector(selectionKey(group),enabled,showBrowser:widget.docked),
+          if(group=='Color'&&catalogOptionIds('Color',editor.catalog['Color'],catalog:editor.catalog).length>1)
+            command('Compare colours',Icons.compare_outlined),
+          if(group=='Dither')...[
+            command('Compare dithering methods',Icons.compare_outlined,
+              key:const ValueKey('windows-compare-dither-option'),
+              available:desktopDitherComparisonIds(editor.catalog,editor.values).length>=2),
+            if(editor.fixedOfficial)Text(tr('Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.'))
+            else if(editor.method=='No Dithering'&&editor.values['PC-98']!=1)Text(tr('Dithering is off')),
+          ],
+          for(final entry in groups.entries)if(entry.value.isNotEmpty)
+            editor.desktopGroup('Options/$group/${entry.key}',entry.key,
+              [for(final key in entry.value)property(key)],
+              open:!entry.key.startsWith('Advanced')&&entry.key!='More adjustments'),
+          if(primary)TextButton(onPressed:reset.entries.any((e)=>editor.values[e.key]!=e.value)?()=>change(reset):null,
+            child:Text(tr('Reset adjustments'))),
+        ]);
+      return compact?list:Column(children:[header,const Divider(height:1),Expanded(child:list)]);
+    });
+  }
+
   @override Widget build(BuildContext context){
     final base=editorProfileReference(editor.catalog,editor.values);
     final groups=editorOptionControls(group,editor.method,proEdit:editor.proEdit,
@@ -342,6 +424,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
       sharpening:editor.finishSwitch('Sharpening'),texture:editor.values['Texture']!=0,
       color:editor.values['Color']!.toInt());
     final reset={for(final key in resetKeys(groups))key:referenceValue(key,base)};
+    if(_desktop)return desktopPanel(groups,base,reset);
     final contents=<Widget>[
       optionChoice(selectionKey(group),base),
       if(group=='Looks')...[sectionTitle('Colour and dithering'),component('Color',base),component('Dither',base)],
