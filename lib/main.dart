@@ -16,7 +16,7 @@ import 'desktop_proof_analysis.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' as semantics show CustomSemanticsAction;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/gestures.dart' show GestureBinding,DragStartBehavior,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton,kLongPressTimeout;
+import 'package:flutter/gestures.dart' show GestureBinding,DragStartBehavior,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
 import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:flutter/foundation.dart' show listEquals,mapEquals,defaultTargetPlatform;
 import 'package:flutter/services.dart';
@@ -526,8 +526,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   Set<String> autoLocks={'Framing'};
   Future<void> smartAuto()async{
-    assert((){if(_desktop)debugPrint('TIMING ACTIVATION TRACE: ${StackTrace.current.toString().split('\n').take(12).join('\n')}');return true;}());
-    if(_desktopTimingOpen||!ready||savingAutoPreferences||openingAutoResults||!editing||ModalRoute.isCurrentOf(context)!=true)return;
+    if(!ready||savingAutoPreferences||openingAutoResults||!editing||ModalRoute.isCurrentOf(context)!=true)return;
     final ticket=generation;
     cancelIdeas();
     final run=++autoRun;
@@ -1904,10 +1903,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(!mounted||!editing||project!=id||result==null)return;
     if(result.entries.any((e)=>values[e.key]!=e.value))change(result);
   }
-  bool _desktopTimingOpen=false;
   void timing(){
-    if(_desktopTimingOpen)return;
-    Widget dialog(BuildContext ctx){
+    showDialog(context:context,builder:(ctx){
       final report='${tr('Last completed requests, including queue time. Screen refresh is excluded.')}\n\n${tr('Draft')}\n${draftTime.isEmpty?"—":draftTime}\n\n${tr('Final')}\n${finalTime.isEmpty?"—":finalTime}'
         '${_lastHomeOpening.isEmpty?"":"\n\n$_lastHomeOpening"}'
         '${_lastHomeReturn.isEmpty?"":"\n\n$_lastHomeReturn"}'
@@ -1944,16 +1941,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       return AlertDialog(title:Text(tr('Preview timing')),
         content:SingleChildScrollView(child:SelectableText(report)),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
-    }
-    if(_desktop){
-      // A long-press can release while the modal's focus is entering.
-      // Do not let that activation launch Auto behind the diagnostic.
-      _desktopTimingOpen=true;
-      unawaited(_motionActionDialog<void>(context,dialog,conserveMotion:motionConserve)
-        .whenComplete((){_desktopTimingOpen=false;}));
-    }else{
-      showDialog(context:context,builder:dialog);
-    }
+    });
   }
   String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["cached"]==true?"cached raster":m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
   void displayResult(dynamic result){

@@ -1,50 +1,5 @@
 part of 'main.dart';
 
-
-// Keep pointer activation separate from keyboard activation. A desktop
-// long press opens diagnostics and must not also start the primary action.
-class _DesktopAutoGesture extends StatefulWidget{
-  final VoidCallback? run,inspect;
-  final Widget Function(VoidCallback?,VoidCallback?) button;
-  const _DesktopAutoGesture({required this.run,required this.inspect,required this.button});
-  @override State<_DesktopAutoGesture> createState()=>_DesktopAutoGestureState();
-}
-class _DesktopAutoGestureState extends State<_DesktopAutoGesture>{
-  int? pointer;
-  Timer? hold;
-  bool held=false,requested=false;
-  void activatePrimary(){
-    if(pointer!=null){requested=true;return;}
-    widget.run?.call();
-  }
-  void inspect(){
-    if(pointer!=null){held=true;requested=false;}
-    widget.inspect?.call();
-  }
-  void finish(int id,{bool cancelled=false}){
-    if(pointer!=id)return;
-    hold?.cancel();
-    // The button's tap callback may arrive during pointer-up dispatch.
-    // Resolve once after all recognizers have handled that same event.
-    scheduleMicrotask((){
-      if(!mounted||pointer!=id)return;
-      final run=requested&&!held&&!cancelled;
-      pointer=null;requested=false;held=false;
-      if(run)widget.run?.call();
-    });
-  }
-  @override void dispose(){hold?.cancel();super.dispose();}
-  @override Widget build(BuildContext context)=>Listener(
-    onPointerDown:(event){
-      if(pointer!=null||(event.buttons&kPrimaryMouseButton)==0)return;
-      pointer=event.pointer;held=false;requested=false;
-      if(widget.inspect!=null)hold=Timer(kLongPressTimeout,(){held=true;requested=false;});
-    },
-    onPointerUp:(event)=>finish(event.pointer),
-    onPointerCancel:(event)=>finish(event.pointer,cancelled:true),
-    child:widget.button(widget.run==null?null:activatePrimary,widget.inspect==null?null:inspect));
-}
-
 // Keep the source draft and sample one nearby point in Adjust space.
 // Choose a different in-range integer even when a slider starts at a limit.
 Map<String,num> randomAdjustDraft(Map<String,num> draft,List<String> controls,math.Random random){
@@ -417,15 +372,14 @@ extension _AutoUI on _StudioState {
       child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
           Expanded(child:desktopCommandHint('Auto','auto',SizedBox(width:double.infinity,
-            child:_DesktopAutoGesture(run:enabled?smartAuto:null,inspect:locked||autoLocked?null:timing,
-              button:(run,inspect)=>TextButton(key:const ValueKey('windows-run-auto'),
-                style:TextButton.styleFrom(backgroundColor:colors.primary,foregroundColor:colors.onPrimary,
-                  disabledBackgroundColor:colors.onSurface.withAlpha(30)).merge(theme.filledButtonTheme.style),
-                onPressed:run,onLongPress:inspect,
-                child:Row(mainAxisSize:MainAxisSize.min,children:[
-                  const _StudioIcon(Icons.auto_awesome_outlined,size:20),const SizedBox(width:8),
-                  Flexible(child:Text(tr('Auto'))),
-                ])))),enabled:enabled)),
+            child:TextButton(key:const ValueKey('windows-run-auto'),
+              style:TextButton.styleFrom(backgroundColor:colors.primary,foregroundColor:colors.onPrimary,
+                disabledBackgroundColor:colors.onSurface.withAlpha(30)).merge(theme.filledButtonTheme.style),
+              onPressed:enabled?smartAuto:null,onLongPress:locked||autoLocked?null:timing,
+              child:Row(mainAxisSize:MainAxisSize.min,children:[
+                const _StudioIcon(Icons.auto_awesome_outlined,size:20),const SizedBox(width:8),
+                Flexible(child:Text(tr('Auto'))),
+              ]))),enabled:enabled)),
           const SizedBox(width:8),
           IconButton(key:const ValueKey('windows-pinned-auto-settings'),
             tooltip:'${tr("Auto")} · ${tr("Settings")}',
@@ -489,16 +443,17 @@ extension _AutoUI on _StudioState {
       visualDensity:denseHeader?VisualDensity.standard:null,padding:EdgeInsets.zero);
     final labelWidth=MediaQuery.textScalerOf(ctx).scale(42)+8;
     final wide=box.maxWidth>=labelWidth+20;
-    final enabled=ready&&!analysing&&!openingTransfer&&!savingAutoPreferences;
-    Widget button(Widget label)=>_DesktopAutoGesture(run:enabled?smartAuto:null,inspect:autoLocked?null:timing,
-      button:(run,inspect)=>TextButton(onPressed:run,onLongPress:inspect,style:style,child:label));
-    if(box.maxWidth<labelWidth)return Tooltip(message:desktopCommandTooltip('Auto','auto'),child:button(
-      _StudioIcon(Icons.auto_awesome_outlined,size:denseHeader?_WinSpace.editorIcon:20)));
-    return desktopCommandHint('Auto','auto',button(
-      Row(mainAxisSize:MainAxisSize.min,children:[
+    if(box.maxWidth<labelWidth)return Tooltip(message:_desktop?desktopCommandTooltip('Auto','auto'):'Auto',child:TextButton(
+      onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,onLongPress:autoLocked?null:timing,
+      style:style,
+      child:_StudioIcon(Icons.auto_awesome_outlined,size:denseHeader?_WinSpace.editorIcon:20)));
+    return desktopCommandHint('Auto','auto',TextButton(
+      onLongPress:autoLocked?null:timing,onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,
+      style:style,
+      child:Row(mainAxisSize:MainAxisSize.min,children:[
         if(wide)...[const _StudioIcon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
         Flexible(child:Text(tr('Auto'),maxLines:1)),
-      ])),enabled:enabled);
+      ])),enabled:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences);
   });
 
   double autoPanelHeight(BuildContext ctx) =>

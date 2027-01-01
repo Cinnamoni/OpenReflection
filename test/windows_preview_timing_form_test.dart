@@ -33,16 +33,14 @@ void main(){
         app.main();await tester.pumpAndSettle();await tap(by('home-choose-photo'));
         final auto=by('windows-run-auto');
         await tester.ensureVisible(auto);await tester.pumpAndSettle();
+        // Let the optional, independent 750ms prepareIdeas timer finish.
+        // It uses smartImage too, but is not a manual Auto operation.
+        await tester.pump(const Duration(milliseconds:800));await tester.pumpAndSettle();
         expect(auto.hitTestable(),findsOneWidget);
         final renders=calls('render'),drafts=calls('draft'),scored=calls('scorePreview'),smart=calls('smartImage');
         expect(renders,greaterThan(0));
-        debugPrint('Timing fixture before opening: renders=$renders drafts=$drafts scored=$scored auto=$smart');
-        final gesture=await tester.startGesture(tester.getCenter(auto));
-        await tester.pump(const Duration(milliseconds:200));
-        debugPrint('Timing fixture 200ms: auto=${calls('smartImage')}');
-        await tester.pump(const Duration(milliseconds:350));
-        debugPrint('Timing fixture held: auto=${calls('smartImage')}');
-        await gesture.up();await tester.pumpAndSettle();
+        expect(smart,1,reason:'The background suggestion request has already settled');
+        await tester.longPress(auto);await tester.pumpAndSettle();
         expect(form,findsOneWidget);expect(report,findsOneWidget);
         expect(calls('smartImage'),smart,reason:'Opening timing must not start Auto');
         final original=text();
