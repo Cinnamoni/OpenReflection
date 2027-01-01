@@ -179,6 +179,11 @@ extension _LibraryAccess on _StudioState{
         conserveMotion:motionConserve,waitForExit:_desktop);
       if(!mounted)return true;
       setState(()=>savedShelfVersion++);
+      if(id!=null&&id.startsWith('collage:')){
+        if(await openPage<bool>(context,LayoutEditor(catalog:catalog,projectKey:id.substring(8),
+          conserveMotion:motionConserve))==true&&mounted)await newPhoto();
+        return true;
+      }
       if(id!=null){
         await resumeProject(id);
         if(!mounted||editing)return true;
@@ -2038,6 +2043,13 @@ class _LibraryManagerState extends State<_LibraryManager>{
           _PhotoActionMenu(tooltip:tr('Project options'),enabled:!busy&&!pinning,
             conserveMotion:studio.motionConserve,checked:{'direct':direct},
             onSelected:(value,exit)async{
+              if(value=='collages'){
+                await exit;
+                if(!currentLibrary)return;
+                final key=await _chooseCollage(context);
+                if(key!=null&&currentLibrary)Navigator.pop(context,'collage:$key');
+                return;
+              }
               if(value=='direct'){setState(()=>direct=!direct);rememberBrowse(persist:true);return;}
               if(value=='trash'){switchTab(3);return;}
               if(value=='sync'){
@@ -2071,6 +2083,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             },
             items:[
               ('direct','Open on tap'),
+              ('collages','Saved collages'),
               ('sync','Library sync'),
               ('storage','Storage'),
               ('trash','Recently deleted'),
