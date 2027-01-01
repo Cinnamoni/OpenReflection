@@ -735,7 +735,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       child:Material(key:ValueKey('auto-result-card-$i'),clipBehavior:Clip.antiAlias,
         color:selected?_lilacWash:_interactive,
         animationDuration:studio.motionConserve?Duration.zero:_motion(context,_Motion.fast),
-        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
           side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
         child:Semantics(selected:selected,child:InkWell(onTap:()=>pick(i),child:Column(children:[
           SizedBox(height:82,width:120,child:Stack(fit:StackFit.expand,children:[
