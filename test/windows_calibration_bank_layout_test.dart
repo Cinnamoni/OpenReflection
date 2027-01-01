@@ -80,6 +80,13 @@ void main(){
       await tap(options);
       await tap(find.text(app.tr('Export LUT (.bin)')));
       expect(actions,['exportCalibrationLut']);expect(measured,isFalse);
+      // Export success is a floating notice. Let it dismiss before tapping the
+      // final bank row in the short, double-text viewport.
+      if(desktop){
+        expect(find.text(app.tr('Calibration LUT exported')),findsOneWidget);
+        await tester.pump(const Duration(seconds:10));await tester.pumpAndSettle();
+        expect(find.text(app.tr('Calibration LUT exported')),findsNothing);
+      }
       await tap(desktop?apply:title);
       expect(actions,['exportCalibrationLut','panelLoad']);expect(measured,isTrue);
       // Return to ordinary scale so both menu entries are reachable on Android and Windows.
