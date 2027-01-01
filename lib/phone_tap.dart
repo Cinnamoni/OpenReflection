@@ -197,16 +197,22 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     phase=TapPhase.setup;
   }
   Future<void> start() async {
+    // Close stops the native remote before its visual transition finishes.
+    // A delayed pairing result must not arm a listener again from that
+    // still-mounted but already dismissed Windows dialog.
+    final ticket=epoch;
+    bool current()=>mounted&&(!_desktop||(ticket==epoch&&remoteCurrent()));
+    if(!current())return;
     if(_desktop&&!paired){
       qrManualExpanded=false;
-      secret=await bridge.invokeMethod<String>('tapPair')??'';
-      if(!mounted)return;
-      if(secret.isEmpty)throw StateError('Missing code');
-      paired=true;
+      final pairingSecret=await bridge.invokeMethod<String>('tapPair')??'';
+      if(!current())return;
+      if(pairingSecret.isEmpty)throw StateError('Missing code');
+      secret=pairingSecret;paired=true;
     }
     await bridge.invokeMethod<bool>(_desktop&&fast?'tapStartFast':'tapStart',_desktop?selected:{
       'ip':address.text.trim(),'code':code.text.trim()});
-    if(!mounted)return;
+    if(!current())return;
     paired=true;
     waiting..reset()..start();
     seconds=90;
