@@ -6,6 +6,13 @@ const _workspaceArchiveLabels={'projects':'Projects','favourites':'Favourites',
   'sent':'Sent photos','lut':'LUT','settings':'Settings'};
 
 Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSettings=false,bool conserveMotion=false})async{
+  if(Platform.isWindows||Platform.isAndroid){
+    try{
+      final bytes=await CollageStore.local().storageBytes();
+      sizes={...sizes,'Saved collages':bytes};
+    }catch(_){/* Other storage figures remain useful. */}
+    if(!context.mounted)return null;
+  }
   ModalRoute<dynamic>? route;
   final motion=conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context);
   Widget builder(BuildContext ctx){

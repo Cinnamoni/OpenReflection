@@ -19,7 +19,7 @@ class _LibrarySyncDialog extends StatefulWidget {
   @override State<_LibrarySyncDialog> createState()=>_LibrarySyncDialogState();
 }
 
-class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
+class _LibrarySyncDialogState extends State<_LibrarySyncDialog> with WidgetsBindingObserver {
   bool loading=true,paired=false,pending=false,unavailable=false;
   List<String> addresses=[];
   String selected='',phase='idle';
@@ -29,10 +29,14 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
   bool get running=>const ['waiting','connecting','syncing'].contains(phase);
 
   @override void initState(){
-    super.initState();
+    super.initState();WidgetsBinding.instance.addObserver(this);
     load();
   }
-  @override void dispose(){timer?.cancel();super.dispose();}
+  int idleTicks=0;
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state==AppLifecycleState.resumed&&!loading&&!unavailable)unawaited(poll(force:true));
+  }
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);timer?.cancel();super.dispose();}
   Future<void> load()async{
     try{
       paired=await bridge.invokeMethod<bool>('tapPaired')==true;
@@ -57,14 +61,17 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
     final rows=jsonDecode(raw) as List;
     if(mounted)history=rows.whereType<Map>().toList();
   }
-  Future<void> poll()async{
-    if(!mounted||pending||!running)return;
+  Future<void> poll({bool force=false})async{
+    if(!mounted||pending||WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused)return;
+    if(!force&&!running&&++idleTicks<6)return;
+    idleTicks=0;
+    final previous=status,oldPhase=phase;
     pending=true;
     try{
       await readStatus();
-      if(!running)await readHistory();
+      if(!running&&(force||phase!=oldPhase||!mapEquals(status,previous)))await readHistory();
     }catch(_){phase='error';}
-    finally{pending=false;if(mounted)setState((){});}
+    finally{pending=false;if(mounted&&(force||phase!=oldPhase||!mapEquals(status,previous)))setState((){});}
   }
   Future<void> start()async{
     if(pending||running||!paired)return;
@@ -89,7 +96,13 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
     'syncing'=>'Synchronizing Library…',
     'success'=>'Sync complete',
     'cancelled'=>'Cancelled',
-    'error'=>'Sync failed. Check pairing, private Wi-Fi and free space.',
+    'error'=>switch(status['reason']){
+      'connection'=>'Cannot reach the paired device. Check Wi-Fi and open OpenReflection on both devices.',
+      'timeout'=>'Sync timed out. Check the connection and try again.',
+      'address'=>'Pair with Windows again to update the PC address.',
+      'storage'=>'Could not update the Library. Check available storage.',
+      _=>'Sync failed. Check pairing, private Wi-Fi and free space.',
+    },
     _=>paired?'Paired device':'Not paired',
   };
   String outcome(Object? value)=>switch(value){
@@ -188,7 +201,8 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> {
     final theme=Theme.of(context);
     final successes=history.where((r)=>r['outcome']=='success'&&r['date'] is int);
     final success=successes.isEmpty?null:successes.first;
-    final last=success==null?null:'${tr('Last successful sync')}: ${_dateLabel(success['date'] as int)}';
+    final stamp=math.max((status['lastSuccess'] as int?)??0,(success?['date'] as int?)??0);
+    final last=stamp==0?null:'${tr('Last successful sync')}: ${_dateLabel(stamp)}';
     final conflictCount=history.where((r)=>r['outcome']=='conflict').length;
     final content=Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
       if(loading)const LinearProgressIndicator()

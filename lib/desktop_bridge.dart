@@ -373,6 +373,16 @@ class DesktopDiagnosticEvent {
   String get line=>'$method · ${elapsed.inMilliseconds} ms · ${succeeded?"OK":"Error"}';
 }
 
+Duration desktopRequestLimit(String method){
+  if(const {'workspaceRestore','workspaceSave','batchZip','libraryExport','renderBatchItem','photosPaths'}.contains(method)){
+    return const Duration(minutes:30);
+  }
+  if(const {'render','scorePreviewBatch','draft','openProject'}.contains(method)){
+    return const Duration(minutes:5);
+  }
+  return const Duration(minutes:3);
+}
+
 class DesktopWorker {
   DesktopWorker._():_launch=_launchBundled;
   // The real bridge uses the bundled process; tests exercise the identical
@@ -386,7 +396,33 @@ class DesktopWorker {
   final _waiting=<int,Completer<Object?>>{};
   final _binaryWaiting=<int>{};
   int _serial=0;
-  bool _closed=false;
+  bool _closed=false,_recovering=false;
+  final stopped=ValueNotifier<bool>(false);
+  Future<List?> recover(String project)async{
+    if(!_closed||_recovering)throw StateError('Renderer recovery unavailable');
+    _recovering=true;_closed=false;
+    try{
+      await _request('catalog',null);
+      await _request('settings',null);
+      List? source;
+      if(project.isNotEmpty){
+        await _request('openProject',project);
+        final value=await _request('source',null);
+        if(value is! List||value.length<5||value[3] is! int||value[4] is! Uint8List){
+          throw StateError('Saved photo unavailable');
+        }
+        source=value;
+      }
+      if(_closed)throw StateError('Renderer closed during recovery');
+      stopped.value=false;
+      return source;
+    }catch(e){
+      final worker=_process;
+      if(worker!=null)_fail(worker,e);
+      _closed=true;
+      rethrow;
+    }finally{_recovering=false;}
+  }
 
   static Future<Process> _launchBundled() async {
     final root=File(Platform.resolvedExecutable).parent.path;
@@ -474,6 +510,7 @@ class DesktopWorker {
     try{process.kill();}catch(_){}
     for(final request in _waiting.values){request.completeError(error);}
     _waiting.clear();_binaryWaiting.clear();
+    stopped.value=true;
     // A new renderer would have lost the current source and approved image.
     // Never silently restart midway through an edit.
   }
@@ -481,6 +518,7 @@ class DesktopWorker {
   Future<Object?> call(String method,Object? args,{List<String>? paths}) async{
     final watch=Stopwatch()..start();
     try{
+      if(_recovering)throw StateError('Renderer recovery in progress');
       final result=await _request(method,args,paths:paths);
       diagnostics.record(method,watch.elapsed,true);
       return result;
@@ -513,7 +551,13 @@ class DesktopWorker {
       _fail(process,e);
       rethrow;
     }
-    return result.future;
+    final limit=_waiting.length>1?const Duration(minutes:30):desktopRequestLimit(method);
+    return result.future.timeout(limit,onTimeout:(){
+      final error=TimeoutException('Renderer timed out during $method');
+      // Fail the entire session. A late response must never approve a new source.
+      if(identical(_process,process)&&_waiting.containsKey(id))_fail(process,error);
+      throw error;
+    });
   }
 
   static Object? _encode(Object? value){

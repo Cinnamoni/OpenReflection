@@ -948,6 +948,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   @override void initState(){
     super.initState();
     _accentOwner=this;
+    if(Platform.isWindows)DesktopWorker.instance.stopped.addListener(rendererStopped);
     if(Platform.isAndroid){
       remoteTimer=Timer.periodic(const Duration(seconds:2),(_){
         unawaited(remoteRequests.check(
@@ -1082,6 +1083,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   @override void dispose(){
     remoteTimer?.cancel();
+    if(Platform.isWindows)DesktopWorker.instance.stopped.removeListener(rendererStopped);
     originalTimeout?.cancel();
     completeHomeReturn();
     if(_desktop){
@@ -1105,9 +1107,41 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();
     _inspectionWheelClock?.dispose();super.dispose();
   }
+  bool recoveringRenderer=false;
+  void rendererStopped(){
+    if(!mounted||!DesktopWorker.instance.stopped.value)return;
+    timer?.cancel();projectSaveTimer?.cancel();ideaTimer?.cancel();
+    generation++;desktopStopLivePreview();
+    setState((){
+      busy=false;failed=true;gpu=false;texture=null;proof=null;savedSnapshot=null;
+      completedThumbnail=null;thumbnailToken=null;stationRaster=null;stationHoverBytes=null;
+      optionCache.clear();miniatures.clear();
+    });
+    error(StateError('Renderer stopped'));
+  }
+  Future<void> recoverRenderer()async{
+    if(!mounted||recoveringRenderer)return;
+    recoveringRenderer=true;
+    final id=original==null?'':project;
+    try{
+      final source=await DesktopWorker.instance.recover(id);
+      if(!mounted)return;
+      if(source!=null&&project==id){
+        original=source;
+        render();
+      }else{
+        await load();
+        if(mounted)setState(()=>failed=false);
+      }
+    }catch(e){if(mounted)error(e);}
+    finally{recoveringRenderer=false;}
+  }
   void error(Object e){
     if(!mounted)return;
-    ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(content:Text(e.toString())));
+    final stopped=Platform.isWindows&&DesktopWorker.instance.stopped.value;
+    ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(
+      content:Text(stopped?tr('Renderer stopped. Recover the last saved photo to continue.'):e.toString()),
+      action:stopped?SnackBarAction(label:tr('Retry'),onPressed:recoverRenderer):null));
   }
   bool desktopRecoveryNotified=false;
   Future<void> load()async{
@@ -1981,6 +2015,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
 
   void retryEditorPreview(){
+    if(Platform.isWindows&&DesktopWorker.instance.stopped.value){unawaited(recoverRenderer());return;}
     final results=autoRetryPending?autoResults:null;
     render();
     if(results!=null)setState((){

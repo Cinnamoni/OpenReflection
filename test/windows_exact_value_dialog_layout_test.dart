@@ -51,7 +51,7 @@ void main(){
       final def=find.byKey(const ValueKey('windows-exact-value-default'));
       final cancel=find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Cancel')));
       final apply=find.descendant(of:dialog,matching:find.widgetWithText(FilledButton,app.tr('Apply')));
-      await tap(entry);
+      await tap(entry);await tester.pump(const Duration(milliseconds:450));await tester.pumpAndSettle();
       expect(dialog,findsOneWidget);expect(field,findsOneWidget);
       expect(tester.widget<Text>(bounds).data,'-60 – 60');
       expect(tester.widget<Text>(def).data,'0');
@@ -73,7 +73,8 @@ void main(){
       tester.view.physicalSize=const Size(800,760);
       tester.platformDispatcher.textScaleFactorTestValue=1;
       await tester.pumpAndSettle();
-      await tap(entry);await tester.enterText(field,language=='ar'?'؜−١٢':'-12');
+      await tap(entry);await tester.pump(const Duration(milliseconds:450));await tester.pumpAndSettle();
+      await tester.enterText(field,language=='ar'?'؜−١٢':'-12');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(dialog,findsNothing);expect(last['Brightness'],-12);expect(renders,count+1);

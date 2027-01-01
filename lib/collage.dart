@@ -253,6 +253,7 @@ class _Photo {
 }
 
 class _Collage {
+  String? savedId,savedName;
   final photos=<_Photo>[];
   int style=0,paper=0,seed=0;
   double margin=42,gap=20,radius=12;
@@ -269,6 +270,7 @@ class _Collage {
     [for(final rect in custom!)CollagePrint(rect,layout)]:collagePlan(count,layout,margin,gap,seed,canvas:canvas);
   List<CollagePrint> get frames=>plan(style);
   void copyFrom(_Collage other){
+    savedId=other.savedId;savedName=other.savedName;
     title=other.title;date=other.date;location=other.location;fontSize=other.fontSize;
     blur=other.blur;background=other.background;backdrop=other.backdrop;
     custom=other.custom;style=other.style;paper=other.paper;seed=other.seed;landscape=other.landscape;
@@ -746,7 +748,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         if(mode=='Replace'){
           model.photos[selected]=fresh.first;
         }else{
-          if(mode!='Add'){model.photos.clear();model.backdrop=0;}
+          if(mode!='Add'){model.photos.clear();model.backdrop=0;model.savedId=null;model.savedName=null;}
           selected=model.photos.length;model.photos.addAll(fresh);
         }
         if(mode!='Replace')model.custom=null;
@@ -780,16 +782,17 @@ class _LayoutEditorState extends State<LayoutEditor>{
       final p=model.photos.removeAt(selected);model.photos.insert(next,p);selected=next;model.backdrop=model.photos.indexOf(back);
     });
   }
-  Future<void> saveCollage({Future<dynamic>? menuExit})async{
+  Future<void> saveCollage({Future<dynamic>? menuExit,bool asCopy=false})async{
     if(busy||current==null)return;
     if(menuExit!=null)await menuExit;
     final life=WidgetsBinding.instance.lifecycleState;
     if(!mounted||busy||current==null||ModalRoute.isCurrentOf(context)!=true||
         !(life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached))return;
     final initial="${tr('Collage')} · ${DateTime.now().toString().substring(0,16)}";
-    var name=initial;
+    final replace=asCopy?null:model.savedId;
+    var name=replace==null?initial:model.savedName??initial;
     final accepted=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
-      title:Text(tr('Save collage')),scrollable:true,
+      title:Text(tr(asCopy?'Save as':'Save collage')),scrollable:true,
       content:TextFormField(initialValue:name,maxLength:80,decoration:InputDecoration(labelText:tr('Name')),
         onChanged:(v)=>name=v),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
@@ -799,7 +802,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     endCropGesture();
     update((){busy=true;status=tr('Saving…');});
     try{
-      await CollageStore.local().save({
+      final saved=await CollageStore.local().save({
         'name':name.trim().isEmpty?initial:name.trim(),
         'title':model.title,'date':model.date,'location':model.location,'fontSize':model.fontSize,
         'background':model.background,'blur':model.blur,'backdrop':model.backdrop,
@@ -817,7 +820,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
         return (await bridge.invokeMethod<Uint8List>('collageCrop',{
           'id':p.id,'scale':1.0,'left':0.0,'top':0.0,'right':1.0,'bottom':1.0,
         }))!;
-      });
+      },replace:replace);
+      model.savedId=saved;model.savedName=name.trim().isEmpty?initial:name.trim();
       if(mounted)notice(context,tr('Saved'));
     }catch(_){if(mounted)notice(context,tr('Could not save project'));}
     finally{update(()=>busy=false);}
@@ -844,6 +848,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         if(!n.isFinite||n<min||n>max)throw const FormatException();
         return n;
       }
+      board.savedId=id;board.savedName=data['name'] as String?;
       board.title=data['title']??'';board.date=data['date']??'';board.location=data['location']??'';
       board.fontSize=number(data['fontSize']??36,24,64);
       board.background=data['background'];board.blur=data['blur']==true;board.backdrop=data['backdrop']??0;
@@ -1300,6 +1305,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
               case 7:adjustments();
               case 8:update(()=>ink=!ink);
               case 5:saveCollage(menuExit:exit);
+                case 10:saveCollage(menuExit:exit,asCopy:true);
               case 6:chooseSavedCollage(menuExit:exit);
               case 4:update(()=>resizing=!resizing);
             }
@@ -1310,7 +1316,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
             PopupMenuItem(value:5,enabled:!empty,child:Builder(builder:(ctx){
               toolsRoute=ModalRoute.of(ctx);return Text(tr('Save collage'));
             })),
-            PopupMenuItem(value:6,child:Builder(builder:(ctx){
+            if(model.savedId!=null)PopupMenuItem(value:10,child:Builder(builder:(ctx){
+                  toolsRoute=ModalRoute.of(ctx);return Text(tr('Save as'));
+                })),
+                PopupMenuItem(value:6,child:Builder(builder:(ctx){
               toolsRoute=ModalRoute.of(ctx);return Text(tr('Saved collages'));
             })),
             PopupMenuItem(value:3,enabled:!empty,child:Text(tr('Smart layout'))),
@@ -1611,6 +1620,7 @@ Future<String?> showSavedCollages(BuildContext context,{required bool conserveMo
                   if(confirm!=true||!ctx.mounted||ModalRoute.isCurrentOf(ctx)!=true)return;
                   try{
                     await storage.remove(key);
+              if(_draftCollage.savedId==key){_draftCollage.savedId=null;_draftCollage.savedName=null;}
                     if(ctx.mounted)refresh(()=>rows.removeWhere((r)=>r.$1==key));
                   }catch(e){if(ctx.mounted)notice(ctx,e);}
                 }));
