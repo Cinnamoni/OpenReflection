@@ -1368,7 +1368,12 @@ class _WorkspaceState extends State<Workspace>{
             if(measured)row(Icons.file_download_outlined,'Export active LUT (.bin)',()=>exportCalibration(),
               detail:'Import later from Colour tables.'),
             for(final bank in settings['banks']??[])
-              ListTile(leading:const _StudioIcon(Icons.bookmark_outline),
+              if(_desktop)
+                _DesktopCalibrationBankRow(name:bank as String,enabled:!loading,
+                  onApply:()=>task(()async{await bridge.invokeMethod('panelLoad',bank);await load();}),
+                  onExport:()=>exportCalibration(bank),
+                  onDelete:()=>task(()async{await bridge.invokeMethod('panelRemove',bank);await load();}))
+              else ListTile(leading:const _StudioIcon(Icons.bookmark_outline),
                 title:Text(bank),subtitle:Text(tr('Tap to apply calibration')),
                 onTap:()=>task(()async{await bridge.invokeMethod('panelLoad',bank);await load();}),
                 trailing:PopupMenuButton<String>(
@@ -1770,6 +1775,7 @@ String _settingsLabel(Widget item)=>switch(item){
   RadioListTile<String> tile=>_widgetText(tile.title),
   RadioListTile<int> tile=>_desktop?_widgetText(tile.title):'',
   _DesktopCacheSelector selector=>tr(selector.label),
+  _DesktopCalibrationBankRow row=>row.name,
   _=>'',
 };
 String _settingsSubtitle(Widget item)=>switch(item){
@@ -1779,6 +1785,7 @@ String _settingsSubtitle(Widget item)=>switch(item){
   RadioListTile<String> tile=>_desktop?_widgetText(tile.subtitle):'',
   RadioListTile<int> tile=>_desktop?_widgetText(tile.subtitle):'',
   _DesktopCacheSelector selector=>selector.values.map(selector.format).join(' '),
+  _DesktopCalibrationBankRow _=>tr('Apply calibration'),
   _=>'',
 };
 final _settingsRecent=<_SettingsHit>[];
@@ -1867,6 +1874,52 @@ class _DesktopCacheSelector extends StatelessWidget{
         SizedBox(width:164,child:control),
       ]);
     }));
+}
+
+// Named calibration banks are actions, not a radio selection: the native
+// status reports measurements, not the identity of an applied bank.
+class _DesktopCalibrationBankRow extends StatelessWidget{
+  final String name;
+  final bool enabled;
+  final VoidCallback onApply,onExport,onDelete;
+  const _DesktopCalibrationBankRow({required this.name,required this.enabled,
+    required this.onApply,required this.onExport,required this.onDelete});
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context);
+    final label=Row(children:[
+      const SizedBox(width:_WinSpace.icon,
+        child:_StudioIcon(Icons.bookmark_outline,size:_WinSpace.icon)),
+      const SizedBox(width:_WinSpace.related),
+      Expanded(child:Text(name,style:theme.textTheme.bodyMedium)),
+    ]);
+    final apply=OutlinedButton(key:ValueKey('windows-calibration-bank-apply-$name'),
+      onPressed:enabled?onApply:null,child:Text(tr('Apply calibration')));
+    final options=PopupMenuButton<String>(
+      key:ValueKey('windows-calibration-bank-options-$name'),
+      enabled:enabled,tooltip:tr('Calibration profile options'),
+      onSelected:(action){
+        if(action=='export')onExport();
+        if(action=='delete')onDelete();
+      },
+      itemBuilder:(_)=>[
+        PopupMenuItem(value:'export',child:Text(tr('Export LUT (.bin)'))),
+        PopupMenuItem(value:'delete',child:Text(tr('Delete calibration profile'))),
+      ]);
+    return Padding(padding:_WinSpace.panelInsets,
+      child:LayoutBuilder(builder:(context,box){
+        final stacked=box.maxWidth<360||MediaQuery.textScalerOf(context).scale(16)>20.8;
+        return stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          label,const SizedBox(height:_WinSpace.related),
+          Row(children:[
+            const SizedBox(width:_WinSpace.icon+_WinSpace.related),
+            Expanded(child:apply),const SizedBox(width:_WinSpace.related),options,
+          ]),
+        ]):Row(children:[
+          Expanded(child:label),const SizedBox(width:_WinSpace.related),
+          apply,const SizedBox(width:_WinSpace.related),options,
+        ]);
+      }));
+  }
 }
 
 class _SettingsGroup extends StatelessWidget{
