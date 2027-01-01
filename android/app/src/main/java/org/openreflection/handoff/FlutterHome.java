@@ -14,6 +14,35 @@ import java.io.ByteArrayOutputStream;
 public class FlutterHome extends TransferHost {
     private static final LaunchAnimationGate STARTUP = new LaunchAnimationGate();
     private boolean restoredActivity;
+    private int documentRequest;
+    private MethodChannel.Result waitingForDocument;
+    private void reportLaunch(MethodChannel.Result result){
+        if(documentRequest!=0 && picker==null){
+            waitingForDocument=result;
+        }else result.success(sharedLaunch&&!shareConsumed?sharedCount:null);
+    }
+    // A recreated engine cannot resume a Dart callback or safely repeat writes.
+    private void recoverDocument(int request,int code,Intent intent){
+        documentRequest=0;
+        if(code==RESULT_OK){
+            Uri uri=intent==null?null:intent.getData();
+            if(request==DocumentPickerReply.PHOTO && uri!=null && "content".equals(uri.getScheme())){
+                sharedLaunch=true;shareConsumed=false;sharedCount=1;
+                sharedPhotos.clear();sharedPhotos.add(uri);
+            }else{
+                String task=switch(request){
+                    case 725,728,730,731,732,733,734 -> "Export interrupted. Reopen the original and retry export.";
+                    case 735 -> "Restore interrupted. Choose the backup again to retry.";
+                    default -> "Import interrupted. Choose the document again to retry.";
+                };
+                android.widget.Toast.makeText(this,task,android.widget.Toast.LENGTH_LONG).show();
+            }
+        }
+        if(waitingForDocument!=null){
+            MethodChannel.Result pending=waitingForDocument;waitingForDocument=null;
+            reportLaunch(pending);
+        }
+    }
     private boolean shareConsumed;
     private final ArrayList<Uri> sharedPhotos=new ArrayList<>();
     private boolean sharedLaunch;
@@ -21,10 +50,12 @@ public class FlutterHome extends TransferHost {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         restoredActivity = savedInstanceState != null;
+        if(restoredActivity)documentRequest=savedInstanceState.getInt("documentRequest");
         sharedLaunch=(this instanceof ShareImport||this instanceof ShareImport.Editor) &&
             (ShareImport.ACTION.equals(getIntent().getAction())||
                 (savedInstanceState!=null&&savedInstanceState.containsKey("pendingSharedCount")));
         shareConsumed=savedInstanceState!=null&&savedInstanceState.getBoolean("sharedImportConsumed");
+        if(savedInstanceState!=null&&savedInstanceState.containsKey("pendingSharedCount"))sharedLaunch=true;
         if(sharedLaunch&&!shareConsumed){
             // Android may recreate the share host using an already normalized
             // Intent. Restore only data saved after sanitizing the original
@@ -44,6 +75,7 @@ public class FlutterHome extends TransferHost {
     @Override public void onSaveInstanceState(Bundle state){
         super.onSaveInstanceState(state);
         state.putBoolean("sharedImportConsumed",shareConsumed);
+        state.putInt("documentRequest",documentRequest);
         if(sharedLaunch&&!shareConsumed){
             state.putParcelableArrayList("pendingSharedPhotos",new ArrayList<>(sharedPhotos));
             state.putInt("pendingSharedCount",sharedCount);
@@ -1070,8 +1102,9 @@ public class FlutterHome extends TransferHost {
             batchRecipe=m;code=731;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);break;
         case "photos":code=726;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,(boolean)m.arguments);break;
         }
+        documentRequest=code;
         if(code==726&&launchPhotoPicker((boolean)m.arguments,code))return;
-        try{startActivityForResult(i,code);}catch(Exception err){picker=null;result.error("picker",err.toString(),null);}
+        try{startActivityForResult(i,code);}catch(Exception err){documentRequest=0;picker=null;result.error("picker",err.toString(),null);}
     }
     private boolean launchPhotoPicker(boolean multiple,int code){
         if(android.os.Build.VERSION.SDK_INT<33||!prefs().getBoolean("androidPicker",false))return false;
@@ -1211,14 +1244,14 @@ public class FlutterHome extends TransferHost {
                 try {
                     switch (call.method) {
                         case "tapPaired": result.success(phoneTap.paired()); break;
-                        case "tapStatus": result.success(phoneTap.status()); break;
+                        case "tapStatus": result.success(phoneTap.snapshot()); break;
                         case "tapForget": automaticSync(false);librarySync().stop();phoneTap.forget(); result.success(true); break;
                         case "tapStop": phoneTap.stop(); result.success(true); break;
                         default:
                             if (sending()) throw new IllegalStateException();
                             if(!"".equals(call.argument("code"))&&automaticSyncEnabled())automaticSync(false);
                             phoneTap.arm(call.argument("ip"), call.argument("code"));
-                            result.success(true);
+                            result.success(transport.tapArmed());
                     }
                 } catch (RuntimeException failed) {
                     phoneTap.stop();
@@ -1230,7 +1263,7 @@ public class FlutterHome extends TransferHost {
                 boolean cold=STARTUP.claim(restoredActivity);
                 result.success(cold&&!sharedLaunch&&prefs().getBoolean("startupAnimation",true));break;
             }
-            case "sharedImportCount":result.success(sharedLaunch&&!shareConsumed?sharedCount:null);break;
+            case "sharedImportCount":reportLaunch(result);break;
             case "importSharedPhoto":{
                 if(shareConsumed||sharedPhotos.size()!=1){result.error("share","No shared photo",null);break;}
                 final Uri uri=sharedPhotos.get(0);
@@ -1281,10 +1314,11 @@ public class FlutterHome extends TransferHost {
                 if(picker!=null){result.error("busy","Picker already open",null);return;}
                 picker=result;
                 try {
+                    documentRequest=DocumentPickerReply.PHOTO;
                     if(launchPhotoPicker(false,DocumentPickerReply.PHOTO))break;
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),DocumentPickerReply.PHOTO);
-                } catch(Exception e){picker=null;result.error("picker",e.toString(),null);}
+                } catch(Exception e){documentRequest=0;picker=null;result.error("picker",e.toString(),null);}
                 break;
             case "source":{
                 Bitmap input=source;
@@ -1553,7 +1587,9 @@ public class FlutterHome extends TransferHost {
                 ? intent.getStringExtra("SCAN_RESULT") : null);
             return;
         }
-        if(request<721||request>735||picker==null)return;
+        if(request<721||request>735||request!=documentRequest)return;
+        if(picker==null){recoverDocument(request,code,intent);return;}
+        documentRequest=0;
         MethodChannel.Result result=picker;picker=null;
         if(request==734||request==735){
             final List<String> groups=restoreGroups;restoreGroups=null;
@@ -1596,11 +1632,11 @@ public class FlutterHome extends TransferHost {
                     for(int n=0;n<clip.getItemCount();n++)picked.add(clip.getItemAt(n).getUri());
                 }else if(intent.getData()!=null)picked.add(intent.getData());
                 if(picked.isEmpty()){result.success(null);return;}
-                picker=result;batchInputs=picked;batchRecipe=recipe;
+                picker=result;documentRequest=732;batchInputs=picked;batchRecipe=recipe;
                 try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
                     .putExtra(Intent.EXTRA_TITLE,"OpenReflection.zip"),732);}
-                catch(Exception e){picker=null;batchInputs=null;batchRecipe=null;result.error("batch",e.toString(),null);}
+                catch(Exception e){documentRequest=0;picker=null;batchInputs=null;batchRecipe=null;result.error("batch",e.toString(),null);}
                 return;
             }
             Uri destination=intent.getData();
@@ -2204,6 +2240,8 @@ public class FlutterHome extends TransferHost {
     }
     @Override protected void onResume(){
         super.onResume();
+        // Results normally precede onResume. A missing result must never block Home.
+        if(documentRequest!=0&&picker==null)recoverDocument(documentRequest,RESULT_CANCELED,null);
         RemoteListener.visible(true);
         RemoteListener.restore(this);
         memoryPressure=false;

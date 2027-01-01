@@ -44,3 +44,16 @@ enum TapPhase { setup, waiting, reading, connecting, sending, handedOff, accepte
   };
   return (phase: phase, percent: null);
 }
+
+// Android sends stable phase identifiers. Display copy can change independently.
+({TapPhase phase,int? percent}) androidTapProgress(Map state){
+  final value=state['percent'];
+  final phase=switch(state['phase']){
+    'tap'||'prompt'||'prepare'||'retry'=>TapPhase.reading,
+    'upload'||'commit'=>TapPhase.sending,
+    'accepted'||'saved'||'recent'||'sent_failed'||'save_failed'=>TapPhase.accepted,
+    'selected'||'copy_unknown'=>TapPhase.handedOff,
+    _=>state['busy']==true?TapPhase.connecting:TapPhase.failed,
+  };
+  return (phase:phase,percent:phase==TapPhase.sending&&value is int&&value>=0&&value<=100?value:null);
+}
