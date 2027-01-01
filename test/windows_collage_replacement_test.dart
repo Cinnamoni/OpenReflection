@@ -104,7 +104,11 @@ void main(){
     expect(keeps.last,[1,2,3],reason:'Cancelling retains the whole original draft');
     await tester.tap(replace);await tester.pump();
     await waitFor(()=>keeps.last.contains(4));
-    expect(picks,[true,false,false]);expect(keeps.last,[1,4,3]);
+    expect(picks,[true,false,false]);expect(keeps.last,[1,4,3,2],
+      reason:'Retain the replaced source only for undo');
+    await tap(find.byTooltip('Tools'));await tap(find.text('Undo'));
+    expect(find.text('2 / 3'),findsOneWidget);
+    await tap(find.byTooltip('Tools'));await tap(find.text('Redo'));
     await tester.tapAt(position(0));await tester.pumpAndSettle();
     expect(tester.widget<Slider>(slider).value,zoom,reason:'Another photo retains its crop');
     await tester.tap(find.text('Open in editor'));await tester.pump();

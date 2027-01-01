@@ -20,9 +20,9 @@ class CollagePrint {
 
 // All layouts use 1200 × 1600 coordinates. The seed changes only the board
 // arrangement. Dragging or changing paper cannot shuffle a user's pictures.
-List<CollagePrint> collagePlan(int count,int style,double margin,double gap,int seed){
+List<CollagePrint> collagePlan(int count,int style,double margin,double gap,int seed,{Size canvas=_page}){
   final cells=<Rect>[];
-  final page=(Offset.zero&_page).deflate(margin);
+  final page=(Offset.zero&canvas).deflate(margin);
   void strips(Rect area,int n,{bool vertical=false,bool varied=false}){
     final units=[for(int i=0;i<n;i++)varied?(i.isEven?1.22:.88):1.0];
     final total=units.fold<double>(0,(a,b)=>a+b);
@@ -109,13 +109,13 @@ List<CollagePrint> collagePlan(int count,int style,double margin,double gap,int 
     final width=span*(scatter?1.05+random()*.075:.90);
     final center=r.center+Offset(random()*(scatter? 0.14:.035)*span,
       hanging?14:random()*(scatter? 0.105:.045)*span);
-    final allowed=math.min(1176/(math.cos(angle)+math.sin(angle).abs()/.9),
-      1576/(math.cos(angle)/.9+math.sin(angle).abs()));
+    final allowed=math.min((canvas.width-24)/(math.cos(angle)+math.sin(angle).abs()/.9),
+      (canvas.height-24)/(math.cos(angle)/.9+math.sin(angle).abs()));
     final w=math.min(width,allowed),h=w/.90;
     final x=(math.cos(angle)*w+math.sin(angle).abs()*h)/2+10;
     final y=(math.cos(angle)*h+math.sin(angle).abs()*w)/2+10;
-    return CollagePrint(Rect.fromCenter(center:Offset(center.dx.clamp(x,1200-x).toDouble(),
-      center.dy.clamp(y,1600-y).toDouble()),width:w,height:h),style,angle);
+    return CollagePrint(Rect.fromCenter(center:Offset(center.dx.clamp(x,canvas.width-x).toDouble(),
+      center.dy.clamp(y,canvas.height-y).toDouble()),width:w,height:h),style,angle);
   }()];
 }
 
@@ -127,6 +127,7 @@ class _Photo {
   double zoom=1;
   Offset focus=const Offset(.5,.5);
   _Photo(this.id,this.size,this.thumb,{this.proof});
+  _Photo copy()=>_Photo(id,size,thumb,proof:proof)..zoom=zoom..focus=focus;
   double scale(Rect rect)=>math.max(rect.width/size.width,rect.height/size.height)*zoom;
   // Normalized crop centre follows the photo across template and order changes.
   Rect crop(Rect rect){
@@ -144,7 +145,15 @@ class _Collage {
   int style=0,paper=0,seed=0;
   double margin=42,gap=20,radius=12;
   int get count=>photos.isEmpty?5:photos.length;
-  List<CollagePrint> get frames=>collagePlan(count,style,margin,gap,seed);
+  bool landscape=false;
+  Size get canvas=>landscape?const Size(1600,1200):_page;
+  List<CollagePrint> plan(int layout)=>collagePlan(count,layout,margin,gap,seed,canvas:canvas);
+  List<CollagePrint> get frames=>plan(style);
+  void copyFrom(_Collage other){
+    style=other.style;paper=other.paper;seed=other.seed;landscape=other.landscape;
+    margin=other.margin;gap=other.gap;radius=other.radius;
+    photos..clear()..addAll(other.photos.map((p)=>p.copy()));
+  }
 }
 
 class _BoardPainter extends CustomPainter{
@@ -156,25 +165,25 @@ class _BoardPainter extends CustomPainter{
   @override bool shouldRepaint(_BoardPainter old)=>true;
   @override void paint(Canvas c,Size size){
     final style=sample??model.style;
-    final frames=collagePlan(model.count,style,model.margin,model.gap,model.seed);
+    final frames=model.plan(style),canvas=model.canvas;
     final miniature=sample!=null;
     final pen=Paint()..isAntiAlias=true;
     void fill(Rect r,Color color)=>c.drawRect(r,pen..color=color);
     c.save();
-    c.scale(size.width/1200,size.height/1600);
-    c.clipRect(_zero&_page);
-    fill(_zero&_page,Color(_colors[model.paper]));
+    c.scale(size.width/canvas.width,size.height/canvas.height);
+    c.clipRect(_zero&canvas);
+    fill(_zero&canvas,Color(_colors[model.paper]));
     if(model.paper==5&&!miniature){
       final rng=math.Random(437);
       for(int i=0;i<6200;i++){
-        c.drawCircle(Offset(rng.nextDouble()*1200,rng.nextDouble()*1600),1+rng.nextDouble()*2,
+        c.drawCircle(Offset(rng.nextDouble()*canvas.width,rng.nextDouble()*canvas.height),1+rng.nextDouble()*2,
           pen..color=i.isEven?const Color(0x30fff3d0):const Color(0x30563221));
       }
     }
     if(style==9){
-      for(final top in collagePlan(model.count,0,model.margin,model.gap,0).map((r)=>r.frame.top).toSet()){
+      for(final top in model.plan(0).map((r)=>r.frame.top).toSet()){
         final y=top+8;
-        c.drawPath(Path()..moveTo(0,y)..quadraticBezierTo(600,y+36,1200,y),
+        c.drawPath(Path()..moveTo(0,y)..quadraticBezierTo(canvas.width/2,y+36,canvas.width,y),
           Paint()..color=const Color(0xff705139)..style=PaintingStyle.stroke..strokeWidth=6);
       }
     }
@@ -218,8 +227,8 @@ class _BoardPainter extends CustomPainter{
         c.drawCircle(pos,tile.edge*.43,pen..color=const Color(0xffbc453c));
         c.drawCircle(pos-Offset(tile.edge*.13,tile.edge*.13),tile.edge*.12,pen..color=Colors.white70);
       }else if(style==9){
-        final lane=collagePlan(model.count,0,model.margin,model.gap,0)[i].frame;
-        final x=r.center.dx/1200;
+        final lane=model.plan(0)[i].frame;
+        final x=r.center.dx/canvas.width;
         final cord=lane.top+8+72*x*(1-x);
         final start=tile.local(Offset(r.center.dx,cord-9));
         final peg=Rect.fromLTRB(start.dx-10,start.dy,start.dx+10,r.top+tile.edge*1.25);
@@ -280,7 +289,7 @@ Widget _collageLayoutChoice(BuildContext context,_Collage model,int i,
   _CollageChoiceTile(label:_styles[i],width:_collageChoiceWidth(context,_styles[i],84),
     selected:selected,duration:duration,onTap:onTap,
     preview:ClipRRect(borderRadius:BorderRadius.circular(4),child:CustomPaint(
-      size:const Size(45,60),painter:_BoardPainter(model,sample:i))));
+      size:model.landscape?const Size(60,45):const Size(45,60),painter:_BoardPainter(model,sample:i))));
 
 // Opt in only the collage's horizontal choice/control rails on Windows.
 // Mouse drags follow the same scrolling as touch; the board's crop
@@ -374,6 +383,9 @@ Future<ui.Image> _decodePrint(Uint8List data)async{
   try{return (await codec.getNextFrame()).image;}finally{codec.dispose();}
 }
 
+_LayoutEditorState? _activeCollage;
+typedef _BoardStep=({_Collage board,int index});
+
 class _LayoutEditorState extends State<LayoutEditor>{
   final model=_draftCollage;
   int selected=0,tab=0,tool=0;
@@ -385,16 +397,71 @@ class _LayoutEditorState extends State<LayoutEditor>{
   int touched=-1;
   _Photo? cropPhoto;
   CollagePrint? cropFrame;
-  void endCropGesture(){touched=-1;cropPhoto=null;cropFrame=null;}
+  void endCropGesture(){cancelMove();touched=-1;cropPhoto=null;cropFrame=null;}
   void update(VoidCallback fn){if(mounted)setState(fn);}
-  void edit(VoidCallback fn){if(!busy)update(fn);}
+  final past=<_BoardStep>[],future=<_BoardStep>[];
+  final retained=<ui.Image>{};
+  Iterable<_Photo> get live sync*{
+    yield* model.photos;
+    for(final step in [...past,...future]){yield* step.board.photos;}
+  }
+  _BoardStep snapshot()=>(board:_Collage()..copyFrom(model),index:selected);
+  void collect(){
+    final used=live.map((p)=>p.thumb).toSet();
+    final expired=retained.difference(used);
+    retained..clear()..addAll(used);
+    if(expired.isNotEmpty){
+      WidgetsBinding.instance.addPostFrameCallback((_){for(final image in expired){image.dispose();}});
+    }
+  }
+  String? continuous;
+  final clock=Stopwatch()..start();
+  int lastEdit=-1000;
+  void remember([String? group]){
+    final now=clock.elapsedMilliseconds;
+    if(group==null||continuous!=group||now-lastEdit>450){
+      past.add(snapshot());
+      future.clear();
+      while(past.length>40||live.map((p)=>p.thumb).toSet().length>24){past.removeAt(0);}
+      collect();
+    }
+    continuous=group;lastEdit=now;
+  }
+  void history(bool redo){
+    final from=redo?future:past,to=redo?past:future;
+    if(busy||from.isEmpty)return;
+    endCropGesture();
+    update((){
+      continuous=null;
+      to.add(snapshot());
+      final step=from.removeLast();
+      model.copyFrom(step.board);selected=step.index;
+    });
+  }
+  void edit(VoidCallback fn,[String? group]){
+    if(!busy)update((){remember(group);fn();});
+  }
+  Future<void> dropFiles(Object? args)async{
+    if(busy||!mounted||ModalRoute.isCurrentOf(context)!=true)return;
+    try{
+      final paths=WindowsFileActions.checkedPhotoPaths(args,max:12-model.photos.length);
+      if(current==null&&paths.length<2){notice(context,tr('Choose 2–12 photos'));return;}
+      await pick(current==null?'New':'Add',paths:paths);
+    }catch(e){if(mounted)notice(context,e);}
+  }
+  @override void dispose(){
+    if(_activeCollage==this)_activeCollage=null;
+    past.clear();future.clear();collect();
+    unawaited(prune());
+    super.dispose();
+  }
   Future<void> prune()async{
     // Pruning only releases unused native sources. Their retention is
     // harmless to the accepted draft, and the next edit sends the current
     // complete ID set again. A cleanup error must not lock the editor or
     // escape an unawaited Remove action.
     try{
-      await bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)if(photo.id!=null)photo.id]);
+      await bridge.invokeMethod<void>('collageKeep',{for(final photo in live)if(photo.id!=null)photo.id!}.toList());
     }on PlatformException{
       debugPrint('Collage source cleanup deferred');
     }on MissingPluginException{
@@ -403,9 +470,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
   }
   @override void initState(){
     super.initState();
+    _activeCollage=this;
     if(widget.initialPhotos!=null)unawaited(pick('New',shared:widget.initialPhotos));
   }
-  Future<void> pick(String mode,{List? shared,Future<dynamic>? menuExit})async{
+  Future<void> pick(String mode,{List<String>? paths,List? shared,Future<dynamic>? menuExit})async{
     if(busy)return;
     final library=mode.startsWith('Library/');
     if(library)mode=mode.substring('Library/'.length);
@@ -428,7 +496,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         final limit=mode=='Replace'?1:mode=='Add'?12-model.photos.length:12;
         final rows=await openPage<List<_RowData>>(context,_CollageLibrary(
           mode=='Replace'?'Replace photo':mode=='Add'?'Add photos':'Create collage',
-          mode=='New'?2:1,limit),conserveMotion:widget.conserveMotion,waitForExit:true);
+          mode=='New'?2:1,limit,board:model),conserveMotion:widget.conserveMotion,waitForExit:true);
         if(!mounted||rows==null||rows.isEmpty)return;
         // Snapshot approved Library images. No native collage IDs are
         // allocated and subsequent Library edits cannot change this draft.
@@ -450,7 +518,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         pruneNeeded=mode!='Add';
       }else{
         pruneNeeded=true;
-        final items=shared??await bridge.invokeMethod<List>('photos',mode!='Replace');
+        final items=shared??await (paths==null?bridge.invokeMethod<List>('photos',mode!='Replace'):bridge.invokeMethod<List>('photosPaths',paths));
         if(items==null||items.isEmpty||!mounted)return;
         final n=items.length+(mode=='Add'?model.photos.length:0);
         if(mode=='Replace'?n!=1:n<2||n>12)throw Exception(mode=='Replace'?'Choose one photo':'Use 2–12 photos in total');
@@ -460,17 +528,18 @@ class _LayoutEditorState extends State<LayoutEditor>{
         }
       }
       if(!mounted)return;
-      final old=<_Photo>[];
+      if(current!=null)remember();
       update((){
         if(mode=='Replace'){
-          old.add(model.photos[selected]);model.photos[selected]=fresh.first;
+          model.photos[selected]=fresh.first;
         }else{
-          if(mode!='Add'){old.addAll(model.photos);model.photos.clear();}
+          if(mode!='Add'){model.photos.clear();}
           selected=model.photos.length;model.photos.addAll(fresh);
         }
         fresh.clear();
       });
-      WidgetsBinding.instance.addPostFrameCallback((_){for(final p in old)p.thumb.dispose();});
+      while(past.isNotEmpty&&live.map((p)=>p.thumb).toSet().length>24){past.removeAt(0);}
+      collect();
     }catch(e){if(mounted)notice(context,e);}
     finally{
       for(final p in fresh)p.thumb.dispose();
@@ -480,15 +549,15 @@ class _LayoutEditorState extends State<LayoutEditor>{
   void remove(){
     if(busy)return;
     endCropGesture();
-    final old=model.photos.removeAt(selected);
+    remember();model.photos.removeAt(selected);
     update(()=>selected=math.min(selected,model.photos.length-1));
-    WidgetsBinding.instance.addPostFrameCallback((_){old.thumb.dispose();});
+    collect();
     unawaited(prune());
   }
   void reorder(int direction){
     if(busy)return;
     endCropGesture();
-    update((){
+    edit((){
       final next=(selected+direction)%model.count;
       final p=model.photos.removeAt(selected);model.photos.insert(next,p);selected=next;
     });
@@ -509,10 +578,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
         full.add(await _decodePrint(bytes!));
       }
       final recorder=ui.PictureRecorder();
-      _BoardPainter(model,full:full).paint(Canvas(recorder),_page);
+      // Both native hosts expect panel coordinates, even for a sideways frame.
+      final panel=Canvas(recorder);
+      if(model.landscape){panel.translate(_page.width,0);panel.rotate(math.pi/2);}
+      _BoardPainter(model,full:full).paint(panel,model.canvas);
       final picture=recorder.endRecording();
       try{
-        final image=await picture.toImage(1200,1600);
+        final image=await picture.toImage(_page.width.toInt(),_page.height.toInt());
         try{
           final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
           // Both hosts acknowledge replacing the working source. A failed
@@ -535,8 +607,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
     }
     return -1;
   }
-  Widget board()=>Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
-    final scale=1200/box.maxWidth;
+  int moving=-1,target=-1;
+  void cancelMove(){moving=target=-1;}
+  Widget board()=>Center(child:AspectRatio(aspectRatio:model.canvas.aspectRatio,child:LayoutBuilder(builder:(_,box){
+    final scale=model.canvas.width/box.maxWidth;
     return _toolKeys(Listener(onPointerSignal:_desktop?(event){
       if(busy||current==null||event is! PointerScrollEvent||touched>=0)return;
       // Horizontal mouse wheels/trackpad swipes browse rather than zoom.
@@ -549,8 +623,25 @@ class _LayoutEditorState extends State<LayoutEditor>{
         final photo=model.photos[i],rect=model.frames[i].photo;
         photo.zoom=(photo.zoom*(event.scrollDelta.dy<0?1.1:1/1.1)).clamp(1.0,5.0);
         photo.focus=photo.crop(rect).center;
-      }));
+      },'wheel$i'));
     }:null,child:GestureDetector(key:const Key('collage-board'),
+      onLongPressStart:(d){
+        if(busy||current==null)return;
+        final source=hit(d.localPosition*scale);
+        if(source>=0)update((){selected=moving=target=source;});
+      },
+      onLongPressMoveUpdate:(d){
+        if(moving>=0)update(()=>target=hit(d.localPosition*scale));
+      },
+      onLongPressCancel:()=>update(cancelMove),
+      onLongPressEnd:(d){
+        final a=moving,b=hit(d.localPosition*scale);
+        update(cancelMove);
+        if(a<0||b<0||a==b||current==null||a>=model.photos.length)return;
+        edit((){
+          final photo=model.photos[a];model.photos[a]=model.photos[b];model.photos[b]=photo;selected=b;
+        });
+      },
       onSecondaryTapUp:_desktop?(d)async{
         if(busy||current==null)return;
         final i=hit(d.localPosition*scale);
@@ -577,6 +668,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         update(()=>selected=touched);
         final frame=model.frames[touched];
         cropPhoto=current;cropFrame=frame;
+        continuous=null;
         startZoom=current!.zoom;startFocus=current!.crop(frame.photo).center;
         startPoint=frame.local(d.localFocalPoint*scale)-frame.photo.center;
       },
@@ -595,6 +687,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         }
         final point=frame.local(d.localFocalPoint*scale)-frame.photo.center;
         update((){
+          if(continuous!='gesture')remember('gesture');
           p.zoom=(startZoom*d.scale).clamp(1.0,5.0).toDouble();
           final delta=(startPoint*(p.zoom/startZoom)-point)/p.scale(frame.photo);
           p.focus=startFocus+Offset(delta.dx/p.size.width,delta.dy/p.size.height);
@@ -602,7 +695,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         });
       },
       onScaleEnd:(_)=>endCropGesture(),
-      child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:selected))),
+      child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:target>=0?target:selected))),
     )),_nudgeKeys((delta){
       final p=current;
       if(p==null||busy||touched>=0)return;
@@ -623,13 +716,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final val=[model.margin,model.gap,model.radius][tool];
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
       _collageToolRow([
-        for(int i=0;i<3;i++)TextButton(onPressed:()=>edit(()=>tool=i),
+        for(int i=0;i<3;i++)TextButton(onPressed:()=>update(()=>tool=i),
           child:Text(['Margin','Gap','Corners'][i],style:TextStyle(color:tool==i?_accentInk:_secondaryText))),
       ],alignment:MainAxisAlignment.spaceEvenly),
       Row(children:[
         Expanded(child:Slider(value:val,max:[100.0,58.0,80.0][tool],onChanged:(x)=>edit((){
           if(tool==0)model.margin=x;else if(tool==1)model.gap=x;else model.radius=x;
-        }))),
+        },'spacing$tool'))),
         Padding(padding:const EdgeInsets.only(right:8),child:Text('${val.round()} px')),
       ]),
     ]);
@@ -668,12 +761,27 @@ class _LayoutEditorState extends State<LayoutEditor>{
       previous:()=>reorder(-1),next:()=>reorder(1),replace:()=>pick('Replace'),
       remove:model.count>2?remove:null,onZoom:(v)=>edit((){
         p.zoom=v;p.focus=p.crop(model.frames[selected].photo).center;
-      }),reset:()=>edit(p.reset));
+      },'zoom$selected'),reset:()=>edit(p.reset));
   }
   @override Widget build(BuildContext context){
     final empty=current==null;
-    return PopScope(canPop:!busy,child:Scaffold(
+    return CallbackShortcuts(bindings:{
+      const SingleActivator(LogicalKeyboardKey.keyZ,control:true):()=>history(false),
+      const SingleActivator(LogicalKeyboardKey.keyY,control:true):()=>history(true),
+    },child:Focus(autofocus:true,child:PopScope(canPop:!busy,child:Scaffold(
       appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Collage')),actions:[
+        PopupMenuButton<int>(tooltip:tr('Tools'),enabled:!busy,
+          onSelected:(value){
+            switch(value){
+              case 0:history(false);
+              case 1:history(true);
+              case 2:edit(()=>model.landscape=!model.landscape);
+            }
+          },itemBuilder:(_)=>[
+            PopupMenuItem(value:0,enabled:past.isNotEmpty,child:Text(tr('Undo'))),
+            PopupMenuItem(value:1,enabled:future.isNotEmpty,child:Text(tr('Redo'))),
+            PopupMenuItem(value:2,child:Text(tr(model.landscape?'Portrait':'Landscape'))),
+          ]),
         // Shuffle is a contextual arrangement action, not part of the
         // caption's text width. It must never resize the collage itself.
         if(model.style>=8)IconButton(tooltip:tr('Shuffle'),icon:const _StudioIcon(Icons.shuffle),
@@ -705,7 +813,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
             _desktop?'Drag to frame · Photo zoom slider':'Drag to frame · Pinch to zoom');
           final captionStyle=TextStyle(fontSize:13,color:_secondaryText);
           Widget statusRow()=>ConstrainedBox(constraints:const BoxConstraints(minHeight:46),
-            child:Center(child:Text(busy?status:hint,textAlign:TextAlign.center,style:captionStyle)));
+            child:Center(child:Tooltip(
+              message:busy||empty?'':tr('Hold and drag to swap'),
+              child:Text(busy?status:hint,textAlign:TextAlign.center,style:captionStyle))));
           Widget caption(double height)=>SizedBox(height:height,child:Center(
             child:SingleChildScrollView(key:ValueKey(busy),child:statusRow())));
           double portraitCaptionHeight(){
@@ -728,7 +838,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           final grid=workstation&&(tab==0||tab==3);
           final dock=_collageToolDock(context,expandedChoices:grid,
             tools:grid?choiceGrid(tab==0):[stylePicker,cropTools,spacing,papers][tab](),
-            tab:tab,onTab:(i)=>edit(()=>tab=i),bounded:wide,
+            tab:tab,onTab:(i)=>update(()=>tab=i),bounded:wide,
             animateControls:!_visualMotionConserve(context,widget.conserveMotion)&&!highContrast);
           final action=FilledButton.icon(icon:_StudioIcon(empty?Icons.collections_outlined:Icons.arrow_forward),
             onPressed:busy?null:empty?()=>pick('New'):finish,
@@ -769,7 +879,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
             caption(portraitCaptionHeight()),
             AbsorbPointer(absorbing:busy,child:dock),const SizedBox(height:10),action,
           ]);
-        }))))));
+        }))))))));
   }
 }
 
@@ -778,7 +888,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
 class _CollageLibrary extends StatefulWidget {
   final int minimum,maximum;
   final String action;
-  const _CollageLibrary(this.action,this.minimum,this.maximum);
+  final _Collage? board;
+  const _CollageLibrary(this.action,this.minimum,this.maximum,{this.board});
   @override State<_CollageLibrary> createState()=>_CollageLibraryState();
 }
 
@@ -891,7 +1002,13 @@ class _CollageLibraryState extends State<_CollageLibrary>{
       GridView.builder(key:ValueKey((kind,query)),itemCount:visible.length,
         gridDelegate:SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:_desktop?212:180,
           mainAxisExtent:148+scale*3,crossAxisSpacing:_gap,mainAxisSpacing:_gap),
-        itemBuilder:(_,i)=>tile(visible[i]));
+        itemBuilder:(_,i){
+          final row=visible[i],child=tile(row);
+          if(!_desktop)return child;
+          return Draggable<_RowData>(data:row,
+            feedback:Material(child:Padding(padding:const EdgeInsets.all(8),child:Text(row['name'] as String))),
+            child:child);
+        });
     return Scaffold(appBar:AppBar(title:Text(tr('Library')),
       toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null),
       body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1440),
@@ -900,7 +1017,25 @@ class _CollageLibraryState extends State<_CollageLibrary>{
             ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.34),
               child:SingleChildScrollView(primary:false,child:Padding(
                 padding:const EdgeInsets.symmetric(vertical:_gap),child:filters))),
-            Expanded(child:grid),
+            Expanded(child:_desktop&&box.maxWidth>=820&&widget.board!=null?
+              Row(children:[Expanded(child:grid),const SizedBox(width:12),
+                SizedBox(width:200,child:DragTarget<_RowData>(
+                  onWillAcceptWithDetails:(d)=>!chosen.contains(d.data)&&(chosen.length<max||max==1),
+                  onAcceptWithDetails:(d)=>setState((){
+                    if(max==1)chosen.clear();
+                    chosen.add(d.data);
+                  }),
+                  builder:(_,over,__)=>Card(color:over.isEmpty?null:Theme.of(context).colorScheme.primaryContainer,
+                    child:Column(children:[
+                      Expanded(child:Center(child:AspectRatio(aspectRatio:widget.board!.canvas.aspectRatio,
+                        child:CustomPaint(painter:_BoardPainter(widget.board!))))),
+                      Flexible(child:ListView(children:[
+                        ListTile(leading:const _StudioIcon(Icons.add_photo_alternate_outlined),title:Text(tr(widget.action))),
+                        for(final row in chosen)ListTile(title:Text(row['name'] as String),
+                          onTap:()=>setState(()=>chosen.remove(row))),
+                      ])),
+                    ])),
+                ))]):grid),
             ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.32),
               child:SingleChildScrollView(primary:false,child:Padding(
                 padding:const EdgeInsets.symmetric(vertical:_gap),child:Row(children:[
