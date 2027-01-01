@@ -26,12 +26,22 @@ class _Host implements Process {
       final cmd=jsonDecode(line);
       methods.add(cmd['method']);
       if(cmd['method']=='render'){kill();return;}
+      output.add(utf8.encode('${jsonEncode({'id':cmd['id'],'started':cmd['method']})}\n'));
       final result=cmd['method']=='source'?[0,1200,1600,9,{'__or_bytes':'AQ=='}]:true;
       output.add(utf8.encode('${jsonEncode({'id':cmd['id'],'result':result})}\n'));
     });
   }
 }
 void main(){
+  test('restarted renderer cannot resolve a stale collage handle',(){
+    final photos=CollageHandles();
+    final old=photos.register(1);
+    photos.reset();
+    final fresh=photos.register(1);
+    expect(photos.keep([old,fresh]),[1]);
+    expect(()=>photos.resolve(old),throwsStateError);
+    expect(photos.resolve(fresh),1);
+  });
   test('explicit recovery reloads only source and does not replay output operations',()async{
     final hosts=<_Host>[];
     final worker=DesktopWorker.forTesting(()async{final host=_Host();hosts.add(host);return host;});
