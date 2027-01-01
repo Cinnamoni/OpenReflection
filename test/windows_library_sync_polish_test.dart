@@ -147,6 +147,7 @@ void main(){
     expect(exited,isTrue);expect(overlap,isFalse);expect(writes,[lineage]);
     expect(confirm,findsNothing);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
 
 }
