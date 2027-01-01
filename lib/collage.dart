@@ -614,7 +614,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         final limit=mode=='Replace'?1:mode=='Add'?12-model.photos.length:12;
         final rows=await openPage<List<_RowData>>(context,_CollageLibrary(
           mode=='Replace'?'Replace photo':mode=='Add'?'Add photos':'Create collage',
-          mode=='New'?2:1,limit),conserveMotion:widget.conserveMotion,waitForExit:true);
+          mode=='New'?2:1,limit,board:model),conserveMotion:widget.conserveMotion,waitForExit:true);
         if(!mounted||rows==null||rows.isEmpty)return;
         // Snapshot approved Library images. No native collage IDs are
         // allocated and subsequent Library edits cannot change this draft.
@@ -697,10 +697,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
         full.add(await _decodePrint(bytes!));
       }
       final recorder=ui.PictureRecorder();
-      _BoardPainter(model,full:full).paint(Canvas(recorder),model.canvas);
+      // Both native hosts expect panel coordinates, even for a sideways frame.
+      final panel=Canvas(recorder);
+      if(model.landscape){panel.translate(_page.width,0);panel.rotate(math.pi/2);}
+      _BoardPainter(model,full:full).paint(panel,model.canvas);
       final picture=recorder.endRecording();
       try{
-        final image=await picture.toImage(model.canvas.width.toInt(),model.canvas.height.toInt());
+        final image=await picture.toImage(_page.width.toInt(),_page.height.toInt());
         try{
           final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
           // Both hosts acknowledge replacing the working source. A failed
@@ -958,7 +961,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           final workstation=_desktop&&box.maxWidth>=900;
           final wide=workstation||box.maxWidth>=500&&box.maxWidth>box.maxHeight*1.25;
           final hint=tr(empty?'Sample layout · Choose photos to begin':
-            _desktop?'Drag to frame · Photo zoom slider':'Drag to frame · Pinch to zoom');
+            _desktop?'Drag to frame · Photo zoom slider':'Drag to frame · Pinch to zoom')+(empty?'':' · '+tr('Hold and drag to swap'));
           final captionStyle=TextStyle(fontSize:13,color:_secondaryText);
           Widget statusRow()=>ConstrainedBox(constraints:const BoxConstraints(minHeight:46),
             child:Center(child:Text(busy?status:hint,textAlign:TextAlign.center,style:captionStyle)));
@@ -1034,7 +1037,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
 class _CollageLibrary extends StatefulWidget {
   final int minimum,maximum;
   final String action;
-  const _CollageLibrary(this.action,this.minimum,this.maximum);
+  final _Collage? board;
+  const _CollageLibrary(this.action,this.minimum,this.maximum,{this.board});
   @override State<_CollageLibrary> createState()=>_CollageLibraryState();
 }
 
@@ -1147,7 +1151,13 @@ class _CollageLibraryState extends State<_CollageLibrary>{
       GridView.builder(key:ValueKey((kind,query)),itemCount:visible.length,
         gridDelegate:SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:_desktop?212:180,
           mainAxisExtent:148+scale*3,crossAxisSpacing:_gap,mainAxisSpacing:_gap),
-        itemBuilder:(_,i)=>tile(visible[i]));
+        itemBuilder:(_,i){
+          final row=visible[i],child=tile(row);
+          if(!_desktop)return child;
+          return Draggable<_RowData>(data:row,
+            feedback:Material(child:Padding(padding:const EdgeInsets.all(8),child:Text(row['name'] as String))),
+            child:child);
+        });
     return Scaffold(appBar:AppBar(title:Text(tr('Library')),
       toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null),
       body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1440),
@@ -1156,7 +1166,25 @@ class _CollageLibraryState extends State<_CollageLibrary>{
             ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.34),
               child:SingleChildScrollView(primary:false,child:Padding(
                 padding:const EdgeInsets.symmetric(vertical:_gap),child:filters))),
-            Expanded(child:grid),
+            Expanded(child:_desktop&&box.maxWidth>=820&&widget.board!=null?
+              Row(children:[Expanded(child:grid),const SizedBox(width:12),
+                SizedBox(width:200,child:DragTarget<_RowData>(
+                  onWillAcceptWithDetails:(d)=>!chosen.contains(d.data)&&(chosen.length<max||max==1),
+                  onAcceptWithDetails:(d)=>setState((){
+                    if(max==1)chosen.clear();
+                    chosen.add(d.data);
+                  }),
+                  builder:(_,over,__)=>Card(color:over.isEmpty?null:Theme.of(context).colorScheme.primaryContainer,
+                    child:Column(children:[
+                      Expanded(child:Center(child:AspectRatio(aspectRatio:widget.board!.canvas.aspectRatio,
+                        child:CustomPaint(painter:_BoardPainter(widget.board!))))),
+                      Flexible(child:ListView(children:[
+                        ListTile(leading:const _StudioIcon(Icons.add_photo_alternate_outlined),title:Text(tr(widget.action))),
+                        for(final row in chosen)ListTile(title:Text(row['name'] as String),
+                          onTap:()=>setState(()=>chosen.remove(row))),
+                      ])),
+                    ])),
+                ))]):grid),
             ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.32),
               child:SingleChildScrollView(primary:false,child:Padding(
                 padding:const EdgeInsets.symmetric(vertical:_gap),child:Row(children:[
