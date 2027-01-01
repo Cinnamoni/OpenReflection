@@ -19,11 +19,11 @@ public final class PreviewReply {
         @Override public void write(byte[] b,int off,int len){bytes+=len;}
     }
     private static void oldReply(PrintStream output,Object value){
-        output.println(new JSONObject().put("id",1).put("result",DesktopHost.encode(value)));
+        output.println(new JSONObject().put("id",1).put("result",DesktopProtocol.encode(value)));
         output.flush();
     }
     private static void streamedReply(PrintStream output,Object value)throws IOException{
-        if(!DesktopPreviewReply.tryWrite(output,1,value,DesktopHost::encode))throw new AssertionError("Expected streaming");
+        if(!DesktopPreviewReply.tryWrite(output,1,value,DesktopProtocol::encode))throw new AssertionError("Expected streaming");
     }
     private static byte[] payload()throws IOException{
         var image=new BufferedImage(1200,1600,BufferedImage.TYPE_INT_RGB);

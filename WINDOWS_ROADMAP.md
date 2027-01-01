@@ -1,4 +1,4 @@
-# Windows development roadmap (249 improvements)
+# Windows development roadmap (250 improvements)
 
 WR-236 through WR-245 are reserved for later phases and excluded from the total.
 
@@ -312,6 +312,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 257 | 14 | Separate proof encoding and thumbnail work (#1137) | Physical checks pending | Bounded PNG worker, immutable proof inputs and blocked-thumbnail smoke test. |
 | 258 | 14 | Incremental asynchronous cache maintenance (#1137) | Physical checks pending | Bucket locks, clear epoch, Settings progress and smoke test. |
 | 259 | 14 | Background clipboard conversion (#1137) | Physical checks pending | WIC worker and platform-thread completion in openreflection_file_dialog.cpp. |
+| 260 | 15 | Extract desktop host services and tests (#1140) | Source refactor | DesktopHostTests, protocol parity, render, import, queue, Library, transfer and diagnostics services. |
 
 ## Phase 9 verification
 
