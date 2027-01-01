@@ -170,7 +170,8 @@ class _StackFolder extends StatelessWidget{
   final List<_RowData> members;
   final Map<_RowData,int> counts;
   final Widget Function(_RowData,int) artwork;
-  const _StackFolder({required this.members,required this.counts,required this.artwork});
+  final bool conserveMotion;
+  const _StackFolder({required this.members,required this.counts,required this.artwork,required this.conserveMotion});
 
   @override Widget build(BuildContext context){
     final theme=Theme.of(context),scheme=theme.colorScheme;
@@ -225,11 +226,13 @@ class _StackFolder extends StatelessWidget{
               Text(' $count',style:const TextStyle(color:Colors.white)),
             ])))))),
         PositionedDirectional(end:0,bottom:0,child:SizedBox.square(dimension:48,
-          child:PopupMenuButton<String>(key:ValueKey('stack-options-$id'),tooltip:'${tr("Actions")}: $name',
-            icon:_projectActionIcon(Icons.more_vert),onSelected:finish,itemBuilder:(_)=>[
-              PopupMenuItem(value:'remove',child:Text(tr('Remove from stack'))),
-              PopupMenuItem(value:'split',child:Text(tr('Unstack'))),
-            ]))),
+          child:_PhotoActionMenu(key:ValueKey('stack-options-$id'),tooltip:'${tr("Actions")}: $name',
+            enabled:true,conserveMotion:conserveMotion,icon:_projectActionIcon(Icons.more_vert),
+            items:const [('remove','Remove from stack'),('split','Unstack')],
+            onSelected:(action,exit)async{
+              await exit;
+              if(context.mounted&&ModalRoute.isCurrentOf(context)==true)finish(action);
+            }))),
       ]));
   }
 }

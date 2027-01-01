@@ -110,4 +110,66 @@ void main(){
       debugDefaultTargetPlatformOverride=null;
     });
   }
+
+  for(final (mode,reduced) in [('Full',false),('Full',true),('Off',false),('Minimal',false),('Adaptive',false)])
+    testWidgets('Android stack menu closes before folder and metadata write ($mode,$reduced)',(tester)async{
+      debugDefaultTargetPlatformOverride=TargetPlatform.android;
+      try{
+        f.size(tester,const Size(390,844));
+        tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+        addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        Map stacks={'0':[['project/p1','project/p2']]};
+        var menuExited=false,folderExited=false,overlap=false;
+        final writes=<Map>[];
+        f.messenger.setMockMethodCallHandler(app.bridge,(call)async{
+          switch(call.method){
+            case 'claimLaunchAnimation':return false;
+            case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':mode,'motionConstrained':false};
+            case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
+              'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],
+              'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+            case 'projects':return [for(int i=1;i<=3;i++)['p$i',1700000000000-i,f.png,100,1]];
+            case 'homeGroups':return jsonEncode({'stacks':stacks,'photos':[]});
+            case 'list':return [];
+            case 'libraryStacks':
+              if(!menuExited||!folderExited)overlap=true;
+              stacks=jsonDecode(call.arguments as String);writes.add(stacks);return true;
+            case 'thumb':case 'projectThumb':case 'homeOriginal':return f.png;
+          }
+          return null;
+        });
+        app.main();await tester.pumpAndSettle();
+        final cover=find.byKey(const ValueKey('home-open-project-p1'));
+        await tester.ensureVisible(cover);await tester.pumpAndSettle();
+        await tester.tap(cover);await tester.pumpAndSettle();
+        final folder=find.byKey(const ValueKey('stack-folder'));
+        final folderRoute=ModalRoute.of(tester.element(folder))!;
+        folderRoute.completed.then((_)=>folderExited=true);
+        await tester.tap(find.byKey(const ValueKey('stack-options-project/p1')));
+        await tester.pumpAndSettle();
+        final action=find.text('Unstack');
+        final menuRoute=ModalRoute.of(tester.element(action))!;
+        menuRoute.completed.then((_)=>menuExited=true);
+        final normal=!reduced&&(mode=='Full'||mode=='Adaptive');
+        expect(menuRoute.transitionDuration,normal?const Duration(milliseconds:140):Duration.zero);
+        expect(writes,isEmpty);
+        await tester.tap(action);await tester.pump();
+        for(int i=0;i<80;i++){
+          if(!menuExited&&folderRoute.animation!.status==AnimationStatus.reverse)overlap=true;
+          if(writes.isNotEmpty)break;
+          await tester.pump(const Duration(milliseconds:10));
+        }
+        await tester.pumpAndSettle();
+        expect(menuExited,isTrue);
+        expect(folderExited,isTrue);
+        expect(overlap,isFalse);
+        expect(writes,[{'0':[]}]);
+        expect(folder,findsNothing);
+        expect(find.byKey(const ValueKey('home-open-project-p2')),findsOneWidget);
+        expect(tester.takeException(),isNull);
+      }finally{
+        await tester.pumpWidget(const SizedBox.shrink());
+        debugDefaultTargetPlatformOverride=null;
+      }
+    });
 }
