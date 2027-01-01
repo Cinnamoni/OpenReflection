@@ -156,24 +156,53 @@ extension _Precision on _StudioState {
       // at accessible text sizes, using the same compact dialog geometry
       // as the Saved looks name field.
       final compact=MediaQuery.textScalerOf(ctx).scale(16)>20||MediaQuery.sizeOf(ctx).width<340;
+      final theme=Theme.of(ctx);
+      final field=TextFormField(autofocus:true,initialValue:'$current',
+        key:_desktop?const ValueKey('windows-exact-value-field'):null,
+        keyboardType:TextInputType.numberWithOptions(signed:range.first<0),
+        textDirection:_desktop?TextDirection.ltr:null,
+        style:_desktop?theme.textTheme.bodyMedium?.copyWith(
+          fontFeatures:const [ui.FontFeature.tabularFigures()]):null,
+        decoration:InputDecoration(
+          labelText:_desktop?tr('Enter value'):'${range.first} – ${range[1]}',
+          helperText:_desktop?null:'${tr("Default")} · ${defaultValue??range.last}'),
+        onFieldSubmitted:(_)=>apply(),
+        validator:(s){
+          final n=_parseEditorWholeNumber(s??'');
+          if(n==null||n<range.first||n>range[1])return tr('Enter a whole number in range');
+          parsed=n;return null;
+        });
+      final actions=[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:apply,child:Text(tr('Apply'))),
+      ];
+      if(_desktop){
+        final numeric=theme.textTheme.labelMedium?.copyWith(
+          fontFeatures:const [ui.FontFeature.tabularFigures()]);
+        return DesktopFormDialog(title:sectionName(key),width:360,
+          content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,
+            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Text(tr('Enter a whole number in range'),style:theme.textTheme.bodyMedium),
+              const SizedBox(height:_WinSpace.micro),
+              Text('${range.first} – ${range[1]}',key:const ValueKey('windows-exact-value-range'),
+                textDirection:TextDirection.ltr,style:numeric),
+              const SizedBox(height:_WinSpace.related),
+              Wrap(spacing:_WinSpace.related,runSpacing:_WinSpace.micro,
+                crossAxisAlignment:WrapCrossAlignment.center,children:[
+                  Text(tr('Default'),style:theme.textTheme.bodySmall),
+                  Text('${defaultValue??range.last}',key:const ValueKey('windows-exact-value-default'),
+                    textDirection:TextDirection.ltr,style:numeric),
+                ]),
+              const SizedBox(height:_WinSpace.group),
+              field,
+            ])),actions:actions);
+      }
       return AlertDialog(scrollable:true,
         insetPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:12):null,
         titlePadding:compact?const EdgeInsets.fromLTRB(16,16,16,8):null,
         contentPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:8):null,
-        titleTextStyle:compact?Theme.of(ctx).textTheme.titleMedium:null,
-        title:Text(sectionName(key)),content:Form(key:form,
-        child:TextFormField(autofocus:true,initialValue:'$current',
-          keyboardType:TextInputType.numberWithOptions(signed:range.first<0),
-          decoration:InputDecoration(labelText:'${range.first} – ${range[1]}',helperText:'${tr("Default")} · ${defaultValue??range.last}'),
-          onFieldSubmitted:(_)=>apply(),
-          validator:(s){
-            final n=_parseEditorWholeNumber(s??'');
-            if(n==null||n<range.first||n>range[1])return tr('Enter a whole number in range');
-            parsed=n;return null;
-          })),actions:[
-            TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-            FilledButton(onPressed:apply,child:Text(tr('Apply'))),
-          ]);
+        titleTextStyle:compact?theme.textTheme.titleMedium:null,
+        title:Text(sectionName(key)),content:Form(key:form,child:field),actions:actions);
     }
     final navigator=Navigator.of(context,rootNavigator:true);
     final answer=await (motionConserve||!_decorativeMotionEnabled(context)?
