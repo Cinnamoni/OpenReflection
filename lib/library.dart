@@ -1908,7 +1908,8 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
         final saved=await bridge.invokeMethod<bool>('frameFeedback',{'name':r['id'],'frame':r['frame'],'rating':rating});
         if(currentLibrary&&studio.foreground)notice(context,tr(saved==true?'Saved':'Could not save preferences'));
         return;
-      case 'Rename':await _editProjectMetadata(context,tags,r['project'],'name');return;
+      case 'Rename':await _editProjectMetadata(context,tags,r['project'],'name',
+        conserveMotion:_desktop?studio.motionConserve:null);return;
       case 'Send':await send(r,actionExit:actionExit);return;
       case 'Preview':await preview(r,actionExit:actionExit);return;
       case 'Save as Profile':await profile(r);return;
@@ -1920,8 +1921,9 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
       case 'Delete':await remove(list);return;
       case 'Unfavourite':await remove(list,unpin:true);return;
       case 'Set album':
-        final name=await _nameDialog(context,tr('Album name · blank to remove'),initial:r['album']??'');
-        if(name==null)return;
+        final name=await _nameDialog(context,tr('Album name · blank to remove'),initial:r['album']??'',
+          desktopLabel:tr('Album'),conserveMotion:_desktop?studio.motionConserve:null);
+        if(name==null||(_desktop&&!currentLibrary))return;
         await assignAlbum(list,name);
         return;
       case 'Export PNG':case 'Export ZIP':
@@ -2084,6 +2086,10 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
         await actionExit;
         if(currentLibrary)await editClassification(list,rating:choice=='Star rating');
         return;
+      }
+      if(_desktop&&(choice=='Rename'||choice=='Set album')){
+        await actionExit;
+        if(!currentLibrary||!studio.foreground)return;
       }
       await run(()=>perform(choice,list,actionExit:actionExit));
     }
