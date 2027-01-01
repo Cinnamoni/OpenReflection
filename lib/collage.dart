@@ -120,12 +120,13 @@ List<CollagePrint> collagePlan(int count,int style,double margin,double gap,int 
 }
 
 class _Photo {
-  final int id;
+  final int? id;
+  final Uint8List? proof;
   final Size size;
   final ui.Image thumb;
   double zoom=1;
   Offset focus=const Offset(.5,.5);
-  _Photo(this.id,this.size,this.thumb);
+  _Photo(this.id,this.size,this.thumb,{this.proof});
   double scale(Rect rect)=>math.max(rect.width/size.width,rect.height/size.height)*zoom;
   // Normalized crop centre follows the photo across template and order changes.
   Rect crop(Rect rect){
@@ -206,7 +207,7 @@ class _BoardPainter extends CustomPainter{
           ..lineTo(inner.right,inner.bottom)..close(),pen..color=const Color(0x5530294f));
       }else{
         final photo=model.photos[i],image=full?[i]??photo.thumb;
-        final crop=full==null?photo.crop(inner):const Rect.fromLTWH(0,0,1,1);
+        final crop=full==null||photo.proof!=null?photo.crop(inner):const Rect.fromLTWH(0,0,1,1);
         final src=Rect.fromLTRB(crop.left*image.width,crop.top*image.height,crop.right*image.width,crop.bottom*image.height);
         c.drawImageRect(image,src,inner,Paint()..filterQuality=miniature?FilterQuality.low:FilterQuality.medium);
       }
@@ -327,14 +328,14 @@ Widget _collageCropControls({required int position,required int count,required d
 // The native dock is also used as an inert example in Help, so its
 // illustrated tab, position controls and compact Reset cannot drift.
 Widget _collageToolDock(BuildContext context,{required Widget tools,required int tab,
-    required ValueChanged<int> onTab,bool bounded=false,bool animateControls=false}){
-  final content=SizedBox(height:math.max(112,82+MediaQuery.textScalerOf(context).scale(13)*1.3),child:tools);
+    required ValueChanged<int> onTab,bool bounded=false,bool expandedChoices=false,bool animateControls=false}){
+  final content=expandedChoices?tools:SizedBox(height:math.max(112,82+MediaQuery.textScalerOf(context).scale(13)*1.3),child:tools);
   // Share the editor's single-layer entrance: the active controls become
   // usable right away and the collage artwork and dock never cross-fade.
   final reveal=_EditorTrayReveal(tab:'collage-$tab',animate:animateControls,
     revealKey:const ValueKey('collage-options-reveal'),
-    child:bounded?Center(child:SingleChildScrollView(key:ValueKey(tab),child:content)):content);
-  return Material(color:surface,borderRadius:BorderRadius.circular(24),
+    child:expandedChoices?tools:bounded?Center(child:SingleChildScrollView(key:ValueKey(tab),child:content)):content);
+  return Material(color:surface,borderRadius:BorderRadius.circular(_desktop?8:24),
   clipBehavior:Clip.antiAlias,child:Column(children:[
     // In short wide windows, the active controls can scroll vertically;
     // the tab rail stays in reach and never covers the composition.
@@ -358,9 +359,10 @@ Widget _collageToolDock(BuildContext context,{required Widget tools,required int
 }
 
 class LayoutEditor extends StatefulWidget{
+  final Map catalog;
   final List? initialPhotos;
   final bool conserveMotion;
-  const LayoutEditor({super.key,this.initialPhotos,this.conserveMotion=false});
+  const LayoutEditor({super.key,this.catalog=const {},this.initialPhotos,this.conserveMotion=false});
   @override State<LayoutEditor> createState()=>_LayoutEditorState();
 }
 
@@ -392,7 +394,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     // complete ID set again. A cleanup error must not lock the editor or
     // escape an unawaited Remove action.
     try{
-      await bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)photo.id]);
+      await bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)if(photo.id!=null)photo.id]);
     }on PlatformException{
       debugPrint('Collage source cleanup deferred');
     }on MissingPluginException{
@@ -405,6 +407,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
   }
   Future<void> pick(String mode,{List? shared,Future<dynamic>? menuExit})async{
     if(busy)return;
+    final library=mode.startsWith('Library/');
+    if(library)mode=mode.substring('Library/'.length);
     endCropGesture();
     update((){busy=true;status=tr('Opening photos…');});
     final fresh=<_Photo>[];
@@ -418,14 +422,40 @@ class _LayoutEditorState extends State<LayoutEditor>{
         if(!mounted||ModalRoute.isCurrentOf(context)!=true||
             !(life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached))return;
       }
-      pruneNeeded=true;
-      final items=shared??await bridge.invokeMethod<List>('photos',mode!='Replace');
-      if(items==null||items.isEmpty||!mounted)return;
-      final n=items.length+(mode=='Add'?model.photos.length:0);
-      if(mode=='Replace'?n!=1:n<2||n>12)throw Exception(mode=='Replace'?'Choose one photo':'Use 2–12 photos in total');
-      for(final item in items){
-        final thumb=await _decodePrint(item['png']);
-        fresh.add(_Photo(item['id'],Size(item['w'].toDouble(),item['h'].toDouble()),thumb));
+      if(library){
+        final limit=mode=='Replace'?1:mode=='Add'?12-model.photos.length:12;
+        final rows=await openPage<List<_RowData>>(context,_CollageLibrary(
+          mode=='Replace'?'Replace photo':mode=='Add'?'Add photos':'Create collage',
+          mode=='New'?2:1,limit),conserveMotion:widget.conserveMotion,waitForExit:true);
+        if(!mounted||rows==null||rows.isEmpty)return;
+        // Snapshot approved Library images. No native collage IDs are
+        // allocated and subsequent Library edits cannot change this draft.
+        for(final row in rows){
+          update(()=>status=trFormat('Preparing photo {current} of {total}',
+            {'current':fresh.length+1,'total':rows.length}));
+          final record=await _prepareLibraryRecord(row,
+            {...editorDefaults(widget.catalog['defaultColor']??0)},widget.catalog);
+          final bytes=await bridge.invokeMethod<Uint8List>('libraryProof',record);
+          if(!mounted)return;
+          if(bytes==null||bytes.isEmpty)throw StateError(tr('Preview unavailable'));
+          final codec=await ui.instantiateImageCodec(bytes,targetWidth:480,allowUpscaling:false);
+          try{
+            final thumb=(await codec.getNextFrame()).image;
+            fresh.add(_Photo(null,Size(thumb.width.toDouble(),thumb.height.toDouble()),thumb,proof:bytes));
+          }finally{codec.dispose();}
+          if(!mounted)return;
+        }
+        pruneNeeded=mode!='Add';
+      }else{
+        pruneNeeded=true;
+        final items=shared??await bridge.invokeMethod<List>('photos',mode!='Replace');
+        if(items==null||items.isEmpty||!mounted)return;
+        final n=items.length+(mode=='Add'?model.photos.length:0);
+        if(mode=='Replace'?n!=1:n<2||n>12)throw Exception(mode=='Replace'?'Choose one photo':'Use 2–12 photos in total');
+        for(final item in items){
+          final thumb=await _decodePrint(item['png']);
+          fresh.add(_Photo(item['id'],Size(item['w'].toDouble(),item['h'].toDouble()),thumb));
+        }
       }
       if(!mounted)return;
       final old=<_Photo>[];
@@ -471,7 +501,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       for(int i=0;i<frames.length;i++){
         final p=model.photos[i],rect=frames[i].photo,src=p.crop(rect);
         update(()=>status=trFormat('Preparing photo {current} of {total}',{'current':i+1,'total':frames.length}));
-        final bytes=await bridge.invokeMethod<Uint8List>('collageCrop',{
+        final bytes=p.proof??await bridge.invokeMethod<Uint8List>('collageCrop',{
           'id':p.id,'scale':p.scale(rect),'left':src.left,'right':src.right,'top':src.top,'bottom':src.bottom,
         });
         full.add(await _decodePrint(bytes!));
@@ -605,12 +635,30 @@ class _LayoutEditorState extends State<LayoutEditor>{
   Widget papers()=>_collageRail(context,ListView.separated(scrollDirection:Axis.horizontal,
     padding:_desktop?const EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:_WinSpace.micro):const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>SizedBox(width:_desktop?_gap:5),itemCount:_papers.length,
-    itemBuilder:(_,i)=>_CollageChoiceTile(label:_papers[i],
+    itemBuilder:(_,i)=>paperChoice(i)));
+  Widget paperChoice(int i)=>_CollageChoiceTile(label:_papers[i],
       width:_collageChoiceWidth(context,_papers[i],82),
       selected:model.paper==i,duration:choiceMotion,onTap:()=>edit(()=>model.paper=i),
       preview:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
         border:Border.all(color:model.paper==i?_accentInk:_hairline,width:3)),child:model.paper==i?
-          _StudioIcon(Icons.check,color:i==1?Colors.white:Colors.black):null))));
+          _StudioIcon(Icons.check,color:i==1?Colors.white:Colors.black):null));
+  Widget choiceGrid(bool layouts){
+    final labels=layouts?_styles:_papers;
+    final extent=labels.fold<double>(84,(width,label)=>
+      math.max(width,_collageChoiceWidth(context,label,84)));
+    return LayoutBuilder(builder:(_,box){
+      const gap=_WinSpace.related;
+      final columns=math.max(1,((box.maxWidth-2*_WinSpace.panel+gap)/(extent+gap)).floor());
+      return GridView.builder(key:PageStorageKey('collage-choices-$tab'),
+        primary:false,padding:_WinSpace.panelInsets,
+        gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
+          crossAxisSpacing:gap,mainAxisSpacing:gap,
+          mainAxisExtent:(layouts?84:66)+MediaQuery.textScalerOf(context).scale(13)*1.5),
+        itemCount:labels.length,itemBuilder:(_,i)=>layouts?
+          _collageLayoutChoice(context,model,i,selected:model.style==i,
+            duration:choiceMotion,onTap:()=>edit(()=>model.style=i)):paperChoice(i));
+    });
+  }
   Widget cropTools(){
     final p=current;
     if(p==null)return Center(child:TextButton(onPressed:()=>pick('New'),child:Text(tr('Choose 2–12 photos'))));
@@ -628,6 +676,16 @@ class _LayoutEditorState extends State<LayoutEditor>{
         // caption's text width. It must never resize the collage itself.
         if(model.style>=8)IconButton(tooltip:tr('Shuffle'),icon:const _StudioIcon(Icons.shuffle),
           onPressed:busy?null:()=>edit(()=>model.seed++)),
+        if(empty)TextButton.icon(key:const ValueKey('collage-library'),
+          onPressed:busy?null:()=>pick('Library/New'),
+          icon:const _StudioIcon(Icons.photo_library_outlined),label:Text(tr('Library')))
+        else _PhotoActionMenu(enabled:!busy,conserveMotion:widget.conserveMotion,
+          icon:const _StudioIcon(Icons.photo_library_outlined),tooltip:tr('Library'),
+          onSelected:(action,exit)=>pick('Library/$action',menuExit:exit),items:[
+            if(model.count<12)('Add','Add photos'),
+            ('Replace','Replace photo'),
+            ('New','Replace all photos'),
+          ]),
         if(!empty)_PhotoActionMenu(enabled:!busy,conserveMotion:widget.conserveMotion,
           icon:const _StudioIcon(Icons.add_photo_alternate_outlined),tooltip:tr('Add photos'),
           onSelected:(action,exit)=>pick(action,menuExit:exit),items:[
@@ -639,7 +697,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
       // Freeze all collage tools until the native preparation completes.
       body:SafeArea(child:ExcludeFocus(excluding:busy,child:Padding(padding:_desktop?const EdgeInsets.fromLTRB(12,4,12,12):const EdgeInsets.fromLTRB(12,4,12,10),
         child:LayoutBuilder(builder:(context,box){
-          final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight*1.25;
+          final workstation=_desktop&&box.maxWidth>=900;
+          final wide=workstation||box.maxWidth>=500&&box.maxWidth>box.maxHeight*1.25;
           final hint=tr(empty?'Sample layout · Choose photos to begin':
             _desktop?'Drag to frame · Photo zoom slider':'Drag to frame · Pinch to zoom');
           final captionStyle=TextStyle(fontSize:13,color:_secondaryText);
@@ -664,7 +723,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
             painter.dispose();
             return math.min(box.maxHeight*.25,height);
           }
-          final dock=_collageToolDock(context,tools:[stylePicker,cropTools,spacing,papers][tab](),
+          final grid=workstation&&(tab==0||tab==3);
+          final dock=_collageToolDock(context,expandedChoices:grid,
+            tools:grid?choiceGrid(tab==0):[stylePicker,cropTools,spacing,papers][tab](),
             tab:tab,onTab:(i)=>edit(()=>tab=i),bounded:wide,
             animateControls:!_visualMotionConserve(context,widget.conserveMotion)&&!highContrast);
           final action=FilledButton.icon(icon:_StudioIcon(empty?Icons.collections_outlined:Icons.arrow_forward),
@@ -679,9 +740,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
             // available canvas rather than devoting 60% of the window to
             // short tool rails. Grow the dock with text scale, retaining
             // the existing split for smaller windows and Android.
-            final workstation=_desktop&&box.maxWidth>=900;
             final dockWidth=math.min((box.maxWidth-12)*.6,
-              math.max(360.0,320*MediaQuery.textScalerOf(context).scale(16)/16));
+              math.max((box.maxWidth*.30).clamp(360.0,480.0).toDouble(),320*MediaQuery.textScalerOf(context).scale(16)/16));
             final controls=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               Expanded(child:AbsorbPointer(absorbing:busy,child:dock)),
               const SizedBox(height:10),
@@ -708,5 +768,147 @@ class _LayoutEditorState extends State<LayoutEditor>{
             AbsorbPointer(absorbing:busy,child:dock),const SizedBox(height:10),action,
           ]);
         }))))));
+  }
+}
+
+// Pick from the same collections and thumbnail queues as Library. Preserve
+// insertion order across filters and do not render proofs while browsing.
+class _CollageLibrary extends StatefulWidget {
+  final int minimum,maximum;
+  final String action;
+  const _CollageLibrary(this.action,this.minimum,this.maximum);
+  @override State<_CollageLibrary> createState()=>_CollageLibraryState();
+}
+
+class _CollageLibraryState extends State<_CollageLibrary>{
+  final projects=_ProjectPreviews();
+  final saved=_SavedThumbnailCache(48);
+  final chosen=<_RowData>[];
+  final search=TextEditingController();
+  List<_RowData>? rows;
+  bool failed=false;
+  String kind='all';
+
+  @override void initState(){
+    super.initState();
+    unawaited(load());
+  }
+  @override void dispose(){
+    search.dispose();
+    projects.clear();
+    saved.clear();
+    super.dispose();
+  }
+  Future<void> load()async{
+    try{
+      final index=jsonDecode((await bridge.invokeMethod<String>('libraryIndex'))!) as Map;
+      if(!mounted)return;
+      final records=libraryRecords((await bridge.invokeMethod<List>('projects',true))!,index)
+        ..sort((a,b)=>(b['date'] as int).compareTo(a['date'] as int));
+      if(mounted)setState(()=>rows=records);
+    }catch(_){
+      if(mounted)setState(()=>failed=true);
+    }
+  }
+
+  Widget thumbnail(_RowData row){
+    if(row['kind']=='project')return projects.image(row['row'],360,enabled:true);
+    final key="${row['kind']}/${row['id']}";
+    return saved.queue.tile(key,cached:saved.containsKey(key),
+      read:()=>saved.load(row['id'],row['kind']=='favorite',identity:key),
+      paint:(future)=>FutureBuilder<Uint8List?>(future:future,initialData:saved.readyBytes(key),
+        builder:(_,snapshot){
+          const missing=Center(child:_StudioIcon(Icons.broken_image_outlined));
+          final bytes=snapshot.data;
+          if(bytes==null)return snapshot.connectionState==ConnectionState.done
+            ?missing:const Center(child:_StudioIcon(Icons.photo_outlined));
+          return Image.memory(bytes,fit:BoxFit.contain,cacheWidth:360,errorBuilder:(_,__,___)=>missing);
+        }));
+  }
+
+  static const labels={'all':'All','project':'Projects','favorite':'Favourites','sent':'Sent'};
+  Widget tile(_RowData row){
+    final index=chosen.indexOf(row);
+    final selected=index>=0;
+    final enabled=selected||chosen.length<widget.maximum||widget.maximum==1;
+    final name=row['name'] as String;
+    final collection=tr(labels[row['kind']]!);
+    void toggle()=>setState((){
+      if(selected){chosen.removeAt(index);return;}
+      if(widget.maximum==1)chosen.clear();
+      chosen.add(row);
+    });
+    return Semantics(key:ValueKey("collage-source-${row['kind']}-${row['id']}"),
+      button:true,selected:selected,enabled:enabled,label:'$name · $collection',
+      value:selected?'${index+1}':null,
+      child:Material(color:selected?_lilacWash:surface,
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8),
+          side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
+        clipBehavior:Clip.antiAlias,child:InkWell(onTap:enabled?toggle:null,
+          child:ExcludeSemantics(child:Stack(fit:StackFit.expand,children:[
+            Padding(padding:const EdgeInsets.all(_gap),child:Column(children:[
+              Expanded(child:SizedBox.expand(child:thumbnail(row))),
+              const SizedBox(height:4),
+              Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
+              Text(collection,style:Theme.of(context).textTheme.labelMedium,maxLines:1,overflow:TextOverflow.ellipsis),
+            ])),
+            if(selected)PositionedDirectional(top:6,end:6,child:CircleAvatar(
+              backgroundColor:Theme.of(context).colorScheme.primary,
+              foregroundColor:Theme.of(context).colorScheme.onPrimary,child:Text('${index+1}'))),
+          ])))));
+  }
+
+  @override Widget build(BuildContext context){
+    final query=search.text.trim().toLowerCase();
+    final visible=rows?.where((r)=>(kind=='all'||kind==r['kind'])&&
+      "${r['name']} ${r['album']??''}".toLowerCase().contains(query)).toList()??<_RowData>[];
+    final max=widget.maximum;
+    final scale=MediaQuery.textScalerOf(context).scale(16);
+    final filters=Row(children:[
+      PopupMenuButton<String>(tooltip:tr('Library'),initialValue:kind,
+        onSelected:(v)=>setState(()=>kind=v),
+        itemBuilder:(_)=>[for(final e in labels.entries)CheckedPopupMenuItem(
+          value:e.key,checked:kind==e.key,child:Text(tr(e.value)))],
+        child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48,maxWidth:144),
+          child:Row(mainAxisSize:MainAxisSize.min,children:[
+            Flexible(child:Text(tr(labels[kind]!),maxLines:1,overflow:TextOverflow.ellipsis)),
+            const _StudioIcon(Icons.arrow_drop_down),
+          ]))),
+      const SizedBox(width:_gap),
+      Expanded(child:TextField(controller:search,onChanged:(_)=>setState((){}),
+        decoration:InputDecoration(labelText:tr('Search photos and albums'),
+          suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear filters'),
+            onPressed:()=>setState(search.clear),icon:const _StudioIcon(Icons.close))))),
+    ]);
+    final grid=failed?Center(child:SingleChildScrollView(child:TextButton(
+      onPressed:(){setState(()=>failed=false);unawaited(load());},
+      child:Text(tr('Could not load photos')+' · '+tr('Retry'))))):
+      visible.isEmpty?AndroidLibraryStatus(busy:rows==null,label:tr(rows?.isEmpty==true?
+        'No recent projects':'No matching projects'),clear:query.isEmpty&&kind=='all'?null:
+        ()=>setState((){search.clear();kind='all';})):
+      GridView.builder(key:ValueKey((kind,query)),itemCount:visible.length,
+        gridDelegate:SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:_desktop?212:180,
+          mainAxisExtent:148+scale*3,crossAxisSpacing:_gap,mainAxisSpacing:_gap),
+        itemBuilder:(_,i)=>tile(visible[i]));
+    return Scaffold(appBar:AppBar(title:Text(tr('Library')),
+      toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null),
+      body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1440),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:LayoutBuilder(
+          builder:(_,box)=>Column(children:[
+            ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.34),
+              child:SingleChildScrollView(primary:false,child:Padding(
+                padding:const EdgeInsets.symmetric(vertical:_gap),child:filters))),
+            Expanded(child:grid),
+            ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.32),
+              child:SingleChildScrollView(primary:false,child:Padding(
+                padding:const EdgeInsets.symmetric(vertical:_gap),child:Row(children:[
+                  Flexible(child:Semantics(liveRegion:true,child:Text('${chosen.length} / $max'))),
+                  const SizedBox(width:_gap),
+                  Expanded(flex:2,child:Align(alignment:AlignmentDirectional.centerEnd,
+                    child:FilledButton(key:const ValueKey('collage-library-confirm'),
+                      onPressed:chosen.length<widget.minimum?null:()=>Navigator.pop(context,chosen),
+                      child:Text(tr(widget.action),textAlign:TextAlign.center)))),
+                ])))),
+          ])))))));
   }
 }

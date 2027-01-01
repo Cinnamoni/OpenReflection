@@ -196,7 +196,7 @@ For more control, open **Tools** (three dots) and select **Switch to Pro Edit**.
 
 ### Beyond a single photo
 
-- **Create collage** is on the home screen. Once opened in the editor, the collage is saved as one combined picture.
+- **Create collage** is on the home screen. Choose 2–12 photos from your device or select **Library** to browse Projects, Favourites and Sent. Select images in the order you want them placed. Use the Library icon to add more photos, replace the selected photo or start over. Library images use the saved appearance. Once opened in the editor, the collage is saved as one combined picture.
 - **Settings → Open book** lets you choose a page to review and send. Each page needs its own NFC tap.
 - **Settings → Camera calibration → Start calibration wizard** guides you through Standard or Professional measurement and saving. Resume an unfinished session on the same frame type. Manual calibration remains available.
 - **Settings → Camera calibration** offers Standard (one V2 sheet, 60 patches, 51 saved colours) and Professional (two V2 sheets, 120 patches, 96 saved colours, including 45 three-pigment mixtures).

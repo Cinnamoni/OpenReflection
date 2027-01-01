@@ -448,7 +448,7 @@ extension _Workbench on _StudioState {
         photos=await bridge.invokeMethod<List>('photosPaths',desktopInputs);
         if(photos==null||photos.length!=desktopInputs.length||!mounted)return;
       }
-      if(await openPage<bool>(context,LayoutEditor(initialPhotos:photos,conserveMotion:motionConserve))==true&&mounted)await newPhoto();
+      if(await openPage<bool>(context,LayoutEditor(catalog:catalog,initialPhotos:photos,conserveMotion:motionConserve))==true&&mounted)await newPhoto();
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
   Future<void> openSavedPhoto(bool stars,String name)async{
