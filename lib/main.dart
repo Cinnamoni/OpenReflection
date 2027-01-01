@@ -1904,14 +1904,44 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(result.entries.any((e)=>values[e.key]!=e.value))change(result);
   }
   void timing(){
-    showDialog(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Preview timing')),
-      content:SingleChildScrollView(child:SelectableText('${tr('Last completed requests, including queue time. Screen refresh is excluded.')}\n\n${tr('Draft')}\n${draftTime.isEmpty?"—":draftTime}\n\n${tr('Final')}\n${finalTime.isEmpty?"—":finalTime}'
+    showDialog(context:context,builder:(ctx){
+      final report='${tr('Last completed requests, including queue time. Screen refresh is excluded.')}\n\n${tr('Draft')}\n${draftTime.isEmpty?"—":draftTime}\n\n${tr('Final')}\n${finalTime.isEmpty?"—":finalTime}'
         '${_lastHomeOpening.isEmpty?"":"\n\n$_lastHomeOpening"}'
         '${_lastHomeReturn.isEmpty?"":"\n\n$_lastHomeReturn"}'
         '${_lastAutoFrames.isEmpty?"":"\n\n${tr('Auto progress')}\n$_lastAutoFrames"}'
-        '${_lastTransferFrames.isEmpty?"":"\n\n${tr('Transfer progress')}\n$_lastTransferFrames"}')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
+        '${_lastTransferFrames.isEmpty?"":"\n\n${tr('Transfer progress')}\n$_lastTransferFrames"}';
+      if(_desktop){
+        final theme=Theme.of(ctx),colors=theme.colorScheme;
+        final sections=report.split('\n\n');
+        // Keep the whole original report selectable in one operation, but
+        // distinguish its headings from the raw metrics with desktop type.
+        TextSpan section(int i){
+          final text=sections[i],line=text.indexOf('\n');
+          if(i==0)return TextSpan(text:text,style:theme.textTheme.bodyMedium?.copyWith(
+            color:highContrast?colors.onSurface:colors.onSurfaceVariant));
+          if(line<0)return TextSpan(text:text,style:theme.textTheme.titleSmall);
+          return TextSpan(children:[
+            TextSpan(text:text.substring(0,line),style:theme.textTheme.titleSmall),
+            TextSpan(text:text.substring(line)),
+          ]);
+        }
+        return DesktopFormDialog(title:tr('Preview timing'),width:480,
+          content:SelectableText.rich(TextSpan(children:[
+            for(int i=0;i<sections.length;i++)...[
+              if(i>0)const TextSpan(text:'\n\n'),
+              section(i),
+            ],
+          ]),key:const ValueKey('windows-preview-timing-report'),
+            style:theme.textTheme.bodyMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])),
+          actions:[
+            TextButton(key:const ValueKey('windows-preview-timing-close'),autofocus:true,
+              onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close'))),
+          ]);
+      }
+      return AlertDialog(title:Text(tr('Preview timing')),
+        content:SingleChildScrollView(child:SelectableText(report)),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
+    });
   }
   String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["cached"]==true?"cached raster":m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
   void displayResult(dynamic result){
