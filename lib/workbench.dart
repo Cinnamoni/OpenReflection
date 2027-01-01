@@ -678,18 +678,35 @@ extension _Workbench on _StudioState {
       Tooltip(message:libraryHeadingTooltip,child:InkWell(
         key:const ValueKey('home-library-heading-action'),
         onTap:openLibrary,child:libraryHeadingContent));
-    final heading=Wrap(spacing:8,runSpacing:_desktop?_gap:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
+    final recentCount=homeShelf==0&&projects.isNotEmpty?_projectCount(projects.length):null;
+    Widget projectCount()=>Text(recentCount!,key:const ValueKey('home-project-count'),
+      style:theme.textTheme.bodySmall);
+    final standardHeading=Wrap(spacing:8,runSpacing:_desktop?_gap:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
       // The heading is a command, not merely text with a gesture. Expose one
       // button node to TalkBack while keeping the visual tooltip and hit area.
       _desktop?libraryHeadingAction:Semantics(
         key:const ValueKey('android-home-library-heading-semantics'),
         container:true,button:true,enabled:enabled,label:tr('Manage library'),
         excludeSemantics:true,onTap:openLibrary,child:libraryHeadingAction),
-      if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
-        key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
+      if(recentCount!=null)projectCount(),
       if(homeShelf==2&&hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),
         key:const ValueKey('home-direct-sent-only'),style:theme.textTheme.bodySmall),
     ]);
+    // In compact Recent the title alone is too short for a touch command.
+    // Its existing count and adjacent Manage row already reserve the space
+    // for one complete target. Combine title and count without pushing the
+    // artwork down; expose the count as the accessible command's value.
+    final compactRecentHeading=!_desktop&&!splitLayout&&recentCount!=null;
+    final heading=compactRecentHeading?Semantics(
+      key:const ValueKey('android-home-library-heading-semantics'),
+      container:true,button:true,enabled:enabled,label:tr('Manage library'),
+      value:recentCount,excludeSemantics:true,onTap:openLibrary,
+      child:Tooltip(message:libraryHeadingTooltip,child:InkWell(
+        key:const ValueKey('home-library-heading-action'),onTap:openLibrary,
+        child:ConstrainedBox(constraints:const BoxConstraints(minHeight:_target),
+          child:Align(alignment:AlignmentDirectional.centerStart,widthFactor:1,heightFactor:1,
+            child:Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,
+              children:[libraryHeadingContent,projectCount()])))))):standardHeading;
     final Widget? libraryAction=homeShelf==0?
       projects.isEmpty?null:TextButton(onPressed:projectEnabled?manage:null,child:Text(tr('Manage'))):
       TextButton(onPressed:enabled?()async{
