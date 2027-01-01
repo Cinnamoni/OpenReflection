@@ -790,8 +790,16 @@ class _LayoutEditorState extends State<LayoutEditor>{
       final p=model.photos.removeAt(selected);model.photos.insert(next,p);selected=next;model.backdrop=model.photos.indexOf(back);
     });
   }
+  bool get validSources{
+    if(!Platform.isWindows)return true;
+    final missing=model.photos.indexWhere((p)=>p.id!=null&&!DesktopWorker.instance.hasPhoto(p.id!));
+    if(missing<0)return true;
+    update(()=>selected=missing);
+    notice(context,tr('Select the highlighted photo again after renderer recovery.'));
+    return false;
+  }
   Future<void> saveCollage({Future<dynamic>? menuExit,bool asCopy=false})async{
-    if(busy||current==null)return;
+    if(busy||current==null||!validSources)return;
     if(menuExit!=null)await menuExit;
     final life=WidgetsBinding.instance.lifecycleState;
     if(!mounted||busy||current==null||ModalRoute.isCurrentOf(context)!=true||
@@ -909,7 +917,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     }
   }
   Future<void> finish()async{
-    if(busy||current==null)return;
+    if(busy||current==null||!validSources)return;
     endCropGesture();
     update((){busy=true;status=tr('Preparing collage…');});
     final full=<ui.Image>[];

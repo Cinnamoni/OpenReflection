@@ -941,7 +941,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   @override void initState(){
     super.initState();
     _accentOwner=this;
-    if(Platform.isWindows)DesktopWorker.instance.stopped.addListener(rendererStopped);
+    if(Platform.isWindows){
+      DesktopWorker.instance.stopped.addListener(rendererStopped);
+      DesktopWorker.instance.slow.addListener(rendererDelayed);
+    }
     if(Platform.isAndroid){
       remoteTimer=Timer.periodic(const Duration(seconds:2),(_){
         unawaited(remoteRequests.check(
@@ -1076,7 +1079,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   @override void dispose(){
     remoteTimer?.cancel();
-    if(Platform.isWindows)DesktopWorker.instance.stopped.removeListener(rendererStopped);
+    if(Platform.isWindows){
+      DesktopWorker.instance.stopped.removeListener(rendererStopped);
+      DesktopWorker.instance.slow.removeListener(rendererDelayed);
+    }
     originalTimeout?.cancel();
     completeHomeReturn();
     if(_desktop){
@@ -1101,6 +1107,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     _inspectionWheelClock?.dispose();super.dispose();
   }
   bool recoveringRenderer=false;
+  void rendererDelayed(){
+    final worker=DesktopWorker.instance,id=worker.slow.value;
+    if(!mounted||id==null)return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content:Text(tr('The renderer is taking longer than expected.')),
+      duration:const Duration(seconds:30),
+      action:SnackBarAction(label:tr('Stop renderer'),onPressed:()=>worker.interrupt(id))));
+  }
   void rendererStopped(){
     if(!mounted||!DesktopWorker.instance.stopped.value)return;
     _renders.cancel();_saves.cancel();ideaTimer?.cancel();
@@ -1126,8 +1140,23 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         await load();
         if(mounted)setState(()=>failed=false);
       }
-    }catch(e){if(mounted)error(e);}
-    finally{recoveringRenderer=false;}
+    }catch(e){
+      if(!mounted)return;
+      final reset=await showDialog<bool>(context,builder:(ctx)=>AlertDialog(
+        title:Text(tr('Could not recover the photo')),
+        content:Text(tr('Returning Home discards this unsaved edit.')),
+        actions:[
+          TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Return Home'))),
+        ]));
+      if(!mounted)return;
+      if(reset==true){
+        try{
+          await DesktopWorker.instance.recover('');
+          if(mounted)await leaveSavedEditor(null);
+        }catch(failure){if(mounted)error(failure);}
+      }else{error(e);}
+    }finally{recoveringRenderer=false;}
   }
   void error(Object e){
     if(!mounted)return;
@@ -1460,7 +1489,17 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
       inspectMode=false;resetInspection();original=input;stationView='Rendered';stationRaster=null;stationCatalog=null;stationHoverBytes=null;stationHover++;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
-      texture=null;proof=null;editing=true;folded=false;tab=_desktop?'Adjust':'Frame';if(_desktop)sliderSection='Adjust';render(immediate:true);
+      texture=null;proof=null;editing=true;folded=false;tab=_desktop?'Adjust':'Frame';if(_desktop)sliderSection='Adjust';
+      if(Platform.isWindows){
+        final id=project;
+        try{
+          await bridge.invokeMethod<bool>('checkpointImport',{'id':id,'epoch':input[3]});
+        }catch(e){
+          if(mounted&&!DesktopWorker.instance.stopped.value)notice(context,tr('Temporary photo recovery unavailable'));
+        }
+        if(!mounted||project!=id||DesktopWorker.instance.stopped.value)return;
+      }
+      render(immediate:true);
       return;
     }
   }

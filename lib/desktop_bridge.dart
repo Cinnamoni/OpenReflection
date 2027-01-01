@@ -384,6 +384,22 @@ Duration desktopRequestLimit(String method){
   return const Duration(minutes:3);
 }
 
+/// Retained Flutter drafts can outlive a Java process. Never pass a handle
+/// from a previous generation to the new process, even for pruning.
+class CollageHandles {
+  int _next=0;
+  final _ids=<int,int>{};
+  int register(int nativeId){_ids[++_next]=nativeId;return _next;}
+  void reset()=>_ids.clear();
+  bool valid(int handle)=>_ids.containsKey(handle);
+  int resolve(int handle)=>_ids[handle]??(throw StateError('Select this photo again after renderer recovery.'));
+  List<int> keep(Iterable handles){
+    final retained=handles.toSet();
+    _ids.removeWhere((k,v)=>!retained.contains(k));
+    return [for(final h in retained)if(_ids.containsKey(h))_ids[h]!];
+  }
+}
+
 class DesktopWorker {
   DesktopWorker._():_launch=_launchBundled;
   // The real bridge uses the bundled process; tests exercise the identical
@@ -398,6 +414,41 @@ class DesktopWorker {
   final _binaryWaiting=<int>{};
   int _serial=0;
   bool _closed=false,_recovering=false;
+  final _handles=CollageHandles();
+  bool hasPhoto(int id)=>_handles.valid(id);
+  final _active=<int>{};
+  final _deadlines=<int,Timer>{},_probes=<int,Timer>{};
+  final slow=ValueNotifier<int?>(null);
+  void interrupt(int id){
+    final p=_process;
+    if(p!=null&&slow.value==id&&_waiting.containsKey(id)){
+      _fail(p,StateError('Renderer interrupted'));
+    }
+  }
+  void _cancelWatch(int id){
+    _deadlines.remove(id)?.cancel();
+    _probes.remove(id)?.cancel();
+    if(slow.value==id)slow.value=null;
+  }
+  void _watch(Process process,int id,String method,{bool active=false}){
+    _cancelWatch(id);
+    final limit=active?desktopRequestLimit(method):const Duration(minutes:35);
+    _deadlines[id]=Timer(limit,(){
+      if(identical(process,_process)&&_waiting.containsKey(id)){
+        _fail(process,TimeoutException('Renderer timed out during $method'));
+      }
+    });
+    if(active&&limit.inMinutes>=30)return;
+    _probes[id]=Timer(const Duration(seconds:20),(){
+      if(!identical(_process,process)||!_waiting.containsKey(id))return;
+      try{
+        process.stdin.writeln(jsonEncode({'id':id,'method':'rendererPing'}));
+        _probes[id]=Timer(const Duration(seconds:10),(){
+          if(identical(_process,process)&&_waiting.containsKey(id))slow.value=id;
+        });
+      }catch(e){_fail(process,e);}
+    });
+  }
   final stopped=ValueNotifier<bool>(false);
   Future<List?> recover(String project)async{
     if(!_closed||_recovering)throw StateError('Renderer recovery unavailable');
@@ -407,7 +458,8 @@ class DesktopWorker {
       await _request('settings',null);
       List? source;
       if(project.isNotEmpty){
-        await _request('openProject',project);
+        try{await _request('openProject',project);}
+        on PlatformException{await _request('recoverImport',project);}
         final value=await _request('source',null);
         if(value is! List||value.length<5||value[3] is! int||value[4] is! Uint8List){
           throw StateError('Saved photo unavailable');
@@ -453,6 +505,15 @@ class DesktopWorker {
           for(final data in frames.add(chunk)){
           final pending=_waiting[data['id']];
           if(pending==null)continue;
+          final id=data['id'] as int;
+          if(data['started'] is String){_active.add(id);_watch(process,id,data['started'] as String,active:true);continue;}
+          if(data['alive']==true){
+            _probes.remove(id)?.cancel();
+            if(_active.contains(id))slow.value=id;
+            continue;
+          }
+          _active.remove(id);
+          _cancelWatch(id);
           if(data.containsKey('binaryPreview')&&!_binaryWaiting.contains(data['id']))
             throw const FormatException('Unrequested binary preview');
           if(data.containsKey('error')){
@@ -510,6 +571,8 @@ class DesktopWorker {
     // Settle requests even if the already-broken process cannot be killed.
     try{process.kill();}catch(_){}
     for(final request in _waiting.values){request.completeError(error);}
+    for(final id in _waiting.keys){_cancelWatch(id);}
+    _handles.reset();_active.clear();
     _waiting.clear();_binaryWaiting.clear();
     stopped.value=true;
     // A new renderer would have lost the current source and approved image.
@@ -520,7 +583,16 @@ class DesktopWorker {
     final watch=Stopwatch()..start();
     try{
       if(_recovering)throw StateError('Renderer recovery in progress');
+      if(method=='collageCrop'){
+        final crop=args as Map;
+        args={...crop,'id':_handles.resolve(crop['id'] as int)};
+      }else if(method=='collageKeep'){
+        args=_handles.keep(args as List);
+      }
       final result=await _request(method,args,paths:paths);
+      if(method=='photos'&&result is List){
+        for(final row in result){row['id']=_handles.register(row['id'] as int);}
+      }
       diagnostics.record(method,watch.elapsed,true);
       return result;
     }catch(_){
@@ -537,7 +609,7 @@ class DesktopWorker {
     final binary=const {'render','draft','refreshProof','optionPreview','shadowProof','inkProof','collageCrop','libraryProof','copyImage','snapshot','homeOriginal','projectThumb','thumb'}.contains(method);
     final payload=args is Uint8List&&args.isNotEmpty&&args.length<=64*1024*1024&&
         const {'design','pickClipboard'}.contains(method)?args:null;
-    final line=jsonEncode({'id':id,'method':method,
+    final line=jsonEncode({'id':id,'method':method,'reportStart':true,
       if(payload!=null)'binaryInput':payload.length else 'args':DesktopWireCodec.encode(args),
       if(binary)'binaryPreview':true,
       if(paths!=null)'paths':paths});
@@ -552,12 +624,7 @@ class DesktopWorker {
       _fail(process,e);
       rethrow;
     }
-    final limit=_waiting.length>1?const Duration(minutes:30):desktopRequestLimit(method);
-    return result.future.timeout(limit,onTimeout:(){
-      final error=TimeoutException('Renderer timed out during $method');
-      // Fail the entire session. A late response must never approve a new source.
-      if(identical(_process,process)&&_waiting.containsKey(id))_fail(process,error);
-      throw error;
-    });
+    _watch(process,id,method);
+    return result.future;
   }
 }

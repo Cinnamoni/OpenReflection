@@ -396,6 +396,10 @@ final class DesktopHost extends Context {
         }
         return queue.toString();
     }
+    private File importCheckpoint(String id)throws IOException{
+        if(id==null||!id.matches("[0-9]{12,20}"))throw new IOException("Invalid project ID");
+        return new File(cache,"pending-photo-"+id+".png");
+    }
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
             case "librarySyncStatus":return librarySync().status();
@@ -667,6 +671,19 @@ final class DesktopHost extends Context {
                 if(input.has("custom"))checked.put("custom",checkedLayout(input.getJSONObject("custom")));
                 writeWorkspace(new File(home,"desktop-layout.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
+            }
+            case "checkpointImport":{
+                if(source==null||((Number)m.argument("epoch")).intValue()!=sourceEpoch)
+                    throw new IOException("Photo changed during recovery save");
+                File file=importCheckpoint(m.argument("id"));
+                write(file,bitmapPng(source));return true;
+            }
+            case "recoverImport":{
+                File file=importCheckpoint((String)m.arguments);
+                if(!file.isFile())throw new IOException("No saved photo or temporary copy");
+                Bitmap image=BitmapFactory.decodeFile(file.getAbsolutePath());
+                if(image==null)throw new IOException("Unreadable temporary copy");
+                replaceSource(image);return true;
             }
             case "pick":{
                 replaceSource(load(selectedFile(m)));return true;
@@ -1704,6 +1721,11 @@ final class DesktopHost extends Context {
         for(int cpu:new int[]{1,2,4,0}){
             action(new MethodCall("saveDesktopCpuBudget",cpu));
             action(new MethodCall("pickClipboard",bitmapPng(fixture)));
+        String recoveryId="1234567890123456";
+        action(new MethodCall("checkpointImport",Map.of("epoch",sourceEpoch,"id",recoveryId)));
+        action(new MethodCall("recoverImport",recoveryId));
+        if(source.getWidth()!=160||source.getHeight()!=120)throw new AssertionError("Import recovery");
+        Files.deleteIfExists(importCheckpoint(recoveryId).toPath());
             long started=System.nanoTime();
             rendered=(Map<?,?>)action(new MethodCall("render",recipe));
             long milliseconds=(System.nanoTime()-started)/1000000;
@@ -2275,9 +2297,14 @@ final class DesktopHost extends Context {
         }
         return request;
     }
+    private static synchronized void event(long id,String key,Object value){
+        System.out.println(new JSONObject().put("id",id).put(key,value));
+        System.out.flush();
+    }
     private void accept(JSONObject request){
         long id=request.getLong("id");
         String name=request.getString("method");
+        if(name.equals("rendererPing")){event(id,"alive",true);return;}
         // Opt-in per known preview request. Older clients receive the exact
         // existing stream and older hosts can ignore the new request field.
         boolean binary=Boolean.TRUE.equals(request.opt("binaryPreview"))&&
@@ -2316,10 +2343,15 @@ final class DesktopHost extends Context {
         boolean option=preview&&!Arrays.asList("render","draft","refreshProof").contains(name);
         Runnable task=()->{
             try{
+                if(request.optBoolean("reportStart",false))event(id,"started",name);
                 if(preview&&(ticket!=revision||option&&stale.getAsBoolean()||source==null)){reply(id,null,null);return;}
                 if(preview)FrameTools.superseded.set(()->ticket!=revision||option&&stale.getAsBoolean());
                 if(batchCancelled!=null)FrameTools.superseded.set(batchCancelled::get);
                 Object result=name.equals("catalog")?catalog():action(m);
+                if(name.equals("saveProject")&&Boolean.TRUE.equals(result)){
+                    try{Files.deleteIfExists(importCheckpoint(m.argument("id")).toPath());}
+                    catch(IOException ignored){/* The saved project takes precedence. */}
+                }
                 reply(id,preview&&(ticket!=revision||option&&stale.getAsBoolean())?null:result,null,binary);
             }catch(CancellationException cancelled){reply(id,null,null);}
             catch(Exception|OutOfMemoryError e){reply(id,null,e);}
