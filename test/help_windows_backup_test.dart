@@ -104,14 +104,14 @@ void main(){
     }
     await tapDialog(find.text(app.tr('Restore workspace')));
     final checks=find.byType(CheckboxListTile);
-    expect(checks,findsNWidgets(5));
+    expect(checks,findsNWidgets(6));
     final titles=tester.widgetList<CheckboxListTile>(checks).map((w)=>(w.title as Text).data).toList();
-    expect(titles,['Projects','Favourites','Sent photos','LUT','Settings'].map(app.tr).toList());
+    expect(titles,['Projects','Favourites','Sent photos','Saved collages','LUT','Settings'].map(app.tr).toList());
     expect(titles.first,isNot(app.tr('projects')),reason:'Japanese count suffix is not a group name');
     for(final label in ['LUT','Settings'])await tapDialog(find.widgetWithText(CheckboxListTile,app.tr(label)));
     await tapDialog(find.widgetWithText(FilledButton,app.tr('Continue')));await tester.pumpAndSettle();
     final request=f.calls.where((c)=>c.method=='workspaceRestore').single;
-    expect(request.arguments,['projects','favourites','sent']);
+    expect(request.arguments,['projects','favourites','sent','collages']);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
