@@ -16,6 +16,7 @@ final class LibrarySyncSession {
     private volatile String phase="idle";
     private volatile int imported,conflicts,skipped,sent;
     private volatile long lastSuccess;
+    private String reason="";
     private long generation;
     private Thread running;
     interface Binding {void bind(Socket socket)throws IOException;}
@@ -40,7 +41,7 @@ final class LibrarySyncSession {
     synchronized Map<String,Object> status(){
         Map<String,Object> data=new LinkedHashMap<>();
         data.put("automatic",automaticRunning());data.put("phase",phase);data.put("imported",imported);data.put("conflicts",conflicts);
-        data.put("skipped",skipped);data.put("sent",sent);data.put("lastSuccess",lastSuccess);return data;
+        data.put("reason",reason);data.put("skipped",skipped);data.put("sent",sent);data.put("lastSuccess",lastSuccess);return data;
     }
     private synchronized boolean active(long ticket){return ticket==generation&&running!=null;}
     private synchronized void setPhase(long ticket,String value)throws IOException{
@@ -76,7 +77,7 @@ final class LibrarySyncSession {
             listener.setSoTimeout(automatic?0:90000);
         }
         ServerSocket acceptor=listener;
-        phase=server?"waiting":"connecting";
+        reason="";phase=server?"waiting":"connecting";
         running=new Thread(()->run(ticket,server,address,pairing,port,acceptor),"LibrarySync");
         running.setDaemon(true);running.start();
     }
@@ -92,7 +93,7 @@ final class LibrarySyncSession {
     private static void close(Closeable value){if(value!=null)try{value.close();}catch(IOException ignored){}}
     private void run(long ticket,boolean server,InetAddress address,String key,int port,ServerSocket acceptor){
         Socket peer=null;
-        String outcome="error";
+        String outcome="error",problem="";
         try{
 
             if(server){
@@ -118,6 +119,9 @@ final class LibrarySyncSession {
             local(ticket,()->{store.log("success","","","");return null;});
             outcome="success";
         }catch(Exception failure){
+            problem=failure instanceof SocketTimeoutException?"timeout":
+                failure instanceof SocketException||failure instanceof EOFException?"connection":
+                failure instanceof ExecutionException?"storage":"session";
             try{worker.submit(()->{store.log("failed","","","");return null;}).get();}
             catch(Exception ignored){}
         }finally{
@@ -128,7 +132,7 @@ final class LibrarySyncSession {
                 if(ticket!=generation)outcome="cancelled";
                 if(outcome.equals("success"))lastSuccess=System.currentTimeMillis();
                 socket=null;listener=null;running=null;automatic=false;binding=null;
-                phase=outcome;
+                reason="error".equals(outcome)?problem:"";phase=outcome;
             }
         }
     }
