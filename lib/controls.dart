@@ -463,6 +463,52 @@ extension _ContextHelp on _StudioState {
     final compare=values.containsKey(key)&&base[key]!=null&&values[key]!=base[key];
     final List<_Edit> edits=compare?[{...values,key:base[key]!},{...values}]:<_Edit>[];
     final images=[for(final edit in edits)thumbnail(edit).catchError((_)=>null)];
+    if(_desktop){
+      await showDialog<void>(context:context,builder:(ctx){
+        final theme=Theme.of(ctx);
+        Widget preview(int i)=>Column(
+          key:ValueKey('windows-context-help-preview-$i'),
+          mainAxisSize:MainAxisSize.min,children:[
+            Text(tr(i==0?'Default':'Current'),style:theme.textTheme.titleSmall,
+              textAlign:TextAlign.center),
+            const SizedBox(height:_WinSpace.related),
+            ConstrainedBox(constraints:const BoxConstraints(maxWidth:132),child:
+              AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(future:images[i],
+                builder:(_,s)=>s.hasData?Image.memory(s.data!):const _StudioIcon(Icons.photo_outlined)))),
+          ]);
+        return DesktopFormDialog(
+          title:_sections.contains(field)?railName(field):sectionName(field),width:420,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text(tr(tip),style:theme.textTheme.bodyMedium),
+            if(range!=null)...[
+              const SizedBox(height:_WinSpace.related),
+              Wrap(spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[
+                Text(tr('Default'),style:theme.textTheme.bodySmall),
+                Text('${range.last}',textDirection:TextDirection.ltr,
+                  style:theme.textTheme.labelMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])),
+              ]),
+            ],
+            if(compare)...[
+              const SizedBox(height:_WinSpace.group),
+              // AlertDialog requests intrinsic widths. Derive the bounded form
+              // width from its shared insets instead of a nested LayoutBuilder.
+              if(math.min(420.0,MediaQuery.sizeOf(ctx).width-2*(_WinSpace.panel+_WinSpace.group))>=
+                  math.max(280.0,220*MediaQuery.textScalerOf(ctx).scale(16)/16))
+                Row(key:const ValueKey('windows-context-help-paired'),
+                  crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Expanded(child:preview(0)),const SizedBox(width:_WinSpace.related),Expanded(child:preview(1)),
+                  ])
+              else Column(key:const ValueKey('windows-context-help-stacked'),
+                crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  preview(0),const SizedBox(height:_WinSpace.group),preview(1),
+                ]),
+            ],
+          ]),
+          actions:[TextButton(key:const ValueKey('windows-context-help-close'),
+            autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
+      });
+      return;
+    }
     await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
       scrollable:true,title:Text(_sections.contains(field)?railName(field):sectionName(field)),
       content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
