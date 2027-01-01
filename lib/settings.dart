@@ -628,6 +628,19 @@ class _WorkspaceState extends State<Workspace>{
 
   Map get workspaceList=>jsonDecode(settings['workspaces']??'{}');
   Map get notes=>jsonDecode(settings['profileNotes']??'{}');
+  Widget? desktopLookDetails(String name){
+    final theme=Theme.of(context);
+    final isDefault=settings['defaultProfile']=='look:$name';
+    final detail=notes[name] as String? ?? (hasEdit?null:tr('Open a photo to apply this look.'));
+    if(!isDefault&&detail==null)return null;
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+      if(isDefault)Text(tr('Default profile'),key:ValueKey('windows-look-default-$name'),
+        style:theme.textTheme.labelMedium?.copyWith(fontWeight:FontWeight.w600,color:theme.colorScheme.onSurface)),
+      if(isDefault&&detail!=null)const SizedBox(height:_WinSpace.micro),
+      if(detail!=null)Text(detail,key:ValueKey('windows-look-detail-$name'),
+        style:theme.textTheme.bodySmall),
+    ]);
+  }
   Future<void> manageProfile(String name,String action,Future<dynamic>? menuExit)async{
     if(loading||profileMenuPending)return;
     setState(()=>profileMenuPending=true);
@@ -1415,13 +1428,15 @@ class _WorkspaceState extends State<Workspace>{
             if(presets.isEmpty)ListTile(leading:const _StudioIcon(Icons.bookmark_border),
               title:Text(tr('No saved looks')),subtitle:Text(tr('Save a look in the editor or import a preset.'))),
             for(final name in presets.keys)
-              ListTile(leading:_PhotoActionMenu(tooltip:tr('Profile options'),
+              ListTile(key:_desktop?ValueKey('windows-look-row-$name'):null,
+                leading:_PhotoActionMenu(tooltip:tr('Profile options'),
                   icon:_StudioIcon(settings['defaultProfile']=='look:$name'?Icons.star:Icons.more_vert),
                   enabled:!loading&&!profileMenuPending,conserveMotion:conserveMotion,
                   onSelected:(a,exit)=>manageProfile(name,a,exit),items:[
                     for(final a in ['Rename','Duplicate','Description','Move to top','Default profile',if(hasEdit)'Update from current edit'])
-                      (a,a)]),title:Text(name),
-                subtitle:notes[name]!=null?Text(notes[name]):hasEdit?null:Text(tr('Open a photo to apply this look.')),
+                      (a,a)]),title:Text(name,style:_desktop?Theme.of(context).textTheme.titleSmall:null),
+                subtitle:_desktop?desktopLookDetails(name):
+                  notes[name]!=null?Text(notes[name]):hasEdit?null:Text(tr('Open a photo to apply this look.')),
                 onTap:hasEdit?()=>Navigator.pop(context,presets[name]):null,
                 trailing:IconButton(tooltip:tr('Delete look'),icon:const _StudioIcon(Icons.delete_outline),
                   onPressed:()=>task(()async{

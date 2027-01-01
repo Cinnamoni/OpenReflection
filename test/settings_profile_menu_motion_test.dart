@@ -61,6 +61,10 @@ void main(){
     final category=find.byKey(const ValueKey('settings-category-looks'));
     if(category.evaluate().isEmpty)await tester.scrollUntilVisible(category,180,scrollable:find.byType(Scrollable).first);
     await tap(category);
+    if(desktop){
+      expect(find.byKey(const ValueKey('windows-look-default-Warm proof')),findsOneWidget);
+      expect(find.byKey(const ValueKey('windows-look-default-Night proof')),findsNothing);
+    }
     final dialog=find.byType(AlertDialog,skipOffstage:false);
     final animate=!reduced&&(mode=='Full'||mode=='Adaptive'&&!power);
     Future<void> capture(String phase)async{
@@ -138,6 +142,10 @@ void main(){
     expect(writes,3);expect(profiles['Museum copy'],profiles['Museum proof']);expect(notes['Museum copy'],'Gallery tones');
     await menu('Museum copy','Default profile');await tap(find.text('Default profile').last);
     expect(writes,4);expect(opening,'look:Museum copy');
+    if(desktop){
+      expect(find.byKey(const ValueKey('windows-look-default-Museum copy')),findsOneWidget);
+      expect(find.byKey(const ValueKey('windows-look-default-Museum proof')),findsNothing);
+    }
     expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
   for(final mode in ['Full','Off'])testWidgets('Updating from the editor waits for confirmation exit ($mode)',(tester)async{
@@ -221,6 +229,21 @@ void main(){
       builder:(_,child)=>Directionality(textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
       home:const app.Workspace({'Brightness':22,'Color':1,'fill':1,'zoom':2,'@mask':5},null,initialCategory:'looks')));
     await tester.pumpAndSettle();
+    final status=find.byKey(const ValueKey('windows-look-default-$name'));
+    final note=find.byKey(const ValueKey('windows-look-detail-$name'));
+    expect(tester.widget<Text>(status).data,app.tr('Default profile'));
+    expect(tester.widget<Text>(note).data,'Gallery tones');
+    expect(find.byKey(const ValueKey('windows-look-default-Night proof')),findsNothing);
+    void detailsAligned(){
+      final badge=tester.getRect(status),description=tester.getRect(note);
+      expect(badge.left,description.left);expect(badge.right,description.right);
+      expect(description.top-badge.bottom,greaterThanOrEqualTo(4));
+    }
+    detailsAligned();
+    tester.platformDispatcher.textScaleFactorTestValue=2;await tester.pumpAndSettle();
+    detailsAligned();await tester.ensureVisible(note);await tester.pumpAndSettle();
+    expect(note.hitTestable(),findsOneWidget);expect(writes,isEmpty);expect(tester.takeException(),isNull);
+    tester.platformDispatcher.textScaleFactorTestValue=1;await tester.pumpAndSettle();
     final dialog=find.byKey(const ValueKey('windows-form-dialog'));
     final detail=find.byKey(const ValueKey('windows-update-look-name'));
     final cancel=find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Cancel')));
