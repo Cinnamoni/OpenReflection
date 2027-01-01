@@ -67,6 +67,8 @@ void main(){
         tester.platformDispatcher.textScaleFactorTestValue=1;
         await tester.pumpAndSettle();
         expect(auto,findsOneWidget);expect(tester.takeException(),isNull);
+        await tap(auto);
+        expect(calls('smartImage'),smart+1,reason:'An explicit Auto click after closing still works');
       }finally{
         await tester.pumpWidget(const SizedBox.shrink());
         debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
