@@ -66,6 +66,8 @@ final class FrameTransfer implements FrameSender.Host {
 
     void handoff(PhoneTap owner, String qr) {
         if (sender == null || busy()) throw new IllegalStateException();
+        sender.setFast(host.getSharedPreferences("Main", 0).getBoolean("fast", false));
+        sender.setAdaptive(host.getSharedPreferences("Main", 0).getBoolean("adaptiveBle", false));
         remote = owner;
         if (!sender.handoff(qr, null)) {
             remote = null;
@@ -112,7 +114,7 @@ final class FrameTransfer implements FrameSender.Host {
         if (remote != null) {
             PhoneTap owner = remote;
             if (!running) remote = null;
-            owner.changed(phase, running);
+            owner.changed(phase, running, (Integer) state.get("percent"));
             return;
         }
         report = phase;

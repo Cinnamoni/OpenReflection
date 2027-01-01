@@ -221,7 +221,9 @@ public final class FrameSender {
     }
     private HandlerThread radioThread;
     private volatile Handler radio;
-    private String terminal;
+    private volatile String terminal;
+    private volatile boolean relaying;
+    private volatile int relayPercent = -1;
     private long prepareMs, scanStart, transferStart;
     private int reliableWrites, fastWrites, txPhy, rxPhy;
     private boolean priorityRequested;
@@ -283,6 +285,7 @@ public final class FrameSender {
     }
 
     public void progress(String s, int p) {
+      if (relaying && p >= 0) relayPercent = Math.min(99, p);
       phase = s;
       pct = p;
       if (Looper.myLooper() == main.getLooper()) publish(s, p);
@@ -319,7 +322,7 @@ public final class FrameSender {
 
     void prompt() {
       granted = false;
-      if (qr == null) {
+      if (qr == null || relaying) {
         BluetoothManager bm = activity.getSystemService(BluetoothManager.class);
         adapter = bm == null ? null : bm.getAdapter();
         if (adapter == null || !adapter.isEnabled()) {
@@ -327,7 +330,8 @@ public final class FrameSender {
           return;
         }
       }
-      stage("prompt", 45);
+      if (relaying) scan();
+      else stage("prompt", 45);
     }
 
     void tag(Tag tag) {
@@ -383,7 +387,23 @@ public final class FrameSender {
           pool.submit(
               () -> {
                 String outcome = Remote.exchange(socket, qr, id, save,
-                    () -> post(() -> progress("copy_wait", -1)));
+                    () -> post(() -> progress("copy_wait", -1)), new Remote.Relay() {
+                      public void start(byte[] raw) {
+                        byte[] encoded = Wire.encode(raw);
+                        post(() -> {
+                          relaying = true;
+                          image = encoded;
+                          permissions();
+                        });
+                      }
+
+                      public int status() throws InterruptedException {
+                        if (terminal == null) Thread.sleep(300);
+                        String result = terminal;
+                        if (result == null) return relayPercent;
+                        return "accepted".equals(result) ? 100 : -2;
+                      }
+                    });
                 post(() -> finish(outcome));
               });
     }
@@ -636,8 +656,11 @@ public final class FrameSender {
       main.removeCallbacks(timeout);
       stopScan();
       reader(null);
-      if (work != null) work.cancel(true);
-      closeQuietly(socket);
+      // The exchange worker owns the final receipt and closes its socket.
+      if (!relaying || "cancelled".equals(reason)) {
+        if (work != null) work.cancel(true);
+        closeQuietly(socket);
+      }
       Ndef tech = activeTag;
       if (tech != null) pool.execute(() -> closeQuietly(tech));
       if (gatt != null) {

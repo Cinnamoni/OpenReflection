@@ -73,27 +73,30 @@ final class WindowsTap {
     }
     interface Accepted { void record(byte[] raster) throws Exception; }
     synchronized void start(byte[] raster, String ip, boolean fast, boolean adaptive, Accepted accepted) throws Exception {
+        start(raster, ip, fast, adaptive, accepted, false);
+    }
+    synchronized void start(byte[] raster, String ip, boolean fast, boolean adaptive, Accepted accepted, boolean relay) throws Exception {
         if (closed) throw new IOException("Phone tap is closed");
         stop();
         String key = Files.readString(keyPath());
         if (!Arrays.asList(addresses().split(", ")).contains(ip) || ip.isEmpty()) throw new IOException();
         startListener(raster.clone(), new ServerSocket(TapLink.PORT, 4, InetAddress.getByName(ip)),
-            key, InetAddress::isSiteLocalAddress, fast, fast && adaptive, accepted);
+            key, InetAddress::isSiteLocalAddress, fast, fast && adaptive, accepted, relay);
     }
     private synchronized void startListener(byte[] raster, ServerSocket server, String key,
                                             Predicate<InetAddress> allowedPeer, boolean fast, boolean adaptive) {
-        startListener(raster, server, key, allowedPeer, fast, adaptive, null);
+        startListener(raster, server, key, allowedPeer, fast, adaptive, null, false);
     }
-    private synchronized void startListener(byte[] raster, ServerSocket server, String key,
-            Predicate<InetAddress> allowedPeer, boolean fast, boolean adaptive, Accepted accepted) {
+    synchronized void startListener(byte[] raster, ServerSocket server, String key,
+            Predicate<InetAddress> allowedPeer, boolean fast, boolean adaptive, Accepted accepted, boolean relay) {
         long ticket = generation;
         listener = server;
         status = "Waiting for phone tap (90 seconds)";
-        // Only the PC needs the raster. Android supplies the frame ID.
+        // Android does its own encoding when it owns Bluetooth.
         FutureTask<WindowsRadio.Prepared> prepared = new FutureTask<>(() -> WindowsRadio.prepare(raster));
         Thread encoder = new Thread(prepared, "WindowsTapEncode");
         encoder.setDaemon(true);
-        encoder.start();
+        if (!relay) encoder.start();
         Thread thread = new Thread(() -> {
             try (server) {
                 byte[] id = null;
@@ -107,7 +110,20 @@ final class WindowsTap {
                             if (!allowedPeer.test(phone.getInetAddress())) continue;
                             if (!register(ticket, phone)) return;
                             phone.setSoTimeout(2500);
-                            id = TapLink.receive(phone, key, request);
+                            byte[] selected = TapLink.receive(phone, key, request, relay);
+                            if (relay && selected != null) {
+                                server.close();
+                                try {
+                                    update(ticket, "Sending to phone over Wi-Fi…");
+                                    TapLink.relay(phone, key, selected, raster, percent ->
+                                        update(ticket, percent < 0 ? "Connecting from Android…"
+                                            : "Sending photo · " + percent + "%"));
+                                } catch (Exception failure) {
+                                    update(ticket, "Transfer stopped. Check the frame, phone Bluetooth and Wi-Fi. Both apps need phone transfer support.");
+                                    return;
+                                }
+                            }
+                            id = selected;
                         } finally {
                             release(phone);
                             try { phone.close(); } catch (IOException ignored) {}
@@ -119,8 +135,11 @@ final class WindowsTap {
                 }
                 server.close();
                 if (id == null) { update(ticket, "Tap timed out. Try again."); return; }
-                update(ticket, "Looking for the tapped frame…");
-                String stats = upload(ticket, id, prepared.get(), fast, adaptive);
+                String stats = "Sent via Android Bluetooth";
+                if (!relay) {
+                    update(ticket, "Looking for the tapped frame…");
+                    stats = upload(ticket, id, prepared.get(), fast, adaptive);
+                }
                 String detail = "Check the display.";
                 if (accepted != null) {
                     try { accepted.record(raster); }

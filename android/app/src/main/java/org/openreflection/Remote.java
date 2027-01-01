@@ -111,6 +111,43 @@ public final class Remote {
   }
 
   static String exchange(Socket socket, String qr, byte[] id, Save save, Runnable waiting) {
+    return exchange(socket, qr, id, save, waiting, null);
+  }
+
+  interface Relay {
+    void start(byte[] raw);
+    int status() throws InterruptedException;
+  }
+
+  private static String relay(Socket s, byte[] key, byte[] id, Relay phone) throws Exception {
+    OutputStream out = s.getOutputStream();
+    byte[] challenge = random(32);
+    out.write(challenge);
+    out.flush();
+    byte[] aad = Arrays.copyOf(challenge, 75);
+    System.arraycopy(id, 0, aad, 32, 6);
+    aad[38] = 3;
+    long until = System.nanoTime() + 15_000_000_000L;
+    System.arraycopy(read(s, 32, until), 0, aad, 43, 32);
+    byte[] raw = crypt(Cipher.DECRYPT_MODE, key, read(s, 12, until), aad, read(s, Wire.SIZE + 16, until));
+    Wire.validate(raw);
+    phone.start(raw);
+    long end = System.nanoTime() + 600_000_000_000L;
+    for (int seq = 0; System.nanoTime() < end; seq++) {
+      int value = phone.status();
+      aad[38] = 4;
+      java.nio.ByteBuffer.wrap(aad).putInt(39, seq);
+      send(out, key, aad, new byte[]{(byte)value});
+      if (value == 100) return "accepted";
+      if (value < -1) return "relay_failed";
+      aad[38] = 5;
+      until = System.nanoTime() + 5_000_000_000L;
+      Wire.check(crypt(Cipher.DECRYPT_MODE, key, read(s, 12, until), aad, read(s, 17, until))[0] == 1);
+    }
+    return "relay_failed";
+  }
+
+  static String exchange(Socket socket, String qr, byte[] id, Save save, Runnable waiting, Relay phone) {
     boolean selected = false;
     try (Socket s = socket) {
       Pair pair = new Pair(qr);
@@ -119,7 +156,9 @@ public final class Remote {
       OutputStream out = s.getOutputStream();
       long until = System.nanoTime() + 4000000000L;
       send(out, pair.key, read(s, 32, until), id);
-      Wire.check(read(s, 1, until)[0] == 1);
+      int route = read(s, 1, until)[0];
+      if (route == 3 && phone != null) return relay(s, pair.key, id, phone);
+      Wire.check(route == 1);
       selected = true;
       if (save == null) return "selected";
       byte[] challenge = random(32);

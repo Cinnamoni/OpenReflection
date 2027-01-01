@@ -416,11 +416,12 @@ final class DesktopHost extends Context {
             case "tapPair": automaticSync(false);librarySync().stop();return windowsTap.pair();
             case "tapShowCode": return WindowsTap.pairingCode();
             case "tapForget": automaticSync(false);librarySync().stop();windowsTap.forget(); return true;
+            case "tapStartPhone":
             case "tapStartFast":
             case "tapStart": {
                 prefs().edit().putString("syncInterface",(String)m.arguments).apply();
                 windowsTap.start(target(false), (String)m.arguments, "tapStartFast".equals(m.method),
-                    prefs().getBoolean("adaptiveBle",false), acceptedTap(editInfo));
+                    prefs().getBoolean("adaptiveBle",false), acceptedTap(editInfo), "tapStartPhone".equals(m.method));
                 return true;
             }
             case "tapStatus": return windowsTap.status();

@@ -345,6 +345,27 @@ public class Checks {
     }
   }
 
+  public static String relayPhone(SocketAddress pc, byte[] expected, int result, Runnable uploading) {
+    Socket socket = new Socket() {
+      @Override public void connect(SocketAddress ignored, int timeout) throws IOException {
+        super.connect(pc, timeout);
+      }
+    };
+    return Remote.exchange(socket, QR, ID, null, () -> {}, new Remote.Relay() {
+      int step;
+      public void start(byte[] raw) {
+        ok(expected != null && Arrays.equals(raw, expected));
+        step = 1;
+      }
+      public int status() {
+        ok(step > 0);
+        if (step++ == 1) return 42;
+        uploading.run();
+        return result;
+      }
+    });
+  }
+
   static void lan() throws Exception {
     bad(() -> new Remote.Pair(QR.replace("192", "0192")));
     ok(Remote.exchange(new Server(), QR, ID, null).equals("selected"));

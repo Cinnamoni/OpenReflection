@@ -45,6 +45,9 @@ final class TapLink {
 
     // One random request ID per Windows send. A probe never selects a frame.
     static byte[] receive(Socket socket, String key, byte[] request) throws Exception {
+        return receive(socket, key, request, false);
+    }
+    static byte[] receive(Socket socket, String key, byte[] request, boolean relay) throws Exception {
         byte[] challenge = random(32);
         if (request != null) System.arraycopy(new byte[]{79,82,80,49}, 0, challenge, 0, 4);
         socket.getOutputStream().write(challenge);
@@ -63,8 +66,35 @@ final class TapLink {
             writeRecord(socket, key, reply, request);
             return null;
         }
-        socket.getOutputStream().write(1);
+        socket.getOutputStream().write(relay ? 3 : 1);
         return id;
+    }
+
+    interface Progress { void report(int percent) throws IOException; }
+
+    // Bind the raster and ordered receipts to both peers’ challenges and the NFC tag.
+    static void relay(Socket phone, String key, byte[] id, byte[] raster, Progress progress) throws Exception {
+        if (raster.length != RASTER_BYTES) throw new IOException("Invalid frame size");
+        phone.setSoTimeout(15000);
+        byte[] aad = java.util.Arrays.copyOf(read(phone, 32), 75);
+        byte[] session = random(32);
+        phone.getOutputStream().write(session);
+        System.arraycopy(session, 0, aad, 43, 32);
+        System.arraycopy(id, 0, aad, 32, 6);
+        aad[38] = 3;
+        writeRecord(phone, key, aad, raster);
+        long until = System.nanoTime() + 600_000_000_000L;
+        for (int seq = 0; System.nanoTime() < until; seq++) {
+            aad[38] = 4;
+            java.nio.ByteBuffer.wrap(aad).putInt(39, seq);
+            int value = readRecord(phone, key, aad, 1)[0];
+            if (value == 100) return;
+            if (value < -1 || value > 99) throw new IOException("Phone transfer failed");
+            progress.report(value);
+            aad[38] = 5;
+            writeRecord(phone, key, aad, new byte[]{1});
+        }
+        throw new SocketTimeoutException();
     }
 
     // The legacy tap handshake is unchanged. Only a new phone requests a
