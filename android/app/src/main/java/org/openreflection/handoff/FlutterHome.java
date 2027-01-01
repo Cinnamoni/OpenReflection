@@ -287,20 +287,42 @@ public class FlutterHome extends TransferHost {
         }
         return savedProofPng(Studio.preview(raw,paper()),Photo.W,Photo.H);
     }
+    // Shared state is accessed on the studio lane for just one row at a time.
+    // Never wait on the export executor from that lane.
     private int libraryExport(List<Map<String,Object>> rows,Uri uri)throws Exception{
-        try(java.io.OutputStream stream=getContentResolver().openOutputStream(uri,"wt")){
-            if(stream==null)throw new java.io.IOException("Cannot open document");
-            if(rows.size()==1){stream.write(png(libraryRaw(rows.get(0)),false));return 1;}
-            try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(stream)){
-                zip.setLevel(0);
+        java.io.File temp=java.io.File.createTempFile("library-export-",".part",getCacheDir());
+        try{
+            try(java.io.OutputStream file=new java.io.BufferedOutputStream(new java.io.FileOutputStream(temp));
+                java.util.zip.ZipOutputStream zip=rows.size()==1?null:new java.util.zip.ZipOutputStream(file)){
+                if(zip!=null)zip.setLevel(0);
                 int n=0;
                 for(Map<String,Object> row:rows){
-                    zip.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"Photo-%03d.png",++n)));
-                    zip.write(png(libraryRaw(row),false));zip.closeEntry();
+                    if(exportCancelled)return 0;
+                    byte[] raw=worker.submit(()->libraryRaw(row)).get();
+                    if(exportCancelled)return 0;
+                    byte[] image=png(raw,false);
+                    if(image.length==0)throw new java.io.IOException("Could not encode photo");
+                    n++;
+                    if(zip==null)file.write(image);
+                    else{
+                        zip.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"Photo-%03d.png",n)));
+                        zip.write(image);zip.closeEntry();
+                    }
+                    exportDone=n;
                 }
             }
-        }
-        return rows.size();
+            synchronized(this){
+                if(exportCancelled)return 0;
+                exportCommitting=true;
+            }
+            try(java.io.InputStream input=new java.io.FileInputStream(temp);
+                java.io.OutputStream stream=getContentResolver().openOutputStream(uri,"wt")){
+                if(stream==null)throw new java.io.IOException("Cannot open document");
+                byte[] buffer=new byte[65536];
+                for(int n;(n=input.read(buffer))!=-1;)stream.write(buffer,0,n);
+            }
+            return rows.size();
+        }finally{temp.delete();}
     }
     private Book book;
     private Book.Style style;
@@ -1034,7 +1056,12 @@ public class FlutterHome extends TransferHost {
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
               .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"OpenReflection.orlook");break;
         case "libraryExport":
-            exportRows=(List<Map<String,Object>>)m.arguments;
+            exportRows=new ArrayList<>();
+                for(Map<String,Object> row:(List<Map<String,Object>>)m.arguments){
+                    Map<String,Object> copy=new HashMap<>(row);
+                    if(row.get("edit") instanceof Map)copy.put("edit",new HashMap<>((Map<?,?>)row.get("edit")));
+                    exportRows.add(Collections.unmodifiableMap(copy));
+                }
             code=733;
             boolean single=exportRows.size()==1;
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -1467,6 +1494,13 @@ public class FlutterHome extends TransferHost {
                 transmit(transmitting);
                 result.success(transferState());break;
             case "armNfc":armTransferTap();result.success(transferState());break;
+            case "libraryExportProgress":result.success(exportActive?(exportCommitting?-2:exportDone):-1);break;
+            case "libraryExportCancel":
+                synchronized(this){
+                    if(exportActive&&!exportCommitting)exportCancelled=true;
+                    result.success(exportCancelled);
+                }
+                break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
             case "workspaceSave":case "workspaceRestore":case "libraryExport":case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
@@ -1539,7 +1573,15 @@ public class FlutterHome extends TransferHost {
         if(request==733){
             final List<Map<String,Object>> rows=exportRows;exportRows=null;
             if(code!=RESULT_OK||intent==null||intent.getData()==null||rows==null){result.success(null);return;}
-            submit(result,()->libraryExport(rows,intent.getData()));return;
+            if(exportActive){result.error("busy","Export in progress",null);return;}
+            exportDone=0;exportCancelled=false;exportCommitting=false;exportActive=true;
+            try{
+                exports.execute(studioTask(result,()->{
+                    try{return libraryExport(rows,intent.getData());}
+                    finally{exportActive=false;}
+                }));
+            }catch(RejectedExecutionException closed){exportActive=false;result.error("busy","Export unavailable",null);}
+            return;
         }
         if(request==731||request==732){
             final MethodCall recipe=batchRecipe;
@@ -2170,7 +2212,12 @@ public class FlutterHome extends TransferHost {
             constrained=false;RenderWorkers.budget(false);refreshBudget();
         });
     }
+    private final ExecutorService exports=new ThreadPoolExecutor(0,1,20,TimeUnit.SECONDS,
+        new ArrayBlockingQueue<Runnable>(1));
+    private volatile boolean exportCancelled,exportActive,exportCommitting;
+    private volatile int exportDone;
     @Override protected void onDestroy(){
+        exportCancelled=true;exports.shutdown();
         if(librarySync!=null)librarySync.stopManual();
         savedThumbnails.close();
         revision++;displayEpoch++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();

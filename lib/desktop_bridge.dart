@@ -421,7 +421,9 @@ class DesktopWorker {
           if(data.containsKey('error')){
             pending.completeError(PlatformException(code:'desktop',message:data['error'].toString()));
           }else{
-            pending.complete(_decode(data['result']));
+            final value=data['result'];
+              pending.complete(data.containsKey('binaryPreview')&&value is Map&&value['rawImage']==true?
+                  value['bytes']:_decode(value));
           }
           _waiting.remove(data['id']);_binaryWaiting.remove(data['id']);
           }
@@ -493,8 +495,11 @@ class DesktopWorker {
     if(_closed||!identical(_process,process))
       throw StateError('Desktop renderer stopped. Restart OpenReflection.');
     final id=++_serial;
-    final binary=const {'render','draft','refreshProof','optionPreview','shadowProof','inkProof'}.contains(method);
-    final line=jsonEncode({'id':id,'method':method,'args':_encode(args),
+    final binary=const {'render','draft','refreshProof','optionPreview','shadowProof','inkProof','collageCrop','libraryProof','copyImage','snapshot','homeOriginal','projectThumb','thumb'}.contains(method);
+    final payload=args is Uint8List&&args.isNotEmpty&&args.length<=64*1024*1024&&
+        const {'design','pickClipboard'}.contains(method)?args:null;
+    final line=jsonEncode({'id':id,'method':method,
+      if(payload!=null)'binaryInput':payload.length else 'args':_encode(args),
       if(binary)'binaryPreview':true,
       if(paths!=null)'paths':paths});
     final result=Completer<Object?>();
@@ -502,6 +507,7 @@ class DesktopWorker {
     if(binary)_binaryWaiting.add(id);
     try{
       process.stdin.writeln(line);
+      if(payload!=null)process.stdin.add(payload);
     }catch(e){
       _waiting.remove(id);_binaryWaiting.remove(id);
       _fail(process,e);
