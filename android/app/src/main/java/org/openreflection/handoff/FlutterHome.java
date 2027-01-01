@@ -460,7 +460,8 @@ public class FlutterHome extends TransferHost {
         }finally{b.recycle();}
     }
     private byte[] savedThumbnail(byte[] raw){
-        return savedProofPng(SavedPanelPreview.thumbnail(raw,paper()),SavedPanelPreview.WIDTH,SavedPanelPreview.HEIGHT);
+        return savedProofPng(SavedPanelPreview.thumbnail(raw,
+            prefs().getBoolean("libraryInkPreview",true)?paper():Photo.palette),SavedPanelPreview.WIDTH,SavedPanelPreview.HEIGHT);
     }
     private Object showSaved(byte[] raw){
         byte[] preview=savedProofPng(Studio.preview(raw,paper()),Photo.W,Photo.H);
@@ -943,6 +944,7 @@ public class FlutterHome extends TransferHost {
             opts.put("defaultProfile",prefs().getString("defaultProfile",null));
             opts.put("sentLimit",library().limit());
             opts.put("autoLibrarySync",automaticSyncEnabled());
+            opts.put("libraryInkPreview",prefs().getBoolean("libraryInkPreview",true));
             opts.put("projectLimit",prefs().getInt("projectLimit",0));
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
@@ -993,7 +995,7 @@ public class FlutterHome extends TransferHost {
         case "setting":
             String key=m.argument("key");
             if("autoLibrarySync".equals(key))return automaticSync(Boolean.TRUE.equals(m.argument("value")));
-            if(!Arrays.asList("fast","adaptiveBle","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen","startupAnimation").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","adaptiveBle","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen","startupAnimation","libraryInkPreview").contains(key))throw new IllegalArgumentException();
             if("norwegian".equals(key))return prefs().edit().putBoolean(key,m.argument("value"))
                 .putString("languageCode",Boolean.TRUE.equals(m.argument("value"))?"nb":"en").commit();
             if("startupAnimation".equals(key))return prefs().edit().putBoolean(key,m.argument("value")).commit();

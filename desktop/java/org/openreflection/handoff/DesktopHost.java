@@ -561,7 +561,7 @@ final class DesktopHost extends Context {
                     }
                 }
                 byte[] raw=Studio.read(item(new MethodCall("thumb",input)));
-                Bitmap proof=Bitmap.createBitmap(Studio.preview(raw,previews.paperSnapshot()),Photo.W,Photo.H,Bitmap.Config.ARGB_8888);
+                Bitmap proof=Bitmap.createBitmap(Studio.preview(raw,previews.thumbnailPalette()),Photo.W,Photo.H,Bitmap.Config.ARGB_8888);
                 double scale=Math.min(1,edge/(double)Math.max(Photo.W,Photo.H));
                 return bitmapPng(Bitmap.createScaledBitmap(proof,Math.max(1,(int)(Photo.W*scale)),Math.max(1,(int)(Photo.H*scale)),true));
             }

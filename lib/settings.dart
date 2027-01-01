@@ -1426,6 +1426,8 @@ class _WorkspaceState extends State<Workspace>{
       case _SettingsCategory.library:
         return [
           if(!widget.storageOnly)section('Photos',[
+            toggle('libraryInkPreview','E Ink preview',Icons.image_outlined,
+              detail:'Show saved previews on Home and in the Library.'),
             for(final star in [true,false])
               row(star?Icons.favorite_border:Icons.history_outlined,
                 star?'Favourites':'Sent photos',(){

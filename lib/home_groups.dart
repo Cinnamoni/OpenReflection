@@ -58,7 +58,7 @@ class _GroupedShelfState extends State<_GroupedShelf> with _ArtworkGroups<_Group
   }
 
   @override Widget libraryArtwork(_RowData row,int decodeWidth){
-    if(tab==0)return studio.projectPreviews.image(row['row'],decodeWidth,enabled:true);
+    if(tab==0)return studio.projectPreviews.browse(row['row'],decodeWidth,enabled:true);
     final cache=studio.homeSavedCaches[tab-1];
     final name=row['id'] as String;
     return _SavedPhotoPreview(thumbnail:cache.thumbnail(name),decodeWidth:decodeWidth,

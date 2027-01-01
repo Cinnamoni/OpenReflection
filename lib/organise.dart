@@ -161,6 +161,13 @@ class _ProjectPreviews{
   }
   void clear(){cache.clear();queue.warm.clear();}
   String keyFor(List row)=>'${row[0]}/${row[1]}/${row[4]}';
+  // Older hosts have no switch and retain their original per-view defaults.
+  bool? inkPreview;
+  Widget browse(List row,int width,{required bool enabled,bool original=false}){
+    final hasProof=(row.length>2&&row[2] is Uint8List)||(row.length>=5&&row[4]!=0);
+    if((inkPreview??!original)&&hasProof)return image(row,width,enabled:enabled);
+    return homeImage(row,width,enabled:enabled);
+  }
   Widget homeImage(List row,int width,{required bool enabled}){
     final key='original/${row[0]}/${row[1]}';
     Future<Uint8List?> read()=>_get(key,'homeOriginal',row[0]).future;
@@ -468,7 +475,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                       label:_projectArtworkLabel(_projectTitle(row,widget.tags),fields['star']==true),
                       onTap:locked?null:open,onLongPress:locked?null:select,
                       child:InkWell(excludeFromSemantics:true,onTap:locked?null:open,onLongPress:locked?null:select,
-                        child:ColoredBox(color:_interactive,child:_projectArtwork(widget.previews.image(row,decodeWidth,enabled:!locked),fields['star']==true)))),
+                        child:ColoredBox(color:_interactive,child:_projectArtwork(widget.previews.browse(row,decodeWidth,enabled:!locked),fields['star']==true)))),
                     Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
                       child:selecting?IconButton(tooltip:tr(selected?'Deselect':'Select for deletion'),onPressed:locked?null:select,
                         icon:_projectActionIcon(selected?Icons.check_circle:Icons.radio_button_unchecked)):

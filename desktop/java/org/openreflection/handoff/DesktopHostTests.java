@@ -1023,6 +1023,14 @@ final class DesktopHostTests {
         byte[] savedPng=(byte[])studio.invoke(new MethodCall("thumb",saved));
         if(projectPng==null||savedPng==null||projectPng.length==0||savedPng.length==0)
             throw new AssertionError("Thumbnail fixture unavailable");
+        for(boolean ink:new boolean[]{false,true}){
+            studio.invoke(new MethodCall("setting",Map.of("key","libraryInkPreview","value",ink)));
+            Map<?,?> settings=(Map<?,?>)studio.invoke(new MethodCall("settings",null));
+            byte[] thumbnail=(byte[])studio.invoke(new MethodCall("thumb",saved));
+            if(!Boolean.valueOf(ink).equals(settings.get("libraryInkPreview"))||
+                    Arrays.equals(savedPng,thumbnail)!=ink)
+                throw new AssertionError("Saved thumbnail palette did not follow the Library setting");
+        }
         int count=12;
         var ready=new CountDownLatch(1);var release=new CountDownLatch(1);var replies=new CountDownLatch(count+1);
         var bytes=new ByteArrayOutputStream();PrintStream original=System.out;
