@@ -11,7 +11,7 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final language in ['en','nb'])testWidgets('Windows Auto grid supports sorting, score detail and selected full-screen comparison ($language)',(tester)async{
+  for(final language in ['en','nb','ar'])testWidgets('Windows Auto grid supports sorting, score detail and selected full-screen comparison ($language)',(tester)async{
       app.selectAppLanguage(language);addTearDown(()=>app.selectAppLanguage('en'));
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
@@ -70,7 +70,7 @@ void main(){
         await tester.tap(f.hitTestable().last);await tester.pumpAndSettle();
       }
       await tap(find.text(app.tr('Choose photo')));
-      final auto=find.widgetWithText(TextButton,'Auto');
+      final auto=find.widgetWithText(TextButton,app.tr('Auto'));
       await tap(auto);await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
       expect(find.text(app.tr('Auto suggestions')),findsOneWidget);
       final grid=find.byKey(const ValueKey('windows-auto-grid'));
@@ -79,6 +79,35 @@ void main(){
         (w.key as ValueKey<String>).value.startsWith('auto-result-card-')));
       expect(cards.evaluate().length,greaterThan(1));
       expect(tester.getSize(cards.first).width,greaterThanOrEqualTo(200));
+      if(language=='ar'){
+        await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
+        expect(find.byKey(const ValueKey('windows-auto-side-by-side')),findsOneWidget);
+        await tap(find.byKey(const ValueKey('windows-auto-pair-scores')));
+        final dialog=find.byKey(const ValueKey('windows-form-dialog'));
+        final a=find.byKey(const ValueKey('windows-auto-score-breakdown-A'));
+        final b=find.byKey(const ValueKey('windows-auto-score-breakdown-B'));
+        expect(dialog,findsOneWidget);
+        expect(tester.getRect(a).top,closeTo(tester.getRect(b).top,1));
+        expect(tester.getRect(a).left-tester.getRect(b).right,closeTo(8,1));
+        final before=Map.of(last),count=renders,scored=scoreCalls,previewCount=previews;
+        for(final slot in ['A','B'])for(int i=0;i<6;i++){
+          final value=find.byKey(ValueKey('windows-auto-score-$slot-$i'));
+          expect(tester.widget<Text>(value).data,'50/100');
+        }
+        tester.view.physicalSize=const Size(560,400);tester.platformDispatcher.textScaleFactorTestValue=2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(b).top-tester.getRect(a).bottom,closeTo(8,1));
+        expect(tester.takeException(),isNull);
+        final close=find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Close')));
+        await tap(close);
+        expect(dialog,findsNothing);
+        expect(last,before);expect(renders,count);expect(scoreCalls,scored);expect(previews,previewCount);
+        expect(tester.takeException(),isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
+        return;
+      }
       final firstCard=tester.getRect(cards.first),secondCard=tester.getRect(cards.at(1));
       expect(secondCard.top,firstCard.top);
       expect(secondCard.size,firstCard.size);
@@ -168,6 +197,27 @@ void main(){
       expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==91),findsOneWidget);
       expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==92),findsOneWidget);
       expect(tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>).first).value,1);
+      final proofBefore=Map.of(last),proofRenders=renders,proofScores=scoreCalls,proofPreviews=previews;
+      await press(LogicalKeyboardKey.keyD);
+      final breakdown=find.byKey(const ValueKey('windows-form-dialog'));
+      final candidateA=find.byKey(const ValueKey('windows-auto-score-breakdown-A'));
+      final candidateB=find.byKey(const ValueKey('windows-auto-score-breakdown-B'));
+      expect(breakdown,findsOneWidget);
+      expect(tester.getRect(candidateA).top,closeTo(tester.getRect(candidateB).top,1));
+      expect(tester.getRect(candidateB).left-tester.getRect(candidateA).right,closeTo(8,1));
+      final valueA=find.byKey(const ValueKey('windows-auto-score-A-0'));
+      expect(tester.widget<Text>(valueA).data,'50/100');
+      tester.view.physicalSize=const Size(560,400);tester.platformDispatcher.textScaleFactorTestValue=2;
+      await tester.pumpAndSettle();
+      expect(tester.getRect(candidateB).top-tester.getRect(candidateA).bottom,closeTo(8,1));
+      expect(tester.widget<Text>(valueA).data,'50/100');
+      expect(tester.takeException(),isNull);
+      await tap(find.descendant(of:breakdown,matching:find.widgetWithText(TextButton,app.tr('Close'))));
+      expect(breakdown,findsNothing);
+      tester.view.physicalSize=const Size(1440,900);tester.platformDispatcher.textScaleFactorTestValue=1;
+      await tester.pumpAndSettle();
+      expect(last,proofBefore);expect(renders,proofRenders);expect(scoreCalls,proofScores);expect(previews,proofPreviews);
+      debugPrint('Auto pair restored focus: ${FocusManager.instance.primaryFocus?.debugLabel}');
       await press(LogicalKeyboardKey.keyS);
       expect(tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>).last).value,1);
       await press(LogicalKeyboardKey.keyS);

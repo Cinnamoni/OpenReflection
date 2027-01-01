@@ -3298,10 +3298,24 @@ class _CompareSavedState extends State<_CompareSaved>{
                 ]);
               })));
         }));
+    Widget splitChoice(int i){
+      final selected=current==i;
+      final button=TextButton(onPressed:()=>setState(()=>current=i),
+        style:_desktop?null:TextButton.styleFrom(
+          side:BorderSide(color:selected?_accentInk:Colors.transparent,width:2),
+          backgroundColor:selected?_lilacWash:null),
+        child:Text(String.fromCharCode(65+i)));
+      // Match the grid choices' selected state without resizing either
+      // letter target or the split slider when the send destination changes.
+      return _desktop?button:MergeSemantics(key:ValueKey('android-library-split-choice-$i'),
+        child:Semantics(selected:selected,child:button));
+    }
+    final splitSlider=Slider(value:split,onChanged:(v)=>setState(()=>split=v));
     final sliderControls=Row(children:[
-      TextButton(onPressed:()=>setState(()=>current=0),child:const Text('A')),
-      Expanded(child:Slider(value:split,onChanged:(v)=>setState(()=>split=v))),
-      TextButton(onPressed:()=>setState(()=>current=1),child:const Text('B'))]);
+      splitChoice(0),
+      Expanded(child:_desktop?splitSlider:MergeSemantics(key:const ValueKey('android-library-split-divider'),
+        child:Semantics(label:tr('Split comparison'),child:splitSlider))),
+      splitChoice(1)]);
     final animateDifferences=!_visualMotionConserve(context,widget.legacyEconomy)&&_decorativeMotionEnabled(context);
     final differences=ListView(key:_desktop?const ValueKey('windows-library-comparison-differences'):null,
       primary:_desktop?false:null,
@@ -3319,9 +3333,10 @@ class _CompareSavedState extends State<_CompareSaved>{
       vertical:_WinSpace.related),child:actions):actions;
     return _toolKeys(Scaffold(appBar:AppBar(title:Text(tr('Compare')),
       toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,centerTitle:_desktop?false:null,actions:[
-      if(n==2)IconButton(icon:_StudioIcon(slider?Icons.grid_view:Icons.compare),tooltip:tr('Compare'),
+      if(n==2)IconButton(icon:_StudioIcon(slider?Icons.grid_view:Icons.compare),
+        tooltip:tr(_desktop?'Compare':slider?'Side by side':'Split comparison'),
         onPressed:()=>setState((){slider=!slider;transform.value=Matrix4.identity();})),
-      IconButton(icon:const _StudioIcon(Icons.zoom_out_map),tooltip:_desktop?tr('Reset zoom'):null,
+      IconButton(icon:const _StudioIcon(Icons.zoom_out_map),tooltip:tr('Reset zoom'),
         onPressed:()=>transform.value=Matrix4.identity())
     ]),body:SafeArea(child:LayoutBuilder(builder:(_,space){
       // Windows reserves a real proof workspace independently of the

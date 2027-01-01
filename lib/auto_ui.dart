@@ -576,13 +576,35 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   bool simulated=true;
   final textures=_ProofTextures();
   final viewport=_ProofViewport();
+  final comparisonFocus=FocusNode(debugLabel:'Auto comparison shortcut focus');
+  bool shortcutsRegistered=false;
+  void restoreComparisonFocus(){
+    if(mounted&&ModalRoute.isCurrentOf(context)==true&&comparisonFocus.context!=null)
+      comparisonFocus.requestFocus();
+  }
+  // The pair has no text entry. Route-gate its commands rather than
+  // depending on a control that may be rebuilt beneath a modal on resize.
+  bool pairShortcut(KeyEvent event){
+    final keys=HardwareKeyboard.instance;
+    if(!_desktop||!mounted||event is! KeyDownEvent||keys.isAltPressed||keys.isControlPressed||
+        keys.isMetaPressed||keys.isShiftPressed||ModalRoute.isCurrentOf(context)!=true)return false;
+    switch(event.logicalKey){
+      case LogicalKeyboardKey.keyS:swapPair();return true;
+      case LogicalKeyboardKey.keyI:
+        setState((){simulated=!simulated;refresh();});return true;
+      case LogicalKeyboardKey.keyD:explain(shortcut:true);return true;
+      default:return false;
+    }
+  }
   final slots=<String,({String key,Future<_ProofFrame?> future})>{};
   late Future<List<_ProofFrame?>> pair;
   @override void initState(){
-    super.initState();a=widget.initial??widget.results.selected;
+    super.initState();if(_desktop){HardwareKeyboard.instance.addHandler(pairShortcut);shortcutsRegistered=true;}
+    a=widget.initial??widget.results.selected;
     b=widget.results.rankedIds.firstWhere((id)=>id!=a);refresh();
   }
-  @override void dispose(){textures.close();super.dispose();}
+  @override void dispose(){if(shortcutsRegistered)HardwareKeyboard.instance.removeHandler(pairShortcut);
+    comparisonFocus.dispose();textures.close();super.dispose();}
   Future<_ProofFrame?> proof(String slot,int id){
     final key='$id/$simulated';
     final existing=slots[slot];
@@ -622,9 +644,74 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
         icon:const _StudioIcon(Icons.swap_horiz),label:Text(tr('Swap'))),
     ]),
   ]));
-  Future<void> explain()async{
+  Future<void> explain({bool shortcut=false})async{
     const labels=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
     final result=widget.results;
+    if(_desktop){
+      // Snapshot the inspected pair. Looking at scores must not request new
+      // previews, reorder candidates or mutate the approved image.
+      final first=a,second=b;
+      final wasPrimary=comparisonFocus.hasPrimaryFocus;
+      await _motionActionDialog<void>(context,(ctx){
+        final theme=Theme.of(ctx);
+        final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+        final available=MediaQuery.sizeOf(ctx).width-2*_WinSpace.panel-2*_WinSpace.group;
+        final sideBySide=available>=660&&scale<=1.3;
+        Widget candidate(int id,String slot){
+          final scores=result.criteria[id];
+          return Container(key:ValueKey('windows-auto-score-breakdown-$slot'),
+            padding:_WinSpace.panelInsets,
+            decoration:BoxDecoration(borderRadius:_desktopPanelRadius,
+              border:Border.all(color:theme.colorScheme.outlineVariant)),
+            child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Text('$slot · ${label(id)}',style:theme.textTheme.titleMedium),
+              const SizedBox(height:_WinSpace.micro),
+              Text(_description(id),style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant)),
+              const SizedBox(height:_WinSpace.panel),
+              if(scores.length==labels.length)...[
+                for(int i=0;i<labels.length;i++)Padding(
+                  padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+                  child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Expanded(child:Text(tr(labels[i]),style:theme.textTheme.bodyMedium)),
+                    const SizedBox(width:_WinSpace.related),
+                    Text('${(100*scores[i]).round()}/100',key:ValueKey('windows-auto-score-$slot-$i'),
+                      textDirection:TextDirection.ltr,style:theme.textTheme.labelMedium?.copyWith(
+                        fontFeatures:const [ui.FontFeature.tabularFigures()])),
+                  ])),
+                const SizedBox(height:_WinSpace.related),
+                Text('${tr('Highest criterion')}: ${tr(labels[scores.indexOf(scores.reduce(math.max))])} · ${tr('Lowest criterion')}: ${tr(labels[scores.indexOf(scores.reduce(math.min))])}',
+                  style:theme.textTheme.bodySmall),
+              ]else if(scores.isEmpty)Text(tr('Detailed scores unavailable')),
+            ]));
+        }
+        return DesktopFormDialog(title:tr('Estimated rendering scores'),width:740,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            if(result.confidence.isNotEmpty)...[
+              Text(tr(result.confidence),style:theme.textTheme.titleSmall),
+              const SizedBox(height:_WinSpace.micro),
+            ],
+            Text(tr('Relative estimates from the same crop, not physical measurements.'),
+              style:theme.textTheme.bodyMedium),
+            const SizedBox(height:_WinSpace.group),
+            if(sideBySide)Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(child:candidate(first,'A')),const SizedBox(width:_WinSpace.related),
+              Expanded(child:candidate(second,'B')),
+            ])else...[
+              candidate(first,'A'),const SizedBox(height:_WinSpace.related),candidate(second,'B'),
+            ],
+          ]),
+          actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
+      },conserveMotion:widget.conserveMotion);
+      // A compact resize can rebuild the controls while the modal owns
+      // focus. Restore the comparison shortcut scope only if appropriate.
+      if(mounted&&(shortcut||wasPrimary||!comparisonFocus.hasFocus)){
+        restoreComparisonFocus();
+        if(shortcut)WidgetsBinding.instance.addPostFrameCallback((_){
+          restoreComparisonFocus();
+        });
+      }
+      return;
+    }
     await _adaptiveTool<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
       builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -670,7 +757,8 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
         desktopSideBySide:_desktop,
         stableLabels:widget.results.rankedIds.map(label).toList(),
         onRetry:done&&!ready?()=>setState((){slots.clear();refresh();}):null,
-        header:header,details:TextButton.icon(onPressed:explain,icon:const _StudioIcon(Icons.analytics_outlined),
+        header:header,details:TextButton.icon(key:_desktop?const ValueKey('windows-auto-pair-scores'):null,
+          onPressed:()=>explain(),icon:const _StudioIcon(Icons.analytics_outlined),
           label:Text(tr('Score breakdown'))),onSelect:(i){
             // Select only the completed pair that supplied these pixels,
             // even before a changed selector or display mode repaints.
@@ -679,20 +767,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
           });
     });
     if(!_desktop)return content;
-    return Focus(autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
-      final keys=HardwareKeyboard.instance;
-      if(event is! KeyDownEvent||keys.isAltPressed||keys.isControlPressed||
-          keys.isMetaPressed||keys.isShiftPressed||ModalRoute.isCurrentOf(context)!=true){
-        return KeyEventResult.ignored;
-      }
-      switch(event.logicalKey){
-        case LogicalKeyboardKey.keyS:swapPair();return KeyEventResult.handled;
-        case LogicalKeyboardKey.keyI:
-          setState((){simulated=!simulated;refresh();});return KeyEventResult.handled;
-        case LogicalKeyboardKey.keyD:explain();return KeyEventResult.handled;
-        default:return KeyEventResult.ignored;
-      }
-    },child:content);
+    return Focus(focusNode:comparisonFocus,autofocus:true,skipTraversal:true,child:content);
   }
 }
 

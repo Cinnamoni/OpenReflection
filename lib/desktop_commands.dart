@@ -727,9 +727,7 @@ extension _DesktopCommands on _StudioState{
       key=parts.last;modifier=parts.take(parts.length-1).join('+');error=null;
     }
     sync();
-    ModalRoute<dynamic>? route;
-    final applied=await showDialog<Map<String,String>>(context:context,builder:(ctx){
-      route=ModalRoute.of(ctx);
+    final applied=await _motionActionDialog<Map<String,String>>(context,(ctx){
       return StatefulBuilder(builder:(ctx,update){
         void stage(String nextModifier,String nextKey){
           update((){
@@ -742,8 +740,7 @@ extension _DesktopCommands on _StudioState{
           });
         }
         final theme=Theme.of(ctx),media=MediaQuery.of(ctx);
-        // The normal alert has 40px outer and 20px content insets on
-        // either side. Keep both fields stacked for narrow or large text.
+        // Keep both binding fields stacked for narrow or large text.
         final wide=media.size.width>=540&&media.textScaler.scale(16)<=20.8;
         final modifierField=DropdownButtonFormField<String>(key:ValueKey('windows-shortcut-modifier-$selected-$modifier'),
           value:modifier,decoration:InputDecoration(labelText:tr('Modifiers')),isExpanded:true,
@@ -753,15 +750,17 @@ extension _DesktopCommands on _StudioState{
           decoration:InputDecoration(labelText:tr('Key')),isExpanded:true,
           items:[for(final k in [DesktopShortcutBindings.off,...DesktopShortcutBindings.keys.keys])DropdownMenuItem(value:k,child:Text(tr(k)))],
           onChanged:(k){if(k!=null)stage(modifier,k);});
-        return AlertDialog(scrollable:true,title:Text(tr('Keyboard shortcuts')),
-          titlePadding:const EdgeInsetsDirectional.fromSTEB(20,18,20,8),
-          contentPadding:const EdgeInsetsDirectional.fromSTEB(20,8,20,8),
-          actionsPadding:const EdgeInsetsDirectional.fromSTEB(12,0,16,8),
-          content:Align(alignment:AlignmentDirectional.centerStart,widthFactor:1,
-            child:SizedBox(width:460,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        return DesktopFormDialog(title:tr('Keyboard shortcuts'),width:460,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             DropdownButtonFormField<String>(key:const ValueKey('windows-shortcut-command'),value:selected,
+              // Dense dropdowns impose a single-line height even when the
+              // label and menu can wrap. Magnified command names must grow
+              // with their text instead of hiding the end of the name.
               decoration:InputDecoration(labelText:tr('Command')),isExpanded:true,
-              items:[for(final c in defaults.where((c)=>c.id!='palette'))DropdownMenuItem(value:c.id,child:Text(tr(c.label),overflow:TextOverflow.ellipsis))],
+              isDense:wide,
+              items:[for(final c in defaults.where((c)=>c.id!='palette'))
+                DropdownMenuItem(value:c.id,child:Text(tr(c.label),softWrap:true,
+                  overflow:wide?TextOverflow.ellipsis:TextOverflow.clip))],
               onChanged:(id){if(id!=null)update((){selected=id;sync();});}),
             const SizedBox(height:12),
             if(wide)Row(children:[Expanded(flex:3,child:modifierField),const SizedBox(width:12),
@@ -783,13 +782,13 @@ extension _DesktopCommands on _StudioState{
               }),child:Text(tr('Reset'))),
               TextButton(onPressed:()=>update((){staged={};sync();}),child:Text(tr('Reset all'))),
             ]),
-          ]))),
-          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          ]),
+          actions:[TextButton(key:const ValueKey('windows-shortcut-cancel'),
+              autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
             FilledButton(key:const ValueKey('windows-shortcut-save'),onPressed:error!=null?null:()=>Navigator.pop(ctx,staged),child:Text(tr('Save')))],
         );
       });
-    });
-    await route?.completed;
+    },conserveMotion:motionConserve);
     if(applied==null||!mounted||!desktopCommandsAvailable||desktopShortcutsSaving)return;
     setState(()=>desktopShortcutsSaving=true);
     try{
