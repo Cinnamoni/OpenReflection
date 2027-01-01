@@ -647,10 +647,37 @@ class _DesktopLutInspectorState extends State<DesktopLutInspector>{
   String hex(int c)=>'#${c.toRadixString(16).padLeft(6,'0').toUpperCase()}';
   String tuple(int c)=>'${c>>16&255}, ${c>>8&255}, ${c&255}';
   String name(int id)=>catalogDisplayName('Color',widget.catalog['Color'][id]);
-  Widget grid(DesktopLutSlice? data,{required bool input}){
-    final title=input?'Input RGB':data?.coordinates==true?'Ink coordinates (false colour)':'RGB target';
+  String gridKind(DesktopLutSlice? data,{required bool input})=>
+    tr(input?'Input RGB':data?.coordinates==true?'Ink coordinates (false colour)':'RGB target');
+  String gridHeading(int slot)=>switch(slot){
+    0=>tr('Input RGB'),1=>'A · ${name(a)}',_=>'B · ${name(b)}',
+  };
+  TextStyle? get gridTitleStyle=>Theme.of(context).textTheme.titleSmall;
+  TextStyle? get gridKindStyle=>Theme.of(context).textTheme.bodySmall?.copyWith(
+    color:Theme.of(context).colorScheme.onSurfaceVariant);
+  double gridTextHeight(BuildContext ctx,String label,TextStyle? style,double width){
+    final painter=TextPainter(
+      text:TextSpan(text:label,style:DefaultTextStyle.of(ctx).style.merge(style)),
+      textDirection:Directionality.of(ctx),textScaler:MediaQuery.textScalerOf(ctx),
+      locale:Localizations.maybeLocaleOf(ctx),textHeightBehavior:DefaultTextStyle.of(ctx).textHeightBehavior)
+      ..layout(maxWidth:math.max(1.0,width));
+    final height=painter.height.ceilToDouble();
+    painter.dispose();
+    return height;
+  }
+  Widget grid(DesktopLutSlice? data,{required bool input,int slot=0,double headingHeight=0,double kindHeight=0}){
+    final title=gridKind(data,input:input);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
+      if(_desktop)...[
+        ConstrainedBox(constraints:BoxConstraints(minHeight:headingHeight),
+          child:Semantics(header:true,child:Text(gridHeading(slot),key:ValueKey('windows-lut-heading-$slot'),
+            style:gridTitleStyle))),
+        if(!input||kindHeight>0)...[
+          const SizedBox(height:_WinSpace.micro),
+          ConstrainedBox(constraints:BoxConstraints(minHeight:kindHeight),
+            child:input?const SizedBox.shrink():Text(title,style:gridKindStyle)),
+        ],
+      ]else Text(title,style:Theme.of(context).textTheme.titleSmall),
       if(!_desktop&&data?.adaptive==true)Text(tr('Adaptive base grid · scene-dependent rendering may differ')),
       SizedBox(height:_desktop?_WinSpace.related:6),
       AspectRatio(aspectRatio:1,child:GridView.count(crossAxisCount:9,
@@ -710,11 +737,20 @@ class _DesktopLutInspectorState extends State<DesktopLutInspector>{
     ]);
   }));
   Widget comparisons()=>LayoutBuilder(builder:(ctx,box){
-    final cards=[grid(null,input:true),grid(left,input:false),grid(right,input:false)];
     if(_desktop){
       final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
-      final panels=[for(int i=0;i<cards.length;i++)desktopPanel('grid-$i',cards[i])];
-      if(box.maxWidth>=math.max(720,600*scale))return Row(
+      final across=box.maxWidth>=math.max(720,600*scale);
+      // Keep all three swatch grids aligned even when a localized LUT name
+      // or the false-colour explanation wraps. Stacked cards need no reserve.
+      final width=(box.maxWidth-2*_WinSpace.related)/3-_WinSpace.panelInsets.horizontal-2;
+      final headingHeight=across?List.generate(3,(slot)=>gridTextHeight(ctx,
+        gridHeading(slot),gridTitleStyle,width)).reduce(math.max):0.0;
+      final kindHeight=across?[gridKind(left,input:false),gridKind(right,input:false)]
+        .map((label)=>gridTextHeight(ctx,label,gridKindStyle,width)).reduce(math.max):0.0;
+      final data=<DesktopLutSlice?>[null,left,right];
+      final panels=[for(int i=0;i<data.length;i++)desktopPanel('grid-$i',
+        grid(data[i],input:i==0,slot:i,headingHeight:headingHeight,kindHeight:kindHeight))];
+      if(across)return Row(
         crossAxisAlignment:CrossAxisAlignment.start,children:[
           for(int i=0;i<panels.length;i++)...[
             if(i>0)const SizedBox(width:_WinSpace.related),Expanded(child:panels[i]),
@@ -725,6 +761,7 @@ class _DesktopLutInspectorState extends State<DesktopLutInspector>{
           child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:panel))),
       ]);
     }
+    final cards=[grid(null,input:true),grid(left,input:false),grid(right,input:false)];
     if(box.maxWidth<570)return Column(children:[for(final card in cards)Padding(padding:const EdgeInsets.only(bottom:16),child:card)]);
     return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
       for(final card in cards)Expanded(child:Padding(padding:const EdgeInsets.all(8),child:card)),
