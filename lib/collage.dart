@@ -539,7 +539,8 @@ class LayoutEditor extends StatefulWidget{
   final List? initialPhotos;
   final bool conserveMotion;
   final String? projectKey;
-  const LayoutEditor({super.key,this.projectKey,this.catalog=const {},this.initialPhotos,this.conserveMotion=false});
+  final CollageStore? store;
+  const LayoutEditor({super.key,this.projectKey,this.catalog=const {},this.initialPhotos,this.conserveMotion=false,this.store});
   @override State<LayoutEditor> createState()=>_LayoutEditorState();
 }
 
@@ -807,18 +808,35 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final initial="${tr('Collage')} · ${DateTime.now().toString().substring(0,16)}";
     final replace=asCopy||_deletedBoards.contains(model.savedId)?null:model.savedId;
     var name=replace==null?initial:model.savedName??initial;
-    final accepted=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
-      title:Text(tr(asCopy?'Save as':'Save collage')),scrollable:true,
-      content:TextFormField(initialValue:name,maxLength:80,decoration:InputDecoration(labelText:tr('Name')),
-        onChanged:(v)=>name=v),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]),
-      conserveMotion:widget.conserveMotion);
+    final controller=_desktop?TextEditingController(text:name):null;
+    if(controller!=null)controller.selection=TextSelection(baseOffset:0,extentOffset:name.length);
+    bool? accepted;
+    try{
+      accepted=await _motionActionDialog<bool>(context,(ctx){
+        final title=tr(asCopy?'Save as':'Save collage');
+        if(_desktop)return DesktopFormDialog(title:title,width:420,
+          content:TextFormField(key:const ValueKey('windows-collage-save-name'),
+            controller:controller,autofocus:true,maxLength:80,
+            decoration:InputDecoration(labelText:tr('Name')),
+            onChanged:(v)=>name=v,onFieldSubmitted:(v){name=v;Navigator.pop(ctx,true);}),
+          actions:[
+            TextButton(key:const ValueKey('windows-collage-save-cancel'),
+              onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(key:const ValueKey('windows-collage-save-confirm'),
+              onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save'))),
+          ]);
+        return AlertDialog(title:Text(title),scrollable:true,
+          content:TextFormField(initialValue:name,maxLength:80,decoration:InputDecoration(labelText:tr('Name')),
+            onChanged:(v)=>name=v),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]);
+      },conserveMotion:widget.conserveMotion);
+    }finally{controller?.dispose();}
     if(!mounted||accepted!=true||busy||current==null||ModalRoute.isCurrentOf(context)!=true)return;
     endCropGesture();
     update((){busy=true;status=tr('Saving…');});
     try{
-      final saved=await CollageStore.local().save({
+      final saved=await (widget.store??CollageStore.local()).save({
         'name':name.trim().isEmpty?initial:name.trim(),
         'title':model.title,'date':model.date,'location':model.location,'fontSize':model.fontSize,
         'background':model.background,'blur':model.blur,'backdrop':model.backdrop,
@@ -849,7 +867,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final life=WidgetsBinding.instance.lifecycleState;
     if(!mounted||busy||ModalRoute.isCurrentOf(context)!=true||
         !(life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached))return;
-    final key=await showSavedCollages(context,conserveMotion:widget.conserveMotion);
+    final key=await showSavedCollages(context,conserveMotion:widget.conserveMotion,store:widget.store);
     if(mounted&&!busy&&key!=null&&ModalRoute.isCurrentOf(context)==true)await restoreCollage(key);
   }
   Future<void> restoreCollage(String id)async{
@@ -859,7 +877,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final board=_Collage();
     bool accepted=false;
     try{
-      final store=CollageStore.local(),data=await store.read(id);
+      final store=widget.store??CollageStore.local(),data=await store.read(id);
       double number(dynamic value,double min,double max){
         final n=(value as num).toDouble();
         if(!n.isFinite||n<min||n>max)throw const FormatException();
