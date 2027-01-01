@@ -1376,7 +1376,7 @@ class _WorkspaceState extends State<Workspace>{
               detail:'Import later from Colour tables.'),
             for(final bank in settings['banks']??[])
               if(_desktop)
-                _DesktopCalibrationBankRow(name:bank as String,enabled:!loading,
+                _DesktopCalibrationBankRow(name:bank as String,enabled:!loading,conserveMotion:conserveMotion,
                   onApply:()=>task(()async{await bridge.invokeMethod('panelLoad',bank);await load();}),
                   onExport:()=>exportCalibration(bank),
                   onDelete:()=>task(()async{await bridge.invokeMethod('panelRemove',bank);await load();}))
@@ -1887,9 +1887,9 @@ class _DesktopCacheSelector extends StatelessWidget{
 // status reports measurements, not the identity of an applied bank.
 class _DesktopCalibrationBankRow extends StatelessWidget{
   final String name;
-  final bool enabled;
+  final bool enabled,conserveMotion;
   final VoidCallback onApply,onExport,onDelete;
-  const _DesktopCalibrationBankRow({required this.name,required this.enabled,
+  const _DesktopCalibrationBankRow({required this.name,required this.enabled,required this.conserveMotion,
     required this.onApply,required this.onExport,required this.onDelete});
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);
@@ -1901,17 +1901,18 @@ class _DesktopCalibrationBankRow extends StatelessWidget{
     ]);
     final apply=OutlinedButton(key:ValueKey('windows-calibration-bank-apply-$name'),
       onPressed:enabled?onApply:null,child:Text(tr('Apply calibration')));
-    final options=PopupMenuButton<String>(
+    final options=_PhotoActionMenu(
       key:ValueKey('windows-calibration-bank-options-$name'),
-      enabled:enabled,tooltip:tr('Calibration profile options'),
-      onSelected:(action){
+      enabled:enabled,conserveMotion:conserveMotion,tooltip:tr('Calibration profile options'),
+      items:const [('export','Export LUT (.bin)'),('delete','Delete calibration profile')],
+      onSelected:(action,exit)async{
+        await exit;
+        if(!context.mounted||ModalRoute.isCurrentOf(context)!=true||!enabled)return;
+        final life=WidgetsBinding.instance.lifecycleState;
+        if(life!=null&&life!=AppLifecycleState.resumed&&life!=AppLifecycleState.detached)return;
         if(action=='export')onExport();
         if(action=='delete')onDelete();
-      },
-      itemBuilder:(_)=>[
-        PopupMenuItem(value:'export',child:Text(tr('Export LUT (.bin)'))),
-        PopupMenuItem(value:'delete',child:Text(tr('Delete calibration profile'))),
-      ]);
+      });
     return Padding(padding:_WinSpace.panelInsets,
       child:LayoutBuilder(builder:(context,box){
         final stacked=box.maxWidth<360||MediaQuery.textScalerOf(context).scale(16)>20.8;
