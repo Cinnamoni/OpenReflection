@@ -571,6 +571,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   final model=_draftCollage;
   int selected=0,tab=0,tool=0;
   bool busy=false;
+  ModalRoute<dynamic>? toolsRoute;
   String status='';
   _Photo? get current=>model.photos.isEmpty?null:model.photos[selected];
   Offset startFocus=_zero,startPoint=_zero;
@@ -749,17 +750,22 @@ class _LayoutEditorState extends State<LayoutEditor>{
       final p=model.photos.removeAt(selected);model.photos.insert(next,p);selected=next;model.backdrop=model.photos.indexOf(back);
     });
   }
-  Future<void> saveCollage()async{
+  Future<void> saveCollage({Future<dynamic>? menuExit})async{
     if(busy||current==null)return;
+    if(menuExit!=null)await menuExit;
+    final life=WidgetsBinding.instance.lifecycleState;
+    if(!mounted||busy||current==null||ModalRoute.isCurrentOf(context)!=true||
+        !(life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached))return;
     final initial="${tr('Collage')} · ${DateTime.now().toString().substring(0,16)}";
     var name=initial;
-    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final accepted=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
       title:Text(tr('Save collage')),scrollable:true,
       content:TextFormField(initialValue:name,maxLength:80,decoration:InputDecoration(labelText:tr('Name')),
         onChanged:(v)=>name=v),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]));
-    if(!mounted||accepted!=true)return;
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]),
+      conserveMotion:widget.conserveMotion);
+    if(!mounted||accepted!=true||busy||current==null||ModalRoute.isCurrentOf(context)!=true)return;
     endCropGesture();
     update((){busy=true;status=tr('Saving…');});
     try{
@@ -1228,7 +1234,11 @@ class _LayoutEditorState extends State<LayoutEditor>{
     },child:Focus(autofocus:true,child:PopScope(canPop:!busy,child:Scaffold(
       appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Collage')),actions:[
         PopupMenuButton<int>(tooltip:tr('Tools'),enabled:!busy,
+          popUpAnimationStyle:widget.conserveMotion||!_decorativeMotionEnabled(context)?
+            AnimationStyle.noAnimation:AnimationStyle(duration:const Duration(milliseconds:_Motion.fast)),
+          onCanceled:()=>toolsRoute=null,
           onSelected:(value){
+            final exit=toolsRoute?.completed;toolsRoute=null;
             switch(value){
               case 0:history(false);
               case 1:history(true);
@@ -1237,22 +1247,24 @@ class _LayoutEditorState extends State<LayoutEditor>{
               case 9:creative();
               case 7:adjustments();
               case 8:update(()=>ink=!ink);
-              case 5:saveCollage();
+              case 5:saveCollage(menuExit:exit);
               case 6:_chooseCollage(context).then((key){if(mounted&&key!=null)restoreCollage(key);});
               case 4:update(()=>resizing=!resizing);
             }
-          },itemBuilder:(_)=>[
+          },itemBuilder:(_){toolsRoute=null;return [
             PopupMenuItem(value:9,enabled:!empty,child:Text(tr('Text and borders'))),
             PopupMenuItem(value:7,enabled:!empty,child:Text(tr('Adjustments'))),
             CheckedPopupMenuItem(value:8,enabled:!empty,checked:ink,child:Text(tr('E Ink preview'))),
-            PopupMenuItem(value:5,enabled:!empty,child:Text(tr('Save collage'))),
+            PopupMenuItem(value:5,enabled:!empty,child:Builder(builder:(ctx){
+              toolsRoute=ModalRoute.of(ctx);return Text(tr('Save collage'));
+            })),
             PopupMenuItem(value:6,child:Text(tr('Saved collages'))),
             PopupMenuItem(value:3,enabled:!empty,child:Text(tr('Smart layout'))),
             CheckedPopupMenuItem(value:4,checked:resizing,enabled:resizing||(!empty&&model.style<8),child:Text(tr('Resize sections'))),
             PopupMenuItem(value:0,enabled:past.isNotEmpty,child:Text(tr('Undo'))),
             PopupMenuItem(value:1,enabled:future.isNotEmpty,child:Text(tr('Redo'))),
             PopupMenuItem(value:2,child:Text(tr(model.landscape?'Portrait':'Landscape'))),
-          ]),
+          ];}),
         // Shuffle is a contextual arrangement action, not part of the
         // caption's text width. It must never resize the collage itself.
         if(model.style>=8)IconButton(tooltip:tr('Shuffle'),icon:const _StudioIcon(Icons.shuffle),

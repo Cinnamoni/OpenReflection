@@ -129,6 +129,30 @@ void main(){
       expect(keeps,priorKeeps);
       expect(tester.widget<PopupMenuButton<String>>(menu).enabled,isTrue);
     }
+    // A naming dialog is a successor to Tools, not a second animated overlay.
+    final beforeSavePicks=picks,beforeSaveKeeps=keeps;
+    final tools=find.byWidgetPredicate((w)=>w is PopupMenuButton<int>&&w.tooltip==app.tr('Tools'));
+    await tap(tools);
+    final saveItem=find.text(app.tr('Save collage'));
+    await tester.ensureVisible(saveItem);await tester.pumpAndSettle();
+    final toolsPopup=ModalRoute.of(tester.element(saveItem))!;
+    bool toolsClosed=false;toolsPopup.completed.then((_)=>toolsClosed=true);
+    expect(toolsPopup.transitionDuration,animate?const Duration(milliseconds:140):Duration.zero);
+    final naming=find.widgetWithText(AlertDialog,app.tr('Save collage'));
+    await tester.tap(saveItem);await tester.pump();
+    for(int i=0;i<40&&!toolsClosed;i++){
+      expect(naming,findsNothing,reason:'Do not open naming before Tools finishes exiting');
+      await tester.pump(const Duration(milliseconds:10));
+    }
+    expect(toolsClosed,isTrue);await tester.pumpAndSettle();
+    expect(naming,findsOneWidget);await capture('save-naming');
+    final nameRoute=ModalRoute.of(tester.element(naming))!;
+    if(animate)expect(nameRoute.transitionDuration,greaterThan(Duration.zero));
+    else expect(nameRoute.transitionDuration,Duration.zero);
+    await tester.enterText(find.descendant(of:naming,matching:find.byType(TextFormField)),'Gallery draft');
+    await tap(find.descendant(of:naming,matching:find.widgetWithText(TextButton,app.tr('Cancel'))));
+    expect(naming,findsNothing);
+    expect(picks,beforeSavePicks);expect(keeps,beforeSaveKeeps);
     expect(tester.getRect(board),rect);expect(tester.widget<Slider>(slider).value,zoom);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
