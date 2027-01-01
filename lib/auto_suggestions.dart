@@ -294,7 +294,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     if(!pinned.remove(key))pinned.add(key);
     if(index==i)revealCandidate();
   });
-  Future<void> applyHere(int choice)async{
+  Future<void> applyHere(int choice,{bool keepComparing=false})async{
     final apply=widget.applyInPlace;
     if(apply==null){Navigator.pop(context,choice);return;}
     if(working||applying||comparing||menuActionPending||!currentMenuVisit)return;
@@ -303,6 +303,11 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       final success=await apply(choice);
       if(!mounted)return;
       if(!success){notice(context,tr('Preview unavailable'));return;}
+      if(!keepComparing){
+        // The editor already committed the choice. Returning it would apply it twice.
+        if(ModalRoute.isCurrentOf(context)==true)Navigator.pop(context);
+        return;
+      }
       // Invalidate cancels native option requests; re-request the current
       // isolated previews only after the approved render has completed.
       setState((){load(batch);index=choice;});
@@ -772,7 +777,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     // Let the comparison page finish before the results sheet exits.
     // Keep the sheet inert during the handoff so Back or another tap
     // cannot discard the verified choice while its route is closing.
-    if(mounted&&selected!=null&&ModalRoute.isCurrentOf(context)==true)await applyHere(selected);
+    if(mounted&&selected!=null&&ModalRoute.isCurrentOf(context)==true)await applyHere(selected,keepComparing:true);
   }
 
   @override Widget build(BuildContext context){
