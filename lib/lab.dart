@@ -286,6 +286,62 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     final compact=width<340||width<440*scale&&scale>1.25||
       currentLanguage.locale.languageCode!='en'&&width<440;
     final across=_desktop&&singleRow;
+    Widget selector(String key)=>DropdownButton<int>(key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-choices'):
+          _desktop?ValueKey('windows-lab-selector-$key'):null,
+          isExpanded:true,value:choices(key,panel).contains(config[key])?config[key]!.toInt():null,
+          hint:Text('${tr(key)} · ${recipeLabel(key,options(key,config)[config[key]!.toInt()],widget.catalog,config)}'),
+          items:[for(final id in choices(key,panel))
+            DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${recipeLabel(key,options(key,config)[id],widget.catalog,config)}',overflow:TextOverflow.ellipsis))],
+          onChanged:makingSheet?null:(index){
+            if(index==null||makingSheet||!choices(key,active).contains(index))return;
+            if(widget.fixedOnly&&index==configs[active][widget.comparisonKey])return;
+            setState((){
+              if(key=='Profile'){
+                // Use the same preset resolver as the editor: scene recipes
+                // and native full-profile/strength overrides must also appear
+                // in Lab proofs and in the edits applied from Lab.
+                final preset=profileEdit(index,widget.catalog,{...config,'PC-98':0});
+                config..clear()..addAll(preset);
+              }else{
+                config[key]=index;
+                // As in the live editor, changing only the colour table
+                // must not switch the chosen pixel/dithering mode off.
+                if(key=='Dither'&&!widget.fixedOnly)config['PC-98']=0;
+              }
+              images[active]=null;
+            });
+            refresh(active);
+          });
+    Widget desktopControls()=>Column(mainAxisSize:MainAxisSize.min,children:[
+      const Divider(height:1),
+      ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.38),
+        child:SingleChildScrollView(key:const ValueKey('windows-lab-controls'),primary:false,
+          padding:_WinSpace.panelInsets,child:Center(child:ConstrainedBox(
+            constraints:const BoxConstraints(maxWidth:1000),
+            child:LayoutBuilder(builder:(ctx,box){
+              final fields=[for(final key in ['Profile','Color','Dither'])selector(key)];
+              // Use the desktop width to give artwork another two rows.
+              // Reflow the same controls at large text sizes; in a short
+              // window the controls scroll without covering the proof.
+              final wide=box.maxWidth>=820*scale;
+              return Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+                Text(tr('A–D · Wheel to zoom · Drag to pan · Enter to apply'),textAlign:TextAlign.center,
+                  style:Theme.of(ctx).textTheme.bodySmall),
+                const SizedBox(height:_WinSpace.micro),
+                if(wide)Row(children:[
+                  for(int i=0;i<fields.length;i++)...[
+                    if(i>0)const SizedBox(width:_WinSpace.related),
+                    Expanded(child:fields[i]),
+                  ],
+                ]) else ...[
+                  for(int i=0;i<fields.length;i++)...[
+                    if(i>0)const SizedBox(height:_WinSpace.micro),
+                    fields[i],
+                  ],
+                ],
+              ]);
+            }))))),
+    ]);
     return _toolKeys(Scaffold(appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr(widget.colourOnly?'Compare colour tables':widget.ditherOnly?'Compare dithering methods':'Lab')),actions:[
       if(_desktop)IconButton(tooltip:across?'2 × 2':'1 × 4',icon:Icon(across?Icons.grid_view:Icons.view_column),
         onPressed:()=>setState(()=>singleRow=!singleRow)),
@@ -355,33 +411,11 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
             label:Text('ABCD'[i]),selected:active==i,
             onSelected:makingSheet?null:(_)=>selectPanel(i))),
       ]),
+      if(_desktop&&!widget.fixedOnly)desktopControls() else ...[
       Text(_desktop?'A–D · Wheel to zoom · Drag to pan · Enter to apply':tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
-      for(final key in widget.fixedOnly?[widget.comparisonKey]:['Profile','Color','Dither'])Padding(padding:EdgeInsets.symmetric(horizontal:_desktop?_WinSpace.panel:14),
-        child:DropdownButton<int>(key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-choices'):null,
-          isExpanded:true,value:choices(key,panel).contains(config[key])?config[key]!.toInt():null,
-          hint:Text('${tr(key)} · ${recipeLabel(key,options(key,config)[config[key]!.toInt()],widget.catalog,config)}'),
-          items:[for(final id in choices(key,panel))
-            DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${recipeLabel(key,options(key,config)[id],widget.catalog,config)}',overflow:TextOverflow.ellipsis))],
-          onChanged:makingSheet?null:(index){
-            if(index==null||makingSheet||!choices(key,active).contains(index))return;
-            if(widget.fixedOnly&&index==configs[active][widget.comparisonKey])return;
-            setState((){
-              if(key=='Profile'){
-                // Use the same preset resolver as the editor: scene recipes
-                // and native full-profile/strength overrides must also appear
-                // in Lab proofs and in the edits applied from Lab.
-                final preset=profileEdit(index,widget.catalog,{...config,'PC-98':0});
-                config..clear()..addAll(preset);
-              }else{
-                config[key]=index;
-                // As in the live editor, changing only the colour table
-                // must not switch the chosen pixel/dithering mode off.
-                if(key=='Dither'&&!widget.fixedOnly)config['PC-98']=0;
-              }
-              images[active]=null;
-            });
-            refresh(active);
-          })),
+        for(final key in widget.fixedOnly?[widget.comparisonKey]:['Profile','Color','Dither'])
+          Padding(padding:EdgeInsets.symmetric(horizontal:_desktop?_WinSpace.panel:14),child:selector(key)),
+      ],
     ])))),{
       for(int i=0;i<4;i++)SingleActivator([LogicalKeyboardKey.keyA,LogicalKeyboardKey.keyB,
         LogicalKeyboardKey.keyC,LogicalKeyboardKey.keyD][i]):(){if(!makingSheet&&i<configs.length)selectPanel(i);},
