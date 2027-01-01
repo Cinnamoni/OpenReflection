@@ -62,7 +62,7 @@ void main(){
       Future<void> menu(String label)async{
         expect(card.hitTestable(),findsOneWidget);
         await tester.tap(card,buttons:kSecondaryMouseButton);await settle();
-        await tap(find.text(app.tr(label)));
+        await tap(find.widgetWithText(CheckedPopupMenuItem<String>,app.tr(label)));
       }
       await menu('Show names');
       expect(name,findsOneWidget);
