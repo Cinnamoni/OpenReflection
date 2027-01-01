@@ -490,18 +490,18 @@ extension _ContextHelp on _StudioState {
             ],
             if(compare)...[
               const SizedBox(height:_WinSpace.group),
-              LayoutBuilder(builder:(context,box){
-                final scale=MediaQuery.textScalerOf(context).scale(16)/16;
-                return box.maxWidth>=math.max(280.0,220*scale)
-                  ?Row(key:const ValueKey('windows-context-help-paired'),
-                    crossAxisAlignment:CrossAxisAlignment.start,children:[
-                      Expanded(child:preview(0)),const SizedBox(width:_WinSpace.related),Expanded(child:preview(1)),
-                    ])
-                  :Column(key:const ValueKey('windows-context-help-stacked'),
-                    crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                      preview(0),const SizedBox(height:_WinSpace.group),preview(1),
-                    ]);
-              }),
+              // AlertDialog requests intrinsic widths. Derive the bounded form
+              // width from its shared insets instead of a nested LayoutBuilder.
+              if(math.min(420.0,MediaQuery.sizeOf(ctx).width-2*(_WinSpace.panel+_WinSpace.group))>=
+                  math.max(280.0,220*MediaQuery.textScalerOf(ctx).scale(16)/16))
+                Row(key:const ValueKey('windows-context-help-paired'),
+                  crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Expanded(child:preview(0)),const SizedBox(width:_WinSpace.related),Expanded(child:preview(1)),
+                  ])
+              else Column(key:const ValueKey('windows-context-help-stacked'),
+                crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  preview(0),const SizedBox(height:_WinSpace.group),preview(1),
+                ]),
             ],
           ]),
           actions:[TextButton(key:const ValueKey('windows-context-help-close'),
