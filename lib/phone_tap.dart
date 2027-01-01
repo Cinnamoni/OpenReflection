@@ -207,6 +207,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
     paired=true;
     if(Platform.isAndroid&&armed==true)await _phoneTransfer.armed();
     if(!mounted)return;
+    if(_desktop)transferOptionsExpanded=false;
     waiting..reset()..start();
     seconds=90;
     phase=_desktop?TapPhase.waiting:TapPhase.reading;
