@@ -16,6 +16,10 @@
 #pragma comment(lib, "dwrite.lib")
 #include <shellapi.h>
 #include <wincodec.h>
+#include <chrono>
+#include <functional>
+#include <future>
+#include <utility>
 #include <cstring>
 #include <cstdint>
 #include <wrl/client.h>
@@ -241,7 +245,14 @@ void CheckDimensions(UINT width, UINT height) {
 
 // The PNG registered format preserves the original encoded bytes. For
 // ordinary Windows bitmap copies, WIC handles the system-synthesised HBITMAP.
-EncodableValue ReadClipboardImage(HWND owner) {
+struct BitmapCopy {
+  HBITMAP handle = nullptr;
+  ~BitmapCopy() { if (handle) DeleteObject(handle); }
+  BitmapCopy() = default;
+  BitmapCopy(const BitmapCopy&) = delete;
+  BitmapCopy& operator=(const BitmapCopy&) = delete;
+};
+EncodableValue ReadClipboardImage(HWND owner, BitmapCopy& copy) {
   ClipboardSession clipboard(owner);
   const UINT pngFormat = RegisterClipboardFormatW(L"PNG");
   if (pngFormat && IsClipboardFormatAvailable(pngFormat)) {
@@ -258,6 +269,12 @@ EncodableValue ReadClipboardImage(HWND owner) {
   }
   CheckDimensions(static_cast<UINT>(info.bmWidth),
                   static_cast<UINT>(info.bmHeight));
+  copy.handle = static_cast<HBITMAP>(CopyImage(bitmap, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
+  if (!copy.handle) throw std::runtime_error("Could not copy clipboard bitmap");
+  return EncodableValue();
+}
+
+EncodableValue EncodeBitmap(HBITMAP bitmap) {
   auto factory = ImagingFactory();
   ComPtr<IWICBitmap> source;
   Check(factory->CreateBitmapFromHBITMAP(bitmap, nullptr, WICBitmapIgnoreAlpha,
@@ -310,7 +327,8 @@ class ClipboardMemory {
   HGLOBAL handle_;
 };
 
-bool WriteClipboardImage(HWND owner, const std::vector<uint8_t>& png) {
+using ClipboardCompletion = std::function<EncodableValue()>;
+ClipboardCompletion PrepareClipboardWrite(HWND owner, const std::vector<uint8_t>& png) {
   if (png.empty() || png.size() > kMaxClipboardBytes)
     throw std::runtime_error("Invalid clipboard PNG");
   auto factory = ImagingFactory();
@@ -345,15 +363,70 @@ bool WriteClipboardImage(HWND owner, const std::vector<uint8_t>& png) {
   std::memcpy(dib.data(), &header, sizeof(header));
   Check(converter->CopyPixels(nullptr, stride, pixelBytes,
                              dib.data() + sizeof(header)));
-  ClipboardMemory dibMemory(dib.size()), pngMemory(png.size());
-  dibMemory.Write(dib.data(), dib.size());
-  pngMemory.Write(png.data(), png.size());
-  const UINT pngFormat = RegisterClipboardFormatW(L"PNG");
-  ClipboardSession clipboard(owner);
-  if (!EmptyClipboard()) throw std::runtime_error("Could not open clipboard");
-  const bool dibCopied = dibMemory.Publish(CF_DIB);
-  const bool pngCopied = pngFormat && pngMemory.Publish(pngFormat);
-  return dibCopied || pngCopied;
+  auto dibMemory = std::make_shared<ClipboardMemory>(dib.size());
+  auto pngMemory = std::make_shared<ClipboardMemory>(png.size());
+  dibMemory->Write(dib.data(), dib.size());
+  pngMemory->Write(png.data(), png.size());
+  return [owner, dibMemory, pngMemory]() {
+    const UINT pngFormat = RegisterClipboardFormatW(L"PNG");
+    ClipboardSession clipboard(owner);
+    if (!EmptyClipboard()) throw std::runtime_error("Could not open clipboard");
+    const bool dibCopied = dibMemory->Publish(CF_DIB);
+    const bool pngCopied = pngFormat && pngMemory->Publish(pngFormat);
+    return EncodableValue(dibCopied || pngCopied);
+  };
+}
+
+// Only the platform thread touches the result, timer and clipboard. A single
+// owned job bounds memory and is joined before the engine goes away.
+struct ClipboardJob {
+  std::unique_ptr<flutter::MethodResult<EncodableValue>> reply;
+  std::future<ClipboardCompletion> work;
+};
+std::unique_ptr<ClipboardJob> clipboardJob;
+constexpr UINT_PTR kClipboardTimer = 0x4f52434c;
+void CALLBACK ClipboardReady(HWND owner, UINT, UINT_PTR timer, DWORD) {
+  if (!clipboardJob || clipboardJob->work.wait_for(std::chrono::seconds(0)) !=
+      std::future_status::ready) return;
+  KillTimer(owner, timer);
+  auto job = std::move(clipboardJob);
+  try {
+    auto complete = job->work.get();
+    job->reply->Success(complete());
+  } catch (const std::exception& error) {
+    job->reply->Error("clipboard_image", error.what());
+  } catch (...) {
+    job->reply->Error("clipboard_image", "Clipboard conversion failed");
+  }
+}
+
+void StartClipboard(HWND owner, bool read, const EncodableValue* args,
+                    std::unique_ptr<flutter::MethodResult<EncodableValue>>& result) {
+  if (clipboardJob) throw std::runtime_error("Clipboard is busy");
+  auto bitmap = std::make_shared<BitmapCopy>();
+  std::vector<uint8_t> bytes;
+  if (read) {
+    auto direct = ReadClipboardImage(owner, *bitmap);
+    if (!bitmap->handle) { result->Success(direct); return; }
+  } else {
+    const auto* png = std::get_if<std::vector<uint8_t>>(args);
+    if (!png || png->empty() || png->size() > kMaxClipboardBytes)
+      throw std::runtime_error("Invalid clipboard PNG");
+    bytes = *png;
+  }
+  auto job = std::make_unique<ClipboardJob>();
+  job->work = std::async(std::launch::async,
+      [owner, bitmap, bytes = std::move(bytes)]() -> ClipboardCompletion {
+        Check(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+        struct Apartment { ~Apartment() { CoUninitialize(); } } apartment;
+        if (!bitmap->handle) return PrepareClipboardWrite(owner, bytes);
+        auto value = EncodeBitmap(bitmap->handle);
+        return [value = std::move(value)]() mutable { return std::move(value); };
+      });
+  if (!SetTimer(owner, kClipboardTimer, 15, ClipboardReady))
+    throw std::runtime_error("Clipboard completion timer unavailable");
+  job->reply = std::move(result);
+  clipboardJob = std::move(job);
 }
 
 EncodableValue Path(IShellItem* item) {
@@ -672,13 +745,8 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
             call.method_name() == "writeClipboardImage") {
           try {
             if (busy) throw std::runtime_error("A file dialog is already open");
-            if (call.method_name() == "readClipboardImage") {
-              result->Success(ReadClipboardImage(owner));
-            } else {
-              const auto* png = std::get_if<std::vector<uint8_t>>(call.arguments());
-              if (!png) throw std::runtime_error("Missing clipboard PNG");
-              result->Success(EncodableValue(WriteClipboardImage(owner, *png)));
-            }
+            StartClipboard(owner, call.method_name() == "readClipboardImage",
+                           call.arguments(), result);
           } catch (const std::exception& error) {
             result->Error("clipboard_image", error.what());
           }
@@ -766,6 +834,10 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
 }
 
 void StopOpenReflectionDrops(HWND owner) {
+  if (clipboardJob) {
+    KillTimer(owner, kClipboardTimer);
+    clipboardJob.reset();
+  }
   DragAcceptFiles(owner, FALSE);
 }
 

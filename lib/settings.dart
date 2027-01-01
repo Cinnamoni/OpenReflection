@@ -1259,6 +1259,9 @@ class _WorkspaceState extends State<Workspace>{
                   throw StateError(tr('Could not save preferences'));
                 if(mounted)setState(()=>settings['desktopDiskGiB']=value);
               })),
+            ValueListenableBuilder<double?>(valueListenable:DesktopWorker.instance.cacheProgress,
+              builder:(_,progress,__)=>progress==null?const SizedBox.shrink():
+                LinearProgressIndicator(value:progress,semanticsLabel:tr('Disk cache'))),
             ListTile(key:const ValueKey('windows-disk-cache-clear'),leading:const _StudioIcon(Icons.delete_outline),
               title:Text(tr('Clear disk cache')),enabled:!loading,onTap:()=>task(()async{
                 if(await bridge.invokeMethod<bool>('clearDesktopDiskCache')!=true)

@@ -18,8 +18,12 @@ final class DesktopArtworkCache {
     private final String workspace,engine;
     private static final String ENGINE_IDENTITY=installedEngineIdentity();
     private final long[] used=new long[256];
-    private long perBucket;
-    private int budget;
+    private final Object[] locks=new Object[256];
+    private volatile long perBucket,epoch;
+    private volatile boolean clearing;
+    private volatile int configured;
+    final ThreadLocal<java.util.function.IntConsumer> progress=new ThreadLocal<>();
+    private volatile int budget;
     final java.util.concurrent.atomic.LongAdder hits=new java.util.concurrent.atomic.LongAdder();
     final java.util.concurrent.atomic.LongAdder reads=new java.util.concurrent.atomic.LongAdder();
 
@@ -30,7 +34,8 @@ final class DesktopArtworkCache {
         root=cache.toPath().resolve("artwork-v1");
         workspace=home.toPath().toAbsolutePath().normalize().toString();
         this.engine=engine;
-        configure(gib);
+        Arrays.setAll(locks,i->new Object());
+        configure(gib);configured=gib;
     }
     // An installer replaces the JAR at the same pathname. Hash its actual
     // bytes once per process, including render code and bundled LUTs, rather
@@ -59,9 +64,9 @@ final class DesktopArtworkCache {
         if(!BUDGETS.contains(gib))throw new IllegalArgumentException("Invalid disk cache budget");
         budget=gib;
         perBucket=gib*GIB/used.length;
-        Arrays.fill(used,-1);
+        for(int i=0;i<used.length;i++)synchronized(locks[i]){used[i]=-1;}
     }
-    synchronized int budget(){return budget;}
+    int budget(){return configured;}
     private static MessageDigest sha(){
         try{return MessageDigest.getInstance("SHA-256");}
         catch(NoSuchAlgorithmException e){throw new AssertionError(e);}
@@ -105,13 +110,20 @@ final class DesktopArtworkCache {
         int previous=budget;
         configure(gib);
         if(gib<previous||gib==0){
-            try{for(int i=0;i<used.length;i++)trim(i,0);}
+            try{
+                for(int i=0;i<used.length;i++){
+                    synchronized(locks[i]){trim(i,0);}
+                    if(progress.get()!=null&&(i+1)%16==0)progress.get().accept(i+1);
+                }
+            }
             catch(IOException e){configure(previous);throw e;}
         }
+        if(!clearing)configured=gib;
     }
     synchronized void clear()throws IOException{
         int previous=budget;
-        try{resize(0);}finally{configure(previous);}
+        clearing=true;epoch++;
+        try{resize(0);}finally{configure(previous);epoch++;clearing=false;}
     }
 
     // One stable slot per source. Revision and calibration are verified in
@@ -135,6 +147,7 @@ final class DesktopArtworkCache {
     }
 
     final class Entry {
+        private final long created=epoch;
         private final int index,length;
         private final Path file;
         private final byte[] key;
@@ -152,10 +165,10 @@ final class DesktopArtworkCache {
             return directory(root)&&directory(file.getParent())&&Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS);
         }
         byte[] load(){
-            synchronized(DesktopArtworkCache.this){
+            synchronized(locks[index]){
                 try{
                     reads.increment();
-                    if(budget==0||!present())return null;
+                    if(clearing||created!=epoch||budget==0||!present())return null;
                     long n=Files.size(file)-32;
                     if(n<=0||n>MAX_ENTRY||length!=0&&n!=length)return null;
                     try(var in=new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))){
@@ -175,18 +188,20 @@ final class DesktopArtworkCache {
             }
         }
         void remove(){
-            synchronized(DesktopArtworkCache.this){
+            synchronized(locks[index]){
                 try{if(present()){Files.deleteIfExists(file);used[index]=-1;}}
                 catch(IOException|SecurityException ignored){used[index]=-1;}
             }
         }
         void write(byte[] bytes){
-            synchronized(DesktopArtworkCache.this){
-                if(budget==0||bytes==null||bytes.length==0||bytes.length>MAX_ENTRY||
+            synchronized(locks[index]){
+                if(clearing||created!=epoch||budget==0||bytes==null||bytes.length==0||bytes.length>MAX_ENTRY||
                     length!=0&&length!=bytes.length||bytes.length+32>perBucket)return;
                 Path tmp=null;
                 try{
-                    if(!Files.exists(root,LinkOption.NOFOLLOW_LINKS))Files.createDirectory(root);
+                    if(!Files.exists(root,LinkOption.NOFOLLOW_LINKS)){
+                        try{Files.createDirectory(root);}catch(FileAlreadyExistsException raced){}
+                    }
                     if(!directory(root))return;
                     Path dir=file.getParent();
                     if(!Files.exists(dir,LinkOption.NOFOLLOW_LINKS))Files.createDirectory(dir);
@@ -270,8 +285,12 @@ final class DesktopArtworkCache {
             if(proof.load()!=null)throw new AssertionError("Disk trim");
             again.resize(32);
             slot.write(data);
+            var steps=new ArrayList<Integer>();
+            again.progress.set(steps::add);
             again.clear();
-            if(slot.load()!=null||again.budget()!=32)throw new AssertionError("Clear");
+            again.progress.remove();
+            slot.write(data);
+            if(steps.size()!=16||steps.get(15)!=256||Files.exists(slot.file)||again.budget()!=32)throw new AssertionError("Clear");
             again.resize(0);
             slot.write(data);
             if(Files.exists(slot.file)||!Files.readString(src.toPath()).equals("new revision"))

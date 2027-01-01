@@ -20,7 +20,15 @@ final class DesktopHost extends Context {
     private final DesktopStorage storage;
     private final SharedPreferences preferences;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private final SavedThumbnailQueue savedThumbnails=new SavedThumbnailQueue(worker);
+    // Interactive previews and all mutable editor operations stay ordered on
+    // worker. Only disposable cache operations and read-only shelf work split off.
+    private final ExecutorService proofs=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,
+        new ArrayBlockingQueue<>(2),new ThreadPoolExecutor.CallerRunsPolicy());
+    private final ExecutorService thumbnails=Executors.newSingleThreadExecutor();
+    private final ExecutorService maintenance=Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.locks.ReentrantReadWriteLock workspaceGate=
+        new java.util.concurrent.locks.ReentrantReadWriteLock(true);
+    private final SavedThumbnailQueue savedThumbnails=new SavedThumbnailQueue(thumbnails);
     private final ConcurrentMap<String,java.util.concurrent.atomic.AtomicBoolean> batchRequests=new ConcurrentHashMap<>();
     private final PreviewScheduler optionWorker=new PreviewScheduler();
     private volatile int revision,displayEpoch,optionEpoch,autoEpoch,ideasEpoch;
@@ -400,11 +408,19 @@ final class DesktopHost extends Context {
         }catch(IOException|NumberFormatException ignored){}
         return 0;
     }
+    private int[] paperSnapshot(){
+        synchronized(preferences){
+            int[] inks=Arrays.copyOf(Studio.PAPER,CalibrationPreferences.count(preferences));
+            for(int i=0;i<inks.length;i++)inks[i]=preferences.getInt("ink"+i,inks[i]);
+            return inks;
+        }
+    }
     private byte[] cachedSavedThumbnail(File file)throws Exception{
-        var slot=artwork.preview(file,"saved-v1/"+Arrays.toString(paper()));
+        int[] inks=paperSnapshot();
+        var slot=artwork.preview(file,"saved-v1/"+Arrays.toString(inks));
         byte[] png=slot==null?null:slot.load();
         if(png!=null)return png;
-        png=savedThumbnail(Studio.read(file));
+        png=savedProofPng(SavedPanelPreview.thumbnail(Studio.read(file),inks),SavedPanelPreview.WIDTH,SavedPanelPreview.HEIGHT);
         if(slot!=null)slot.write(png);
         return png;
     }
@@ -747,7 +763,7 @@ final class DesktopHost extends Context {
                     }
                 }
                 byte[] raw=Studio.read(item(new MethodCall("thumb",input)));
-                Bitmap proof=Bitmap.createBitmap(Studio.preview(raw,paper()),Photo.W,Photo.H,Bitmap.Config.ARGB_8888);
+                Bitmap proof=Bitmap.createBitmap(Studio.preview(raw,paperSnapshot()),Photo.W,Photo.H,Bitmap.Config.ARGB_8888);
                 double scale=Math.min(1,edge/(double)Math.max(Photo.W,Photo.H));
                 return bitmapPng(Bitmap.createScaledBitmap(proof,Math.max(1,(int)(Photo.W*scale)),Math.max(1,(int)(Photo.H*scale)),true));
             }
@@ -2035,10 +2051,7 @@ final class DesktopHost extends Context {
         collageSourceSelfTest();
         System.out.println("Windows backend smoke: catalogue, decode, render, exact PNG, Auto, projects, favourites, workspace migration and collage replacement passed");
     }
-    // Actual host request admission, rather than a timing-sensitive sleep.
-    // The controlled worker is initially occupied while twelve valid file
-    // thumbnails and one ordinary settings request are queued. Every real
-    // thumbnail must still complete, in request order and with exact bytes.
+    // Hold the thumbnail worker and prove that editor requests still complete.
     private void verifyDesktopThumbnailAdmission(String project)throws Exception{
         String favorite=library().list(true)[0].getName();
         Map<String,Object> saved=Map.of("name",favorite,"stars",true);
@@ -2055,7 +2068,7 @@ final class DesktopHost extends Context {
         int count=12;
         var ready=new CountDownLatch(1);var release=new CountDownLatch(1);var replies=new CountDownLatch(count+1);
         var bytes=new ByteArrayOutputStream();PrintStream original=System.out;
-        worker.execute(()->{
+        thumbnails.execute(()->{
             ready.countDown();
             try{if(!release.await(15,TimeUnit.SECONDS))throw new AssertionError("Thumbnail gate timeout");}
             catch(InterruptedException e){Thread.currentThread().interrupt();}
@@ -2069,6 +2082,8 @@ final class DesktopHost extends Context {
             for(int i=0;i<count;i++)accept(new JSONObject().put("id",100+i)
                 .put("method",i%2==0?"projectThumb":"thumb").put("args",i%2==0?project:new JSONObject(saved)));
             accept(new JSONObject().put("id",999).put("method","settings"));
+            worker.submit(()->{}).get(10,TimeUnit.SECONDS);
+            if(replies.getCount()!=count)throw new AssertionError("Editor blocked by thumbnails");
             release.countDown();
             if(!replies.await(30,TimeUnit.SECONDS))throw new AssertionError("Missing thumbnail replies");
             worker.submit(()->{}).get(10,TimeUnit.SECONDS);
@@ -2084,7 +2099,7 @@ final class DesktopHost extends Context {
             byte[] png=Base64.getDecoder().decode(row.getJSONObject("result").getString("__or_bytes"));
             if(!Arrays.equals(png,id%2==0?projectPng:savedPng))throw new AssertionError("Thumbnail bytes changed");
         }
-        if(interactive!=1)throw new AssertionError("Interactive request waited behind "+interactive+" thumbnails instead of one");
+        if(interactive!=0)throw new AssertionError("Interactive request waited behind "+interactive+" thumbnails instead of zero");
         if(next!=100+count)throw new AssertionError("Missing thumbnail completions");
         System.out.println("Desktop thumbnail admission: interactive request waited behind "+interactive+" of "+count+" thumbnails; PNG parity passed");
     }
@@ -2431,17 +2446,46 @@ final class DesktopHost extends Context {
         java.util.function.BooleanSupplier stale=()->ticket!=revision||options!=(auto?autoEpoch:idea?ideasEpoch:optionEpoch);
         boolean preview=Arrays.asList("render","draft","scorePreview","scorePreviewBatch","optionPreview","shadowProof","inkProof","refreshProof").contains(name);
         boolean option=preview&&!Arrays.asList("render","draft","refreshProof").contains(name);
+        boolean cacheTask=name.equals("clearDesktopDiskCache")||name.equals("saveDesktopDiskGiB");
         long queued=System.nanoTime();
         var state=new java.util.concurrent.atomic.AtomicInteger();
         requests.put(id,state);
         Runnable task=()->{
+            boolean delegated=false;
             try{
                 if(!state.compareAndSet(0,1))return;
                 if(request.optBoolean("reportStart",false))started(id,name,queued);
                 if(preview&&(ticket!=revision||option&&stale.getAsBoolean()||source==null)){reply(id,null,null);return;}
                 if(preview)FrameTools.superseded.set(()->state.get()==2||ticket!=revision||option&&stale.getAsBoolean());
                 if(batchCancelled!=null)FrameTools.superseded.set(()->state.get()==2||batchCancelled.get());
-                Object result=name.equals("catalog")?catalog():action(m);
+                // Resolve mutable editor state in command order. Only the independent
+                // packed pixels and palette cross into the bounded PNG encoder.
+                boolean libraryProof=name.equals("libraryProof");
+                if(libraryProof||name.equals("desktopOutputProof")||name.equals("copyImage")){
+                    byte[] packed=libraryProof?libraryRaw(m.arguments()):target(false).clone();
+                    int[] inks=libraryProof?paperSnapshot():Photo.palette.clone();
+                    proofs.execute(()->{
+                        try{
+                            if(state.get()==2){reply(id,null,null);return;}
+                            byte[] png=savedProofPng(Studio.preview(packed,inks),Photo.W,Photo.H);
+                            reply(id,png,null,binary);
+                        }catch(Exception|OutOfMemoryError e){reply(id,null,e);}
+                        finally{requests.remove(id,state);}
+                    });
+                    delegated=true;
+                    return;
+                }
+                Object result;
+                var gate=(name.equals("workspaceRestore")||name.equals("workspaceSave"))?
+                    (java.util.concurrent.locks.Lock)workspaceGate.writeLock():workspaceGate.readLock();
+                gate.lock();
+                try{
+                    if(cacheTask)artwork.progress.set(done->event(id,"cacheBuckets",done));
+                    result=name.equals("catalog")?catalog():action(m);
+                }finally{
+                    if(cacheTask)artwork.progress.remove();
+                    gate.unlock();
+                }
                 if(name.equals("saveProject")&&Boolean.TRUE.equals(result)){
                     try{Files.deleteIfExists(importCheckpoint(m.argument("id")).toPath());}
                     catch(IOException ignored){/* The saved project takes precedence. */}
@@ -2449,16 +2493,15 @@ final class DesktopHost extends Context {
                 reply(id,preview&&(ticket!=revision||option&&stale.getAsBoolean())?null:result,null,binary);
             }catch(CancellationException cancelled){reply(id,null,null);}
             catch(Exception|OutOfMemoryError e){reply(id,null,e);}
-            finally{requests.remove(id,state);FrameTools.superseded.remove();if(batchRequestId!=null)batchRequests.remove(batchRequestId,batchCancelled);}
+            finally{if(!delegated)requests.remove(id,state);FrameTools.superseded.remove();if(batchRequestId!=null)batchRequests.remove(batchRequestId,batchCancelled);}
         };
-        // Admit only one background saved/project thumbnail at a time, as
-        // Android does. Interactive requests already queued on this worker
-        // take precedence over the remaining thumbnail backlog.
+        // Bound simultaneous decodes and preserve shelf order independently of editor work.
         if(name.equals("thumb")||name.equals("projectThumb")||name.equals("homeOriginal")||name.equals("desktopThumbnailSource"))
             savedThumbnails.offer(task,()->{requests.remove(id);reply(id,null,new IOException("Thumbnail queue closed"));});
+        else if(cacheTask)maintenance.execute(task);
         else worker.execute(task);
     }
-    private void shutdownWorker(){syncClock.shutdownNow();if(librarySync!=null)librarySync.stop();windowsTap.shutdown();savedThumbnails.close();worker.shutdownNow();retainPhotos(List.of());}
+    private void shutdownWorker(){syncClock.shutdownNow();if(librarySync!=null)librarySync.stop();windowsTap.shutdown();savedThumbnails.close();proofs.shutdownNow();thumbnails.shutdownNow();maintenance.shutdownNow();worker.shutdownNow();retainPhotos(List.of());}
     // Standalone developer benchmark: actual reply encoder, no real workspace
     // or image access. Only synthetic six-ink PNGs, cached before timing.
     private static void previewTransportBenchmark()throws Exception{
