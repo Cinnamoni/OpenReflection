@@ -241,13 +241,33 @@ extension _Station on _StudioState {
   Widget stationDiff(bool enabled){
     final base=defaults;
     final keys=values.keys.where((k)=>base.containsKey(k)&&values[k]!=base[k]).toList();
-    return ExpansionTile(key:PageStorageKey('windows-modified-$stationChanges'),initiallyExpanded:stationChanges,title:Text('${tr("Modified settings")} (${keys.length})'),
-      tilePadding:const EdgeInsets.symmetric(horizontal:8),
-      children:[for(final key in keys)ListTile(dense:true,title:Text(sectionName(key)),
-        subtitle:Text('${stationValue(key,base)} → ${stationValue(key,values)}'),
-        trailing:sliders.containsKey(key)&&reason(key)==null&&!_framing.contains(key)
-          ?IconButton(tooltip:tr('Reset'),icon:const Icon(Icons.restore),
-            onPressed:enabled?()=>change({key:base[key]!}):null):null)]);
+    final theme=Theme.of(context);
+    final control=stationComfort?38.0:30.0;
+    return ExpansionTile(key:PageStorageKey('windows-modified-$stationChanges'),
+      initiallyExpanded:stationChanges,dense:true,tilePadding:_WinSpace.inspectorLabel,
+      title:Text('${tr("Modified settings")} (${keys.length})',style:theme.textTheme.titleSmall),
+      children:[for(final key in keys)
+        Padding(key:ValueKey('windows-modified-row-$key'),
+          padding:const EdgeInsetsDirectional.only(start:_WinSpace.related+_WinSpace.panel,
+            end:_WinSpace.related,top:_WinSpace.micro,bottom:_WinSpace.micro),
+          child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+              Text(sectionName(key),style:theme.textTheme.titleSmall),
+              const SizedBox(height:_WinSpace.micro),
+              Text('${stationValue(key,base)} → ${stationValue(key,values)}',
+                key:ValueKey('windows-modified-value-$key'),
+                style:theme.textTheme.bodyMedium?.copyWith(color:theme.colorScheme.onSurfaceVariant,
+                  fontFeatures:const [ui.FontFeature.tabularFigures()])),
+            ])),
+            const SizedBox(width:_WinSpace.related),
+            // Reserve the trailing column even for adjustments that cannot
+            // be reset here, so translated values wrap at the same edge.
+            SizedBox(width:control,height:control,key:ValueKey('windows-modified-slot-$key'),
+              child:sliders.containsKey(key)&&reason(key)==null&&!_framing.contains(key)
+                ?IconButton(key:ValueKey('windows-modified-reset-$key'),tooltip:tr('Reset'),
+                    padding:EdgeInsets.zero,icon:const _StudioIcon(Icons.restore,size:_WinSpace.icon),
+                    onPressed:enabled?()=>change({key:base[key]!}):null):null),
+          ]))]);
   }
 
   Widget stationBrowser(String category,bool locked){
