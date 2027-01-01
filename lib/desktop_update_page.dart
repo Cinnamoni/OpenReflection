@@ -29,7 +29,7 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
     setState(()=>accessBusy=true);
     try{
       if(remove){
-        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>DesktopFormDialog(
+        final confirmed=await _motionActionDialog<bool>(context,(ctx)=>DesktopFormDialog(
           key:const ValueKey('windows-remove-release-access-dialog'),
           width:420,title:tr('Remove GitHub access'),
           content:Text(tr('This removes the saved token for all OpenReflection copies under this Windows account.')),
@@ -38,12 +38,12 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
               autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
             FilledButton(key:const ValueKey('windows-remove-release-access-confirm'),
               onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Remove'))),
-          ]));
-        if(confirmed!=true||!mounted)return;
+          ]),conserveMotion:false);
+        if(confirmed!=true||!mounted||ModalRoute.isCurrentOf(context)!=true)return;
         if(!await WindowsReleaseAccess.remove())throw StateError('remove');
       }else{
-        final value=await showDialog<String>(context:context,builder:(_)=>const _WindowsAccessDialog());
-        if(value==null||!mounted)return;
+        final value=await _motionActionDialog<String>(context,(_)=>const _WindowsAccessDialog(),conserveMotion:false);
+        if(value==null||!mounted||ModalRoute.isCurrentOf(context)!=true)return;
         if(!await WindowsReleaseAccess.save(value))throw StateError('save');
       }
       if(!mounted)return;

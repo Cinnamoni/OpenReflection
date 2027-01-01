@@ -104,6 +104,78 @@ void main(){
       }
     });
   }
+  for(final (mode,reduced) in [('Full',false),('Full',true),('Off',false),('Minimal',false),('Adaptive',false)])
+    testWidgets('Windows access dialogs respect motion and finish before credential changes ($mode,$reduced)',(tester)async{
+      debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+      addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      tester.view.physicalSize=const Size(1180,820);
+      tester.view.devicePixelRatio=1;
+      tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final changes=<String>[];
+      var saved=true,checks=0;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Light','animationMode':mode};
+        return null;
+      });
+      messenger.setMockMethodCallHandler(native,(call)async{
+        if(call.method=='hasWindowsReleaseAccess')return saved;
+        if(call.method=='removeWindowsReleaseAccess'||call.method=='saveWindowsReleaseAccess'){
+          changes.add(call.method);saved=call.method=='saveWindowsReleaseAccess';return true;
+        }
+        return null; // No real credential, file, or installer.
+      });
+      app.WindowsUpdateService.debugOverride=app.WindowsUpdateService(installed:'3.95',request:()async{
+        checks++;return app.WindowsUpdateResponse(404,'');
+      });
+      addTearDown(()=>app.WindowsUpdateService.debugOverride=null);
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      addTearDown(()=>messenger.setMockMethodCallHandler(native,null));
+      await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.light),
+        home:const app.Workspace(null,null,initialCategory:'updates')));
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder target)async{
+        await tester.ensureVisible(target);await tester.pumpAndSettle();
+        expect(target.hitTestable(),findsOneWidget);
+        await tester.tap(target);await tester.pumpAndSettle();
+      }
+      final expectedMotion=!reduced&&(mode=='Full'||mode=='Adaptive');
+      for(final remove in [true,false]){
+        await tap(by(remove?'windows-remove-release-access':'windows-release-access'));
+        final dialog=by(remove?'windows-remove-release-access-dialog':'windows-release-access-dialog');
+        expect(dialog,findsOneWidget);
+        if(!remove){
+          // A deliberately fake value used only by the mocked native channel.
+          await tester.enterText(by('windows-release-token'),'github_pat_FAKE_TEST_VALUE_NOT_A_CREDENTIAL');
+        }
+        final route=ModalRoute.of(tester.element(dialog))!;
+        var exited=false,overlap=false;
+        route.completed.then((_)=>exited=true);
+        final confirm=remove?by('windows-remove-release-access-confirm'):
+          find.descendant(of:dialog,matching:find.widgetWithText(FilledButton,'Save'));
+        final expected=remove?1:2;
+        await tester.ensureVisible(confirm);await tester.pump();
+        await tester.tap(confirm);await tester.pump();
+        for(int i=0;i<40;i++){
+          if(!exited&&changes.length==expected)overlap=true;
+          if(exited&&changes.length==expected)break;
+          await tester.pump(const Duration(milliseconds:10));
+        }
+        await tester.pumpAndSettle();
+        expect(changes,hasLength(expected));
+        expect(changes.last,remove?'removeWindowsReleaseAccess':'saveWindowsReleaseAccess');
+        expect(saved,!remove);
+        expect(overlap,isFalse);
+        expect(route.transitionDuration,expectedMotion?const Duration(milliseconds:150):Duration.zero);
+        expect(dialog,findsNothing);
+        expect(checks,remove?0:1);
+        expect(tester.takeException(),isNull);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
   testWidgets('Android update route does not access Windows credentials',(tester)async{
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final calls=<String>[];
