@@ -346,8 +346,53 @@ extension _AutoUI on _StudioState {
     bridge.invokeMethod<void>('closeOptions',true);
   }
 
+  // Reserve room for the app bar, menus, a separate tab row and body
+  // insets. Short windows and hidden inspectors keep the header action.
+  bool get desktopAutoDocked {
+    final media=MediaQuery.of(context);
+    final size=Size(media.size.width-media.padding.horizontal-12,
+        media.size.height-media.padding.vertical-media.viewInsets.bottom-112);
+    final scale=media.textScaler.scale(16);
+    return !desktopFocusMode&&desktopLayout.inspectorVisible&&
+        (DesktopWorkspaceLayout.fits(size,scale)||DesktopWorkspaceLayout.snapped(size,scale));
+  }
+
+  String get desktopAutoSummary {
+    final locks=autoLocks.length==1&&currentLanguage.code=='en'?'lock':tr('locks');
+    return '${tr(autoPreference)} · ${tr(autoSpeed)} · ${autoLocks.length} $locks · ${tr(reviewAuto?"Review":"Apply")}';
+  }
+
+  Widget desktopPinnedAuto(bool locked){
+    final enabled=!locked&&ready&&!analysing&&!openingTransfer&&!savingAutoPreferences;
+    final summary=desktopAutoSummary;
+    return Padding(key:const ValueKey('windows-pinned-auto'),
+      padding:const EdgeInsets.fromLTRB(12,8,12,8),
+      child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Row(children:[
+          Expanded(child:desktopCommandHint('Auto','auto',SizedBox(width:double.infinity,
+            child:FilledButton.icon(key:const ValueKey('windows-run-auto'),
+              onPressed:enabled?smartAuto:null,onLongPress:locked||autoLocked?null:timing,
+              icon:const _StudioIcon(Icons.auto_awesome_outlined,size:20),
+              label:Text(tr('Auto')))),enabled:enabled)),
+          const SizedBox(width:8),
+          IconButton(key:const ValueKey('windows-pinned-auto-settings'),
+            tooltip:'${tr("Auto")} · ${tr("Settings")}',
+            onPressed:locked||autoLocked||savingAutoPreferences||openingTransfer?null:configureAuto,
+            icon:const _StudioIcon(Icons.settings_outlined,size:20)),
+        ]),
+        const SizedBox(height:4),
+        Tooltip(message:summary,excludeFromSemantics:true,child:Text(summary,
+          key:const ValueKey('windows-auto-summary'),maxLines:1,overflow:TextOverflow.ellipsis,
+          style:Theme.of(context).textTheme.bodySmall?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant))),
+      ]));
+  }
+
   Widget desktopAutoButton(bool denseHeader)=>LayoutBuilder(builder:(ctx,box){
-    final summary='${tr(autoPreference)} · ${tr(autoSpeed)} · ${autoLocks.length} ${tr("locks")} · ${tr(reviewAuto?"Review":"Apply")}';
+    if(desktopAutoDocked)return Align(alignment:AlignmentDirectional.centerStart,
+      child:desktopEditorHeaderButton(key:const ValueKey('windows-auto-preferences'),
+        tooltip:tr('Auto preferences'),icon:Icons.tune_rounded,
+        onPressed:autoLocked||savingAutoPreferences||openingTransfer?null:configureAuto));
+    final summary=desktopAutoSummary;
     return Row(mainAxisSize:MainAxisSize.min,children:[
     Flexible(child:Tooltip(message:'${tr("Optimise for")}: ${tr(autoPreference)} · ${tr("Search depth")}: ${tr(autoSpeed)}',
       child:autoButton(denseHeader:denseHeader))),

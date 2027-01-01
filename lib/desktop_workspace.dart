@@ -1251,7 +1251,10 @@ extension _DesktopStudioWorkspace on _StudioState{
           data:theme.copyWith(visualDensity:inspectorDensity,
             iconButtonTheme:IconButtonThemeData(style:theme.iconButtonTheme.style?.copyWith(
               visualDensity:inspectorDensity))),
-          child:stationDock(inspector,locked||dragging))),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            if(desktopAutoDocked)desktopPinnedAuto(locked||dragging),
+            Expanded(child:stationDock(inspector,locked||dragging)),
+          ]))),
         inspectorAction:Row(mainAxisSize:MainAxisSize.min,children:[
           if(!desktopHistoryVisible)IconButton(key:const ValueKey('windows-modified-only'),tooltip:tr(stationChanges?'Show adjustments':'Show modified only'),
             isSelected:stationChanges,icon:const _StudioIcon(Icons.filter_list,size:_WinSpace.icon),
