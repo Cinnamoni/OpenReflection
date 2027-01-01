@@ -535,21 +535,24 @@ extension _Workbench on _StudioState {
     }
     final VoidCallback? continueProject=projectEnabled&&projects.isNotEmpty?
       ()=>resumeProject(projects.first[0],fromHome:true):null;
+    final resumeLabel=projects.isEmpty?tr('Continue editing'):
+      '${tr('Continue editing')}: ${_projectTitle(projects.first,tags)}';
     final resumeButton=TextButton.icon(
       key:const ValueKey('home-continue-project'),
       onPressed:continueProject,
       icon:projects.isEmpty?const _StudioIcon(Icons.play_circle_outline,size:20):
         ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
           child:projectPreviews.homeImage(projects.first,decodeWidth,enabled:projectEnabled))),
-      label:Text(tr('Continue editing')));
+      label:Text(tr('Continue editing'),semanticsLabel:_desktop?resumeLabel:null));
     final resume=Align(alignment:AlignmentDirectional.centerStart,
-      // A thumbnail cannot identify the latest project to TalkBack.
-      // Keep the short painted label and name its actual destination.
-      child:_desktop?resumeButton:Semantics(
+      // Name the actual destination without adding text to the artwork.
+      // On desktop, retain the TextButton's own focus and action semantics;
+      // the tooltip also names the project for pointer users.
+      child:_desktop?Tooltip(message:resumeLabel,excludeFromSemantics:true,
+        child:resumeButton):Semantics(
         key:const ValueKey('android-home-continue-semantics'),
         container:true,button:true,enabled:continueProject!=null,
-        label:projects.isEmpty?tr('Continue editing'):
-          '${tr('Continue editing')}: ${_projectTitle(projects.first,tags)}',
+        label:resumeLabel,
         excludeSemantics:true,onTap:continueProject,child:resumeButton));
     final commands=desktopWide?desktopCommands():const <DesktopCommand>[];
     Widget quick(String id,IconData icon){
@@ -607,10 +610,15 @@ extension _Workbench on _StudioState {
       final VoidCallback? choose=enabled?()async{
         if(await openPage<bool>(context,_FramePicker(current:hardware))==true&&mounted)await load();
       }:null;
+      // Match the chooser's translated Frame hardware heading rather
+      // than the editor's separate Frame simulation adjustment command.
+      // Keep the compact status and the button's own focus/action.
+      final simulationLabel='${tr('Frame hardware')}: ${tr(name)}';
       final button=TextButton.icon(onPressed:choose,
         icon:const _StudioIcon(Icons.photo_size_select_actual_outlined,size:16),
-        label:Text(tr(name),style:theme.textTheme.bodySmall));
-      if(_desktop)return button;
+        label:Text(tr(name),style:theme.textTheme.bodySmall,
+          semanticsLabel:_desktop?simulationLabel:null));
+      if(_desktop)return Tooltip(message:simulationLabel,excludeFromSemantics:true,child:button);
       // The visible hardware name is a compact status, but the same control
       // also opens the chooser. State that action independently of the glyph.
       return Semantics(key:const ValueKey('android-home-frame-chooser'),
