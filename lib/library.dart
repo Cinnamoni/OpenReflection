@@ -512,6 +512,7 @@ mixin _ArtworkGroups<T extends StatefulWidget> on State<T>{
           scale:eased.drive(Tween(begin:.88,end:1.0)),child:child));
       },
       pageBuilder:(ctx,_,__)=>_StackFolder(members:members,artwork:libraryArtwork,
+        conserveMotion:studio.motionConserve,
         counts:{for(final row in members)row:variations[keyOf(row)]?.length??1}),
     );
     final result=await Navigator.of(context).push(route);
