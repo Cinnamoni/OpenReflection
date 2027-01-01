@@ -2508,6 +2508,22 @@
     "If enabled, vibration confirms the NFC tap, not delivery. Move the phone away when the app confirms the tap and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "If enabled, vibration confirms the NFC tap, not delivery. Move the phone away when the app confirms the tap and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.",
     "Settings › Appearance › Theme offers Light, Dark, OLED and System. System follows your phone’s light or dark theme; OLED uses black where supported.": "Settings › Appearance › Theme offers Light, Dark, OLED and System. System follows your phone’s light or dark theme; OLED uses black where supported.",
     "Use wallpaper colours where available, or Disable editing haptics to turn off editing vibrations. High contrast increases text and control separation. Prefer Android Photo Picker uses the system photo picker on supported devices; turn it off to use Files.": "Use wallpaper colours where available, or Disable editing haptics to turn off editing vibrations. High contrast increases text and control separation. Prefer Android Photo Picker uses the system photo picker on supported devices; turn it off to use Files.",
-    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply."
+    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.",
+    "Resize sections": "Resize sections",
+    "Save collage": "Save collage",
+    "Could not save project": "Could not save project",
+    "Blurred background": "Blurred background",
+    "Shadow": "Shadow",
+    "Text and borders": "Text and borders",
+    "Saved collages": "Saved collages",
+    "Smart layout": "Smart layout",
+    "Hold and drag to swap": "Hold and drag to swap",
+    "Title": "Title",
+    "Location": "Location",
+    "Caption": "Caption",
+    "Text size": "Text size",
+    "Background": "Background",
+    "Border colour": "Border colour",
+    "Corners": "Corners"
   }
 }

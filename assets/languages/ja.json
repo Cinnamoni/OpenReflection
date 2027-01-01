@@ -2508,6 +2508,22 @@
     "If enabled, vibration confirms the NFC tap, not delivery. Move the phone away when the app confirms the tap and follow Sending photo on Windows. Written bytes and speed show transfer activity, not panel refresh. If sending stalls, turn off Fast Bluetooth transfer in Transfer options and choose Try again.": "振動が有効な場合、NFC タップの成功を知らせますが、写真の送信完了を示すものではありません。アプリがタップを確認したらスマートフォンを離し、Windows の「写真を送信中」を確認してください。書き込み済みバイト数と速度は転送状況を示し、画面の更新を示しません。送信が止まった場合は、転送オプションで高速 Bluetooth 送信をオフにして再試行を選びます。",
     "Settings › Appearance › Theme offers Light, Dark, OLED and System. System follows your phone’s light or dark theme; OLED uses black where supported.": "設定 › 外観 › テーマではライト、ダーク、OLED、システムを選べます。システムは端末のライトまたはダークテーマに従い、OLED では対応する箇所に黒を使用します。",
     "Use wallpaper colours where available, or Disable editing haptics to turn off editing vibrations. High contrast increases text and control separation. Prefer Android Photo Picker uses the system photo picker on supported devices; turn it off to use Files.": "対応端末では壁紙の色を使う設定を利用でき、編集中の振動をオフにする設定で編集時の振動を止められます。高コントラストは文字と操作部を見分けやすくします。Android のフォトピッカーを優先すると対応端末ではシステムのフォトピッカーが開き、オフにするとファイルが開きます。",
-    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "設定 › 外観 › 操作ボタンの配置では既定、左利き用の操作配置、右利き用の操作配置を選べます。手の届きやすい配置を選んでください。Android の文字サイズとアニメーションの設定は引き続き適用されます。"
+    "Settings › Appearance › Control placement offers Default, Left-handed controls and Right-handed controls. Choose the arrangement that is easiest to reach. Android’s text size and motion settings still apply.": "設定 › 外観 › 操作ボタンの配置では既定、左利き用の操作配置、右利き用の操作配置を選べます。手の届きやすい配置を選んでください。Android の文字サイズとアニメーションの設定は引き続き適用されます。",
+    "Resize sections": "区画のサイズを変更",
+    "Save collage": "コラージュを保存",
+    "Could not save project": "プロジェクトを保存できませんでした",
+    "Blurred background": "背景をぼかす",
+    "Shadow": "影",
+    "Text and borders": "テキストと枠線",
+    "Saved collages": "保存したコラージュ",
+    "Smart layout": "スマートレイアウト",
+    "Hold and drag to swap": "長押ししてドラッグで入れ替え",
+    "Title": "タイトル",
+    "Location": "場所",
+    "Caption": "キャプション",
+    "Text size": "文字サイズ",
+    "Background": "背景",
+    "Border colour": "枠線の色",
+    "Corners": "角"
   }
 }
