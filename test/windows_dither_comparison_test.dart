@@ -129,6 +129,19 @@ void main(){
     expect(comparison,findsNothing);expect(renders.length,afterApply);
     expect(clears,greaterThanOrEqualTo(2));
     expect(tester.takeException(),isNull);
+    // The separate fixed-method comparison must use the same translated hint.
+    app.selectAppLanguage('nb');
+    addTearDown(()=>app.selectAppLanguage('en'));
+    await tester.pumpAndSettle();
+    await tap(find.widgetWithText(SubmenuButton,app.tr('View')));
+    await tap(find.text(app.tr('Compare dithering methods')));
+    const guidance='A–D · Wheel to zoom · Drag to pan · Enter to apply';
+    expect(find.text(app.tr(guidance)),findsOneWidget);
+    expect(find.text(guidance),findsNothing);
+    expect(renders.length,afterApply);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(renders.length,afterApply);
+    app.selectAppLanguage('en');
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });

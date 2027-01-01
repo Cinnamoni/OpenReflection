@@ -86,6 +86,9 @@ void main(){
 
     Finder field(String key)=>find.byKey(ValueKey('windows-lab-selector-$key'));
     if(desktop){
+      const guidance='A–D · Wheel to zoom · Drag to pan · Enter to apply';
+      expect(find.text(app.tr(guidance)),findsOneWidget);
+      if(language=='ar')expect(find.text(guidance),findsNothing);
       final count=labProofs.length,before=Map.of(last);
       final p=tester.getRect(field('Profile')),c=tester.getRect(field('Color')),d=tester.getRect(field('Dither'));
       expect(p.top,c.top);expect(c.top,d.top);expect(p.width,closeTo(c.width,.01));
