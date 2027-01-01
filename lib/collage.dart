@@ -661,7 +661,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
   }
   @override void dispose(){
     if(_activeCollage==this)_activeCollage=null;
-    past.clear();future.clear();model.photos.clear();collect();
+    // The shared draft survives this route. Only release discarded history.
+    past.clear();future.clear();collect();
     unawaited(prune());
     super.dispose();
   }
@@ -681,6 +682,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   @override void initState(){
     super.initState();
     _activeCollage=this;
+    collect();
     if(widget.projectKey!=null)unawaited(restoreCollage(widget.projectKey!));
     else if(widget.initialPhotos!=null)unawaited(pick('New',shared:widget.initialPhotos));
   }
