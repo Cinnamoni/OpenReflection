@@ -68,6 +68,9 @@ void main(){
       tester.view.physicalSize=const Size(500,320);tester.platformDispatcher.textScaleFactorTestValue=2;
       await tester.pumpAndSettle();
       final state=fail?error:empty;
+      if(state.evaluate().isEmpty)await tester.scrollUntilVisible(state,80,
+        scrollable:find.descendant(of:find.byKey(const PageStorageKey('batch-compact')),matching:find.byType(Scrollable)).first,
+        maxScrolls:40);
       await tester.ensureVisible(state);await tester.pumpAndSettle();
       expect(tester.getRect(state).overlaps(const Rect.fromLTWH(0,0,500,320)),isTrue);
       expect(tester.takeException(),isNull);
