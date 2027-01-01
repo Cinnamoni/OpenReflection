@@ -1646,6 +1646,32 @@ class _LibraryManagerState extends State<_LibraryManager>{
         ])))));
     if(mounted){rememberBrowse(persist:true);resetGrid();}
   }
+  int? exportCount;
+  int exportTotal=0;
+  Future<void> exportLibraryRows(List<_RowData> rows)async{
+    if(!Platform.isAndroid){await bridge.invokeMethod('libraryExport',rows);return;}
+    bool polling=false,finished=false;
+    exportTotal=rows.length;
+    final timer=Timer.periodic(const Duration(milliseconds:350),(_)async{
+      if(polling||finished||!mounted)return;
+      polling=true;
+      try{
+        final count=await bridge.invokeMethod<int>('libraryExportProgress');
+        if(!finished&&mounted&&count!=null&&count!=-1&&count!=exportCount){
+          setState(()=>exportCount=count);
+        }
+      }on PlatformException{/* Keep the native export running. */}
+      on MissingPluginException{/* Compatibility with older hosts. */}
+      finally{polling=false;}
+    });
+    try{
+      final result=await bridge.invokeMethod('libraryExport',rows);
+      if(mounted&&result==0)notice(context,tr('Cancelled'));
+    }finally{
+      finished=true;timer.cancel();
+      if(mounted)setState(()=>exportCount=null);
+    }
+  }
   Future<_RowData> prepare(_RowData r)=>_prepareLibraryRecord(r,studio.defaults,studio.catalog);
   bool get currentLibrary=>mounted&&ModalRoute.isCurrentOf(context)==true;
   Future<void> send(_RowData r,{Future<dynamic>? actionExit})async{
@@ -1833,7 +1859,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         await assignAlbum(list,name);
         return;
       case 'Export PNG':case 'Export ZIP':
-        await bridge.invokeMethod('libraryExport',[for(final row in list)await prepare(row)]);return;
+        await exportLibraryRows([for(final row in list)await prepare(row)]);return;
       case 'Compare':
         final images=<Uint8List>[];
         for(final row in list){
@@ -2360,7 +2386,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
           // A permanent progress gutter cannot shift the first row of
           // artwork when metadata or a native action is requested.
           SizedBox(height:4,child:busy&&(ModalRoute.isCurrentOf(context)??true)?
-            const LinearProgressIndicator():null),
+            LinearProgressIndicator(value:exportCount!=null&&exportCount!>=0&&exportTotal>0?
+                (exportCount!/exportTotal).clamp(0.0,1.0):null):null),
+          if(exportCount!=null&&exportCount!>=0)Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
+            Semantics(liveRegion:true,child:Text('${exportCount!} / $exportTotal')),
+            TextButton(onPressed:()async{
+              try{await bridge.invokeMethod<bool>('libraryExportCancel');}
+              catch(e){if(mounted)notice(context,e);}
+            },child:Text(tr('Cancel'))),
+          ]),
           if(combinedHeader)Row(children:[
             Expanded(child:desktopBreadcrumb()),
             if(loaded||!busy)Expanded(child:summary),

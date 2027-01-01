@@ -370,6 +370,32 @@ final class DesktopHost extends Context {
         }
         return token;
     }
+    // A unique checkpoint owns its compact overlay. An older overlay can
+    // never be replayed against reordered jobs after a crash.
+    private String checkpoint;
+    private JSONObject changes=new JSONObject();
+    private File journal(String key)throws IOException{
+        if(!key.matches("[0-9a-f-]{36}"))throw new IOException("Invalid queue checkpoint");
+        return new File(home,"batch-"+key+".json");
+    }
+    private String restoreQueue(String json)throws IOException{
+        JSONObject queue=new JSONObject(json);
+        String key=queue.optString("checkpoint","");
+        if(key.isEmpty())return json;
+        Path path=journal(key).toPath();
+        checkpoint=key;changes=new JSONObject();
+        if(Files.notExists(path,LinkOption.NOFOLLOW_LINKS))return json;
+        if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>BATCH_QUEUE_BYTES)
+            throw new IOException("Unreadable queue changes");
+        JSONObject delta=new JSONObject(Files.readString(path));
+        changes=delta;
+        JSONArray jobs=queue.getJSONArray("jobs");
+        for(String index:delta.keySet()){
+            JSONObject job=jobs.getJSONObject(Integer.parseInt(index)),change=delta.getJSONObject(index);
+            for(String field:List.of("state","output","error"))job.put(field,change.getString(field));
+        }
+        return queue.toString();
+    }
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
             case "librarySyncStatus":return librarySync().status();
@@ -782,8 +808,19 @@ final class DesktopHost extends Context {
                     byte[] bytes=in.readNBytes(BATCH_QUEUE_BYTES+1);
                     if(bytes.length>BATCH_QUEUE_BYTES)
                         throw new IOException("Batch queue is too large. Existing file retained.");
-                    return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+                    return restoreQueue(StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString());
                 }
+            }
+            case "desktopBatchProgressSave":{
+                int index=((Number)m.argument("index")).intValue();
+                if(checkpoint==null||index<0||index>=256)throw new IOException("Missing queue checkpoint");
+                JSONObject row=new JSONObject();
+                for(String field:List.of("state","output","error"))row.put(field,(String)m.argument(field));
+                changes.put(Integer.toString(index),row);
+                byte[] data=changes.toString().getBytes(StandardCharsets.UTF_8);
+                if(data.length>BATCH_QUEUE_BYTES)throw new IOException("Batch changes too large");
+                writeWorkspace(journal(checkpoint),data);
+                return true;
             }
             case "saveDesktopBatchQueue":{
                 if(!(m.arguments instanceof String json)||json.length()>BATCH_QUEUE_BYTES)
@@ -792,10 +829,16 @@ final class DesktopHost extends Context {
                 if(input.getInt("version")!=1||input.getJSONArray("jobs").length()>256||
                     input.has("presets")&&input.getJSONArray("presets").length()>16)
                     throw new IllegalArgumentException("Invalid batch queue");
+                input.remove("checkpoint");
+                String next=input.getJSONArray("jobs").length()==0?null:UUID.randomUUID().toString();
+                if(next!=null)input.put("checkpoint",next);
                 byte[] bytes=input.toString().getBytes(StandardCharsets.UTF_8);
                 if(bytes.length>BATCH_QUEUE_BYTES)
                     throw new IllegalArgumentException("Batch queue is too large. Existing file retained.");
                 writeWorkspace(new File(home,"desktop-batch-queue.json"),bytes);
+                String previous=checkpoint;
+                checkpoint=next;changes=new JSONObject();
+                if(previous!=null)try{Files.deleteIfExists(journal(previous).toPath());}catch(IOException ignored){}
                 return true;
             }
             case "renderBatchItem":{
@@ -1440,6 +1483,10 @@ final class DesktopHost extends Context {
         testDesktopRenderStages();
         DesktopPreviewReply.selfTest(DesktopHost::encode);
         verifyPreviewReplyWire();
+        var framed=new ByteArrayInputStream(("{\"method\":\"design\",\"binaryInput\":3}\nA\nB{\"id\":2}\n").getBytes(StandardCharsets.UTF_8));
+        if(!Arrays.equals((byte[])decode(readRequest(framed).get("args")),new byte[]{65,10,66})||
+            readRequest(framed).getInt("id")!=2||readRequest(framed)!=null)
+            throw new AssertionError("Binary command framing");
         DesktopArtworkCache.selfTest();
         for(int gib:new int[]{8,64,128,0,32}){
             if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopDiskGiB",gib)))||
@@ -1773,6 +1820,11 @@ final class DesktopHost extends Context {
                 throw new AssertionError("Cancelled batch wrote output or mutated editor");
         }
         Files.delete(cancelledFolder);
+        String testQueue=new JSONObject().put("version",1).put("jobs",new JSONArray().put(new JSONObject().put("state","Queued"))).toString();
+        action(new MethodCall("saveDesktopBatchQueue",testQueue));
+        action(new MethodCall("desktopBatchProgressSave",Map.of("index",0,"state","Rendering","output","","error","")));
+        if(!new JSONObject((String)action(new MethodCall("desktopBatchQueue",null))).getJSONArray("jobs").getJSONObject(0).getString("state").equals("Rendering"))
+            throw new AssertionError("Batch checkpoint recovery");
         String queue=new JSONObject().put("version",1).put("jobs",new JSONArray()).toString();
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopBatchQueue",queue)))||
             !new JSONObject(queue).similar(new JSONObject((String)action(new MethodCall("desktopBatchQueue",null)))))
@@ -2124,7 +2176,7 @@ final class DesktopHost extends Context {
     private static synchronized void reply(long id,Object result,Throwable error,boolean binary){
         if(error==null){
             if(binary){
-                try{if(DesktopPreviewReply.tryWriteBinary(System.out,id,result,DesktopHost::encode))return;}
+                try{if(DesktopPreviewReply.tryWriteBinary(System.out,id,result instanceof byte[] bytes?Map.of("bytes",bytes,"rawImage",true):result,DesktopHost::encode))return;}
                 catch(IOException failed){throw new UncheckedIOException(failed);}
             }
             try{if(DesktopPreviewReply.tryWrite(System.out,id,result,DesktopHost::encode))return;}
@@ -2181,13 +2233,32 @@ final class DesktopHost extends Context {
             fallback.getJSONObject("result").getJSONObject("bytes").getString("__or_bytes"))))
             throw new AssertionError("Small preview legacy fallback");
     }
+    private static JSONObject readRequest(InputStream in)throws IOException{
+        ByteArrayOutputStream line=new ByteArrayOutputStream();
+        for(int b;(b=in.read())!='\n';){
+            if(b<0){if(line.size()==0)return null;throw new EOFException("Incomplete command");}
+            if(line.size()>=128*1024*1024)throw new IOException("Oversized command");
+            line.write(b);
+        }
+        JSONObject request=new JSONObject(line.toString(StandardCharsets.UTF_8));
+        if(request.has("binaryInput")){
+            int n=request.getInt("binaryInput");
+            if(n<=0||n>64*1024*1024||request.has("args")||
+                !Set.of("design","pickClipboard").contains(request.getString("method")))
+                throw new IOException("Invalid image input");
+            byte[] bytes=in.readNBytes(n);
+            if(bytes.length!=n)throw new EOFException("Incomplete image");
+            request.put("args",(Object)bytes);
+        }
+        return request;
+    }
     private void accept(JSONObject request){
         long id=request.getLong("id");
         String name=request.getString("method");
         // Opt-in per known preview request. Older clients receive the exact
         // existing stream and older hosts can ignore the new request field.
         boolean binary=Boolean.TRUE.equals(request.opt("binaryPreview"))&&
-            Set.of("render","draft","refreshProof","optionPreview","shadowProof","inkProof").contains(name);
+            Set.of("render","draft","refreshProof","optionPreview","shadowProof","inkProof","collageCrop","libraryProof","copyImage","snapshot","homeOriginal","projectThumb","thumb").contains(name);
         List<String> paths=new ArrayList<>();
         JSONArray selected=request.optJSONArray("paths");
         if(selected!=null)for(int i=0;i<selected.length();i++)paths.add(selected.getString(i));
@@ -2300,8 +2371,8 @@ final class DesktopHost extends Context {
             var host=opened==null?new DesktopHost(new File(args[0])):
                 new DesktopHost(opened.home.toFile(),opened.cache.toFile(),opened);
             host.syncClock.scheduleWithFixedDelay(()->host.worker.execute(host::listenForSync),0,10,TimeUnit.SECONDS);
-            try(var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){
-                String line;while((line=reader.readLine())!=null)host.accept(new JSONObject(line));
+            try(var reader=new BufferedInputStream(System.in)){
+                JSONObject command;while((command=readRequest(reader))!=null)host.accept(command);
             }finally{host.shutdownWorker();}
             // Hold both workspace locks until the process actually exits.
             System.exit(0);
