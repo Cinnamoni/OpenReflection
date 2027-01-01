@@ -82,4 +82,54 @@ void main(){
     expect(picker,findsNothing);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
+  for(final language in ['en','ar'])
+    testWidgets('Windows saved collage picker wraps names and keeps Open reachable ($language)',(tester)async{
+      debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+      addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      app.selectAppLanguage(language);addTearDown(()=>app.selectAppLanguage('en'));
+      tester.view.physicalSize=const Size(980,680);tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final store=_MemoryCollages();
+      const id='1735700000000000';
+      const name='Museum study — a carefully arranged collection of portraits, landscapes and family photographs';
+      store.rows[0]=(id,name);
+      String? chosen;
+      await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.light),
+        builder:(_,child)=>Directionality(textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
+        home:Scaffold(body:Builder(builder:(context)=>TextButton(onPressed:()async{
+          chosen=await app.showSavedCollages(context,conserveMotion:true,store:store);
+        },child:const Text('Open picker'))))));
+      Future<void> tap(Finder f)async{
+        await tester.ensureVisible(f);await tester.pumpAndSettle();
+        expect(f.hitTestable(),findsOneWidget);await tester.tap(f);await tester.pumpAndSettle();
+      }
+      await tap(find.text('Open picker'));
+      final row=find.byKey(const ValueKey('windows-collage-row-$id'));
+      final stamp=find.byKey(const ValueKey('windows-collage-date-$id'));
+      final commands=find.byKey(const ValueKey('windows-collage-commands-$id'));
+      final open=find.byKey(const ValueKey('windows-collage-open-$id'));
+      final delete=find.descendant(of:row,matching:find.byTooltip(app.tr('Delete')));
+      expect(find.byType(app.DesktopFormDialog),findsOneWidget);
+      expect(find.descendant(of:row,matching:find.text(name)),findsOneWidget);
+      expect(tester.widget<Text>(stamp).textDirection,TextDirection.ltr);
+      final a=tester.getRect(stamp),b=tester.getRect(commands);
+      expect(language=='ar'?a.left-b.right:b.left-a.right,greaterThanOrEqualTo(0));
+      expect(open.hitTestable(),findsOneWidget);
+      await tap(delete);
+      final confirm=find.widgetWithText(AlertDialog,app.tr('Delete'));
+      expect(confirm,findsOneWidget);
+      await tap(find.descendant(of:confirm,matching:find.widgetWithText(TextButton,app.tr('Cancel'))));
+      expect(store.removed,isEmpty);expect(chosen,isNull);
+      tester.view.physicalSize=const Size(500,420);tester.platformDispatcher.textScaleFactorTestValue=2;
+      await tester.pumpAndSettle();
+      expect(tester.getRect(commands).top-tester.getRect(stamp).bottom,closeTo(8,1));
+      expect(tester.takeException(),isNull);
+      await tap(open);
+      expect(chosen,id);expect(store.removed,isEmpty);
+      expect(find.byType(app.DesktopFormDialog),findsNothing);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
+    });
+
 }
