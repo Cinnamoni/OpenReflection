@@ -108,7 +108,7 @@ void main(){
   for(final (mode,reduced) in [('Full',false),('Full',true),('Off',false),('Minimal',false),('Adaptive',false)])
     testWidgets('Windows access dialogs respect motion and finish before credential changes ($mode,$reduced)',(tester)async{
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
-      addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      try{
       tester.view.physicalSize=const Size(1180,820);
       tester.view.devicePixelRatio=1;
       tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
@@ -175,7 +175,10 @@ void main(){
         expect(checks,remove?0:1);
         expect(tester.takeException(),isNull);
       }
-      await tester.pumpWidget(const SizedBox.shrink());
+      }finally{
+        await tester.pumpWidget(const SizedBox.shrink());
+        debugDefaultTargetPlatformOverride=null;
+      }
     });
   testWidgets('Android update route does not access Windows credentials',(tester)async{
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
