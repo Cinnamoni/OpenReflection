@@ -3,6 +3,8 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Run Auto from the options panel": "オプションパネルから自動最適化を実行",
+    "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "右側のオプションパネル上部で自動最適化を選びます。隣の歯車で自動最適化の設定を開きます。パネルが隠れている場合はヘッダーの自動最適化を使います。適用、A を使用、B を使用で結果を適用するとエディターに戻ります。比較で戻るを選ぶと候補に戻ります。",
     "Save and reopen collages": "コラージュを保存して再編集",
     "Keep the editable board separate from the finished picture.": "編集可能なボードと完成画像を分けて保存します。",
     "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "ホームでコラージュを作成を開きます。端末またはライブラリから写真を2～12枚選択します。ツールでコラージュを保存を選び、名前を入力して保存します。",

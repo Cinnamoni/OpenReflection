@@ -160,6 +160,7 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
       if(panel.art=='auto-feedback')
         const _HelpPanel(_HelpText('Refresh scores'),Icons.refresh_rounded,'auto-refresh')
       else panel,
+    const _HelpPanel(_HelpText('Run Auto from the options panel'),Icons.auto_awesome_outlined,'windows-auto-entry'),
   ],[
     // Removing the physical step leaves the existing Refresh scores step
     // at index 8, so its illustration retains its caption mapping.
@@ -171,6 +172,7 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
       else if(step.title.en=='Refine')
         const _HelpStep(_HelpText('Refine'),_HelpText('Use Generate variations and choose Refine to explore a goal. Open More options for Combine or Save as Profile. Auto respects locks. Select Apply to use a result or Previous suggestions to revisit an earlier set.'))
       else if(step.title.en!='Rate frame result')step,
+    const _HelpStep(_HelpText('Run Auto from the options panel'),_HelpText('Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.')),
   ],guide.tip,warning:guide.warning);
 }
 
@@ -405,7 +407,7 @@ class _HelpStepRow extends StatelessWidget{
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
   'windows-save':[0,1,2,3], 'windows-storage':[0,1,2], 'windows-backup':[0,1], 'windows-updates':[0,1,2,3,4], 'phone-tap':[0,1,2,3,4], 'library-sync':[0,1,2,3], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
-  'auto':[0,1,4,5,6,8,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
+  'auto':[0,1,4,5,6,8,7,9], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3,4],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
   'library-groups':[0,1,2], 'looks':[0,0,1,2], 'collage':[0,1,2,4,3], 'collage-boards':[0,1], 'reading':[0,1,2], 'table_styles':[0,1,2,4],

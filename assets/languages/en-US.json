@@ -3,6 +3,8 @@
   "name": "English (US)",
   "rtl": false,
   "strings": {
+    "Run Auto from the options panel": "Run Auto from the options panel",
+    "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.",
     "Save and reopen collages": "Save and reopen collages",
     "Keep the editable board separate from the finished picture.": "Keep the editable board separate from the finished picture.",
     "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.",

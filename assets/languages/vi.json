@@ -3,6 +3,8 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Run Auto from the options panel": "Chạy Auto từ bảng tùy chọn",
+    "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "Chọn Auto ở đầu bảng tùy chọn bên phải; bánh răng bên cạnh mở Tùy chọn Auto. Nếu bảng bị ẩn, dùng Auto trên thanh tiêu đề. Áp dụng, Dùng A hoặc Dùng B trở về trình chỉnh sửa sau khi áp dụng kết quả. Quay lại từ So sánh sẽ về các đề xuất.",
     "Save and reopen collages": "Lưu và mở lại ảnh ghép",
     "Keep the editable board separate from the finished picture.": "Giữ bảng ghép có thể chỉnh sửa tách biệt với ảnh hoàn chỉnh.",
     "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "Mở Tạo ảnh ghép ở Trang chủ. Chọn 2–12 ảnh từ thiết bị hoặc Thư viện. Trong Công cụ, chọn Lưu ảnh ghép, nhập tên rồi chọn Lưu.",
