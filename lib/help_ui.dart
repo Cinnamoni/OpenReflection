@@ -1099,7 +1099,7 @@ class _HelpUiExample extends StatelessWidget {
                 painter:_HelpArt(['art','bright'][i],Theme.of(ctx).colorScheme)))),
               PositionedDirectional(start:4,bottom:4,child:Chip(label:Text('${i+1}/2'),
                 avatar:const _StudioIcon(Icons.expand_less,size:18))),
-            ]))]),
+            ])))]),
           tile('Remove from stack',Icons.remove_circle_outline),tile('Unstack',Icons.layers_clear_outlined),
         ],actions:[icon(Icons.more_vert,tooltip:'Project options')]);
       case ('projects',6):
