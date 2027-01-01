@@ -330,6 +330,45 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   Future<void> scoresFor(int id)async{
     const names=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
     final scores=batch.criteria[id],value=saturation[id];
+    if(_desktop){
+      await _motionActionDialog<void>(context,(ctx){
+        final theme=Theme.of(ctx).textTheme;
+        final stacked=MediaQuery.sizeOf(ctx).width<400||MediaQuery.textScalerOf(ctx).scale(16)>20.8;
+        final numberStyle=theme.labelMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]);
+        Widget metric(String name,String amount,{int? index,bool quality=false}){
+          final label=Text(name,key:ValueKey('windows-auto-single-score-label-${index??"quality"}'),
+            style:quality?theme.titleMedium:theme.bodyMedium);
+          final number=Text(amount,key:ValueKey('windows-auto-single-score-value-${index??"quality"}'),
+            style:quality?theme.titleMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]):numberStyle,
+            textDirection:TextDirection.ltr,textAlign:TextAlign.end);
+          return Padding(key:ValueKey('windows-auto-single-score-row-${index??"quality"}'),
+            padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),child:stacked?
+              Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,
+                spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[label,number]):
+              Row(children:[Expanded(child:label),const SizedBox(width:_WinSpace.related),number]));
+        }
+        return DesktopFormDialog(title:_recipeTitle(batch.labels[id]),width:420,
+          content:Column(key:const ValueKey('windows-auto-single-score-dialog'),
+            mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              metric(tr('Quality'),batch.score(id),quality:true),
+              const SizedBox(height:_WinSpace.related),const Divider(height:1),
+              const SizedBox(height:_WinSpace.related),
+              if(scores.length==6)
+                for(int i=0;i<6;i++)metric(tr(names[i]),'${(scores[i]*100).round()}/100',index:i)
+              else Text(tr('Detailed scores unavailable'),style:theme.bodyMedium),
+              if(value!=null)...[
+                const SizedBox(height:_WinSpace.related),
+                Text('${tr('Saturation')} (${tr('Preview')}): ${(value*100).round()}%',style:theme.bodyMedium),
+              ],
+              const SizedBox(height:_WinSpace.panel),
+              Text(tr('Relative estimates from the same crop, not physical measurements.'),style:theme.bodySmall),
+            ]),actions:[
+              TextButton(key:const ValueKey('windows-auto-single-scores-close'),autofocus:true,
+                onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close'))),
+            ]);
+      },conserveMotion:studio.motionConserve);
+      return;
+    }
     await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
       title:Text(_recipeTitle(batch.labels[id])),
       scrollable:true,content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
