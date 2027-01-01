@@ -1616,32 +1616,66 @@ Future<String?> showSavedCollages(BuildContext context,{required bool conserveMo
     final storage=store??CollageStore.local(),rows=await storage.list();
     if(!context.mounted||ModalRoute.isCurrentOf(context)!=true)return null;
     return await _motionActionDialog<String>(context,(ctx)=>StatefulBuilder(
-      builder:(ctx,refresh)=>AlertDialog(title:Text(tr('Saved collages')),
-        content:SizedBox(width:440,
+      builder:(ctx,refresh){
+        Future<void> removeBoard(String key,String name)async{
+          final confirm=await _motionActionDialog<bool>(ctx,(dialog){
+            final actions=[
+              TextButton(autofocus:_desktop,onPressed:()=>Navigator.pop(dialog),child:Text(tr('Cancel'))),
+              FilledButton(onPressed:()=>Navigator.pop(dialog,true),
+                style:_desktop?FilledButton.styleFrom(backgroundColor:Theme.of(dialog).colorScheme.error,
+                  foregroundColor:Theme.of(dialog).colorScheme.onError):null,child:Text(tr('Delete'))),
+            ];
+            if(_desktop)return DesktopFormDialog(title:tr('Delete'),width:400,content:Text(name),actions:actions);
+            return AlertDialog(title:Text(tr('Delete')),content:Text(name),scrollable:true,actions:actions);
+          },conserveMotion:conserveMotion);
+          if(confirm!=true||!ctx.mounted||ModalRoute.isCurrentOf(ctx)!=true)return;
+          try{
+            await storage.remove(key);
+            _deletedBoards.add(key);
+            if(_draftCollage.savedId==key){_draftCollage.savedId=null;_draftCollage.savedName=null;}
+            if(ctx.mounted)refresh(()=>rows.removeWhere((r)=>r.$1==key));
+          }catch(e){if(ctx.mounted)notice(ctx,e);}
+        }
+        final theme=Theme.of(ctx);
+        final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+        final width=math.min(440.0,MediaQuery.sizeOf(ctx).width-2*(_WinSpace.panel+_WinSpace.group));
+        final paired=width>=math.max(360.0,270*scale);
+        final content=SizedBox(width:440,
           height:rows.isEmpty?null:math.min(360.0,MediaQuery.sizeOf(ctx).height*.45),
           child:rows.isEmpty?Text(tr('No recent projects')):
-          ListView.builder(itemCount:rows.length,itemBuilder:(_,i){
+          ListView.builder(primary:_desktop?false:null,itemCount:rows.length,itemBuilder:(_,i){
             final (key,name)=rows[i];
-            return ListTile(title:Text(name),subtitle:Text(DateTime.fromMicrosecondsSinceEpoch(
-              int.parse(key)).toString().substring(0,16)),
-              onTap:()=>Navigator.pop(ctx,key),
-              trailing:IconButton(tooltip:tr('Delete'),icon:const _StudioIcon(Icons.delete_outline),
-                onPressed:()async{
-                  final confirm=await _motionActionDialog<bool>(ctx,(dialog)=>AlertDialog(
-                    title:Text(tr('Delete')),content:Text(name),scrollable:true,actions:[
-                      TextButton(onPressed:()=>Navigator.pop(dialog),child:Text(tr('Cancel'))),
-                      FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:Text(tr('Delete')))]),
-                    conserveMotion:conserveMotion);
-                  if(confirm!=true||!ctx.mounted||ModalRoute.isCurrentOf(ctx)!=true)return;
-                  try{
-                    await storage.remove(key);
-              _deletedBoards.add(key);
-              if(_draftCollage.savedId==key){_draftCollage.savedId=null;_draftCollage.savedName=null;}
-                    if(ctx.mounted)refresh(()=>rows.removeWhere((r)=>r.$1==key));
-                  }catch(e){if(ctx.mounted)notice(ctx,e);}
-                }));
-          })),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))])),
-      conserveMotion:conserveMotion);
+            final date=DateTime.fromMicrosecondsSinceEpoch(int.parse(key)).toString().substring(0,16);
+            final delete=IconButton(tooltip:tr('Delete'),icon:const _StudioIcon(Icons.delete_outline),
+                onPressed:()=>removeBoard(key,name));
+            if(!_desktop)return ListTile(title:Text(name),subtitle:Text(date),
+              onTap:()=>Navigator.pop(ctx,key),trailing:delete);
+            final commands=Wrap(key:ValueKey('windows-collage-commands-$key'),
+              spacing:_WinSpace.related,runSpacing:_WinSpace.micro,
+              crossAxisAlignment:WrapCrossAlignment.center,children:[
+                OutlinedButton(key:ValueKey('windows-collage-open-$key'),
+                  onPressed:()=>Navigator.pop(ctx,key),child:Text(tr('Open'))),
+                delete,
+              ]);
+            final stamp=Text(date,key:ValueKey('windows-collage-date-$key'),
+              textDirection:TextDirection.ltr,
+              style:theme.textTheme.bodySmall?.copyWith(
+                color:highContrast?theme.colorScheme.onSurface:theme.colorScheme.onSurfaceVariant,
+                fontFeatures:const [ui.FontFeature.tabularFigures()]));
+            return ListTile(key:ValueKey('windows-collage-row-$key'),
+              contentPadding:const EdgeInsets.symmetric(horizontal:_WinSpace.related,vertical:_WinSpace.micro),
+              title:Text(name,style:theme.textTheme.titleSmall),
+              subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+                stamp,
+                if(!paired)...[const SizedBox(height:_WinSpace.related),commands],
+              ]),
+              trailing:paired?commands:null,
+              onTap:()=>Navigator.pop(ctx,key));
+          }));
+        final actions=[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))];
+        if(_desktop)return DesktopFormDialog(title:tr('Saved collages'),width:440,content:content,actions:actions);
+        return AlertDialog(title:Text(tr('Saved collages')),content:content,actions:actions);
+      }),conserveMotion:conserveMotion);
   }catch(e){if(context.mounted)notice(context,e);return null;}
 }
 
