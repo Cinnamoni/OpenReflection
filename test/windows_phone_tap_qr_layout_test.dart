@@ -75,5 +75,6 @@ void main(){
     expect(find.byType(Dialog),findsNothing);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
   });
 }
