@@ -3,6 +3,9 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Could not recover the photo": "تعذّر استعادة الصورة",
+    "Returning Home discards this unsaved edit.": "تؤدي العودة إلى الرئيسية إلى تجاهل هذا التعديل غير المحفوظ.",
+    "Return Home": "العودة إلى الرئيسية",
     "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "افتح الإعدادات › مكتبة الصور › نسخ مساحة العمل احتياطيًا. حدد الصور المجمعة المحفوظة، ثم تابع واحفظ ملف ZIP في مكان آمن. لاستعادة لوحة، افتح استعادة مساحة العمل وحدد الصور المجمعة المحفوظة. لا يتم استبدال اللوحات الموجودة.",
     "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "لا تشمل مزامنة المكتبة الصور المجمعة القابلة للتحرير. في Windows، لا ينقل مجلد مساحة العمل المحمول وحده اللوحات.",
     "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "افتح الأدوات › الإعدادات › مكتبة الصور › نسخ مساحة العمل احتياطيًا. حدد المجموعات التي تريد تضمينها، ومنها الصور المجمعة المحفوظة للوحات القابلة للتحرير. تابع واحفظ ملف ZIP في مكان آمن. الأرشيف غير مشفر.",

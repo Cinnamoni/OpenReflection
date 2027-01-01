@@ -3,6 +3,9 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Could not recover the photo": "Kunne ikke gjenopprette bildet",
+    "Returning Home discards this unsaved edit.": "Hvis du går tilbake til Hjem, forkastes denne ulagrede redigeringen.",
+    "Return Home": "Tilbake til Hjem",
     "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "Åpne Innstillinger › Bildebibliotek › Sikkerhetskopier arbeidsområde. Velg Lagrede kollasjer, fortsett og lagre ZIP-filen trygt. For å gjenopprette en kollasj, åpne Gjenopprett arbeidsområde og velg Lagrede kollasjer. Eksisterende kollasjer overskrives ikke.",
     "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "Biblioteksynkronisering omfatter ikke redigerbare kollasjer. I Windows følger ikke kollasjene automatisk med en portabel arbeidsområdemappe.",
     "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "Åpne Verktøy › Innstillinger › Bildebibliotek › Sikkerhetskopier arbeidsområde. Velg gruppene du vil ta med, inkludert Lagrede kollasjer for redigerbare kollasjer. Fortsett og lagre ZIP-filen på et trygt sted. Arkivet er ikke kryptert.",

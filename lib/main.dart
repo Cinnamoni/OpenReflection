@@ -1142,13 +1142,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
     }catch(e){
       if(!mounted)return;
-      final reset=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-        title:Text(tr('Could not recover the photo')),
-        content:Text(tr('Returning Home discards this unsaved edit.')),
-        actions:[
-          TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Return Home'))),
-        ]));
+      final reset=await showDialog<bool>(context:context,builder:(_)=>const WindowsRendererRecoveryDialog());
       if(!mounted)return;
       if(reset==true){
         try{
