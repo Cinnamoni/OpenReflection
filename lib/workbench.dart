@@ -142,17 +142,37 @@ extension _Workbench on _StudioState {
       throw StateError('Invalid working image');
     return input;
   }
+  Future<bool?> _retryOpen(String title,String detail){
+    if(_desktop)return _motionActionDialog<bool>(context,(ctx){
+      final theme=Theme.of(ctx);
+      return DesktopFormDialog(title:tr(title),width:420,
+        content:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          ExcludeSemantics(child:_StudioIcon(Icons.error_outline,
+            color:theme.colorScheme.error,size:_WinSpace.icon)),
+          const SizedBox(width:_WinSpace.related),
+          Expanded(child:Text(tr(detail),key:const ValueKey('windows-open-retry-detail'),
+            style:theme.textTheme.bodyMedium)),
+        ]),
+        actions:[
+          TextButton(key:const ValueKey('windows-open-retry-cancel'),autofocus:true,
+            onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+          FilledButton(key:const ValueKey('windows-open-retry-confirm'),
+            onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
+        ]);
+    },conserveMotion:motionConserve);
+    return showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr(title)),content:Text(tr(detail)),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
+      ]));
+  }
   Future<bool> _retryPhotoImport(String detail)async{
     if(!mounted)return false;
     // Loading is suspended while the user decides whether to retry.
     if(receivingShared)setState(()=>sharedImportPaused=true);
     try{
-      return await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-        title:Text(tr('Could not open photo')),content:Text(tr(detail)),
-        actions:[
-          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
-        ]))==true;
+      return await _retryOpen('Could not open photo',detail)==true;
     }finally{
       if(mounted&&receivingShared)setState(()=>sharedImportPaused=false);
     }
@@ -238,13 +258,8 @@ extension _Workbench on _StudioState {
         try{loaded=await _readProjectForResume(id);}
         catch(_){
           if(!mounted)return;
-          final retry=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-            title:Text(tr('Could not open project')),
-            content:Text(tr('Try opening this saved project again. Your library has not changed.')),
-            actions:[
-              TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-              FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
-            ]));
+          final retry=await _retryOpen('Could not open project',
+            'Try opening this saved project again. Your library has not changed.');
           if(retry!=true){
             // The native source may already have changed before metadata
             // failed. A tab switch cannot expose the previous edit on it.
