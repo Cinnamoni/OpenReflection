@@ -1064,26 +1064,40 @@ class _LibraryManagerState extends State<_LibraryManager>{
         final theme=Theme.of(ctx);
         return SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
           child:Column(mainAxisSize:MainAxisSize.min,children:[
-            Padding(padding:const EdgeInsetsDirectional.fromSTEB(16,8,8,8),child:Row(children:[
+            Padding(padding:_desktop?const EdgeInsetsDirectional.fromSTEB(
+              _WinSpace.panel,_WinSpace.related,_WinSpace.related,_WinSpace.related):
+              const EdgeInsetsDirectional.fromSTEB(16,8,8,8),child:Row(children:[
               Expanded(child:Text(tr('Variations'),style:theme.textTheme.titleLarge)),
               IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const _StudioIcon(Icons.close)),
             ])),
-            Flexible(child:ListView.separated(shrinkWrap:true,padding:const EdgeInsets.only(bottom:12),
+            Flexible(child:ListView.separated(
+              key:_desktop?const ValueKey('windows-variation-list'):null,
+              shrinkWrap:true,padding:const EdgeInsets.only(bottom:12),
               itemCount:family.length,separatorBuilder:(_,__)=>const Divider(height:1),
               itemBuilder:(_,i){
                 final row=family[i];
                 final detail=[_dateLabel(row['date']),...labels(row).values].join(' · ');
                 return InkWell(key:ValueKey('variation-${keyOf(row)}'),onTap:()=>Navigator.pop(ctx,row),
-                  child:Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:Row(children:[
-                    SizedBox(width:80,height:100,child:ClipRRect(borderRadius:BorderRadius.circular(8),
+                  child:Padding(padding:_desktop?const EdgeInsets.symmetric(
+                    horizontal:_WinSpace.panel,vertical:_WinSpace.related):
+                    const EdgeInsets.symmetric(horizontal:16,vertical:8),child:Row(children:[
+                    SizedBox(key:_desktop?ValueKey('windows-variation-thumb-${keyOf(row)}'):null,
+                      width:_desktop?64:80,height:_desktop?80:100,
+                      child:ClipRRect(borderRadius:_desktop?_desktopControlRadius:BorderRadius.circular(8),
                       child:libraryArtwork(row,240))),
-                    const SizedBox(width:12),
+                    SizedBox(width:_desktop?_WinSpace.related:12),
                     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                      Text('${i+1}. ${row["name"]}',style:theme.textTheme.titleMedium,maxLines:2,overflow:TextOverflow.ellipsis),
+                      Text('${i+1}. ${row["name"]}',
+                        key:_desktop?ValueKey('windows-variation-name-${keyOf(row)}'):null,
+                        style:_desktop?theme.textTheme.titleSmall:theme.textTheme.titleMedium,
+                        maxLines:_desktop?null:2,overflow:_desktop?null:TextOverflow.ellipsis),
                       const SizedBox(height:4),
-                      Text(detail,style:theme.textTheme.bodySmall,maxLines:3,overflow:TextOverflow.ellipsis),
+                      Text(detail,key:_desktop?ValueKey('windows-variation-detail-${keyOf(row)}'):null,
+                        style:theme.textTheme.bodySmall,
+                        maxLines:_desktop?null:3,overflow:_desktop?null:TextOverflow.ellipsis),
                     ])),
-                    const _StudioIcon(Icons.chevron_right),
+                    if(_desktop)const SizedBox(width:_WinSpace.related),
+                    _StudioIcon(Icons.chevron_right,size:_desktop?_WinSpace.icon:null),
                   ])));
               })),
           ])));
