@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'package:openreflection_flutter/desktop_updates.dart' as updates;
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -128,10 +129,10 @@ void main(){
         }
         return null; // No real credential, file, or installer.
       });
-      app.WindowsUpdateService.debugOverride=app.WindowsUpdateService(installed:'3.95',request:()async{
-        checks++;return app.WindowsUpdateResponse(404,'');
+      updates.WindowsUpdateService.debugOverride=updates.WindowsUpdateService(installed:'3.95',request:()async{
+        checks++;return updates.WindowsUpdateResponse(404,'');
       });
-      addTearDown(()=>app.WindowsUpdateService.debugOverride=null);
+      addTearDown(()=>updates.WindowsUpdateService.debugOverride=null);
       addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
       addTearDown(()=>messenger.setMockMethodCallHandler(native,null));
       await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.light),
