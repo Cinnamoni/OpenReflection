@@ -1077,27 +1077,72 @@ class _LayoutEditorState extends State<LayoutEditor>{
     if(mounted&&accepted==true)edit(()=>model.copyFrom(board));
   }
   bool ink=false;
-  Future<void> adjustments()async{
+  Future<void> adjustments({Future<dynamic>? menuExit})async{
     if(current==null||busy)return;
+    if(_desktop){
+      await menuExit;
+      if(!mounted||busy||current==null||ModalRoute.isCurrentOf(context)!=true)return;
+      final life=WidgetsBinding.instance.lifecycleState;
+      if(life!=null&&life!=AppLifecycleState.resumed&&life!=AppLifecycleState.detached)return;
+    }
     endCropGesture();
     final original=current!,p=original.copy();
-    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh){
-      Widget slider(String label,double value,ValueChanged<double> change)=>Column(children:[
-        Text('${tr(label)} · ${(value*100).round()}'),
-        Slider(min:-1,max:1,value:value,onChanged:(v)=>refresh(()=>change(v))),
-      ]);
+    Widget buildDialog(BuildContext context)=>StatefulBuilder(builder:(ctx,refresh){
+      final theme=Theme.of(ctx).textTheme;
+      Widget slider(String label,double value,ValueChanged<double> change){
+        final control=Slider(key:_desktop?ValueKey('windows-collage-adjust-slider-$label'):null,
+          min:-1,max:1,value:value,onChanged:(v)=>refresh(()=>change(v)));
+        if(!_desktop)return Column(children:[
+          Text('${tr(label)} · ${(value*100).round()}'),control,
+        ]);
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,
+            spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[
+              Text(tr(label),key:ValueKey('windows-collage-adjust-label-$label'),style:theme.titleSmall),
+              Text('${(value*100).round()}',key:ValueKey('windows-collage-adjust-value-$label'),
+                textDirection:TextDirection.ltr,
+                style:theme.labelMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])),
+            ]),
+          control,
+        ]);
+      }
       final preview=_Collage()..copyFrom(model);
       preview.photos[selected]=p;
+      final artwork=SizedBox(height:200,child:Center(child:AspectRatio(aspectRatio:preview.canvas.aspectRatio,
+        child:CustomPaint(painter:_BoardPainter(preview,selected:selected)))));
+      void rotate()=>refresh(()=>p.turns=(p.turns+1)%4);
+      void mirror()=>refresh(()=>p.mirror=!p.mirror);
+      void reset()=>refresh((){
+        p.turns=0;p.mirror=false;p.brightness=p.contrast=p.saturation=0;
+      });
+      if(_desktop)return DesktopFormDialog(title:tr('Adjustments'),width:520,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          artwork,const SizedBox(height:_WinSpace.related),
+          Wrap(spacing:_WinSpace.related,runSpacing:_WinSpace.related,children:[
+            OutlinedButton.icon(key:const ValueKey('windows-collage-adjust-rotate'),
+              icon:const _StudioIcon(Icons.rotate_right),label:Text(tr('Rotate')),onPressed:rotate),
+            OutlinedButton.icon(key:const ValueKey('windows-collage-adjust-mirror'),
+              icon:const _StudioIcon(Icons.flip),label:Text(tr('Mirror')),onPressed:mirror),
+            TextButton(key:const ValueKey('windows-collage-adjust-reset'),onPressed:reset,child:Text(tr('Reset'))),
+          ]),
+          const SizedBox(height:_WinSpace.panel),const Divider(height:1),
+          const SizedBox(height:_WinSpace.related),
+          slider('Brightness',p.brightness,(v)=>p.brightness=v),
+          slider('Contrast',p.contrast,(v)=>p.contrast=v),
+          slider('Saturation',p.saturation,(v)=>p.saturation=v),
+        ]),actions:[
+          TextButton(key:const ValueKey('windows-collage-adjust-cancel'),autofocus:true,
+            onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(key:const ValueKey('windows-collage-adjust-apply'),
+            onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply'))),
+        ]);
       return AlertDialog(scrollable:true,title:Text(tr('Adjustments')),content:SizedBox(width:420,
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          SizedBox(height:200,child:Center(child:AspectRatio(aspectRatio:preview.canvas.aspectRatio,
-            child:CustomPaint(painter:_BoardPainter(preview,selected:selected))))),
+          artwork,
           Wrap(children:[
-            IconButton(tooltip:tr('Rotate'),icon:const _StudioIcon(Icons.rotate_right),onPressed:()=>refresh(()=>p.turns=(p.turns+1)%4)),
-            IconButton(tooltip:tr('Mirror'),icon:const _StudioIcon(Icons.flip),onPressed:()=>refresh(()=>p.mirror=!p.mirror)),
-            TextButton(onPressed:()=>refresh((){
-              p.turns=0;p.mirror=false;p.brightness=p.contrast=p.saturation=0;
-            }),child:Text(tr('Reset'))),
+            IconButton(tooltip:tr('Rotate'),icon:const _StudioIcon(Icons.rotate_right),onPressed:rotate),
+            IconButton(tooltip:tr('Mirror'),icon:const _StudioIcon(Icons.flip),onPressed:mirror),
+            TextButton(onPressed:reset,child:Text(tr('Reset'))),
           ]),
           slider('Brightness',p.brightness,(v)=>p.brightness=v),
           slider('Contrast',p.contrast,(v)=>p.contrast=v),
@@ -1106,7 +1151,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
           TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply'))),
         ]);
-    }));
+    });
+    final accepted=await (_desktop?_motionActionDialog<bool>(context,buildDialog,
+      conserveMotion:widget.conserveMotion):showDialog<bool>(context:context,builder:buildDialog));
     if(mounted&&accepted==true&&current==original)edit(()=>model.photos[selected]=p);
   }
   bool resizing=false;
@@ -1317,7 +1364,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
               case 2:edit((){model.custom=null;model.landscape=!model.landscape;});
               case 3:smart();
               case 9:creative();
-              case 7:adjustments();
+              case 7:adjustments(menuExit:exit);
               case 8:update(()=>ink=!ink);
               case 5:saveCollage(menuExit:exit);
                 case 10:saveCollage(menuExit:exit,asCopy:true);
