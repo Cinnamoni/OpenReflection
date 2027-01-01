@@ -1142,7 +1142,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
     }catch(e){
       if(!mounted)return;
-      final reset=await showDialog<bool>(context,builder:(ctx)=>AlertDialog(
+      final reset=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:Text(tr('Could not recover the photo')),
         content:Text(tr('Returning Home discards this unsaved edit.')),
         actions:[

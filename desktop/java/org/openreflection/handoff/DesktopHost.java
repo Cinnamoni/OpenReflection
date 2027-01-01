@@ -1718,14 +1718,14 @@ final class DesktopHost extends Context {
         // Force a fresh native render at each limit, not a cache hit. Keep
         // this same source/recipe and compare the actual approved wire bytes.
         // Log timings for this desktop CI JVM as diagnostics, not thresholds.
-        for(int cpu:new int[]{1,2,4,0}){
-            action(new MethodCall("saveDesktopCpuBudget",cpu));
-            action(new MethodCall("pickClipboard",bitmapPng(fixture)));
         String recoveryId="1234567890123456";
         action(new MethodCall("checkpointImport",Map.of("epoch",sourceEpoch,"id",recoveryId)));
         action(new MethodCall("recoverImport",recoveryId));
         if(source.getWidth()!=160||source.getHeight()!=120)throw new AssertionError("Import recovery");
         Files.deleteIfExists(importCheckpoint(recoveryId).toPath());
+        for(int cpu:new int[]{1,2,4,0}){
+            action(new MethodCall("saveDesktopCpuBudget",cpu));
+            action(new MethodCall("pickClipboard",bitmapPng(fixture)));
             long started=System.nanoTime();
             rendered=(Map<?,?>)action(new MethodCall("render",recipe));
             long milliseconds=(System.nanoTime()-started)/1000000;
