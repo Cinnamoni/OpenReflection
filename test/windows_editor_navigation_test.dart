@@ -191,9 +191,12 @@ void main(){
     expect(options,findsOneWidget);
     expect(tester.widget<MenuItemButton>(options).onPressed,isNotNull);
     await tester.tap(options);await tester.pumpAndSettle();
-    expect(by('tool-dialog'),findsOneWidget);
+    expect(by('tool-dialog'),findsNothing);
+    expect(by('close-options'),findsOneWidget);
+    expect(find.byKey(const ValueKey('option-panel-Adjust')),findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
     expect(by('tool-dialog'),findsNothing);
+    expect(by('close-options'),findsNothing);
     expect(by('pro-selective'),findsOneWidget);
     await tap('toggle-inspector');
     await tap('section-Looks');
@@ -201,12 +204,31 @@ void main(){
     expect(tester.widget<ListTile>(by('section-Looks')).selected,isTrue);
     expect(by('editor-choice-Filter'),findsOneWidget);
     expect(by('editor-choice-Texture'),findsOneWidget);
+    await tester.tap(find.widgetWithText(SubmenuButton,'Tools'));await tester.pumpAndSettle();
+    await tester.tap(options);await tester.pumpAndSettle();
+    expect(by('tool-dialog'),findsNothing);
+    for(final group in ['Looks','Color','Dither','Looks']){
+      await tester.tap(find.byKey(ValueKey('option-tab-$group')));await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('option-panel-$group')),findsOneWidget);
+      expect(tester.widget<ListTile>(by('section-$group')).selected,isTrue);
+    }
+    await tap('close-options');
     await tap('section-Color');
     expect(by('pro-mixer'),findsOneWidget);
     await tap('section-Adjust');
     expect(pro,isFalse);
     expect(by('mode-quick'),findsNothing);
     expect((renders,drafts,snapshots),edited);
+    final field=by('inline-value-Brightness');
+    await tester.ensureVisible(field);await tester.pumpAndSettle();
+    await tester.tap(field);await tester.pumpAndSettle();
+    await tester.sendEventToBinding(PointerScrollEvent(position:tester.getCenter(field),
+      scrollDelta:const Offset(0,-40)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).value,value+2);
+    await tester.tap(by('label-Brightness'),buttons:kSecondaryMouseButton);await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>,'Reset'));await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).value,value);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
 

@@ -315,7 +315,14 @@ void main(){
       expect(renders,count,reason:'Simulation refreshes only the display');
       if(pro){
         await menu('Tools');expect(tester.widget<MenuItemButton>(item('Options')).onPressed,isNotNull);
-        await tap(item('Options'));expect(find.byKey(const ValueKey('windows-tool-dialog')),findsOneWidget);
+        expect(item('Tools'),findsNothing);
+        expect(item('History'),findsOneWidget);
+        await tap(item('Options'));
+        expect(find.byKey(const ValueKey('windows-tool-dialog')),findsNothing);
+        expect(find.byKey(const ValueKey('option-panel-Adjust')),findsOneWidget);
+        await tap(find.byKey(const ValueKey('option-tab-Dither')));
+        expect(find.byKey(const ValueKey('option-panel-Dither')),findsOneWidget);
+        expect(tester.getRect(canvas).overlaps(tester.getRect(find.byKey(const ValueKey('option-panel-Dither')))),isFalse);
         await dismiss();
       }
 

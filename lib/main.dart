@@ -450,6 +450,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   final desktopToolFocus=FocusScopeNode(debugLabel:'Editor tools');
   final desktopCanvasFocus=FocusScopeNode(debugLabel:'Editor canvas');
   final desktopPropertyFocus=FocusScopeNode(debugLabel:'Editor properties');
+  final desktopToolsAnchor=GlobalKey(debugLabel:'Editor Tools menu');
+  final desktopToolsMenu=MenuController();
+  final desktopWorkspaceKey=GlobalKey(debugLabel:'Desktop editor workspace');
+  bool desktopOptionsVisible=false;
   bool desktopHistoryVisible=false,desktopSnapNavigation=false;
   _Edit? desktopAdjustmentClipboard;
   // Home and the destination coexist during the artwork handoff.
@@ -474,6 +478,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool get editing=>_editing;
   set editing(bool value){
     _editing=value;
+    if(!value)desktopOptionsVisible=false;
     if(!value&&desktopFullscreen){
       // Navigation may occur inside setState; release native fullscreen
       // after that synchronous state transition has finished.
@@ -2757,9 +2762,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             key:const ValueKey('windows-editor-redo'),tooltip:desktopCommandTooltip('Redo','redo'),
             icon:Icons.redo_outlined,
             onPressed:future.isEmpty||autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true)),
-          if(_desktop)editorNavigationButton(key:const ValueKey('windows-editor-tools'),
-            tooltip:desktopCommandTooltip('Tools','tools'),icon:Icons.tune_rounded,
-            color:proEdit?_accentInk:null,onPressed:openTools)
+          if(_desktop)MenuAnchor(key:desktopToolsAnchor,controller:desktopToolsMenu,
+            menuChildren:desktopMenuGroups('Tools',headerCommands??desktopCommands(),TextButton.styleFrom(
+              minimumSize:const Size(0,32),tapTargetSize:MaterialTapTargetSize.shrinkWrap),
+              editor:true,ready:ready),
+            builder:(_,controller,__)=>editorNavigationButton(key:const ValueKey('windows-editor-tools'),
+              tooltip:desktopCommandTooltip('Tools','tools'),icon:Icons.tune_rounded,
+              color:proEdit?_accentInk:null,onPressed:openTools==null?null:
+                ()=>controller.isOpen?controller.close():controller.open()))
           else IconButton(tooltip:desktopCommandTooltip('Tools','tools'),onPressed:openTools,
             icon:Semantics(label:tr(proEdit?'Pro Edit':'Quick Edit'),child:ExcludeSemantics(
               child:SizedBox.square(dimension:32,child:FittedBox(child:Text(tr(proEdit?'Pro':'Quick'),
