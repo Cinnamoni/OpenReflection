@@ -333,6 +333,9 @@ class WindowsFileActions {
         cancelled=null;
         selection=_choose(['orlook'],'OpenReflection look');
         break;
+      case 'exportDiagnostics':
+        selection=_choose(['txt'],'Desktop diagnostics',saveName:'OpenReflection-diagnostics.txt');
+        break;
       case 'exportLook':
         selection=_choose(['orlook'],'OpenReflection look',saveName:'OpenReflection.orlook');
         break;
@@ -363,7 +366,32 @@ class DesktopDiagnosticLog extends ValueNotifier<List<DesktopDiagnosticEvent>> {
     value=List.unmodifiable([DesktopDiagnosticEvent(safe,elapsed,succeeded),
       ...value.take(capacity-1)]);
   }
-  void clear(){value=const [];}
+  int _peak=0,_hits=0,_reads=0,_restarts=0,_queueMax=0,_samples=0,_queueTotal=0;
+  void sample(Map data){
+    int number(String key)=>data[key] is int?data[key] as int:0;
+    final heap=number('heapMiB'),queue=number('queueMs');
+    if(heap>_peak)_peak=heap;
+    if(queue>_queueMax)_queueMax=queue;
+    _samples++;_queueTotal+=queue;
+    _hits=number('cacheHits');_reads=number('cacheReads');
+  }
+  void stderrChunk(List<int> bytes){
+    // Classify a bounded prefix only. No free-form message reaches the log.
+    final text=utf8.decode(bytes.take(4096).toList(),allowMalformed:true);
+    record(text.contains('OutOfMemoryError')?'rendererMemory':
+      text.contains('IOException')?'rendererIO':'rendererStderr',Duration.zero,false);
+  }
+  void restarted(){_restarts++;}
+  String get exportReport=>[
+    'Sampled peak Java heap (MiB): $_peak',
+    'Queue mean / max (ms): ${_samples==0?0:_queueTotal~/_samples} / $_queueMax',
+    'Artwork cache hits / reads: $_hits / $_reads',
+    'Renderer restarts: $_restarts',report,
+  ].join('\n');
+  void clear(){
+    _peak=_hits=_reads=_restarts=_queueMax=_samples=_queueTotal=0;
+    value=const [];
+  }
   String get report=>value.map((event)=>event.line).join('\n');
 }
 class DesktopDiagnosticEvent {
@@ -404,7 +432,9 @@ class DesktopWorker {
   DesktopWorker._():_launch=_launchBundled;
   // The real bridge uses the bundled process; tests exercise the identical
   // request/response lifecycle with a controlled process transport.
-  DesktopWorker.forTesting(this._launch);
+  DesktopWorker.forTesting(this._launch,{Duration? deadline}){_testLimit=deadline;}
+  Duration? _testLimit;
+  final _cancelling=<int>{};
   static final instance=DesktopWorker._();
   final Future<Process> Function() _launch;
   final diagnostics=DesktopDiagnosticLog();
@@ -426,16 +456,26 @@ class DesktopWorker {
     }
   }
   void _cancelWatch(int id){
+    _cancelling.remove(id);
     _deadlines.remove(id)?.cancel();
     _probes.remove(id)?.cancel();
     if(slow.value==id)slow.value=null;
   }
   void _watch(Process process,int id,String method,{bool active=false}){
     _cancelWatch(id);
-    final limit=active?desktopRequestLimit(method):const Duration(minutes:35);
+    final limit=_testLimit??(active?desktopRequestLimit(method):const Duration(minutes:35));
     _deadlines[id]=Timer(limit,(){
       if(identical(process,_process)&&_waiting.containsKey(id)){
-        _fail(process,TimeoutException('Renderer timed out during $method'));
+        _cancelling.add(id);
+        diagnostics.record(active?'executionTimeout':'queueTimeout',limit,false);
+        try{
+          process.stdin.writeln(jsonEncode({'id':id,'method':'cancelRequest'}));
+        }catch(e){_fail(process,e);return;}
+        _deadlines[id]=Timer(const Duration(seconds:15),(){
+          if(identical(process,_process)&&_waiting.containsKey(id)){
+            _fail(process,TimeoutException('Renderer timed out during $method'));
+          }
+        });
       }
     });
     if(active&&limit.inMinutes>=30)return;
@@ -467,6 +507,7 @@ class DesktopWorker {
         source=value;
       }
       if(_closed)throw StateError('Renderer closed during recovery');
+      diagnostics.restarted();
       stopped.value=false;
       return source;
     }catch(e){
@@ -506,17 +547,25 @@ class DesktopWorker {
           final pending=_waiting[data['id']];
           if(pending==null)continue;
           final id=data['id'] as int;
-          if(data['started'] is String){_active.add(id);_watch(process,id,data['started'] as String,active:true);continue;}
+          if(data['started'] is String){
+            diagnostics.sample(data);
+            _active.add(id);
+            if(!_cancelling.contains(id))_watch(process,id,data['started'] as String,active:true);
+            continue;
+          }
           if(data['alive']==true){
             _probes.remove(id)?.cancel();
             if(_active.contains(id))slow.value=id;
             continue;
           }
+          final cancelled=_cancelling.contains(id);
           _active.remove(id);
           _cancelWatch(id);
           if(data.containsKey('binaryPreview')&&!_binaryWaiting.contains(data['id']))
             throw const FormatException('Unrequested binary preview');
-          if(data.containsKey('error')){
+          if(cancelled&&data['result']==null){
+            pending.completeError(TimeoutException('Renderer request cancelled'));
+          }else if(data.containsKey('error')){
             pending.completeError(PlatformException(code:'desktop',message:data['error'].toString()));
           }else{
             final value=data['result'];
@@ -537,7 +586,9 @@ class DesktopWorker {
         onError:(Object error)=>_fail(process,error)));
       // Drain diagnostics; never mix them into the request stream or expose
       // paths from Java exceptions to remote services.
-      process.stderr.listen((_) {},onError:(Object _){});
+      process.stderr.listen((bytes){
+        if(identical(process,_process))diagnostics.stderrChunk(bytes);
+      },onError:(Object _){});
       unawaited(process.exitCode.then<void>((code)=>_fail(process,
         StateError('Desktop renderer exited ($code)')),onError:(Object error)=>_fail(process,error)));
       return process;

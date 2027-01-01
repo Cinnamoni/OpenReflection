@@ -20,6 +20,8 @@ final class DesktopArtworkCache {
     private final long[] used=new long[256];
     private long perBucket;
     private int budget;
+    final java.util.concurrent.atomic.LongAdder hits=new java.util.concurrent.atomic.LongAdder();
+    final java.util.concurrent.atomic.LongAdder reads=new java.util.concurrent.atomic.LongAdder();
 
     DesktopArtworkCache(File cache,File home,int gib){
         this(cache,home,gib,engineIdentity());
@@ -152,6 +154,7 @@ final class DesktopArtworkCache {
         byte[] load(){
             synchronized(DesktopArtworkCache.this){
                 try{
+                    reads.increment();
                     if(budget==0||!present())return null;
                     long n=Files.size(file)-32;
                     if(n<=0||n>MAX_ENTRY||length!=0&&n!=length)return null;
@@ -159,6 +162,7 @@ final class DesktopArtworkCache {
                         byte[] bytes=new byte[(int)n],tag=new byte[32];
                         in.readFully(bytes);in.readFully(tag);
                         if(in.read()!=-1||!MessageDigest.isEqual(tag,checksum(bytes)))return null;
+                        hits.increment();
                         // Approximate LRU. Metadata maintenance must never invalidate a hit.
                         try{
                             long now=System.currentTimeMillis();

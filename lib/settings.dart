@@ -1217,6 +1217,9 @@ class _WorkspaceState extends State<Workspace>{
               detail:openingProfileDetail),
           ]),
           section('Diagnostics',[
+            if(_desktop)row(Icons.save_alt_outlined,'Desktop diagnostics',()=>task(()async{
+              await bridge.invokeMethod('exportDiagnostics',DesktopWorker.instance.diagnostics.exportReport);
+            }),detail:'Save to file',key:const ValueKey('desktop-export-diagnostics')),
             if(widget.proof!=null)
               row(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!,lightweight:conserveMotion)),
                 detail:'Compare colour tables and dithering on the frame.')
