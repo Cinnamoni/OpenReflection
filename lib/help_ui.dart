@@ -719,6 +719,23 @@ class _HelpUiExample extends StatelessWidget {
           const SizedBox(height:8),
           button('Start NFC'),
         ]);
+      case ('phone-tap',5):
+        return screen(ctx,'Send to Skipper',[
+          Text(tr('Transfer options'),style:Theme.of(ctx).textTheme.titleSmall),
+          SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Use phone Bluetooth')),
+            subtitle:Text(tr('Send the photo over Wi-Fi. Keep the Android remote open near Skipper.')),
+            value:true,onChanged:(_){}),
+          const SizedBox(height:8),
+          Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+            const _StudioIcon(Icons.computer,size:28),
+            const Padding(padding:EdgeInsets.symmetric(horizontal:4),child:_StudioIcon(Icons.wifi,size:18)),
+            const _StudioIcon(Icons.phone_android,size:28),
+            const Padding(padding:EdgeInsets.symmetric(horizontal:4),child:_StudioIcon(Icons.bluetooth,size:18)),
+            artwork(ctx,height:60),
+          ]),
+          Text(tr('Keep the Android remote open near Skipper and stay connected to Wi-Fi.'),textAlign:TextAlign.center),
+          phoneActions(secondary:'Close',primary:'Wait for tap'),
+        ]);
       case ('library-sync',0):
         return screen(ctx,'Library sync',[
           Center(child:_StudioIcon(Icons.link,size:32,color:_accentInk)),
