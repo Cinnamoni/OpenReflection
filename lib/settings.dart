@@ -1259,11 +1259,27 @@ class _WorkspaceState extends State<Workspace>{
                   throw StateError(tr('Could not save preferences'));
                 if(mounted)setState(()=>settings['desktopDiskGiB']=value);
               })),
-            ValueListenableBuilder<double?>(valueListenable:DesktopWorker.instance.cacheProgress,
-              builder:(_,progress,__)=>progress==null?const SizedBox.shrink():
-                LinearProgressIndicator(value:progress,semanticsLabel:tr('Disk cache'))),
-            ListTile(key:const ValueKey('windows-disk-cache-clear'),leading:const _StudioIcon(Icons.delete_outline),
-              title:Text(tr('Clear disk cache')),enabled:!loading,onTap:()=>task(()async{
+            ListTile(key:const ValueKey('windows-disk-cache-clear'),
+              // Reserve the icon and numeric columns in the existing action.
+              // A hidden progress row used to leave an extra divider when idle.
+              leading:ValueListenableBuilder<double?>(valueListenable:DesktopWorker.instance.cacheProgress,
+                builder:(ctx,progress,__)=>SizedBox.square(dimension:_WinSpace.icon,
+                  child:progress==null?const _StudioIcon(Icons.delete_outline,size:_WinSpace.icon):
+                    Semantics(liveRegion:true,child:CircularProgressIndicator(
+                      key:const ValueKey('windows-disk-cache-progress-icon'),value:progress,strokeWidth:2,
+                      semanticsLabel:tr('Disk cache'),semanticsValue:'${(progress*100).round()}%')))),
+              title:Text(tr('Clear disk cache')),
+              trailing:ValueListenableBuilder<double?>(valueListenable:DesktopWorker.instance.cacheProgress,
+                builder:(ctx,progress,__){
+                  final style=Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                    fontFeatures:const [ui.FontFeature.tabularFigures()]);
+                  return ExcludeSemantics(child:Stack(alignment:AlignmentDirectional.centerEnd,children:[
+                    Opacity(opacity:0,child:Text('100%',style:style,textDirection:TextDirection.ltr)),
+                    if(progress!=null)Text('${(progress*100).round()}%',
+                      key:const ValueKey('windows-disk-cache-percent'),style:style,textDirection:TextDirection.ltr),
+                  ]));
+                }),
+              enabled:!loading,onTap:()=>task(()async{
                 if(await bridge.invokeMethod<bool>('clearDesktopDiskCache')!=true)
                   throw StateError(tr('Could not save preferences'));
                 if(mounted)notice(context,tr('Disk cache cleared'));
