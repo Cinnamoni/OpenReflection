@@ -449,6 +449,7 @@ class DesktopWorker {
   final _active=<int>{};
   final _deadlines=<int,Timer>{},_probes=<int,Timer>{};
   final slow=ValueNotifier<int?>(null);
+  final cacheProgress=ValueNotifier<double?>(null);
   void interrupt(int id){
     final p=_process;
     if(p!=null&&slow.value==id&&_waiting.containsKey(id)){
@@ -553,6 +554,10 @@ class DesktopWorker {
             if(!_cancelling.contains(id))_watch(process,id,data['started'] as String,active:true);
             continue;
           }
+          if(data['cacheBuckets'] is int){
+            cacheProgress.value=(data['cacheBuckets'] as int).clamp(0,256)/256;
+            continue;
+          }
           if(data['alive']==true){
             _probes.remove(id)?.cancel();
             if(_active.contains(id))slow.value=id;
@@ -640,7 +645,11 @@ class DesktopWorker {
       }else if(method=='collageKeep'){
         args=_handles.keep(args as List);
       }
-      final result=await _request(method,args,paths:paths);
+      final maintaining=method=='clearDesktopDiskCache'||method=='saveDesktopDiskGiB';
+      if(maintaining)cacheProgress.value=0;
+      final Object? result;
+      try{result=await _request(method,args,paths:paths);}
+      finally{if(maintaining)cacheProgress.value=null;}
       if(method=='photos'&&result is List){
         for(final row in result){row['id']=_handles.register(row['id'] as int);}
       }
