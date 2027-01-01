@@ -193,7 +193,7 @@ class _ProjectPreviews{
     });
   }
   Widget image(List row,int width,{required bool enabled}){
-    Widget recover(Widget failure)=>_desktop?_DesktopThumbnailSource(row[0],width,failure,
+    Widget recover(Widget failure)=>_desktop?_DesktopThumbnailSource(row[0],width,failure,revision:row,
       key:ValueKey('source/${row[0]}/${row[1]}')):failure;
     Widget preview(Uint8List bytes)=>Image.memory(bytes,fit:BoxFit.contain,cacheWidth:width,
       excludeFromSemantics:true,errorBuilder:(_,__,___)=>recover(const Center(child:_StudioIcon(Icons.broken_image_outlined))));
