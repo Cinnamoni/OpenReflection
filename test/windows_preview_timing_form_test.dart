@@ -34,10 +34,12 @@ void main(){
         final auto=by('windows-run-auto');
         await tester.ensureVisible(auto);await tester.pumpAndSettle();
         expect(auto.hitTestable(),findsOneWidget);
-        final renders=calls('render'),drafts=calls('draft'),scored=calls('scorePreview');
+        final renders=calls('render'),drafts=calls('draft'),scored=calls('scorePreview'),smart=calls('smartImage');
         expect(renders,greaterThan(0));
+        debugPrint('Timing fixture before opening: renders=$renders drafts=$drafts scored=$scored auto=$smart');
         await tester.longPress(auto);await tester.pumpAndSettle();
         expect(form,findsOneWidget);expect(report,findsOneWidget);
+        expect(calls('smartImage'),smart,reason:'Opening timing must not start Auto');
         final original=text();
         expect(original,startsWith(app.tr('Last completed requests, including queue time. Screen refresh is excluded.')));
         expect(original,contains('\n\n${app.tr('Draft')}\n'));
@@ -59,7 +61,8 @@ void main(){
         await tap(close);
         expect(form,findsNothing);
         expect(calls('render'),renders);expect(calls('draft'),drafts);
-        expect(calls('scorePreview'),scored);expect(calls('smartImage'),0);
+        expect(calls('scorePreview'),scored);expect(calls('smartImage'),smart,
+          reason:'Closing or resizing timing must not start Auto');
         tester.view.physicalSize=const Size(1280,900);
         tester.platformDispatcher.textScaleFactorTestValue=1;
         await tester.pumpAndSettle();
