@@ -40,7 +40,8 @@ void main(){
       await tester.pumpAndSettle();
       await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-library-groups')));
       expect(find.byKey(const ValueKey('help-title-library-groups')),findsOneWidget);
-      expect(find.text(app.tr(summary)),findsOneWidget);expect(find.text(app.tr(tip)),findsOneWidget);
+      expect(find.text(app.tr(summary)),findsOneWidget);
+      expect(find.text(app.tr(tip)),findsNothing,reason:'Non-warning tips belong in the full article');
       final kinds=['library-variations','library-stacking','library-stack-expanded'];
       final labels=[['Variations'],['Actions','Stack images'],['Remove from stack','Unstack']];
       final images=<List<int>>[];
@@ -68,7 +69,7 @@ void main(){
         }
       }
       for(int a=0;a<images.length;a++)for(int b=0;b<a;b++)expect(images[a],isNot(equals(images[b])));
-      for(final body in bodies)await f.readDetails(tester,app.tr(body),title:app.tr(title));
+      for(final body in [...bodies,tip])await f.readDetails(tester,app.tr(body),title:app.tr(title));
       expect(f.calls.length,calls);expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
     });
