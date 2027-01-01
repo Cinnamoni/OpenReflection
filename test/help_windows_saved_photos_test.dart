@@ -61,6 +61,7 @@ void main(){
     expect(find.descendant(of:exported,matching:find.text(app.tr('Rate frame result'))),findsNothing);
     await capture(exported,'history');
     final batchPanel=await page(3);
+    expect(find.descendant(of:batchPanel,matching:find.byKey(const ValueKey('help-batch-progress'))),findsNothing);
     expect(find.descendant(of:batchPanel,matching:find.text(app.tr('Batch export'))),findsOneWidget);
     expect(find.descendant(of:batchPanel,matching:find.text(app.tr('Batch export'))).hitTestable(),findsNothing);
     await capture(batchPanel,'batch');
@@ -103,4 +104,47 @@ void main(){
     }
     debugDefaultTargetPlatformOverride=null;
   });
+
+  for(final (i,code) in ['en','en-US','nb','zh','hi','es','ar','fr','ja','vi'].indexed)
+  testWidgets('Android batch Help illustrates retry and progress without changing exports ($code)',(tester)async{
+    app.selectAppLanguage(code);app.appearance.value=i.isEven?'Light':'Dark';
+    addTearDown(()=>app.selectAppLanguage('en'));
+    f.viewport(tester,const Size(320,780),scale:2);
+    f.mockSettings(appearance:app.appearance.value);
+    const progressTitle="Check batch progress";
+    const progressBody="After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins.";
+    expect(app.currentLanguage.strings.containsKey(progressTitle),isTrue);
+    expect(app.currentLanguage.strings.containsKey(progressBody),isTrue);
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(i.isEven?Brightness.light:Brightness.dark),
+      builder:(_,child)=>Directionality(textDirection:code=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
+      home:const app.Workspace(null,null)));
+    await tester.pumpAndSettle();
+    await f.visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+    final calls=f.calls.length;
+    await tester.enterText(find.byKey(const ValueKey('help-search')),app.tr(progressTitle));
+    await tester.pumpAndSettle();
+    await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-saved')));
+    final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-saved')));
+    expect(pager.childrenDelegate.estimatedChildCount,8);
+    pager.controller!.jumpToPage(4);await tester.pumpAndSettle();
+    final panel=find.byKey(const ValueKey('help-example-saved-3'));
+    final progress=find.byKey(const ValueKey('help-batch-progress'));
+    expect(panel,findsOneWidget);expect(progress,findsOneWidget);
+    expect(find.descendant(of:panel,matching:find.widgetWithText(PopupMenuItem<String>,app.tr('Batch export'))),findsOneWidget);
+    expect(find.descendant(of:progress,matching:find.text('${app.tr("Could not open photo")} 2 / 3')),findsOneWidget);
+    final bar=find.descendant(of:progress,matching:find.byType(LinearProgressIndicator));
+    expect(tester.widget<LinearProgressIndicator>(bar).value,closeTo(1/3,.001));
+    for(final label in ['Retry','Cancel']){
+      final button=find.descendant(of:progress,matching:find.text(app.tr(label)));
+      expect(button,findsOneWidget);
+      expect(button.hitTestable(),findsNothing);
+    }
+    await f.readDetails(tester,app.tr(progressBody),title:app.tr(progressTitle));
+    pager.controller!.jumpToPage(5);await tester.pumpAndSettle();
+    final gallery=find.byKey(const ValueKey('help-example-saved-4'));
+    expect(find.descendant(of:gallery,matching:find.byTooltip(app.tr('Grid view'))),findsOneWidget);
+    expect(f.calls.length,calls);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  },variant:TargetPlatformVariant.only(TargetPlatform.android));
 }

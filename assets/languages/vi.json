@@ -2605,6 +2605,8 @@
     "Text size": "Cỡ chữ",
     "Background": "Nền",
     "Border colour": "Màu viền",
-    "Corners": "Góc"
+    "Corners": "Góc",
+    "Check batch progress": "Theo dõi tiến độ xuất hàng loạt",
+    "After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins.": "Sau khi chọn nơi lưu ZIP, tiến độ hiển thị ảnh đang xử lý và tổng số ảnh. Nếu không thể xử lý một ảnh, hãy nhấn Thử lại. Có thể hủy cho đến khi bắt đầu ghi ZIP."
   }
 }

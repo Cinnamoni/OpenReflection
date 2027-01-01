@@ -2605,6 +2605,8 @@
     "Text size": "حجم النص",
     "Background": "الخلفية",
     "Border colour": "لون الحدود",
-    "Corners": "الزوايا"
+    "Corners": "الزوايا",
+    "Check batch progress": "متابعة تقدم التصدير الدفعي",
+    "After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins.": "بعد اختيار مكان حفظ ملف ZIP، يظهر رقم الصورة الحالية والعدد الإجمالي. إذا تعذرت معالجة صورة، اضغط على إعادة المحاولة. يتاح الإلغاء حتى تبدأ كتابة ملف ZIP."
   }
 }

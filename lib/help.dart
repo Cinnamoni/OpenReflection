@@ -102,7 +102,7 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
         const _HelpStep(_HelpText('Save to file'),_HelpText('Tap a saved photo for Preview or Save to file. The paper-colour preview does not change the stored PNG.')),
         const _HelpStep(_HelpText('Export if needed'),_HelpText('Export PNG saves the prepared image to a folder on your computer. To reuse editable settings, save a look instead.')),
         const _HelpStep(_HelpText('Export several photos'),_HelpText('Tap Done or the checkmark, then open the three-dot menu on Save photo. Choose Batch export, select up to 12 photos and save the ZIP of PNGs. Fit or Fill is applied separately to each photo; manual zoom, pan, rotation, flip and local masks are not copied.')),
-        ...guide.steps.skip(6),
+        ...guide.steps.skip(7),
       ],guide.tip,warning:guide.warning);
   }
   if(guide.id=='lab'){
@@ -495,7 +495,8 @@ class _HelpVisualState extends State<_HelpVisual> with SingleTickerProviderState
         onPageChanged:(i)=>setState(()=>page=i),
         itemBuilder:(context,i){
           final panel=i==0?null:guide.panels[i-1];
-          final stepIndices=guide.id=='settings'&&!_desktop?const [0,5,1,1,6]:_exampleSteps[guide.id]!;
+          final stepIndices=guide.id=='settings'&&!_desktop?const [0,5,1,1,6]:
+            guide.id=='saved'&&!_desktop?const [0,0,1,5,7,8,9]:_exampleSteps[guide.id]!;
           final detail=i==0?null:guide.steps[stepIndices[i-1]];
           final uiExample=panel!=null&&_HelpUiExample.supports(guide.id,i-1);
           return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),

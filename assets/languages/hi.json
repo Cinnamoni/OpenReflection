@@ -2605,6 +2605,8 @@
     "Text size": "टेक्स्ट का आकार",
     "Background": "पृष्ठभूमि",
     "Border colour": "बॉर्डर का रंग",
-    "Corners": "कोने"
+    "Corners": "कोने",
+    "Check batch progress": "बैच की प्रगति देखें",
+    "After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins.": "ZIP सहेजने का स्थान चुनने के बाद वर्तमान फ़ोटो और कुल संख्या दिखाई देती है। यदि किसी फ़ोटो को संसाधित नहीं किया जा सके, तो दोबारा कोशिश करें दबाएँ। ZIP लिखना शुरू होने तक रद्द करें उपलब्ध है।"
   }
 }

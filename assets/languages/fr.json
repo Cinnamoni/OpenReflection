@@ -2605,6 +2605,8 @@
     "Text size": "Taille du texte",
     "Background": "Arrière-plan",
     "Border colour": "Couleur de bordure",
-    "Corners": "Coins"
+    "Corners": "Coins",
+    "Check batch progress": "Suivre la progression du lot",
+    "After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins.": "Après avoir choisi où enregistrer le ZIP, la progression affiche la photo en cours et le total. Si une photo ne peut pas être traitée, touchez Réessayer. L’annulation est possible jusqu’au début de l’écriture du ZIP."
   }
 }

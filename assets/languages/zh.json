@@ -2605,6 +2605,8 @@
     "Text size": "文字大小",
     "Background": "背景",
     "Border colour": "边框颜色",
-    "Corners": "圆角"
+    "Corners": "圆角",
+    "Check batch progress": "查看批量导出进度",
+    "After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins.": "选择 ZIP 保存位置后，进度会显示当前照片和总数。如果照片无法处理，请点按重试。开始写入 ZIP 之前可以取消。"
   }
 }
