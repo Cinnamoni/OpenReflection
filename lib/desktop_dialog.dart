@@ -68,7 +68,7 @@ class WindowsRendererRecoveryDialog extends StatelessWidget {
   }
 }
 
-, rather than a
+/// Desktop tool routes use the existing dialog lifecycle, rather than a
 /// touch-oriented sheet. The caller owns tool state and route succession.
 Future<T?> _desktopToolDialog<T>(BuildContext context,WidgetBuilder content,
     {required bool conserveMotion,double width=620,bool fullHeight=false})=>
