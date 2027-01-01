@@ -1,4 +1,4 @@
-# Windows development roadmap (246 improvements)
+# Windows development roadmap (249 improvements)
 
 WR-236 through WR-245 are reserved for later phases and excluded from the total.
 
@@ -309,6 +309,9 @@ not authorize unrelated changes or bypass normal review and CI.
 | 254 | 13 | Direct import conversion (#1135) | Measurement pending | Bitmap.fromDecoded, smoke parity for BGR and ABGR. |
 | 255 | 13 | Request cancellation and grace period (#1135) | Physical checks pending | desktop_recovery_test.dart covers active and queued timeouts. |
 | 256 | 13 | Export local renderer diagnostics (#1135) | Physical checks pending | windows_diagnostics_test.dart and Settings diagnostics action. |
+| 257 | 14 | Separate proof encoding and thumbnail work (#1137) | Physical checks pending | Bounded PNG worker, immutable proof inputs and blocked-thumbnail smoke test. |
+| 258 | 14 | Incremental asynchronous cache maintenance (#1137) | Physical checks pending | Bucket locks, clear epoch, Settings progress and smoke test. |
+| 259 | 14 | Background clipboard conversion (#1137) | Physical checks pending | WIC worker and platform-thread completion in openreflection_file_dialog.cpp. |
 
 ## Phase 9 verification
 
