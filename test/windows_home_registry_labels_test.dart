@@ -80,7 +80,9 @@ void main(){
             if(n.isMergedIntoParent)return;
             nodes.add(n);n.visitChildren((c){walk(c);return true;});
           }
-          walk(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+          // The same command intentionally exists in the menu and palette;
+          // inspect the actual rail control's exposed semantic subtree.
+          walk(tester.getSemantics(rail));
           expect(nodes.where((n){
             final data=n.getSemanticsData();
             return data.label.contains(expected)&&data.hasAction(SemanticsAction.tap);
