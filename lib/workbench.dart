@@ -142,31 +142,8 @@ extension _Workbench on _StudioState {
       throw StateError('Invalid working image');
     return input;
   }
-  Future<bool?> _retryOpen(String title,String detail){
-    if(_desktop)return _motionActionDialog<bool>(context,(ctx){
-      final theme=Theme.of(ctx);
-      return DesktopFormDialog(title:tr(title),width:420,
-        content:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          ExcludeSemantics(child:_StudioIcon(Icons.error_outline,
-            color:theme.colorScheme.error,size:_WinSpace.icon)),
-          const SizedBox(width:_WinSpace.related),
-          Expanded(child:Text(tr(detail),key:const ValueKey('windows-open-retry-detail'),
-            style:theme.textTheme.bodyMedium)),
-        ]),
-        actions:[
-          TextButton(key:const ValueKey('windows-open-retry-cancel'),autofocus:true,
-            onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-          FilledButton(key:const ValueKey('windows-open-retry-confirm'),
-            onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
-        ]);
-    },conserveMotion:motionConserve);
-    return showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr(title)),content:Text(tr(detail)),
-      actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
-      ]));
-  }
+  Future<bool?> _retryOpen(String title,String detail)=>
+    _openReadRetry(context,title,detail,conserveMotion:motionConserve);
   Future<bool> _retryPhotoImport(String detail)async{
     if(!mounted)return false;
     // Loading is suspended while the user decides whether to retry.
@@ -462,7 +439,8 @@ extension _Workbench on _StudioState {
     setState((){picking=true;homeNavigationRequest=true;});
     try{
       final revision=savedShelfVersion;
-      final bytes=await _readSavedPhoto(context,{'name':name,'stars':stars});
+      final bytes=await _readSavedPhoto(context,{'name':name,'stars':stars},
+        conserveMotion:motionConserve);
       if(mounted&&bytes!=null){
         // Decode the selected raster while Home is still visible. The
         // whole review page then takes the existing directional slide.
