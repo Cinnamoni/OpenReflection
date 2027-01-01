@@ -853,12 +853,36 @@ class _WorkspaceState extends State<Workspace>{
   });
 
   void resetCalibration()=>task(()async{
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final status=calibrationStatus;
+    final ok=await (_desktop?_motionActionDialog<bool>(context,(ctx){
+      final theme=Theme.of(ctx),colors=theme.colorScheme;
+      return DesktopFormDialog(title:tr('Reset camera calibration'),width:400,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const _StudioIcon(Icons.color_lens_outlined,size:_WinSpace.icon),
+            const SizedBox(width:_WinSpace.related),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(tr('Calibration status'),style:theme.textTheme.titleSmall),
+              const SizedBox(height:_WinSpace.micro),
+              Text(status,key:const ValueKey('windows-calibration-reset-status'),style:theme.textTheme.bodyMedium),
+            ])),
+          ]),
+          const SizedBox(height:_WinSpace.group),
+          Text(tr('Remove measured colours?')),
+        ]),
+        actions:[
+          TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(style:FilledButton.styleFrom(backgroundColor:colors.error,foregroundColor:colors.onError),
+            onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Reset'))),
+        ]);
+    },conserveMotion:conserveMotion):showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:Text(tr('Remove measured colours?')),actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
         TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Reset'))),
-      ]));
-    if(ok==true){await bridge.invokeMethod('apply',false);await load();}
+      ])));
+    if(ok==true&&(!_desktop||mounted&&ModalRoute.isCurrentOf(context)==true)){
+      await bridge.invokeMethod('apply',false);await load();
+    }
   });
 
   void openLutInspector()=>task(()async{
