@@ -423,6 +423,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
             !(life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached))return;
       }
       if(library){
+        // A previous import error must not cover the picker’s bottom action on retry.
+        ScaffoldMessenger.of(context).removeCurrentSnackBar();
         final limit=mode=='Replace'?1:mode=='Add'?12-model.photos.length:12;
         final rows=await openPage<List<_RowData>>(context,_CollageLibrary(
           mode=='Replace'?'Replace photo':mode=='Add'?'Add photos':'Create collage',
