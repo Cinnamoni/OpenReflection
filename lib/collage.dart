@@ -552,12 +552,12 @@ int collageDecodeWidth(int w,int h,double requestedWidth,int budget){
   return math.max(1,math.min(w,math.min(limit,requestedWidth.ceil())));
 }
 
-Future<ui.Image> _decodeCollageSource(Uint8List data,double scale,double width,int budget)async{
+Future<ui.Image> _decodeCollageSource(Uint8List data,double scale,double? width,int budget)async{
   final buffer=await ui.ImmutableBuffer.fromUint8List(data);
   try{
     final info=await ui.ImageDescriptor.encoded(buffer);
     try{
-      final target=collageDecodeWidth(info.width,info.height,width*scale*1.15,budget);
+      final target=collageDecodeWidth(info.width,info.height,width==null?info.width.toDouble():width*scale*1.15,budget);
       final codec=await info.instantiateCodec(targetWidth:target);
       try{return (await codec.getNextFrame()).image;}finally{codec.dispose();}
     }finally{info.dispose();}
@@ -836,7 +836,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
         return (await bridge.invokeMethod<Uint8List>('collageCrop',{
           'id':p.id,'scale':1.0,'left':0.0,'top':0.0,'right':1.0,'bottom':1.0,
         }))!;
-      },replace:replace);
+      },replace:replace,known:[for(final p in model.photos)p.proof?.key],
+        remember:(i,key){model.photos[i].proof?.key=key;});
       model.savedId=saved;model.savedName=name.trim().isEmpty?initial:name.trim();
       if(mounted)notice(context,tr('Saved'));
     }catch(_){if(mounted)notice(context,tr('Could not save project'));}
@@ -884,13 +885,14 @@ class _LayoutEditorState extends State<LayoutEditor>{
       }
       for(int i=0;i<data['count'];i++){
         final row=data['photos'][i];
-        final bytes=await store.image(id,i);
+        final bytes=await store.image(id,i,manifest:data);
         final size=Size(number(row['width'],1,1000000),number(row['height'],1,1000000));
         final focus=Offset(number(row['x'],0,1),number(row['y'],0,1));
         final zoom=number(row['zoom'],1,5);
         final codec=await ui.instantiateImageCodec(bytes,targetWidth:480,allowUpscaling:false);
         try{
           final restored=await _snapshotPhoto((await codec.getNextFrame()).image,bytes,size);
+          if(data['version']==3)restored.proof?.key=data['images'][i] as String;
           board.photos.add(restored);
           restored
             ..focus=focus..zoom=zoom
@@ -927,19 +929,16 @@ class _LayoutEditorState extends State<LayoutEditor>{
       for(int i=0;i<frames.length;i++){
         final p=model.photos[i],rect=frames[i].photo,src=p.crop(rect);
         update(()=>status=trFormat('Preparing photo {current} of {total}',{'current':i+1,'total':frames.length}));
+        final budget=math.max(1,(16000000-usedPixels)~/(frames.length-i));
         final bytes=p.proof!=null?await p.proof!.read():await bridge.invokeMethod<Uint8List>('collageCrop',{
           'id':p.id,'scale':p.scale(rect),'left':src.left,'right':src.right,'top':src.top,'bottom':src.bottom,
         });
         if(!mounted)return;
-        if(p.proof==null){
-          full.add(await _decodePrint(bytes!));
-        }else{
-          final remaining=model.photos.skip(i).where((photo)=>photo.proof!=null).length;
-          final budget=(16000000-usedPixels)~/remaining;
-          final image=await _decodeCollageSource(bytes!,p.scale(rect),p.size.width,budget);
-          full.add(image);
-          usedPixels+=image.width*image.height;
-        }
+        final image=p.proof==null?
+            await _decodeCollageSource(bytes!,1,null,budget):
+            await _decodeCollageSource(bytes!,p.scale(rect),p.size.width,budget);
+        full.add(image);
+        usedPixels+=image.width*image.height;
       }
       final recorder=ui.PictureRecorder();
       // Both native hosts expect panel coordinates, even for a sideways frame.

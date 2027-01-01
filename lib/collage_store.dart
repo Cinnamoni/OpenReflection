@@ -57,6 +57,16 @@ class CollageStore {
     }
     return bytes;
   }
+  // Rebuildable reference index. Never trust a missing or unreadable manifest.
+  static final _index=<String,({DateTime modified,DateTime changed,int bytes,List<String> keys})>{};
+  static final _maintenance=<String,Timer>{};
+  void _idleCleanup(){
+    _maintenance.remove(root.path)?.cancel();
+    _maintenance[root.path]=Timer(const Duration(seconds:15),(){
+      _maintenance.remove(root.path);
+      if(root.existsSync())unawaited(_write(_collect).catchError((Object _){}));
+    });
+  }
   Future<void> _collect()async{
     try{
       final live=<String>{};
@@ -66,8 +76,19 @@ class CollageStore {
         if(id.startsWith('.staging-')){
           if(DateTime.now().difference((await dir.stat()).modified).inDays>=1)await dir.delete(recursive:true);
         }else if(RegExp(r'^[0-9]{12,20}$').hasMatch(id)){
-          final doc=await read(id);
-          if(doc['version']==3)live.addAll((doc['images'] as List).cast<String>());
+          final path='${dir.path}/board.json';
+          final stamp=await File(path).stat();
+          final hit=_index[path];
+          if(stamp.type!=FileSystemEntityType.file)return;
+          if(hit!=null&&hit.modified==stamp.modified&&hit.changed==stamp.changed&&hit.bytes==stamp.size){
+            live.addAll(hit.keys);
+          }else{
+            final doc=await read(id);
+            final keys=doc['version']==3?List<String>.from(doc['images']):<String>[];
+            if(_index.length>=2048)_index.clear();
+            _index[path]=(modified:stamp.modified,changed:stamp.changed,bytes:stamp.size,keys:keys);
+            live.addAll(keys);
+          }
         }
       }
       if(await _pool.exists()){
@@ -81,7 +102,7 @@ class CollageStore {
     }catch(_){/* Postpone cleanup if a manifest cannot be read. */}
   }
   Future<String> save(Map<String, dynamic> data, int count,
-      Future<Uint8List> Function(int) source,{String? replace}) => _write(()async {
+      Future<Uint8List> Function(int) source,{String? replace,List<String?>? known,void Function(int,String)? remember}) => _write(()async {
     if (count < 2 || count > 12) throw RangeError.range(count, 2, 12);
     await _pool.create(recursive:true);
     final images=<String>[];
@@ -89,10 +110,12 @@ class CollageStore {
     final dir = await root.createTemp('.staging-');
     try {
       for (int i = 0; i < count; i++) {
+        final cached=known?[i];
+        if(cached!=null&&await _blob(cached).exists()){images.add(cached);continue;}
         final bytes = await source(i);
         if (bytes.isEmpty) throw const FormatException();
         final key=await Isolate.run(()=>_imageKey(bytes));
-        images.add(key);
+        images.add(key);remember?.call(i,key);
         final target=_blob(key);
         if(!await target.exists()){
           final staged=await File('${dir.path}/$i.png').writeAsBytes(bytes,flush:true);
@@ -104,6 +127,7 @@ class CollageStore {
           flush: true);
       if(replace!=null){
         final folder=_folder(replace);
+        _index.remove('${folder.path}/board.json');
         await File('${dir.path}/board.json').rename('${folder.path}/board.json');
         try{
           for(int i=0;i<12;i++){
@@ -118,7 +142,7 @@ class CollageStore {
       return id;
     } finally {
       try{if(await dir.exists())await dir.delete(recursive:true);}on FileSystemException{/* stale stage */}
-      await _collect();
+      _idleCleanup();
     }
   });
 
@@ -137,13 +161,15 @@ class CollageStore {
     return map;
   }
 
-  Future<Uint8List> image(String id,int index)async{
-    final data=await read(id);
+  Future<Uint8List> image(String id,int index,{Map<String,dynamic>? manifest})async{
+    final data=manifest??await read(id);
     if(index<0||index>=data['count'])throw const FormatException();
     return data['version']==3?_blob(data['images'][index]).readAsBytes():
         File('${_folder(id).path}/$index.png').readAsBytes();
   }
   Future<void> remove(String id)=>_write(()async{
+    _maintenance.remove(root.path)?.cancel();
+    _index.remove('${_folder(id).path}/board.json');
     await _folder(id).delete(recursive:true);
     await _collect();
   });
@@ -185,17 +211,39 @@ int collageChoice(Map<String,dynamic> data, String key, List<String> choices) {
 class CollageSource {
   final File _file;
   CollageSource._(this._file);
+  String? key;
+  static final _live=<String>{};
+  static Future<void>? _cleaning;
+  static Directory get _drafts=>Directory('${Directory.systemTemp.path}/openreflection-collage-drafts');
+  static Future<void> _clean()async{
+    try{
+      await for(final entry in _drafts.list(followLinks:false)){
+        if(entry is! Directory||!entry.path.split(Platform.pathSeparator).last.startsWith('or-collage-')||
+            _live.contains(entry.path))continue;
+        if(DateTime.now().difference((await entry.stat()).modified).inDays<2)continue;
+        final files=await entry.list(followLinks:false).toList();
+        if(files.length==1&&files.single is File&&files.single.path.split(Platform.pathSeparator).last=='source.png'){
+          await files.single.delete();await entry.delete();
+        }
+      }
+    }on FileSystemException{/* Best effort for abandoned drafts. */}
+  }
   static Future<CollageSource> snapshot(Uint8List bytes) async {
-    final dir = await Directory.systemTemp.createTemp('or-collage-');
+    await _drafts.create(recursive:true);
+    _cleaning??=_clean();
+    final dir = await _drafts.createTemp('or-collage-');
+    _live.add(dir.path);
     try {
       return CollageSource._(await File('${dir.path}/source.png').writeAsBytes(bytes));
     } catch (_) {
+      _live.remove(dir.path);
       await dir.delete(recursive: true);
       rethrow;
     }
   }
   Future<Uint8List> read() => _file.readAsBytes();
   Future<void> dispose() async {
+    _live.remove(_file.parent.path);
     try { await _file.parent.delete(recursive: true); } on FileSystemException {
       // The system may already have evicted the temporary file.
     }

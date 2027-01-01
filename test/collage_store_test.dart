@@ -4,6 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/collage_store.dart';
 
 void main() {
+  test('immutable image keys skip re-encoding and restore from one manifest',()async{
+    final root=await Directory.systemTemp.createTemp('collage-reuse');
+    addTearDown(()=>root.delete(recursive:true));
+    final store=CollageStore(root);
+    final keys=List<String?>.filled(2,null);
+    final id=await store.save({'name':'First'},2,(i)async=>Uint8List.fromList([i+1]),
+        remember:(i,key){keys[i]=key;});
+    await store.save({'name':'Next'},2,(i)async=>throw StateError('unexpected decode'),
+        replace:id,known:keys);
+    final doc=await store.read(id);
+    expect(await store.image(id,1,manifest:doc),[2]);
+    await store.remove(id);
+  });
   test('shared photos survive replacement, failed writes and deletion',()async{
     final root=await Directory.systemTemp.createTemp('shared-collages');
     addTearDown(()=>root.delete(recursive:true));

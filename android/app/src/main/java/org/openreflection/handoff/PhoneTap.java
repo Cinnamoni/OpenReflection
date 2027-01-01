@@ -29,7 +29,12 @@ final class PhoneTap {
         String qr = "openreflection:tap:1:" + address + ":" + code;
         Remote.validatePairing(qr);
         host.transport.handoff(this, qr);
-        prefs.edit().putString("key", code).putString("address", address).apply();
+        var update=prefs.edit();
+        if(!code.equals(prefs.getString("key",""))||!address.equals(prefs.getString("address",""))){
+            update.remove("syncFailure").remove("syncFailureAt").remove("syncRetries")
+                .remove("syncRetryAt").remove("syncSuccess");
+        }
+        update.putString("key",code).putString("address",address).apply();
     }
 
     void changed(String phase, boolean running, int percent) {
