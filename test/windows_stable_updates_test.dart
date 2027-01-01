@@ -157,20 +157,7 @@ void main(){
     final oldA=tester.getRect(installed),oldB=tester.getRect(latest);
     expect(oldA.top,closeTo(oldB.top,1));
     expect(oldB.left-oldA.right,closeTo(16,1));
-    tester.view.physicalSize=const Size(960,720);
-    tester.platformDispatcher.textScaleFactorTestValue=2;
-    await tester.pumpAndSettle();
-    final a=tester.getRect(installed),b=tester.getRect(latest);
-    expect(Directionality.of(tester.element(latest)),TextDirection.ltr);
-    expect(b.top-a.bottom,closeTo(8,1));
-    expect(find.descendant(of:installed,matching:find.text('4.00')),findsOneWidget);
-    expect(find.descendant(of:latest,matching:find.text('OpenReflection 4.01')),findsOneWidget);
     expect(checks,1);expect(links,isEmpty);expect(credentialWrites,isEmpty);
-    expect(tester.takeException(),isNull);
-    tester.view.physicalSize=const Size(1280,900);
-    tester.platformDispatcher.textScaleFactorTestValue=1;
-    await tester.pumpAndSettle();
-    expect(links,isEmpty);
     await tester.ensureVisible(open);await tester.pump();await tester.tap(open);await tester.pumpAndSettle();
     expect(links,['https://github.com/Cinnamoni/OpenReflection/releases/tag/v4.01']);
     pending=Completer();await tester.ensureVisible(check);await tester.pump();await tester.tap(check);await tester.pump();
@@ -194,10 +181,10 @@ void main(){
     expect(androidCalls,0);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
-  testWidgets('Windows version summary stays readable in Arabic at 200% without rechecking',(tester)async{
+  for(final language in ['en','ar'])testWidgets('Windows version summary stays readable at 200% without rechecking ($language)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
-    app.selectAppLanguage('ar');addTearDown(()=>app.selectAppLanguage('en'));
+    app.selectAppLanguage(language);addTearDown(()=>app.selectAppLanguage('en'));
     tester.view.physicalSize=const Size(1100,800);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -215,7 +202,7 @@ void main(){
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
     await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.light),
-      builder:(_,child)=>Directionality(textDirection:TextDirection.rtl,child:child!),
+      builder:(_,child)=>Directionality(textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
       home:const app.SoftwareUpdates()));
     await tester.pumpAndSettle();
     final check=find.byKey(const ValueKey('windows-updates-check'));
@@ -223,7 +210,7 @@ void main(){
     final installed=find.byKey(const ValueKey('windows-installed-version'));
     final latest=find.byKey(const ValueKey('windows-latest-version'));
     final a=tester.getRect(installed),b=tester.getRect(latest);
-    expect(a.left-b.right,closeTo(16,1));
+    expect(language=='ar'?a.left-b.right:b.left-a.right,closeTo(16,1));
     expect(a.top,closeTo(b.top,1));
     tester.view.physicalSize=const Size(500,600);
     tester.platformDispatcher.textScaleFactorTestValue=2;
