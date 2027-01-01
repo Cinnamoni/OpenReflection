@@ -3,7 +3,7 @@ part of 'main.dart';
 // Archive identifiers stay stable; display labels use the same localized
 // names as the rest of the Library rather than raw file-group codes.
 const _workspaceArchiveLabels={'projects':'Projects','favourites':'Favourites',
-  'sent':'Sent photos','lut':'LUT','settings':'Settings'};
+  'sent':'Sent photos','collages':'Saved collages','lut':'LUT','settings':'Settings'};
 
 Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSettings=false,bool conserveMotion=false})async{
   if(Platform.isWindows||Platform.isAndroid){
@@ -742,7 +742,7 @@ class _WorkspaceState extends State<Workspace>{
               const SizedBox(width:_WinSpace.related),
               Expanded(child:Text(warning)),
             ]),
-            if(restore)...[
+            ...[
               const SizedBox(height:_WinSpace.group),const Divider(height:1),
               const SizedBox(height:_WinSpace.micro),
               for(final group in groups)CheckboxListTile(
@@ -756,7 +756,7 @@ class _WorkspaceState extends State<Workspace>{
       return AlertDialog(title:Text(title),
         content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
           Text(warning),
-          if(restore)for(final group in groups)CheckboxListTile(title:Text(tr(_workspaceArchiveLabels[group]!)),value:selected.contains(group),
+          for(final group in groups)CheckboxListTile(title:Text(tr(_workspaceArchiveLabels[group]!)),value:selected.contains(group),
             onChanged:(on)=>select(group,on)),
         ])),actions:actions);
     }),conserveMotion:conserveMotion);

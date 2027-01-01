@@ -46,11 +46,12 @@ void main(){
     expect(dialog,findsOneWidget);
     expect(find.text(app.tr('This unencrypted ZIP contains private images, projects and settings. Store it securely.')),findsOneWidget);
     expect(tester.widget<TextButton>(cancel).autofocus,isTrue);
+    expect(tester.widget<CheckboxListTile>(group('collages')).value,isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);await settleRoute();
     expect(dialog,findsNothing);expect(calls,isEmpty);
     await tap(find.widgetWithText(ListTile,app.tr('Restore workspace')));
     expect(dialog,findsOneWidget);
-    const groups=['projects','favourites','sent','lut','settings'];
+    const groups=['projects','favourites','sent','collages','lut','settings'];
     for(final name in groups){
       final item=tester.widget<CheckboxListTile>(group(name));
       expect(item.value,isTrue);

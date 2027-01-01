@@ -25,6 +25,7 @@ final class DesktopStorage implements AutoCloseable {
     boolean portable, freshDefaultHome;
     String migrationStatus="",recoveryStatus="";
 
+    java.io.File collageParent(){return defaultHome.toFile();}
     private DesktopStorage(Path defaultHome,Path appRoot)throws IOException{
         Path requested=defaultHome.toAbsolutePath().normalize();
         this.appRoot=appRoot.toRealPath();

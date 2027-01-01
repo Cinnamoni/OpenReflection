@@ -31,11 +31,26 @@ final class Projects {
         atomic(file(id,".json"),out->out.write(state.getBytes(StandardCharsets.UTF_8)));
     }
     void copy(String id,String next)throws IOException{
-        if(file(next,".png").exists())throw new IOException("Project already exists");
-        for(String suffix:new String[]{".png",".thumb",".json"}){
-            File original=file(id,suffix);
-            if(original.exists())atomic(file(next,suffix),out->Files.copy(original.toPath(),out));
+        File photo=file(id,".png");
+        if(!photo.isFile()||photo.length()==0)throw new IOException("Missing project photo");
+        try{new org.json.JSONObject(read(id)).getJSONObject("edit");}
+        catch(org.json.JSONException e){throw new IOException("Invalid project state",e);}
+        String[] parts={".png",".thumb",".json"};
+        for(String suffix:parts){
+            File target=file(next,suffix);
+            if(target.exists()||new File(target+".bak").exists())throw new IOException("Project already exists");
         }
+        // The index reads JSON. Publish it last, after both image writes.
+        boolean published=false;
+        try{
+            for(String suffix:parts){
+                File original=file(id,suffix);
+                if(suffix.equals(".thumb")&&!original.exists())continue;
+                atomic(file(next,suffix),out->Files.copy(original.toPath(),out));
+                if(file(next,suffix).length()!=original.length())throw new IOException("Incomplete copy");
+            }
+            published=true;
+        }finally{if(!published)delete(next);}
     }
     void delete(String id){
         for(String suffix:new String[]{".json",".thumb",".png"})new AtomicFile(file(id,suffix)).delete();

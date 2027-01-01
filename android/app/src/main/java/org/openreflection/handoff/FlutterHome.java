@@ -1041,7 +1041,7 @@ public class FlutterHome extends TransferHost {
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/png")
               .putExtra(Intent.EXTRA_TITLE,"OpenReflection.png");break;
         case "workspaceSave":
-            code=734;i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            restoreGroups=(List<String>)m.arguments;code=734;i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/zip").putExtra(Intent.EXTRA_TITLE,"OpenReflection.zip");break;
         case "workspaceRestore":code=735;restoreGroups=(List<String>)m.arguments;break;
         case "importPlus":code=729;break;
@@ -1562,7 +1562,7 @@ public class FlutterHome extends TransferHost {
             submit(result,()->{
                 WorkspaceArchive archive=new WorkspaceArchive(getFilesDir(),getNoBackupFilesDir(),getCacheDir(),prefs());
                 if(request==734){
-                    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){archive.save(out);}
+                    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){archive.save(out,groups);}
                 }else{
                     try(java.io.InputStream in=getContentResolver().openInputStream(uri)){archive.restore(in,groups);}
                     privatePlus=PlusPack.load(getNoBackupFilesDir());resetTables();

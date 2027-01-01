@@ -252,8 +252,15 @@ class _Photo {
   void reset(){zoom=1;focus=const Offset(.5,.5);}
 }
 
+// History shares a document identity across edits. Opening a different
+// board starts a new identity, while Save as retargets the current one.
+class _CollageIdentity { String? id,name; }
 class _Collage {
-  String? savedId,savedName;
+  _CollageIdentity document=_CollageIdentity();
+  String? get savedId=>document.id;
+  String? get savedName=>document.name;
+  set savedId(String? value)=>document.id=value;
+  set savedName(String? value)=>document.name=value;
   final photos=<_Photo>[];
   int style=0,paper=0,seed=0;
   double margin=42,gap=20,radius=12;
@@ -270,7 +277,7 @@ class _Collage {
     [for(final rect in custom!)CollagePrint(rect,layout)]:collagePlan(count,layout,margin,gap,seed,canvas:canvas);
   List<CollagePrint> get frames=>plan(style);
   void copyFrom(_Collage other){
-    savedId=other.savedId;savedName=other.savedName;
+    document=other.document;
     title=other.title;date=other.date;location=other.location;fontSize=other.fontSize;
     blur=other.blur;background=other.background;backdrop=other.backdrop;
     custom=other.custom;style=other.style;paper=other.paper;seed=other.seed;landscape=other.landscape;
@@ -538,6 +545,7 @@ class LayoutEditor extends StatefulWidget{
 
 // A session draft keeps the user's individual crops when returning from Edit.
 final _draftCollage=_Collage();
+final _deletedBoards=<String>{};
 
 int collageDecodeWidth(int w,int h,double requestedWidth,int budget){
   final limit=math.sqrt(math.max(1,budget)*w/h).floor();
@@ -748,7 +756,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         if(mode=='Replace'){
           model.photos[selected]=fresh.first;
         }else{
-          if(mode!='Add'){model.photos.clear();model.backdrop=0;model.savedId=null;model.savedName=null;}
+          if(mode!='Add'){model.photos.clear();model.backdrop=0;model.document=_CollageIdentity();}
           selected=model.photos.length;model.photos.addAll(fresh);
         }
         if(mode!='Replace')model.custom=null;
@@ -789,7 +797,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     if(!mounted||busy||current==null||ModalRoute.isCurrentOf(context)!=true||
         !(life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached))return;
     final initial="${tr('Collage')} · ${DateTime.now().toString().substring(0,16)}";
-    final replace=asCopy?null:model.savedId;
+    final replace=asCopy||_deletedBoards.contains(model.savedId)?null:model.savedId;
     var name=replace==null?initial:model.savedName??initial;
     final accepted=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
       title:Text(tr(asCopy?'Save as':'Save collage')),scrollable:true,
@@ -848,7 +856,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         if(!n.isFinite||n<min||n>max)throw const FormatException();
         return n;
       }
-      board.savedId=id;board.savedName=data['name'] as String?;
+      _deletedBoards.remove(id);board.savedId=id;board.savedName=data['name'] as String?;
       board.title=data['title']??'';board.date=data['date']??'';board.location=data['location']??'';
       board.fontSize=number(data['fontSize']??36,24,64);
       board.background=data['background'];board.blur=data['blur']==true;board.backdrop=data['backdrop']??0;
@@ -1620,6 +1628,7 @@ Future<String?> showSavedCollages(BuildContext context,{required bool conserveMo
                   if(confirm!=true||!ctx.mounted||ModalRoute.isCurrentOf(ctx)!=true)return;
                   try{
                     await storage.remove(key);
+              _deletedBoards.add(key);
               if(_draftCollage.savedId==key){_draftCollage.savedId=null;_draftCollage.savedName=null;}
                     if(ctx.mounted)refresh(()=>rows.removeWhere((r)=>r.$1==key));
                   }catch(e){if(ctx.mounted)notice(ctx,e);}
