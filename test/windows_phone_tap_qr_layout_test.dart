@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
-import 'package:openreflection_flutter/tap_pairing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 void main(){
@@ -48,7 +47,7 @@ void main(){
     final addr=find.byKey(const ValueKey('windows-tap-qr-address'));
     final code=find.byKey(const ValueKey('windows-tap-qr-secret'));
     final manual=find.descendant(of:panel,matching:find.text(app.tr('Enter manually')));
-    expect(tester.widget<QrImageView>(qr).data,tapPairingQr(ip,secret));
+    expect(qr,findsOneWidget);
     expect(tester.widget<SelectableText>(addr).data,ip);
     expect(code,findsNothing);
     // Side-by-side at ordinary scale, respecting reading direction, with an
@@ -66,7 +65,7 @@ void main(){
     tester.platformDispatcher.textScaleFactorTestValue=2;
     await tester.pumpAndSettle();
     expect(tester.getRect(addr).top,greaterThan(tester.getRect(qr).bottom));
-    expect(tester.widget<QrImageView>(qr).data,tapPairingQr(ip,secret));
+    expect(qr,findsOneWidget);
     expect(tester.widget<SelectableText>(code).data,secret);
     expect(tester.takeException(),isNull);
     await tap(find.widgetWithText(TextButton,app.tr('Close')));

@@ -58,6 +58,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   List<String> addresses=[];
   String selected='',secret='',message='';
   bool listening=false;
+  bool qrManualExpanded=false;
   bool fast=false,paired=false,busy=false,manual=false,loaded=false;
   TapPhase phase=TapPhase.setup;
   int? percent;
@@ -197,6 +198,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   }
   Future<void> start() async {
     if(_desktop&&!paired){
+      qrManualExpanded=false;
       secret=await bridge.invokeMethod<String>('tapPair')??'';
       if(!mounted)return;
       if(secret.isEmpty)throw StateError('Missing code');
@@ -293,7 +295,8 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         Directionality(textDirection:TextDirection.ltr,child:SelectableText(selected,
           key:const ValueKey('windows-tap-qr-address'),style:theme.bodyMedium)),
         const SizedBox(height:_WinSpace.related),
-        ExpansionTile(key:const PageStorageKey('windows-tap-manual-code'),
+        ExpansionTile(initiallyExpanded:qrManualExpanded,
+          onExpansionChanged:(value)=>qrManualExpanded=value,
           tilePadding:EdgeInsets.zero,title:Text(tr('Enter manually')),
           childrenPadding:const EdgeInsets.only(bottom:_WinSpace.related),
           expandedCrossAxisAlignment:CrossAxisAlignment.start,
@@ -325,7 +328,8 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
           onChanged:busy?null:setFast),
         if(paired&&selected.isNotEmpty)TextButton.icon(icon:const _StudioIcon(Icons.qr_code),
           onPressed:busy?null:()=>perform(()async{
-            secret=await bridge.invokeMethod<String>('tapShowCode')??'';
+            qrManualExpanded=false;
+             secret=await bridge.invokeMethod<String>('tapShowCode')??'';
             if(mounted)phase=TapPhase.setup;
           }),label:Text(tr('Show QR code'))),
         TextButton(onPressed:busy?null:()=>perform(load),child:Text(tr('Refresh addresses'))),
