@@ -489,7 +489,190 @@ class _DesktopLibraryThumbnailReflowState extends State<_DesktopLibraryThumbnail
   @override void dispose(){ticket++;widget.scroll.removeListener(scrolled);travel.dispose();super.dispose();}
 }
 
-class _LibraryManagerState extends State<_LibraryManager>{
+mixin _ArtworkGroups<T extends StatefulWidget> on State<T>{
+  int get tab;
+  bool get stackView;
+  bool get variationView;
+  _StudioState get studio;
+  String keyOf(Map row);
+  Widget libraryArtwork(_RowData row,int decodeWidth);
+
+  // Keep the underlying records independent. Filtering happens before this
+  // projection so a matching variation is never hidden by another edit.
+  final variations=<String,List<_RowData>>{};
+  final variationCover=<String,String>{};
+  List<_RowData> consolidate(List<_RowData> list){
+    variations.clear();
+    variationCover.clear();
+    if(!variationView)return list;
+    final families=<String,List<_RowData>>{};
+    for(final row in list){
+      final source=row['original'];
+      if(source is String)(families[source]??=[]).add(row);
+    }
+    for(final family in families.values){
+      if(family.length<2)continue;
+      final cover=keyOf(family.first);
+      variations[cover]=family;
+      for(final member in family)variationCover[keyOf(member)]=cover;
+    }
+    return [for(final row in list)
+      if(!variationCover.containsKey(keyOf(row))||variations.containsKey(keyOf(row)))row];
+  }
+
+  Future<_RowData?> chooseVariation(List<_RowData> family,{String title='Variations'})async{
+    ModalRoute<dynamic>? route;
+    final choice=await _adaptiveTool<_RowData>(context:context,showDragHandle:true,isScrollControlled:true,
+      sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
+      builder:(ctx){
+        route=ModalRoute.of(ctx);
+        final theme=Theme.of(ctx);
+        return SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
+          child:Column(mainAxisSize:MainAxisSize.min,children:[
+            Padding(padding:_desktop?const EdgeInsetsDirectional.fromSTEB(
+              _WinSpace.panel,_WinSpace.related,_WinSpace.related,_WinSpace.related):
+              const EdgeInsetsDirectional.fromSTEB(16,8,8,8),child:Row(children:[
+              Expanded(child:Text(tr(title),style:theme.textTheme.titleLarge)),
+              IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const _StudioIcon(Icons.close)),
+            ])),
+            Flexible(child:ListView.separated(
+              key:_desktop?const ValueKey('windows-variation-list'):null,
+              shrinkWrap:true,padding:const EdgeInsets.only(bottom:12),
+              itemCount:family.length,separatorBuilder:(_,__)=>const Divider(height:1),
+              itemBuilder:(_,i){
+                final row=family[i];
+                final detail=[_dateLabel(row['date']),...labels(row).values].join(' · ');
+                return InkWell(key:ValueKey('variation-${keyOf(row)}'),onTap:()=>Navigator.pop(ctx,row),
+                  child:Padding(padding:_desktop?const EdgeInsets.symmetric(
+                    horizontal:_WinSpace.panel,vertical:_WinSpace.related):
+                    const EdgeInsets.symmetric(horizontal:16,vertical:8),child:Row(children:[
+                    SizedBox(key:_desktop?ValueKey('windows-variation-thumb-${keyOf(row)}'):null,
+                      width:_desktop?64:80,height:_desktop?80:100,
+                      child:ClipRRect(borderRadius:_desktop?_desktopControlRadius:BorderRadius.circular(8),
+                      child:libraryArtwork(row,240))),
+                    SizedBox(width:_desktop?_WinSpace.related:12),
+                    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text('${i+1}. ${row["name"]}',
+                        key:_desktop?ValueKey('windows-variation-name-${keyOf(row)}'):null,
+                        style:_desktop?theme.textTheme.titleSmall:theme.textTheme.titleMedium,
+                        maxLines:_desktop?null:2,overflow:_desktop?null:TextOverflow.ellipsis),
+                      const SizedBox(height:4),
+                      Text(detail,key:_desktop?ValueKey('windows-variation-detail-${keyOf(row)}'):null,
+                        style:theme.textTheme.bodySmall,
+                        maxLines:_desktop?null:3,overflow:_desktop?null:TextOverflow.ellipsis),
+                    ])),
+                    if(_desktop)const SizedBox(width:_WinSpace.related),
+                    _StudioIcon(Icons.chevron_right,size:_desktop?_WinSpace.icon:null),
+                  ])));
+              })),
+          ])));
+      });
+    await route?.completed;
+    return choice;
+  }
+
+  // Stacks are local to a collection. A starred project can be organised
+  // independently in Projects and Favourites. The first member is the cover.
+  Map<String,List<List<String>>> stacks={};
+  final expandedStacks=<String>{};
+  final stackFor=<String,List<String>>{};
+  void readStacks(Object? data){
+    stacks={};
+    if(data is! Map)return;
+    for(final scope in ['0','1','2']){
+      final groups=data[scope];
+      if(groups is! List)continue;
+      final seen=<String>{};
+      for(final group in groups){
+        if(group is! List||group.length<2||group.any((id)=>id is! String||seen.contains(id))||
+            group.toSet().length!=group.length)continue;
+        final ids=group.cast<String>();
+        seen.addAll(ids);
+        (stacks[scope]??=[]).add(ids);
+      }
+    }
+  }
+
+  List<_RowData> grouped(List<_RowData> list){
+    stackFor.clear();
+    if(!stackView||stacks['$tab']==null)return list;
+    final records={for(final row in list)keyOf(row):row};
+    for(final group in stacks['$tab']!){
+      final live=group.map((id)=>variationCover[id]??id)
+        .where((id)=>records.containsKey(id)&&!stackFor.containsKey(id)).toSet().toList();
+      if(live.length>1)for(final id in live)stackFor[id]=live;
+    }
+    final result=<_RowData>[];
+    for(final row in list){
+      final id=keyOf(row),group=stackFor[id];
+      if(group==null){result.add(row);continue;}
+      if(group.first!=id)continue;
+      result.add(row);
+      if(expandedStacks.contains(id))result.addAll(group.skip(1).map((key)=>records[key]!));
+    }
+    return result;
+  }
+
+  Map<String,String> labels(Map r){
+    final edit=r['edit']??r['summary'];
+    final values=<String,String>{};
+    if(edit is Map){
+      for(final k in ['Profile','Color','Dither']){
+        final profiles=studio.catalog['Profile'],profile=edit['Profile'];
+        final mono=profiles is List&&profile is int&&profile>=0&&profile<profiles.length&&profiles[profile]=='Manga';
+        final key=k=='Dither'&&mono?'Mono':k;
+        final names=studio.catalog[key],i=edit[k];
+        if(names is List&&i is int&&i>=0&&i<names.length&&names[i] is String){
+          // Archived proofs retain their original numeric recipe. A retired
+          // catalogue slot is unavailable, not an empty label or the name
+          // of the replacement look used if a project is edited again.
+          final name=names[i] as String;
+          values[k]=name.isEmpty?tr('Unavailable'):recipeLabel(k,name,studio.catalog,edit);
+        }
+      }
+    }
+    if(r['frame']!=null)values['Frame']=r['frame'];
+    if(r['album']!=null&&r['album']!='')values['Album']=r['album'];
+    return values;
+  }
+
+  Map<String,List<List<String>>>? updatedStacks(List<_RowData> items,
+      {required bool split,required bool removeOne}){
+    final keys=items.map((r)=>variationCover[keyOf(r)]??keyOf(r)).toList();
+    final affected=<String>{};
+    for(final key in keys){
+      final group=stackFor[key];
+      if(group!=null&&!removeOne&&(split||key==keys.first||!expandedStacks.contains(group.first))){
+        affected.addAll(group);
+      }else{
+        affected.add(key);
+      }
+    }
+    if(!removeOne&&affected.length<2)return null;
+    // A manual stack holds the whole original even when its cover changes.
+    for(final id in affected.toList()){
+      final family=variations[id];
+      if(family!=null)affected.addAll(family.map(keyOf));
+    }
+    final groups=<List<String>>[];
+    for(final group in stacks['$tab']??const <List<String>>[]){
+      final rest=group.where((id)=>!affected.contains(id)).toList();
+      if(rest.length>1)groups.add(rest);
+    }
+    if(!split&&!removeOne)groups.add(affected.toList());
+    return {...stacks,'$tab':groups};
+  }
+
+  Future<bool> saveStacks(Map<String,List<List<String>>> next)async{
+    if(await bridge.invokeMethod<bool>('libraryStacks',jsonEncode(next))!=true)return false;
+    stacks=next;
+    expandedStacks.removeWhere((id)=>!(next['$tab']??const <List<String>>[]).any((g)=>g.first==id));
+    return true;
+  }
+}
+
+class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_LibraryManager>{
+  @override bool get variationView=>tab!=3&&!showingGallery&&!temporarySelectionScope;
   late int tab=widget.start;
   final selected=<String>{};
   List<DesktopSmartCollection> smartCollections=const [];
@@ -1032,159 +1215,20 @@ class _LibraryManagerState extends State<_LibraryManager>{
       }
     }
   }
-  // Keep the underlying records independent. Filtering happens before this
-  // projection so a matching variation is never hidden by another edit.
-  final variations=<String,List<_RowData>>{};
-  final variationCover=<String,String>{};
-  List<_RowData> consolidate(List<_RowData> list){
-    variations.clear();
-    variationCover.clear();
-    if(tab==3||showingGallery||temporarySelectionScope)return list;
-    final families=<String,List<_RowData>>{};
-    for(final row in list){
-      final source=row['original'];
-      if(source is String)(families[source]??=[]).add(row);
-    }
-    for(final family in families.values){
-      if(family.length<2)continue;
-      final cover=keyOf(family.first);
-      variations[cover]=family;
-      for(final member in family)variationCover[keyOf(member)]=cover;
-    }
-    return [for(final row in list)
-      if(!variationCover.containsKey(keyOf(row))||variations.containsKey(keyOf(row)))row];
-  }
-
-  Future<_RowData?> chooseVariation(List<_RowData> family)async{
-    ModalRoute<dynamic>? route;
-    final choice=await _adaptiveTool<_RowData>(context:context,showDragHandle:true,isScrollControlled:true,
-      sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
-      builder:(ctx){
-        route=ModalRoute.of(ctx);
-        final theme=Theme.of(ctx);
-        return SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
-          child:Column(mainAxisSize:MainAxisSize.min,children:[
-            Padding(padding:_desktop?const EdgeInsetsDirectional.fromSTEB(
-              _WinSpace.panel,_WinSpace.related,_WinSpace.related,_WinSpace.related):
-              const EdgeInsetsDirectional.fromSTEB(16,8,8,8),child:Row(children:[
-              Expanded(child:Text(tr('Variations'),style:theme.textTheme.titleLarge)),
-              IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const _StudioIcon(Icons.close)),
-            ])),
-            Flexible(child:ListView.separated(
-              key:_desktop?const ValueKey('windows-variation-list'):null,
-              shrinkWrap:true,padding:const EdgeInsets.only(bottom:12),
-              itemCount:family.length,separatorBuilder:(_,__)=>const Divider(height:1),
-              itemBuilder:(_,i){
-                final row=family[i];
-                final detail=[_dateLabel(row['date']),...labels(row).values].join(' · ');
-                return InkWell(key:ValueKey('variation-${keyOf(row)}'),onTap:()=>Navigator.pop(ctx,row),
-                  child:Padding(padding:_desktop?const EdgeInsets.symmetric(
-                    horizontal:_WinSpace.panel,vertical:_WinSpace.related):
-                    const EdgeInsets.symmetric(horizontal:16,vertical:8),child:Row(children:[
-                    SizedBox(key:_desktop?ValueKey('windows-variation-thumb-${keyOf(row)}'):null,
-                      width:_desktop?64:80,height:_desktop?80:100,
-                      child:ClipRRect(borderRadius:_desktop?_desktopControlRadius:BorderRadius.circular(8),
-                      child:libraryArtwork(row,240))),
-                    SizedBox(width:_desktop?_WinSpace.related:12),
-                    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                      Text('${i+1}. ${row["name"]}',
-                        key:_desktop?ValueKey('windows-variation-name-${keyOf(row)}'):null,
-                        style:_desktop?theme.textTheme.titleSmall:theme.textTheme.titleMedium,
-                        maxLines:_desktop?null:2,overflow:_desktop?null:TextOverflow.ellipsis),
-                      const SizedBox(height:4),
-                      Text(detail,key:_desktop?ValueKey('windows-variation-detail-${keyOf(row)}'):null,
-                        style:theme.textTheme.bodySmall,
-                        maxLines:_desktop?null:3,overflow:_desktop?null:TextOverflow.ellipsis),
-                    ])),
-                    if(_desktop)const SizedBox(width:_WinSpace.related),
-                    _StudioIcon(Icons.chevron_right,size:_desktop?_WinSpace.icon:null),
-                  ])));
-              })),
-          ])));
-      });
-    await route?.completed;
-    return choice;
-  }
-
-  // Stacks are local to a collection. A starred project can be organised
-  // independently in Projects and Favourites. The first member is the cover.
-  Map<String,List<List<String>>> stacks={};
-  final expandedStacks=<String>{};
-  final stackFor=<String,List<String>>{};
   bool get stackView=>tab!=3&&!showingGallery&&!temporarySelectionScope&&
     activeSmartId==null&&filters.isEmpty&&search.text.trim().isEmpty;
-
-  void readStacks(Object? data){
-    stacks={};
-    if(data is! Map)return;
-    for(final scope in ['0','1','2']){
-      final groups=data[scope];
-      if(groups is! List)continue;
-      final seen=<String>{};
-      for(final group in groups){
-        if(group is! List||group.length<2||group.any((id)=>id is! String||seen.contains(id))||
-            group.toSet().length!=group.length)continue;
-        final ids=group.cast<String>();
-        seen.addAll(ids);
-        (stacks[scope]??=[]).add(ids);
-      }
-    }
-  }
-
-  List<_RowData> grouped(List<_RowData> list){
-    stackFor.clear();
-    if(!stackView||stacks['$tab']==null)return list;
-    final records={for(final row in list)keyOf(row):row};
-    for(final group in stacks['$tab']!){
-      final live=group.map((id)=>variationCover[id]??id)
-        .where((id)=>records.containsKey(id)&&!stackFor.containsKey(id)).toSet().toList();
-      if(live.length>1)for(final id in live)stackFor[id]=live;
-    }
-    final result=<_RowData>[];
-    for(final row in list){
-      final id=keyOf(row),group=stackFor[id];
-      if(group==null){result.add(row);continue;}
-      if(group.first!=id)continue;
-      result.add(row);
-      if(expandedStacks.contains(id))result.addAll(group.skip(1).map((key)=>records[key]!));
-    }
-    return result;
-  }
 
   Future<void> changeStack(List<_RowData> items,{bool split=false,bool removeOne=false})async{
     if(!currentLibrary||!studio.foreground||busy||pinning||!stackView||
         items.any((r)=>!rows.contains(r)||!belongs(r)))return;
-    final keys=items.map((r)=>variationCover[keyOf(r)]??keyOf(r)).toList();
-    final affected=<String>{};
-    for(final key in keys){
-      final group=stackFor[key];
-      if(group!=null&&!removeOne&&(split||key==keys.first||!expandedStacks.contains(group.first))){
-        affected.addAll(group);
-      }else{
-        affected.add(key);
-      }
-    }
-    if(!removeOne&&affected.length<2)return;
-    // A manual stack holds the whole original even when its cover changes.
-    for(final id in affected.toList()){
-      final family=variations[id];
-      if(family!=null)affected.addAll(family.map(keyOf));
-    }
-    final groups=<List<String>>[];
-    for(final group in stacks['$tab']??const <List<String>>[]){
-      final rest=group.where((id)=>!affected.contains(id)).toList();
-      if(rest.length>1)groups.add(rest);
-    }
-    if(!split&&!removeOne)groups.add(affected.toList());
-    final next={...stacks,'$tab':groups};
+    final next=updatedStacks(items,split:split,removeOne:removeOne);
+    if(next==null)return;
     setState(()=>busy=true);
     try{
-      if(await bridge.invokeMethod<bool>('libraryStacks',jsonEncode(next))!=true){
+      if(!await saveStacks(next)){
         throw StateError('libraryStacks');
       }
       if(!mounted)return;
-      stacks=next;
-      expandedStacks.removeAll(affected);
       endSelection();
     }catch(_){
       if(mounted)notice(context,tr('Could not save stacks'));
@@ -1527,28 +1571,6 @@ class _LibraryManagerState extends State<_LibraryManager>{
     2=>r['kind']=='sent',
     _=>true
   };
-  Map<String,String> labels(Map r){
-    final edit=r['edit']??r['summary'];
-    final values=<String,String>{};
-    if(edit is Map){
-      for(final k in ['Profile','Color','Dither']){
-        final profiles=studio.catalog['Profile'],profile=edit['Profile'];
-        final mono=profiles is List&&profile is int&&profile>=0&&profile<profiles.length&&profiles[profile]=='Manga';
-        final key=k=='Dither'&&mono?'Mono':k;
-        final names=studio.catalog[key],i=edit[k];
-        if(names is List&&i is int&&i>=0&&i<names.length&&names[i] is String){
-          // Archived proofs retain their original numeric recipe. A retired
-          // catalogue slot is unavailable, not an empty label or the name
-          // of the replacement look used if a project is edited again.
-          final name=names[i] as String;
-          values[k]=name.isEmpty?tr('Unavailable'):recipeLabel(k,name,studio.catalog,edit);
-        }
-      }
-    }
-    if(r['frame']!=null)values['Frame']=r['frame'];
-    if(r['album']!=null&&r['album']!='')values['Album']=r['album'];
-    return values;
-  }
   List<_RowData> visible(){
     final query=_ProjectSearchQuery(search.text.toLowerCase().trim());
     final smart=activeSmart,chosenOrder=browseOrder;

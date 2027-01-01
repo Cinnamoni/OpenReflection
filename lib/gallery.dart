@@ -381,7 +381,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
           controller:scroll,scrollDirection:Axis.horizontal,
           itemCount:widget.count,separatorBuilder:(_,i)=>SizedBox(width:gap),
           itemBuilder:(ctx,i){
-            final tile=widget.itemBuilder(ctx,i);
+            final tile=SizedBox(width:widget.tileWidth,child:widget.itemBuilder(ctx,i));
             return widget.enabled&&widget.animate&&!highContrast&&_decorativeMotionEnabled(ctx)?
               _TouchPrint(tile):tile;
           })),
@@ -991,6 +991,7 @@ const _otherSentEmpty='Shared images are not added to Sent. Save a prepared phot
 /// Saved-photo shelf loads only when selected. The complete collection remains
 /// available through View all, with the same review and send workflow.
 class _HomeSavedPhotos extends StatefulWidget {
+  final _StudioState studio;
   final ValueChanged<String> onSelect;
   final bool stars,enabled,otherDevice,animate;
   final double tileWidth;
@@ -998,7 +999,7 @@ class _HomeSavedPhotos extends StatefulWidget {
   final _HomeShelfBookmark bookmark;
   final _HomeSavedCache cache;
   final int revision,columns;
-  const _HomeSavedPhotos({this.columns=0,required this.onSelect,super.key,required this.stars,required this.otherDevice,required this.tileWidth,required this.enabled,
+  const _HomeSavedPhotos({required this.studio,this.columns=0,required this.onSelect,super.key,required this.stars,required this.otherDevice,required this.tileWidth,required this.enabled,
     required this.onPhoto,required this.bookmark,required this.cache,required this.revision,required this.animate});
   @override State<_HomeSavedPhotos> createState()=>_HomeSavedPhotosState();
 }
@@ -1022,16 +1023,18 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
       title:widget.stars?'No favourites yet':_desktop?'No exported photos yet':'No sent photos yet',
       detail:widget.stars?'Save a favourite from a photo preview.':_desktop?'Photos saved to file appear here.':widget.otherDevice?_otherSentEmpty:'Photos sent to your frame appear here.');}
     final decodeWidth=(widget.tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
-    final shelf=_HomeArtworkShelf(
-        storageId:'saved-${widget.stars}',bookmark:widget.bookmark,ids:files,
+    final shelf=_GroupedShelf(studio:widget.studio,tab:widget.stars?1:2,revision:widget.revision,
+        ids:files,enabled:widget.enabled,open:widget.onPhoto,
+        shelf:(ids,builder)=>_HomeArtworkShelf(
+        storageId:'saved-${widget.stars}',bookmark:widget.bookmark,ids:ids,
         projects:false,columns:widget.columns,enabled:widget.enabled,animate:widget.animate,
         tileWidth:widget.tileWidth,height:widget.tileWidth*4/3,
-        itemBuilder:(_,i){
+        itemBuilder:builder),tile:(_,i,openGroup){
           final name=files[i];
           final photo=Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
               enabled:widget.enabled,explicitChildNodes:true,
-              onTap:widget.enabled?()=>widget.onPhoto(name):null,
-              child:_desktopActions(InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
+              onTap:widget.enabled?openGroup:null,
+              child:_desktopActions(InkWell(onTap:widget.enabled?openGroup:null,
                 onLongPress:widget.enabled?()=>widget.onSelect(name):null,
                 excludeFromSemantics:true,
                 child:widget.cache.previews.queue.tile(name,cached:widget.cache.previews.containsKey(name),
@@ -1039,7 +1042,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
                   paint:(request)=>_SavedPhotoPreview(recoverySource:{'name':name,'stars':widget.stars},thumbnail:request,decodeWidth:decodeWidth,initialBytes:widget.cache.previews.readyBytes(name),
                   retryKey:ValueKey('home-retry-thumbnail-$name'),
                   retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null))),{
-                    if(widget.enabled)'Open':()=>widget.onPhoto(name),
+                    if(widget.enabled)'Open':openGroup,
                     if(widget.enabled)'Select':()=>widget.onSelect(name),
                   }));
           // A long press still works, but mobile users need a visible,

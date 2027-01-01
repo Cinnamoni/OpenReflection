@@ -228,13 +228,36 @@ final class LibraryStore {
         if(created!=null&&created!=JSONObject.NULL&&!(created instanceof Integer||created instanceof Long))return false;
         return true;
     }
+    private void grouping(JSONObject result)throws Exception{
+        result.put("originals",new JSONObject(new ProjectIndex(new File(root,"projects")).originals()));
+        try{result.put("stacks",new JSONObject(prefs.getString("libraryStacks","{}")));}
+        catch(JSONException ignored){}
+    }
+
+    // Home needs only the active shelf. Avoid trash maintenance, raster
+    // hashing and legacy metadata writes while browsing recent projects.
+    String homeGroups(int tab)throws Exception{
+        JSONObject result=new JSONObject();
+        grouping(result);
+        JSONArray rows=new JSONArray();
+        if(tab==1||tab==2){
+            boolean star=tab==1;
+            for(File f:Studio.list(folder(star))){
+                JSONObject info;
+                try{info=read(meta(f));}
+                catch(Exception ignored){info=new JSONObject();}
+                rows.put(new JSONObject().put("kind",star?"favorite":"sent").put("id",f.getName())
+                    .put("project",info.optString("project","")).put("date",info.optLong("date",f.lastModified())));
+            }
+        }
+        return result.put("photos",rows).toString();
+    }
+
     String index()throws Exception{
         JSONObject result=new JSONObject().put("tags",tags()).put("trash",deleted(true)).put("limit",limit());
         // Browsing preferences are independent of project tags and recipes.
         // An invalid preference must never prevent the library from opening.
-        result.put("originals",new JSONObject(new ProjectIndex(new File(root,"projects")).originals()));
-        try{result.put("stacks",new JSONObject(prefs.getString("libraryStacks","{}")));}
-        catch(JSONException ignored){}
+        grouping(result);
         try{result.put("browse",new JSONObject(prefs.getString("libraryBrowse","{}")));}
         catch(JSONException ignored){}
         JSONArray rows=new JSONArray();
