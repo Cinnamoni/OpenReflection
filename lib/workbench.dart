@@ -674,7 +674,11 @@ extension _Workbench on _StudioState {
     final libraryHeadingTooltip=desktopCommandTooltip('Manage library','library',enabled:enabled);
     final libraryHeadingAction=_desktop?_WindowsHomeActionButton(
       actionKey:const ValueKey('home-library-heading-action'),
-      onTap:openLibrary,tooltip:libraryHeadingTooltip,child:libraryHeadingContent):
+      // The compact fallback loses the wide heading's toolbar height.
+      // Keep the full desktop command target without growing the text.
+      onTap:openLibrary,tooltip:libraryHeadingTooltip,
+      child:ConstrainedBox(constraints:BoxConstraints(minHeight:_WinSpace.commandHeight(context)),
+        child:libraryHeadingContent)):
       Tooltip(message:libraryHeadingTooltip,child:InkWell(
         key:const ValueKey('home-library-heading-action'),
         onTap:openLibrary,child:libraryHeadingContent));
