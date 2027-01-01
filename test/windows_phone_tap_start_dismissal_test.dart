@@ -68,7 +68,9 @@ void main(){
     // arm in an open dialog may start its listener.
     await tester.tap(find.text('Open'));await tester.pumpAndSettle();
     final arm=find.text('Wait for tap');
-    await tester.ensureVisible(arm);await tester.pumpAndSettle();await tester.tap(arm);await tester.pumpAndSettle();
+    await tester.ensureVisible(arm);await tester.pumpAndSettle();await tester.tap(arm);await tester.pump();
+    // The waiting artwork intentionally animates continuously in Full mode.
+    await tester.pump(const Duration(milliseconds:250));
     expect(calls.where((c)=>c=='tapStart'),hasLength(1));
     expect(find.text('Waiting for phone tap'),findsOneWidget);
     final stop=find.text('Stop and close');
