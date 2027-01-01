@@ -893,7 +893,7 @@ final class DesktopHost extends Context {
                 DesktopStorage.validateArchivePaths(home.toPath(),null,true);
                 var temp=Files.createTempFile(file.toPath().getParent(),"workspace-",".zip");
                 try{
-                    try(var stream=Files.newOutputStream(temp)){new WorkspaceArchive(home,home,cache,prefs()).save(stream);}
+                    try(var stream=Files.newOutputStream(temp)){new WorkspaceArchive(home,home,cache,prefs()).withCollages(storage==null?home:storage.collageParent()).save(stream,m.arguments());}
                     Files.move(temp,file.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
                 }finally{Files.deleteIfExists(temp);}
                 return true;
@@ -901,7 +901,7 @@ final class DesktopHost extends Context {
             case "workspaceRestore":{
                 File file=selectedFile(m);
                 DesktopStorage.validateArchivePaths(home.toPath(),m.arguments(),false);
-                try(var in=Files.newInputStream(file.toPath())){new WorkspaceArchive(home,home,cache,prefs()).restore(in,m.arguments());}
+                try(var in=Files.newInputStream(file.toPath())){new WorkspaceArchive(home,home,cache,prefs()).withCollages(storage==null?home:storage.collageParent()).restore(in,m.arguments());}
                 privatePlus=PlusPack.load(home);resetTables();return true;
             }
             case "exportCalibrationLut":{
@@ -1483,6 +1483,7 @@ final class DesktopHost extends Context {
         testDesktopRenderStages();
         DesktopPreviewReply.selfTest(DesktopHost::encode);
         verifyPreviewReplyWire();
+        verifyCollageArchive();
         var framed=new ByteArrayInputStream(("{\"method\":\"design\",\"binaryInput\":3}\nA\nB{\"id\":2}\n").getBytes(StandardCharsets.UTF_8));
         if(!Arrays.equals((byte[])decode(readRequest(framed).get("args")),new byte[]{65,10,66})||
             readRequest(framed).getInt("id")!=2||readRequest(framed)!=null)
@@ -2189,6 +2190,28 @@ final class DesktopHost extends Context {
     }
     // Exercise the real synchronized stdout writer during the isolated
     // backend self-test, before starting any renderer requests.
+    private void verifyCollageArchive()throws Exception{
+        File from=Files.createTempDirectory(cache.toPath(),"archive-in").toFile();
+        File to=Files.createTempDirectory(cache.toPath(),"archive-out").toFile();
+        byte[] data={1,2,3};
+        String key="039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+        Path image=from.toPath().resolve("collages/images/"+key+".png");
+        Files.createDirectories(image.getParent());Files.write(image,data);
+        String path="collages/123456789012/board.json";
+        Path board=from.toPath().resolve(path);
+        Files.createDirectories(board.getParent());
+        Files.writeString(board,new JSONObject().put("version",3).put("count",2)
+            .put("photos",new JSONArray().put(new JSONObject()).put(new JSONObject()))
+            .put("images",new JSONArray().put(key).put(key)).toString());
+        var zip=new ByteArrayOutputStream();
+        var archive=new WorkspaceArchive(from,from,cache,prefs());
+        archive.save(zip,List.of("collages"));
+        new WorkspaceArchive(to,to,cache,prefs()).restore(new ByteArrayInputStream(zip.toByteArray()),List.of("collages"));
+        if(!Files.exists(to.toPath().resolve(path)))throw new AssertionError("Collage restore");
+        Files.delete(image);
+        try{archive.save(new ByteArrayOutputStream());throw new AssertionError("Incomplete collage accepted");}
+        catch(IOException expected){}
+    }
     private static void verifyPreviewReplyWire(){
         byte[] png=new byte[DesktopPreviewReply.MIN_BYTES+1];new Random(151).nextBytes(png);
         var captured=new ByteArrayOutputStream();PrintStream original=System.out;

@@ -10,12 +10,15 @@ import org.json.JSONObject;
 final class WorkspaceArchive {
     final File root,privateDir,cache;
     final SharedPreferences prefs;
+    private File collageHome;
+    WorkspaceArchive withCollages(File parent){collageHome=parent;return this;}
     WorkspaceArchive(File home,File data,File temp,SharedPreferences settings){
-        root=home;privateDir=data;cache=temp;prefs=settings;
+        root=home;collageHome=home;privateDir=data;cache=temp;prefs=settings;
     }
     static final String[] folders={"projects","favourites","sent"};
     static boolean valid(String p){
-        return p.matches("projects/[0-9]{12,20}\\.(png|json|thumb)")||
+        return p.matches("collages/([0-9]{12,20}/(board[.]json|([0-9]|1[01])[.]png)|images/[a-f0-9]{64}[.]png)")||
+            p.matches("projects/[0-9]{12,20}\\.(png|json|thumb)")||
             p.matches("(sent|favourites)/[a-f0-9-]+\\.e13(\\.meta)?")||
             p.equals("lut/"+PlusPack.NAME)||p.equals("settings/data.json");
     }
@@ -36,20 +39,81 @@ final class WorkspaceArchive {
         try(InputStream in=new FileInputStream(f)){copy(in,out,512L<<20);}
         out.closeEntry();
     }
-    void save(OutputStream stream)throws Exception{
+    private File safeCollage(String path)throws IOException{
+        if(!path.startsWith("collages/")||!valid(path))throw new IOException("Invalid collage entry");
+        File cursor=collageHome;
+        for(String part:path.split("/")){
+            cursor=new File(cursor,part);
+            if(Files.isSymbolicLink(cursor.toPath())||!cursor.getCanonicalFile().equals(cursor.getAbsoluteFile()))
+                throw new IOException("Unexpected collage link");
+        }
+        return cursor;
+    }
+    private static String digest(File file)throws Exception{
+        java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
+        try(InputStream in=new FileInputStream(file)){
+            byte[] buf=new byte[65536];int n;
+            while((n=in.read(buf))!=-1)hash.update(buf,0,n);
+        }
+        StringBuilder hex=new StringBuilder();
+        for(byte b:hash.digest())hex.append(String.format(Locale.ROOT,"%02x",b&255));
+        return hex.toString();
+    }
+    private static List<String> references(String path,File board)throws Exception{
+        if(!board.isFile()||board.length()>(16L<<20))throw new IOException("Missing collage");
+        JSONObject data=new JSONObject(new String(Files.readAllBytes(board.toPath()),"UTF-8"));
+        int v=data.getInt("version"),count=data.getInt("count");
+        if(v<1||v>3||count<2||count>12||data.getJSONArray("photos").length()!=count||
+           (v==3&&data.getJSONArray("images").length()!=count))throw new IOException("Invalid collage");
+        List<String> refs=new ArrayList<>();
+        for(int i=0;i<count;i++){
+            String ref=v==3?"collages/images/"+data.getJSONArray("images").getString(i)+".png":
+                path.substring(0,path.lastIndexOf('/')+1)+i+".png";
+            if(!valid(ref)||v==3&&!ref.matches("collages/images/[a-f0-9]{64}[.]png"))throw new IOException("Invalid collage image");
+            refs.add(ref);
+        }
+        return refs;
+    }
+    private static void checkImage(String ref,File image)throws Exception{
+        if(image==null||!image.isFile()||image.length()==0||
+            ref.startsWith("collages/images/")&&!ref.equals("collages/images/"+digest(image)+".png"))
+            throw new IOException("Missing or damaged collage photo");
+    }
+    private void saveCollages(ZipOutputStream out)throws Exception{
+        File folder=new File(collageHome,"collages");
+        if(!folder.exists())return;
+        if(!folder.getCanonicalFile().equals(folder.getAbsoluteFile()))throw new IOException("Linked collage folder");
+        File[] dirs=folder.listFiles();
+        if(dirs==null)throw new IOException("Cannot list collages");
+        Set<String> written=new HashSet<>();
+        for(File dir:dirs){
+            if(!dir.getName().matches("[0-9]{12,20}"))continue;
+            if(dir.isDirectory()&&Arrays.equals(dir.list(),new String[0]))continue;
+            String path="collages/"+dir.getName()+"/board.json";
+            File board=safeCollage(path);
+            for(String ref:references(path,board))if(written.add(ref)){
+                File image=safeCollage(ref);checkImage(ref,image);add(out,image,ref);
+            }
+            add(out,board,path);
+        }
+    }
+    void save(OutputStream stream)throws Exception{save(stream,null);}
+    void save(OutputStream stream,List<String> groups)throws Exception{
         try(ZipOutputStream out=new ZipOutputStream(new BufferedOutputStream(stream))){
             JSONObject data=new JSONObject();
-            for(Map.Entry<String,?> e:prefs.getAll().entrySet())if(allowed(e.getKey())&&
+            if(groups==null||groups.contains("settings"))for(Map.Entry<String,?> e:prefs.getAll().entrySet())if(allowed(e.getKey())&&
                 (e.getValue() instanceof String||e.getValue() instanceof Integer||e.getValue() instanceof Boolean))
                 data.put(e.getKey(),e.getValue());
-            if(prefs.contains("autoLocks"))data.put("autoLocks",new org.json.JSONArray(prefs.getStringSet("autoLocks",Collections.emptySet())));
+            if((groups==null||groups.contains("settings"))&&prefs.contains("autoLocks"))data.put("autoLocks",new org.json.JSONArray(prefs.getStringSet("autoLocks",Collections.emptySet())));
             out.putNextEntry(new ZipEntry("settings/data.json"));
             out.write(data.toString().getBytes("UTF-8"));out.closeEntry();
             for(String dir:folders){
+                if(groups!=null&&!groups.contains(dir))continue;
                 File[] files=new File(root,dir).listFiles();
                 if(files!=null)for(File f:files)add(out,f,dir+"/"+f.getName());
             }
-            add(out,new File(privateDir,PlusPack.NAME),"lut/"+PlusPack.NAME);
+            if(groups==null||groups.contains("collages"))saveCollages(out);
+            if(groups==null||groups.contains("lut"))add(out,new File(privateDir,PlusPack.NAME),"lut/"+PlusPack.NAME);
             out.putNextEntry(new ZipEntry("OpenReflection-v1"));out.closeEntry();
         }
     }
@@ -75,6 +139,12 @@ final class WorkspaceArchive {
                 left-=temp.length();
             }
             if(!files.containsKey("settings/data.json"))throw new IOException("Missing settings");
+            Set<String> referenced=new HashSet<>();
+            if(groups.contains("collages")){
+                for(String path:files.keySet())if(path.endsWith("/board.json")){
+                    for(String ref:references(path,files.get(path)))if(referenced.add(ref))checkImage(ref,files.get(ref));
+                }
+            }
             SharedPreferences.Editor edit=prefs.edit();
             Map<File,File> pending=new LinkedHashMap<>();
             for(Map.Entry<String,File> e:files.entrySet()){
@@ -120,11 +190,19 @@ final class WorkspaceArchive {
                     for(String ext:new String[]{".png",".json"})if(!files.containsKey(base+ext))throw new IOException("Incomplete project");
                     if(path.endsWith(".json"))new JSONObject(new String(Files.readAllBytes(f.toPath()),"UTF-8")).getJSONObject("edit");
                 }
+                if(path.startsWith("collages/")){
+                    if(!path.endsWith("/board.json")&&!referenced.contains(path))throw new IOException("Unreferenced collage photo");
+                    File target=safeCollage(path);
+                    if(path.startsWith("collages/images/")&&target.exists()){checkImage(path,target);continue;}
+                    if(target.exists())throw new IOException("Collage already exists");
+                    pending.put(f,target);continue;
+                }
                 File dest=path.startsWith("lut/")?new File(privateDir,PlusPack.NAME):new File(root,path);
                 if(dest.exists()||new File(dest+".bak").exists())throw new IOException("Already exists: "+path);
                 pending.put(f,dest);
             }
-            for(Map.Entry<File,File> e:pending.entrySet()){
+            for(boolean manifests:new boolean[]{false,true})for(Map.Entry<File,File> e:pending.entrySet()){
+                if(e.getValue().getName().equals("board.json")!=manifests)continue;
                 File dest=e.getValue();dest.getParentFile().mkdirs();
                 Files.move(e.getKey().toPath(),dest.toPath());installed.add(dest);
             }
