@@ -16,6 +16,7 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final reads = <String>[];
+    bool unavailable = true;
     messenger.setMockMethodCallHandler(app.bridge, (call) async {
       switch (call.method) {
         case 'libraryIndex':
@@ -32,7 +33,7 @@ void main() {
           return onePixelPng();
         case 'libraryProof':
           reads.add(call.arguments['id'] as String);
-          return null;
+          return unavailable ? null : onePixelPng();
       }
       return null;
     });
@@ -68,6 +69,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(reads, ['a']);
     expect(by('collage-library'), findsOneWidget);
+    unavailable = false;
+    reads.clear();
+    await tester.tap(by('collage-library'));
+    await tester.pumpAndSettle();
+    for (final id in ['favorite-a', 'sent-b']) {
+      await tester.tap(by('collage-source-$id'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    // Image codecs complete on the engine's IO thread.
+    final open = find.text(app.tr('Open in editor'));
+    for (int i = 0; i < 100 && open.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(reads, ['a', 'b']);
+    expect(open, findsOneWidget);
+    expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('Windows wraps layout and paper choices without moving the board',

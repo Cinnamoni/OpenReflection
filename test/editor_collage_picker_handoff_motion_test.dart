@@ -65,7 +65,8 @@ void main(){
     }
     final home=find.byKey(const ValueKey('home-create-collage'));
     await waitFor(()=>home.hitTestable().evaluate().isNotEmpty);await tap(home);
-    final menu=find.byType(PopupMenuButton<String>);
+    final menu=find.byWidgetPredicate((w)=>w is PopupMenuButton<String>&&
+      w.tooltip==app.tr('Add photos'));
     final choose=find.text('Choose 2–12 photos');
     if(choose.evaluate().isNotEmpty){await tester.tap(choose);}
     else{await tap(menu);await tester.tap(find.text('Replace all photos'));}
