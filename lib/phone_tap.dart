@@ -48,7 +48,13 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   final requests=PhoneTapRequests();
   int epoch=0,seconds=90;
   final waiting=Stopwatch();
+  int uploaded=0,elapsed=0;
   String? get transferStats{
+    if(Platform.isAndroid&&phase==TapPhase.sending&&uploaded>0&&elapsed>=1000&&percent!=null&&percent!>=5&&percent!<99){
+      return trFormat('{bytes} bytes written · {rate} KiB/s · ~{seconds} s left',
+        {'bytes':uploaded,'rate':(uploaded*1000/elapsed/1024).toStringAsFixed(1),
+         'seconds':(elapsed*(100-percent!)/percent!/1000).ceil()});
+    }
     if(!_desktop||phase!=TapPhase.sending||percent==null)return null;
     final lines=message.split('\n');
     if(lines.length!=2)return null;
@@ -136,16 +142,19 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   Future<void> refresh(int ticket) async {
     if(_desktop&&(!remoteCurrent()||ticket!=epoch||!running))return;
     try {
-      final text=await bridge.invokeMethod<String>('tapStatus');
+      final raw=await bridge.invokeMethod<Object>('tapStatus');
+      final text=raw is Map ? (raw['message'] as String?) : raw as String?;
       if(!remoteCurrent()||ticket!=epoch||!running)return;
       if(text==null)throw StateError('Missing status');
       final remaining=(90-waiting.elapsed.inSeconds).clamp(0,90).toInt();
       if(message!=text||(phase==TapPhase.waiting&&seconds!=remaining)){
-        final state=tapProgress(_desktop?text.split('\n').first:text);
+        final state=raw is Map?androidTapProgress(raw):tapProgress(_desktop?text.split('\n').first:text);
         setState((){
           phase=state.phase;
           seconds=remaining;
           percent=state.percent;
+          uploaded=raw is Map?(raw['uploaded'] as int? ?? 0):0;
+          elapsed=raw is Map?(raw['elapsed'] as int? ?? 0):0;
           message=text;
           if(phase!=TapPhase.waiting)secret='';
         });
@@ -192,10 +201,12 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       if(pairingSecret.isEmpty)throw StateError('Missing code');
       secret=pairingSecret;paired=true;
     }
-    await bridge.invokeMethod<bool>(_desktop&&phoneBluetooth?'tapStartPhone':_desktop&&fast?'tapStartFast':'tapStart',_desktop?selected:{
+    final armed=await bridge.invokeMethod<bool>(_desktop&&phoneBluetooth?'tapStartPhone':_desktop&&fast?'tapStartFast':'tapStart',_desktop?selected:{
       'ip':address.text.trim(),'code':code.text.trim()});
     if(!current())return;
     paired=true;
+    if(Platform.isAndroid&&armed==true)await _phoneTransfer.armed();
+    if(!mounted)return;
     waiting..reset()..start();
     seconds=90;
     phase=_desktop?TapPhase.waiting:TapPhase.reading;
