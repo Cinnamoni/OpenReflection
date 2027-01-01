@@ -139,8 +139,10 @@ void main(){
     expect(find.text(app.tr(guidance)),findsOneWidget);
     expect(find.text(guidance),findsNothing);
     expect(renders.length,afterApply);
-    await tester.pageBack();await tester.pumpAndSettle();
+    await tap(find.byType(BackButton));
+    expect(find.widgetWithText(AppBar,app.tr('Compare dithering methods')),findsNothing);
     expect(renders.length,afterApply);
+    expect(tester.takeException(),isNull);
     app.selectAppLanguage('en');
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
