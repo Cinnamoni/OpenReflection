@@ -111,28 +111,29 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
     final title=tr('Camera calibration');
     final scaler=MediaQuery.textScalerOf(context);
     final flexibleHeading=!_desktop&&scaler.scale(20)>26;
-    double? headingHeight;
+    PreferredSizeWidget? enlargedHeading;
     if(flexibleHeading){
-      // Reserve space for both the Back and Restart targets inside the
-      // safe toolbar, using the same full text scaler as the painted title.
-      final barTheme=Theme.of(context).appBarTheme;
-      final spacing=barTheme.titleSpacing??16.0;
+      // Two independent safe rows instead of forcing full-sized text
+      // between both Back and Restart targets. AppBar owns the system
+      // insets for its toolbar and bottom; do not apply them twice.
+      final style=(Theme.of(context).appBarTheme.titleTextStyle??
+        Theme.of(context).textTheme.titleLarge??const TextStyle(fontSize:20)).copyWith(inherit:false);
+      const inset=16.0;
       final titleWidth=math.max(1.0,MediaQuery.sizeOf(context).width-
-        MediaQuery.paddingOf(context).horizontal-56-_target-2*spacing);
-      final style=barTheme.titleTextStyle??Theme.of(context).textTheme.titleLarge??const TextStyle(fontSize:20);
+        MediaQuery.paddingOf(context).horizontal-2*inset);
       final text=TextPainter(text:TextSpan(text:title,style:style),
         textDirection:Directionality.of(context),textScaler:scaler,
         textAlign:TextAlign.center)..layout(maxWidth:titleWidth);
-      headingHeight=math.max(kToolbarHeight,text.height.ceilToDouble()+8);
+      final height=text.height.ceilToDouble()+8;
       text.dispose();
+      enlargedHeading=PreferredSize(preferredSize:Size.fromHeight(height),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:inset,vertical:4),
+          child:Semantics(header:true,namesRoute:true,
+            child:Text(title,style:style,textScaler:scaler,softWrap:true,textAlign:TextAlign.center))));
     }
 
     return PopScope(canPop:!busy,child:Scaffold(
-      appBar:AppBar(toolbarHeight:headingHeight,
-        title:Text(title,softWrap:flexibleHeading?true:null,
-          textScaler:flexibleHeading?scaler:null,
-          overflow:flexibleHeading?TextOverflow.clip:null,
-          textAlign:flexibleHeading?TextAlign.center:null),actions:[
+      appBar:AppBar(title:flexibleHeading?null:Text(title),bottom:enlargedHeading,actions:[
         IconButton(tooltip:tr('Restart calibration'),onPressed:busy?null:()=>run(restart),icon:const _StudioIcon(Icons.restart_alt))]),
       bottomNavigationBar:_SettingsActions([
         if(step==0)action('Continue',Icons.arrow_forward,()=>advance(1),primary:true)

@@ -42,7 +42,7 @@ void main(){
     final heading=app.tr('Camera calibration');
     final title=find.descendant(of:bar,matching:find.text(heading));
     final back=find.descendant(of:bar,matching:find.byType(BackButton));
-    final restart=find.byTooltip(app.tr('Restart calibration'));
+    final restart=find.byWidgetPredicate((w)=>w is IconButton&&w.tooltip==app.tr('Restart calibration'));
     final next=find.ancestor(of:find.text(app.tr('Continue')),matching:find.byWidgetPredicate((w)=>w is FilledButton));
     expect(title,findsOneWidget);
     expect(restart,findsOneWidget);
@@ -58,8 +58,15 @@ void main(){
     final bounds=tester.getRect(title),toolbar=tester.getRect(bar);
     expect(paragraph.textScaler.scale(20),closeTo(40,.01));
     expect(paragraph.didExceedMaxLines,isFalse);
-    final glyphs=paragraph.getBoxesForSelection(TextSelection(baseOffset:0,extentOffset:heading.length));
+    // Flutter includes unpainted trailing spaces in full-selection boxes:
+    // at a word wrap their advance can extend beyond the paragraph even
+    // when every visible glyph is inside it. Measure all non-space runs.
+    final glyphs=[
+      for(final word in RegExp(r'\S+').allMatches(heading))
+        ...paragraph.getBoxesForSelection(TextSelection(baseOffset:word.start,extentOffset:word.end)),
+    ];
     expect(glyphs,isNotEmpty);
+    print('Calibration $code title=$bounds toolbar=$toolbar glyphs=$glyphs');
     for(final box in glyphs){
       expect(box.left,greaterThanOrEqualTo(-.5));
       expect(box.right,lessThanOrEqualTo(bounds.width+.5));
@@ -69,10 +76,12 @@ void main(){
     expect(toolbar.height,greaterThan(kToolbarHeight+inset.top));
     for(final control in [back,restart]){
       final target=tester.getRect(control);
+      print('Calibration $code control=$target');
       expect(control.hitTestable(),findsOneWidget);
       expect(target.width,greaterThanOrEqualTo(48));
       expect(target.height,greaterThanOrEqualTo(48));
       expect(target.overlaps(bounds),isFalse);
+      expect(target.top,greaterThanOrEqualTo(inset.top));
       expect(target.left,greaterThanOrEqualTo(inset.left));
       expect(target.right,lessThanOrEqualTo(320-inset.right));
     }
@@ -85,7 +94,11 @@ void main(){
     expect(tester.getRect(next).bottom,lessThanOrEqualTo(780-inset.bottom));
     expect(Directionality.of(tester.element(title)),code=='ar'?TextDirection.rtl:TextDirection.ltr);
     expect(calls,stable);
-    await tester.tap(restart);await tester.pumpAndSettle();
+    // The existing pending progress indicator continues behind this
+    // confirmation; settle its finite route transition, not the spinner.
+    await tester.tap(restart);await tester.pump();
+    await tester.pump(const Duration(milliseconds:350));
+    expect(find.byType(AlertDialog),findsOneWidget);
     final cancel=find.text(app.tr('Cancel'));
     expect(cancel.hitTestable(),findsOneWidget);
     await tester.tap(cancel);await tester.pumpAndSettle();
