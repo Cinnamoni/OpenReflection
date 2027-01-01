@@ -66,7 +66,7 @@ class _GroupedShelfState extends State<_GroupedShelf> with _ArtworkGroups<_Group
       retry:(){cache.forgetThumbnail(name);setState((){});});
   }
 
-  Future<void> change(List<_RowData> items,{bool split=false,bool removeOne=false})async{
+  Future<void> changeStack(List<_RowData> items,{bool split=false,bool removeOne=false})async{
     if(!active||items.any((row)=>records?[row['id']]!=row))return;
     final next=updatedStacks(items,split:split,removeOne:removeOne);
     if(next==null)return;
@@ -88,8 +88,15 @@ class _GroupedShelfState extends State<_GroupedShelf> with _ArtworkGroups<_Group
     });
     Future<void> open()async{
       if(!active)return;
-      if(group!=null&&!expanded){toggle();return;}
-      final choice=family==null?row:await chooseVariation(family);
+      var selected=row;
+      if(group!=null&&!expanded){
+        if(_desktop){toggle();return;}
+        final member=await mobileStack(group,covers);
+        if(member==null||!active||records?[member['id']]!=member)return;
+        selected=member;
+      }
+      final versions=variations[keyOf(selected)];
+      final choice=versions==null?selected:await chooseVariation(versions);
       if(active&&choice!=null&&records?[choice['id']]==choice)widget.open(choice['id']);
     }
     bool accepts(_RowData other)=>active&&records?[other['id']]==other&&
@@ -116,21 +123,23 @@ class _GroupedShelfState extends State<_GroupedShelf> with _ArtworkGroups<_Group
             for(final other in covers)
               if(other!=row&&(stackFor[keyOf(other)]?.first??keyOf(other))==keyOf(other))other,
           ],title:'Stack images');
-          if(target!=null)await change([target,row]);
+          if(target!=null)await changeStack([target,row]);
         }):
+      !_desktop?IconButton(tooltip:tr('Expand stack'),padding:EdgeInsets.zero,
+        icon:badge(Icons.layers_outlined,'${group.length}'),onPressed:widget.enabled&&!saving?open:null):
       PopupMenuButton<String>(enabled:widget.enabled&&!saving,tooltip:tr(expanded?'Collapse stack':'Expand stack'),
         padding:EdgeInsets.zero,icon:badge(expanded?Icons.expand_less:Icons.layers_outlined,'${group.length}'),
         onSelected:(value){
           if(!active)return;
           if(value=='toggle'){toggle();return;}
-          change([row],split:value=='split',removeOne:value=='remove');
+          changeStack([row],split:value=='split',removeOne:value=='remove');
         },itemBuilder:(_)=>[
           PopupMenuItem(value:'toggle',child:Text(tr(expanded?'Collapse stack':'Expand stack'))),
           PopupMenuItem(value:'remove',child:Text(tr('Remove from stack'))),
           PopupMenuItem(value:'split',child:Text(tr('Unstack'))),
         ]));
     return DragTarget<_RowData>(onWillAcceptWithDetails:(d)=>accepts(d.data),
-      onAcceptWithDetails:(d){if(accepts(d.data))change([row,d.data]);},
+      onAcceptWithDetails:(d){if(accepts(d.data))changeStack([row,d.data]);},
       builder:(_,hover,__)=>Stack(fit:StackFit.expand,children:[
         _desktop?drag(tile):tile,
         if(family!=null)Align(alignment:AlignmentDirectional.centerStart,child:IgnorePointer(
@@ -152,5 +161,75 @@ class _GroupedShelfState extends State<_GroupedShelf> with _ArtworkGroups<_Group
     final visible=grouped(covers);
     return widget.shelf([for(final row in visible)row['id'] as String],
       (ctx,i)=>groupedTile(ctx,visible[i],indices[visible[i]['id']]!,covers));
+  }
+}
+
+// The folder is its own route. Browsing a large stack never changes the
+// underlying grid's scroll offset, selection, or set of expanded covers.
+class _StackFolder extends StatelessWidget{
+  final List<_RowData> members;
+  final Map<_RowData,int> counts;
+  final Widget Function(_RowData,int) artwork;
+  const _StackFolder({required this.members,required this.counts,required this.artwork});
+
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context),scheme=theme.colorScheme;
+    final title='${tr(members.first["kind"]=="project"?"Projects":"Photos")} · ${members.length}';
+    final opaque=highContrast||scheme.surface==Colors.black;
+    return SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Center(
+      child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460,maxHeight:580),
+        child:ClipRRect(borderRadius:BorderRadius.circular(28),child:BackdropFilter(
+          filter:ui.ImageFilter.blur(sigmaX:opaque?0:16,sigmaY:opaque?0:16),
+          child:Material(key:const ValueKey('stack-folder'),color:scheme.surface.withOpacity(opaque?1:.92),
+            shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(28),
+              side:BorderSide(color:highContrast?scheme.onSurface:scheme.outlineVariant)),
+            child:Padding(padding:const EdgeInsets.fromLTRB(12,8,12,12),child:Column(
+              mainAxisSize:MainAxisSize.min,children:[
+                Row(children:[
+                  const SizedBox(width:4),const _StudioIcon(Icons.layers_outlined),const SizedBox(width:8),
+                  Expanded(child:Semantics(header:true,namesRoute:true,child:Text(title,
+                    maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.titleMedium))),
+                  IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(context),
+                    icon:const _StudioIcon(Icons.close)),
+                ]),
+                const SizedBox(height:8),
+                Flexible(child:LayoutBuilder(builder:(ctx,box){
+                  final large=MediaQuery.textScalerOf(ctx).scale(16)>22;
+                  final columns=math.min(members.length,box.maxWidth<300||large?2:3);
+                  final width=(box.maxWidth-8*(columns-1))/columns;
+                  final height=math.min(width*1.25,math.max(100.0,box.maxHeight));
+                  final rows=(members.length/columns).ceil();
+                  final pixels=(width*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,480).toInt();
+                  return SizedBox(height:math.min(box.maxHeight,rows*(height+8)-8),
+                    child:Scrollbar(child:GridView.builder(
+                      key:const ValueKey('stack-folder-grid'),padding:EdgeInsets.zero,
+                      gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
+                        mainAxisExtent:height,mainAxisSpacing:8,crossAxisSpacing:8),
+                      itemCount:members.length,itemBuilder:(_,i)=>cell(ctx,members[i],pixels))));
+                })),
+              ])))))))));
+  }
+
+  Widget cell(BuildContext context,_RowData row,int pixels){
+    final id=_identity(row),count=counts[row]!,name=row['name'] as String;
+    final label=count>1?'$name · $count ${tr("Variations")}':name;
+    void finish(String action)=>Navigator.pop(context,(row,action));
+    return Material(color:Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius:_artworkRadius,clipBehavior:Clip.antiAlias,child:Stack(fit:StackFit.expand,children:[
+        Semantics(button:true,label:label,child:InkWell(key:ValueKey('stack-item-$id'),
+          onTap:()=>finish('open'),child:ExcludeSemantics(child:artwork(row,pixels)))),
+        if(count>1)PositionedDirectional(start:6,top:6,child:IgnorePointer(child:ExcludeSemantics(
+          child:Material(color:Colors.black87,borderRadius:BorderRadius.circular(8),
+            child:Padding(padding:const EdgeInsets.all(4),child:Row(mainAxisSize:MainAxisSize.min,children:[
+              const _StudioIcon(Icons.photo_library_outlined,color:Colors.white,size:16),
+              Text(' $count',style:const TextStyle(color:Colors.white)),
+            ])))))),
+        PositionedDirectional(end:0,bottom:0,child:SizedBox.square(dimension:48,
+          child:PopupMenuButton<String>(key:ValueKey('stack-options-$id'),tooltip:'${tr("Actions")}: $name',
+            icon:_projectActionIcon(Icons.more_vert),onSelected:finish,itemBuilder:(_)=>[
+              PopupMenuItem(value:'remove',child:Text(tr('Remove from stack'))),
+              PopupMenuItem(value:'split',child:Text(tr('Unstack'))),
+            ]))),
+      ]));
   }
 }
