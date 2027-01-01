@@ -44,6 +44,30 @@ class DesktopFormDialog extends StatelessWidget {
   }
 }
 
+/// Explicit recovery fallback: closing or cancelling keeps the unsaved edit.
+class WindowsRendererRecoveryDialog extends StatelessWidget {
+  const WindowsRendererRecoveryDialog({super.key});
+
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context),colors=theme.colorScheme;
+    return DesktopFormDialog(title:tr('Could not recover the photo'),width:420,
+      content:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        ExcludeSemantics(child:_StudioIcon(Icons.warning_amber_rounded,
+          size:_WinSpace.icon,color:colors.error)),
+        const SizedBox(width:_WinSpace.related),
+        Expanded(child:Text(tr('Returning Home discards this unsaved edit.'),
+          key:const ValueKey('windows-renderer-recovery-warning'),style:theme.textTheme.bodyMedium)),
+      ]),
+      actions:[
+        TextButton(key:const ValueKey('windows-renderer-recovery-cancel'),
+          autofocus:true,onPressed:()=>Navigator.pop(context,false),child:Text(tr('Cancel'))),
+        FilledButton(key:const ValueKey('windows-renderer-recovery-home'),
+          style:FilledButton.styleFrom(backgroundColor:colors.error,foregroundColor:colors.onError),
+          onPressed:()=>Navigator.pop(context,true),child:Text(tr('Return Home'))),
+      ]);
+  }
+}
+
 /// Desktop tool routes use the existing dialog lifecycle, rather than a
 /// touch-oriented sheet. The caller owns tool state and route succession.
 Future<T?> _desktopToolDialog<T>(BuildContext context,WidgetBuilder content,

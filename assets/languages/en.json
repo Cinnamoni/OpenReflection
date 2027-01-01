@@ -3,6 +3,9 @@
   "name": "English (UK)",
   "rtl": false,
   "strings": {
+    "Could not recover the photo": "Could not recover the photo",
+    "Returning Home discards this unsaved edit.": "Returning Home discards this unsaved edit.",
+    "Return Home": "Return Home",
     "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.",
     "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.",
     "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.",

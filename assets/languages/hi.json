@@ -3,6 +3,9 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Could not recover the photo": "फ़ोटो पुनर्प्राप्त नहीं हो सकी",
+    "Returning Home discards this unsaved edit.": "होम पर लौटने से यह न सहेजा गया संपादन हट जाएगा।",
+    "Return Home": "होम पर लौटें",
     "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "सेटिंग › फ़ोटो लाइब्रेरी › वर्कस्पेस का बैकअप लें खोलें। सहेजे गए कोलाज चुनें, फिर जारी रखें और ZIP सुरक्षित जगह पर सहेजें। बोर्ड वापस पाने के लिए वर्कस्पेस पुनर्स्थापित करें खोलें और सहेजे गए कोलाज चुनें। मौजूदा बोर्ड ओवरराइट नहीं होते।",
     "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "लाइब्रेरी सिंक में संपादन योग्य कोलाज शामिल नहीं होते। Windows में केवल पोर्टेबल वर्कस्पेस फ़ोल्डर से बोर्ड साथ नहीं जाते।",
     "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "टूल्स › सेटिंग › फ़ोटो लाइब्रेरी › वर्कस्पेस का बैकअप लें खोलें। शामिल किए जाने वाले समूह चुनें, जिनमें संपादन योग्य बोर्डों के लिए सहेजे गए कोलाज भी हों। जारी रखें और ZIP सुरक्षित स्थान पर सहेजें। आर्काइव एन्क्रिप्ट नहीं है।",

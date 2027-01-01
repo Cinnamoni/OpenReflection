@@ -3,6 +3,9 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Could not recover the photo": "Impossible de récupérer la photo",
+    "Returning Home discards this unsaved edit.": "Revenir à l’accueil abandonne cette modification non enregistrée.",
+    "Return Home": "Revenir à l’accueil",
     "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "Ouvrez Paramètres › Photothèque › Sauvegarder l’espace de travail. Sélectionnez Collages enregistrés, continuez et conservez le ZIP en lieu sûr. Pour récupérer un collage, ouvrez Restaurer l’espace de travail et sélectionnez Collages enregistrés. Les collages existants ne sont pas écrasés.",
     "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "La Synchronisation de la bibliothèque n’inclut pas les collages modifiables. Sous Windows, un dossier de travail portable seul ne contient pas les collages.",
     "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "Ouvrez Outils › Paramètres › Photothèque › Sauvegarder l’espace de travail. Sélectionnez les groupes à inclure, dont Collages enregistrés pour les collages modifiables. Continuez et conservez le ZIP en lieu sûr. L’archive n’est pas chiffrée.",

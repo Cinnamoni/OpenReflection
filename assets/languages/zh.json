@@ -3,6 +3,9 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Could not recover the photo": "无法恢复照片",
+    "Returning Home discards this unsaved edit.": "返回首页将丢弃此次未保存的编辑。",
+    "Return Home": "返回首页",
     "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "打开设置 › 照片图库 › 备份工作区。选中已保存的拼图，继续并安全保存 ZIP 文件。要恢复拼图画板，请打开恢复工作区并选中已保存的拼图。现有画板不会被覆盖。",
     "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "图库同步不包含可编辑的拼图。在 Windows 上，仅使用便携工作区文件夹不会携带这些画板。",
     "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "打开工具 › 设置 › 照片图库 › 备份工作区。选择要包含的分组；如需保留可编辑画板，请选中已保存的拼图。继续并将 ZIP 文件保存在安全位置。存档未加密。",
