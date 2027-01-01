@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'desktop_preview_frames.dart';
+import 'desktop_wire_codec.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
@@ -459,7 +460,7 @@ class DesktopWorker {
           }else{
             final value=data['result'];
               pending.complete(data.containsKey('binaryPreview')&&value is Map&&value['rawImage']==true?
-                  value['bytes']:_decode(value));
+                  value['bytes']:DesktopWireCodec.decode(value));
           }
           _waiting.remove(data['id']);_binaryWaiting.remove(data['id']);
           }
@@ -537,7 +538,7 @@ class DesktopWorker {
     final payload=args is Uint8List&&args.isNotEmpty&&args.length<=64*1024*1024&&
         const {'design','pickClipboard'}.contains(method)?args:null;
     final line=jsonEncode({'id':id,'method':method,
-      if(payload!=null)'binaryInput':payload.length else 'args':_encode(args),
+      if(payload!=null)'binaryInput':payload.length else 'args':DesktopWireCodec.encode(args),
       if(binary)'binaryPreview':true,
       if(paths!=null)'paths':paths});
     final result=Completer<Object?>();
@@ -559,23 +560,4 @@ class DesktopWorker {
       throw error;
     });
   }
-
-  static Object? _encode(Object? value){
-    if(value is Uint8List)return {'__or_bytes':base64Encode(value)};
-    if(value is Int32List)return {'__or_ints':value.toList()};
-    if(value is Map)return value.map((key,v)=>MapEntry(key.toString(),_encode(v)));
-    if(value is Iterable)return value.map(_encode).toList();
-    return value;
-  }
-  static Object? _decode(Object? value){
-    if(value is Uint8List)return value;
-    if(value is Map){
-      if(value.containsKey('__or_bytes'))return base64Decode(value['__or_bytes'] as String);
-      if(value.containsKey('__or_ints'))return Int32List.fromList((value['__or_ints'] as List).cast<int>());
-      return value.map((key,v)=>MapEntry(key,_decode(v)));
-    }
-    if(value is List)return value.map(_decode).toList();
-    return value;
-  }
 }
-
