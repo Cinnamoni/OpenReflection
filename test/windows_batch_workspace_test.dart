@@ -146,11 +146,26 @@ void main(){
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     app.main();await tester.pumpAndSettle();
     final dialog=find.byKey(const ValueKey('windows-form-dialog'));
+    final photoCount=find.byKey(const ValueKey('windows-folder-import-count'));
+    final instruction=find.byKey(const ValueKey('windows-folder-import-instruction'));
+    Future<void> summary()async{
+      expect(tester.widget<Text>(photoCount).data,'13 ${app.tr("Photos")}');
+      expect(tester.widget<Text>(instruction).data,app.tr('Choose an output folder to add these photos to the batch queue.'));
+      expect(tester.widget<Text>(photoCount).style!.fontSize,greaterThan(tester.widget<Text>(instruction).style!.fontSize!));
+      await tester.ensureVisible(photoCount);await tester.pumpAndSettle();
+      final countRect=tester.getRect(photoCount),instructionRect=tester.getRect(instruction);
+      expect(countRect.left,instructionRect.left);expect(countRect.right,instructionRect.right);
+      expect(instructionRect.top-countRect.bottom,greaterThanOrEqualTo(8));
+      expect(photoCount.hitTestable(),findsOneWidget);
+      await tester.ensureVisible(instruction);await tester.pumpAndSettle();
+      expect(instruction.hitTestable(),findsOneWidget);
+    }
     Future<void> enter()async{
       exited=false;
       await tester.tap(find.widgetWithText(SubmenuButton,app.tr('File')));await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(MenuItemButton,app.tr('Import image folder')));await tester.pumpAndSettle();
       expect(dialog,findsOneWidget);
+      await summary();
       final route=ModalRoute.of(tester.element(dialog))!;
       route.completed.then((_)=>exited=true);
       if(motion=='Full')expect(route.transitionDuration,greaterThan(Duration.zero));
@@ -176,6 +191,7 @@ void main(){
     tester.platformDispatcher.textScaleFactorTestValue=2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
+    await summary();
     final choose=find.widgetWithText(FilledButton,app.tr('Choose folder'));
     expect(Directionality.of(tester.element(choose)),motion=='Off'?TextDirection.rtl:TextDirection.ltr);
     await tester.ensureVisible(choose);await tester.pumpAndSettle();

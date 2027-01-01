@@ -200,7 +200,13 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     // closing route or start if the batch workspace has since been left.
     final confirmed=await _motionActionDialog<bool>(context,(ctx)=>DesktopFormDialog(
       title:tr('Import image folder'),width:400,
-      content:Text('${sources.length} ${tr("Photos")} · ${tr("Choose an output folder to add these photos to the batch queue.")}'),
+      content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text('${sources.length} ${tr("Photos")}',key:const ValueKey('windows-folder-import-count'),
+          style:Theme.of(ctx).textTheme.titleMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])),
+        const SizedBox(height:_WinSpace.related),
+        Text(tr('Choose an output folder to add these photos to the batch queue.'),
+          key:const ValueKey('windows-folder-import-instruction'),style:Theme.of(ctx).textTheme.bodyMedium),
+      ]),
       actions:[
         TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Choose folder'))),
