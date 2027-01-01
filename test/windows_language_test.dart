@@ -68,6 +68,19 @@ void main(){
     }
   });
 
+  test('Queue maintenance and renderer or Library sync recovery labels are translated',(){
+    const keys=["Clear completed","Retry failed","Clear all","Remove all jobs from the queue? Exported files will be kept.","Cannot reach the paired device. Check Wi-Fi and open OpenReflection on both devices.","Sync timed out. Check the connection and try again.","Pair with Windows again to update the PC address.","Could not update the Library. Check available storage.","Renderer stopped. Recover the last saved photo to continue.","Select the highlighted photo again after renderer recovery.","The renderer is taking longer than expected.","Stop renderer","Temporary photo recovery unavailable","Estimated retry"];
+    for(final pack in app.availableLanguages){
+      app.selectAppLanguage(pack.code);
+      for(final key in keys){
+        expect(pack.strings,contains(key),reason:'${pack.code}: $key');
+        expect(pack.strings[key]!.trim(),isNotEmpty);
+        expect(app.tr(key),pack.strings[key]);
+        if(pack.locale.languageCode!='en')expect(app.tr(key),isNot(key),reason:pack.code);
+      }
+    }
+  });
+
   test('Windows file filters update with language and preserve extensions',()async{
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final actions=WindowsFileActions((method,args,{paths})async=>throw StateError('Unexpected request'),translate:app.tr);
