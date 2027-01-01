@@ -577,7 +577,9 @@ class _HelpUiExample extends StatelessWidget {
       case ('windows-backup',0):
         return Padding(padding:const EdgeInsets.all(8),child:screen(ctx,'Back up workspace',[
           Text(tr('This unencrypted ZIP contains private images, projects and settings. Store it securely.')),
-          const SizedBox(height:12),
+          for(final group in _workspaceArchiveLabels.keys)
+            CheckboxListTile(contentPadding:const EdgeInsets.symmetric(horizontal:4),dense:true,
+              title:Text(tr(_workspaceArchiveLabels[group]!)),value:true,onChanged:(_){}),
           Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:4,children:[action('Cancel'),button('Continue')]),
         ],back:false));
       case ('windows-backup',1):
@@ -585,7 +587,7 @@ class _HelpUiExample extends StatelessWidget {
           Text(tr('Only open your own backups. Existing files or conflicting settings stop the restore.')),
           for(final group in _workspaceArchiveLabels.keys)
             CheckboxListTile(contentPadding:const EdgeInsets.symmetric(horizontal:4),dense:true,
-              title:Text(tr(_workspaceArchiveLabels[group]!)),value:const {'projects','favourites','sent'}.contains(group),onChanged:(_){}),
+              title:Text(tr(_workspaceArchiveLabels[group]!)),value:const {'projects','favourites','sent','collages'}.contains(group),onChanged:(_){}),
           Wrap(alignment:WrapAlignment.end,spacing:8,runSpacing:4,children:[action('Cancel'),button('Continue')]),
         ],back:false));
       case ('windows-updates',0):

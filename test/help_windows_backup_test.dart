@@ -50,10 +50,10 @@ void main(){
         expect(text,findsWidgets,reason:'Current UI label: $label');
       }
       final checks=find.descendant(of:example,matching:find.byType(CheckboxListTile));
-      expect(checks,stage==0?findsNothing:findsNWidgets(5));
-      if(stage==1){
+      expect(checks,findsNWidgets(6));
+      {
         final items=tester.widgetList<CheckboxListTile>(checks).toList();
-        expect(items.map((x)=>x.value),[true,true,true,false,false]);
+        expect(items.map((x)=>x.value),[true,true,true,true,stage==0,stage==0]);
       }
       expect(checks.hitTestable(),findsNothing);
       expect(find.descendant(of:example,matching:find.byType(FilledButton)).hitTestable(),findsNothing);
