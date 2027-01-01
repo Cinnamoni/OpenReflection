@@ -966,6 +966,12 @@ final class DesktopHostTests {
         byte[] damagedMetadata="{broken metadata".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         try{
             Files.write(sidecar.toPath(),damagedMetadata);
+            JSONObject recentGroups=new JSONObject((String)studio.invoke(new MethodCall("homeGroups",0)));
+            JSONArray favorites=new JSONObject((String)studio.invoke(new MethodCall("homeGroups",1))).getJSONArray("photos");
+            if(recentGroups.getJSONArray("photos").length()!=0||!recentGroups.has("originals")||
+               favorites.length()!=1||!favoriteFile.getName().equals(favorites.getJSONObject(0).getString("id"))||
+               !Arrays.equals(damagedMetadata,Files.readAllBytes(sidecar.toPath())))
+                throw new AssertionError("Home grouping must isolate shelves and preserve damaged metadata");
             JSONArray photos=new JSONObject((String)studio.invoke(new MethodCall("libraryIndex",null))).getJSONArray("photos");
             boolean favoriteVisible=false,sentVisible=false;
             for(int i=0;i<photos.length();i++){

@@ -708,6 +708,7 @@ public class FlutterHome extends TransferHost {
             data.put("bands",report.bands);
             return data;
         }
+        case "homeGroups":return library().homeGroups((int)m.arguments);
         case "libraryIndex":return library().index();
         case "libraryStacks":{
             if(!(m.arguments instanceof String)||((String)m.arguments).length()>1048576)

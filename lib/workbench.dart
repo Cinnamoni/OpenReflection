@@ -745,7 +745,7 @@ extension _Workbench on _StudioState {
         SizedBox(height:_desktop?_gap:10,child:homeShelf==0&&projectsLoading&&projects.isNotEmpty?
           const Align(alignment:Alignment.center,child:LinearProgressIndicator(minHeight:2)):null),
         if(homeShelf!=0)
-          fill(_HomeSavedPhotos(columns:desktopWide?columns:0,key:ValueKey('saved-$homeShelf-$savedShelfVersion-${homeSavedCaches[homeShelf-1].indexVersion}'),
+          fill(_HomeSavedPhotos(studio:this,columns:desktopWide?columns:0,key:ValueKey('saved-$homeShelf-$savedShelfVersion-${homeSavedCaches[homeShelf-1].indexVersion}'),
             stars:homeShelf==1,otherDevice:hardware=='other'&&!_desktop,tileWidth:tileWidth,enabled:enabled,animate:!motionConserve,bookmark:homeBookmarks[homeShelf],
             cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
             onSelect:(name)=>libraryManager(select:homeShelf==1?'favorite/$name':'sent/$name'),
@@ -776,16 +776,19 @@ extension _Workbench on _StudioState {
           else if(projects.isNotEmpty)...[
             if(projectsFailed)const SizedBox(height:8),
             if(!splitLayout)...[resume,const SizedBox(height:4)],
-          fill(_HomeArtworkShelf(columns:desktopWide?columns:0,
+          fill(_GroupedShelf(studio:this,tab:0,revision:savedShelfVersion,enabled:projectEnabled,
+            ids:[for(final row in projects)row[0] as String],
+            open:(id)=>resumeProject(id,fromHome:true),
+            shelf:(ids,builder)=>_HomeArtworkShelf(columns:desktopWide?columns:0,
             key:ValueKey('recent-shelf-${projects.first[0]}-${projects.first[1]}'),
             storageId:'recent-${projects.first[0]}-${projects.first[1]}',
-            ids:[for(final row in projects)row[0] as String],bookmark:homeBookmarks[0],
+            ids:ids,bookmark:homeBookmarks[0],
             tileWidth:tileWidth,height:tileWidth*4/3,
-            enabled:projectEnabled,animate:!motionConserve,itemBuilder:(ctx,i){
+            enabled:projectEnabled,animate:!motionConserve,itemBuilder:builder),tile:(ctx,i,openGroup){
               final row=projects[i] as List;
               final String name=_projectTitle(row,tags);
               final starred=tags[row[0]]?['star']==true;
-              final VoidCallback? open=projectEnabled?()=>resumeProject(row[0],fromHome:true):null;
+              final VoidCallback? open=projectEnabled?openGroup:null;
               // Match the trailing touch action on saved artwork in either
               // reading direction. Keep desktop context-menu geometry intact.
               final menuOnRight=_desktop||Directionality.of(ctx)==TextDirection.ltr;
