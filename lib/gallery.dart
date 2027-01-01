@@ -386,6 +386,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
         final first=((offset+gap+.01)/stride).floor().clamp(0,widget.count-1)+1;
         final last=((offset+box.maxWidth-.01)/stride).ceil().clamp(first,widget.count);
         return _HomeShelfPager(projects:widget.projects,first:first,last:last,count:widget.count,
+          accessibleRange:!_desktop,
           onPrevious:widget.enabled&&offset>.5?()=>advance(-1):null,
           onNext:widget.enabled&&offset<maxOffset-.5?()=>advance(1):null);
       }),
@@ -396,21 +397,29 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
 // Also used in the read-only Home guide: the actual range and full-size
 // navigation targets communicate that the artwork strip can be browsed.
 class _HomeShelfPager extends StatelessWidget{
-  final bool projects;
+  final bool projects,accessibleRange;
   final int first,last,count;
   final VoidCallback? onPrevious,onNext;
   const _HomeShelfPager({required this.projects,required this.first,required this.last,
-    required this.count,required this.onPrevious,required this.onNext});
-  @override Widget build(BuildContext context)=>Row(children:[
-    Expanded(child:Text('$first–$last / $count',
-      key:ValueKey(projects?'home-recent-range':'home-saved-range'),style:Theme.of(context).textTheme.bodySmall)),
-    IconButton(key:ValueKey(projects?'home-recent-previous':'home-saved-previous'),
-      tooltip:tr(projects?'Previous projects':'Previous photos'),onPressed:onPrevious,
-      icon:const _StudioIcon(Icons.chevron_left_rounded)),
-    IconButton(key:ValueKey(projects?'home-recent-next':'home-saved-next'),
-      tooltip:tr(projects?'Next projects':'Next photos'),onPressed:onNext,
-      icon:const _StudioIcon(Icons.chevron_right_rounded)),
-  ]);
+    required this.count,required this.onPrevious,required this.onNext,this.accessibleRange=false});
+  @override Widget build(BuildContext context){
+    final range=Text('$first–$last / $count',
+      key:ValueKey(projects?'home-recent-range':'home-saved-range'),style:Theme.of(context).textTheme.bodySmall);
+    // Keep the compact painted count and its geometry, but make its meaning
+    // readable with the existing translated range format. This is not a live
+    // region: dragging the shelf should not announce every intermediate range.
+    return Row(children:[
+      Expanded(child:accessibleRange?Semantics(container:true,excludeSemantics:true,
+        label:trFormat('{current} of {total}',{'current':'$first–$last','total':count}),
+        child:range):range),
+      IconButton(key:ValueKey(projects?'home-recent-previous':'home-saved-previous'),
+        tooltip:tr(projects?'Previous projects':'Previous photos'),onPressed:onPrevious,
+        icon:const _StudioIcon(Icons.chevron_left_rounded)),
+      IconButton(key:ValueKey(projects?'home-recent-next':'home-saved-next'),
+        tooltip:tr(projects?'Next projects':'Next photos'),onPressed:onNext,
+        icon:const _StudioIcon(Icons.chevron_right_rounded)),
+    ]);
+  }
 }
 
 final _proofFlight = Object();
