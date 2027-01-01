@@ -576,13 +576,14 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   bool simulated=true;
   final textures=_ProofTextures();
   final viewport=_ProofViewport();
+  final comparisonFocus=FocusNode(debugLabel:'Auto comparison shortcut focus');
   final slots=<String,({String key,Future<_ProofFrame?> future})>{};
   late Future<List<_ProofFrame?>> pair;
   @override void initState(){
     super.initState();a=widget.initial??widget.results.selected;
     b=widget.results.rankedIds.firstWhere((id)=>id!=a);refresh();
   }
-  @override void dispose(){textures.close();super.dispose();}
+  @override void dispose(){comparisonFocus.dispose();textures.close();super.dispose();}
   Future<_ProofFrame?> proof(String slot,int id){
     final key='$id/$simulated';
     final existing=slots[slot];
@@ -629,6 +630,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
       // Snapshot the inspected pair. Looking at scores must not request new
       // previews, reorder candidates or mutate the approved image.
       final first=a,second=b;
+      final wasPrimary=comparisonFocus.hasPrimaryFocus;
       await _motionActionDialog<void>(context,(ctx){
         final theme=Theme.of(ctx);
         final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
@@ -679,6 +681,10 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
           ]),
           actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
       },conserveMotion:widget.conserveMotion);
+      // A compact resize can rebuild the controls while the modal owns
+      // focus. Restore the comparison shortcut scope only if appropriate.
+      if(mounted&&ModalRoute.isCurrentOf(context)==true&&
+          (wasPrimary||!comparisonFocus.hasFocus))comparisonFocus.requestFocus();
       return;
     }
     await _adaptiveTool<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
@@ -726,7 +732,8 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
         desktopSideBySide:_desktop,
         stableLabels:widget.results.rankedIds.map(label).toList(),
         onRetry:done&&!ready?()=>setState((){slots.clear();refresh();}):null,
-        header:header,details:TextButton.icon(onPressed:explain,icon:const _StudioIcon(Icons.analytics_outlined),
+        header:header,details:TextButton.icon(key:_desktop?const ValueKey('windows-auto-pair-scores'):null,
+          onPressed:explain,icon:const _StudioIcon(Icons.analytics_outlined),
           label:Text(tr('Score breakdown'))),onSelect:(i){
             // Select only the completed pair that supplied these pixels,
             // even before a changed selector or display mode repaints.
@@ -735,7 +742,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
           });
     });
     if(!_desktop)return content;
-    return Focus(autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
+    return Focus(focusNode:comparisonFocus,autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
       final keys=HardwareKeyboard.instance;
       if(event is! KeyDownEvent||keys.isAltPressed||keys.isControlPressed||
           keys.isMetaPressed||keys.isShiftPressed||ModalRoute.isCurrentOf(context)!=true){

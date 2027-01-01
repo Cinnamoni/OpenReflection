@@ -82,7 +82,7 @@ void main(){
       if(language=='ar'){
         await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
         expect(find.byKey(const ValueKey('windows-auto-side-by-side')),findsOneWidget);
-        await tap(find.widgetWithText(TextButton,app.tr('Score breakdown')));
+        await tap(find.byKey(const ValueKey('windows-auto-pair-scores')));
         final dialog=find.byKey(const ValueKey('windows-form-dialog'));
         final a=find.byKey(const ValueKey('windows-auto-score-breakdown-A'));
         final b=find.byKey(const ValueKey('windows-auto-score-breakdown-B'));
