@@ -491,9 +491,15 @@ extension _Inspection on _StudioState{
       const names=['Black','White','Yellow','Red','Blue','Green'];
       await _adaptiveTool<void>(context:context,showDragHandle:true,useSafeArea:true,isScrollControlled:true,
         sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
-        builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(
+        builder:(ctx)=>SafeArea(child:SingleChildScrollView(
+          padding:_desktop?_WinSpace.pageInsets:const EdgeInsets.all(20),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(tr('Rendering diagnostics'),style:Theme.of(context).textTheme.titleLarge),
+            if(_desktop)Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+              Expanded(child:Text(tr('Rendering diagnostics'),style:Theme.of(ctx).textTheme.titleLarge)),
+              const SizedBox(width:_WinSpace.related),
+              IconButton(key:const ValueKey('windows-render-report-close'),tooltip:tr('Close'),
+                onPressed:()=>Navigator.pop(ctx),icon:const _StudioIcon(Icons.close)),
+            ])else Text(tr('Rendering diagnostics'),style:Theme.of(context).textTheme.titleLarge),
             if(data['accuracy'] is Uint8List&&data['bands'] is List)
               ExpansionTile(key:const ValueKey('colour-accuracy'),tilePadding:EdgeInsets.zero,
                 title:Text(tr('Colour accuracy')),children:[
@@ -520,13 +526,65 @@ extension _Inspection on _StudioState{
             Text(trFormat('Neighbouring dots that differ · {percent}',{'percent':'${(100*data['changes']/3837200).toStringAsFixed(1)}%'})),
             Text(trFormat('Mean weighted OKLab error · {error} (4×4 patches)',{'error':data['error'].toStringAsFixed(3)})),
             const SizedBox(height:8),
-            for(int i=0;i<6;i++)Row(children:[SizedBox(width:65,child:Text(tr(names[i]))),
+            if(_desktop)_WindowsReportPigments(names:names,counts:List<num>.from(data['counts'] as List))
+            else for(int i=0;i<6;i++)Row(children:[SizedBox(width:65,child:Text(tr(names[i]))),
               Expanded(child:LinearProgressIndicator(value:data['counts'][i]/1920000)),
               SizedBox(width:64,child:Text(percent(data['counts'][i]),textAlign:TextAlign.end))]),
             const Divider(),Text(finalTime),
           ]))));
     }catch(e){if(valid())error(e);}
     finally{if(mounted)setState(()=>openingReport=false);}
+  }
+}
+
+/// Keep report labels and values aligned using their real localized metrics.
+class _WindowsReportPigments extends StatelessWidget {
+  final List<String> names;
+  final List<num> counts;
+  const _WindowsReportPigments({required this.names,required this.counts});
+  String percent(int i)=>'${(counts[i]/19200).toStringAsFixed(1)}%';
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context).textTheme;
+    final style=theme.bodyMedium!;
+    final amounts=theme.labelMedium!.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]);
+    final direction=Directionality.of(context),scaler=MediaQuery.textScalerOf(context);
+    double measure(Iterable<String> texts,TextStyle textStyle,TextDirection dir){
+      final painter=TextPainter(textDirection:dir,textScaler:scaler,maxLines:1);
+      double width=0;
+      for(final text in texts){
+        painter.text=TextSpan(text:text,style:textStyle);painter.layout();
+        width=math.max(width,painter.width.ceilToDouble());
+      }
+      painter.dispose();return width;
+    }
+    final labelWidth=measure(names.map(tr),style,direction);
+    final valueWidth=measure(List.generate(names.length,percent),amounts,TextDirection.ltr);
+    return LayoutBuilder(builder:(ctx,box){
+      final stacked=scaler.scale(16)>20.8||
+        labelWidth+valueWidth+2*_WinSpace.related+100>box.maxWidth;
+      return Column(key:const ValueKey('windows-report-pigments'),
+        crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(tr('Pigment distribution'),style:theme.titleSmall),
+        const SizedBox(height:_WinSpace.micro),
+        for(int i=0;i<names.length;i++)Padding(key:ValueKey('windows-report-pigment-row-$i'),
+          padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),child:Builder(builder:(_){
+            final label=Text(tr(names[i]),key:ValueKey('windows-report-pigment-label-$i'),style:style);
+            final value=Text(percent(i),key:ValueKey('windows-report-pigment-value-$i'),
+              style:amounts,textAlign:TextAlign.end,textDirection:TextDirection.ltr);
+            final bar=LinearProgressIndicator(key:ValueKey('windows-report-pigment-bar-$i'),
+              value:counts[i]/1920000);
+            return stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,
+                spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[label,value]),
+              const SizedBox(height:_WinSpace.micro),bar,
+            ]):Row(children:[
+              SizedBox(width:labelWidth,child:label),const SizedBox(width:_WinSpace.related),
+              Expanded(child:bar),const SizedBox(width:_WinSpace.related),
+              SizedBox(width:valueWidth,child:value),
+            ]);
+          })),
+      ]);
+    });
   }
 }
 
