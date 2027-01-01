@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'package:openreflection_flutter/desktop_bridge.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,12 +22,17 @@ void main(){
     final cache=PaintingBinding.instance.imageCache;
     final original=cache.maximumSizeBytes;
     final calls=<String>[];
+    final clearReply=Completer<bool>();
+    final progress=DesktopWorker.instance.cacheProgress;
+    addTearDown(()=>progress.value=null);
     addTearDown(()=>cache.maximumSizeBytes=original);
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Dark',
         'animationMode':'Off','desktopDiskGiB':32};
       if(['saveDesktopDiskGiB','clearDesktopDiskCache','saveDesktopCacheMiB'].contains(call.method)){
-        calls.add('${call.method}/${call.arguments}');return true;
+        calls.add('${call.method}/${call.arguments}');
+        if(call.method=='clearDesktopDiskCache')return clearReply.future;
+        return true;
       }
       return null;
     });
@@ -59,7 +66,25 @@ void main(){
     await select('windows-disk-cache-budget');
     await tester.tap(find.text('128 GiB').hitTestable().last);await tester.pumpAndSettle();
     expect(tester.widget<DropdownButton<int>>(find.byKey(const ValueKey('windows-disk-cache-budget'))).value,128);
-    await select('windows-disk-cache-clear');
+    final clear=await visible('windows-disk-cache-clear');
+    final percent=find.byKey(const ValueKey('windows-disk-cache-percent'));
+    final indicator=find.byKey(const ValueKey('windows-disk-cache-progress-icon'));
+    expect(percent,findsNothing);
+    await tester.tap(clear);await tester.pump();
+    // The global busy indicator is already present. The local progress
+    // announcement must not move the clear action or the following controls.
+    final waitingRect=tester.getRect(clear);
+    progress.value=.42;await tester.pump();
+    expect(tester.widget<Text>(percent).data,'42%');
+    final meter=tester.widget<CircularProgressIndicator>(indicator);
+    expect(meter.value,.42);expect(meter.semanticsLabel,app.tr('Disk cache'));
+    expect(meter.semanticsValue,'42%');
+    expect(tester.getRect(clear),waitingRect);
+    expect(tester.widget<ListTile>(clear).enabled,isFalse);
+    progress.value=.85;await tester.pump();
+    expect(tester.widget<Text>(percent).data,'85%');expect(tester.getRect(clear),waitingRect);
+    progress.value=null;clearReply.complete(true);await tester.pumpAndSettle();
+    expect(percent,findsNothing);expect(indicator,findsNothing);
     expect(cache.maximumSizeBytes,original);
     await select('windows-memory-cache-budget');
     final largest=find.text('4096 MiB');
