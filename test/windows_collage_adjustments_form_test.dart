@@ -100,6 +100,7 @@ void main(){
     final pending=await changeBrightness();
     tester.platformDispatcher.textScaleFactorTestValue=2;
     tester.view.physicalSize=const Size(460,340)*ratio;await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull);
     for(final key in keys){
       await tester.ensureVisible(slider(key));await tester.pumpAndSettle();
       expect(slider(key).hitTestable(),findsOneWidget);
@@ -109,6 +110,11 @@ void main(){
     expect(apply.hitTestable(),findsOneWidget);
     await tap(cancel);
     expect(form,findsNothing);expect((keeps,crops,designs),counts);
+    expect(by('windows-collage-short-workspace'),findsOneWidget);
+    final openEditor=find.text(app.tr('Open in editor'));
+    await tester.ensureVisible(openEditor);await tester.pumpAndSettle();
+    expect(openEditor.hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
     tester.platformDispatcher.textScaleFactorTestValue=1;
     tester.view.physicalSize=const Size(1280,900)*ratio;await tester.pumpAndSettle();
     await open();expect(value('Brightness'),0);

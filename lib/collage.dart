@@ -1480,6 +1480,20 @@ class _LayoutEditorState extends State<LayoutEditor>{
               else Expanded(flex:3,child:controls),
             ]);
           }
+          // Very short Windows windows cannot fit the complete tab dock,
+          // caption and magnified action plus the canvas at once. Keep the
+          // artwork above a scrollable, intact control sequence instead
+          // of giving the board a negative height or clipping the action.
+          if(_desktop&&box.maxHeight<math.max(360.0,260+5*MediaQuery.textScalerOf(context).scale(16))){
+            return SingleChildScrollView(key:const ValueKey('windows-collage-short-workspace'),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                SizedBox(height:math.max(120.0,math.min(220.0,box.maxHeight*.65)),
+                  child:AbsorbPointer(absorbing:busy,child:board())),
+                caption(portraitCaptionHeight()),
+                AbsorbPointer(absorbing:busy,child:dock),
+                const SizedBox(height:_WinSpace.related),action,
+              ]));
+          }
           // Portrait also keeps the board and dock still throughout a
           // status change. Only the locked editing surfaces absorb input.
           return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
