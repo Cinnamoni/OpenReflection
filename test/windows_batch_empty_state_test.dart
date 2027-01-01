@@ -39,8 +39,13 @@ void main(){
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last,app.tr('Batch processing'));await tester.pumpAndSettle();
       await tester.tap(find.text(app.tr('Batch processing')).last);
-      await tester.pump();await tester.pump(const Duration(milliseconds:350));
       final loading=find.byKey(const ValueKey('windows-batch-loading'));
+      // The palette dismisses before launching Batch. The subsequent held
+      // queue read leaves the busy bar animating, so pump the route handoff
+      // explicitly rather than using pumpAndSettle on that busy state.
+      for(int i=0;i<20&&loading.evaluate().isEmpty;i++){
+        await tester.pump(const Duration(milliseconds:100));
+      }
       final empty=find.byKey(const ValueKey('windows-batch-empty'));
       final error=find.byKey(const ValueKey('windows-batch-error'));
       final status=find.byKey(const ValueKey('windows-batch-status'));

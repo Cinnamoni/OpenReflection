@@ -274,7 +274,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 209 | 10 | Describe undo and redo targets (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
 | 210 | 10 | Cancel and focus restoration (#950) | Physical checks pending | test/windows_palette_continuity_test.dart and workflow CI. |
 | 211 | 10 | Context-specific tools (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
-| 212 | 10 | Shared menu and palette terminology (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. Home follow-up #1025 aligns the Exported shelf's history button and empty explanation with file exports in all shipped locales, preserving Android Sent and library data. |
+| 212 | 10 | Shared menu and palette terminology (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. Home follow-up #1025 aligns the Exported shelf's history button and empty explanation with file exports in all shipped locales, preserving Android Sent and library data. Home follow-up #1043 uses each resolved command registry label for its rail text and shortcut tooltip; actual menu/palette parity and keyboard/semantic regression checks cover normal and enlarged RTL text. |
 | 213 | 10 | Remove duplicate Ready export and labels (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
 | 214 | 10 | Prioritise edit and file actions (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
 | 215 | 10 | Task-based menu sections (#950) | Physical checks pending | test/windows_task_groups_test.dart and workflow CI. |
