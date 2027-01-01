@@ -38,6 +38,8 @@ def find(label, tap=False, timeout=60):
     while time.monotonic() < deadline:
         rows = hierarchy()
         for text, box in rows:
+            if label in ('Skip','Auto','Apply','Continue') and label not in text.splitlines():
+                continue
             if label not in text or ('Switch to ' in text and not label.startswith('Switch to ')):
                 continue
             if tap:
@@ -91,6 +93,8 @@ def run(ordinary, optimized):
         print(adb('install', '-r', apk), flush=True)
         launch()
         if index == 0:
+            find('Skipper · 13.3', tap=True)
+            find('Continue', tap=True)
             find('Skip', tap=True)
             find('Choose photo')
             import_shared()
