@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Pass explicitly with -I on the benchmark invocation only.
+beforeProject { project ->
+    if (project.path == ':app') {
+        project.pluginManager.withPlugin('com.android.application') {
+            project.androidComponents.finalizeDsl { android ->
+                def release = android.buildTypes.getByName('release')
+                release.minifyEnabled = true
+                release.shrinkResources = true
+                def rules = project.file("${project.buildDir}/experimental-r8.pro")
+                rules.parentFile.mkdirs()
+                rules.text = '''
+                    # Preserve package-relative lookups for the pigment tables.
+                    -keep class org.openreflection.handoff.Skipper { *; }
+                    -keep class org.openreflection.handoff.RefinedCoverage { *; }
+                    -keep class org.openreflection.handoff.IdealYellowGrid { *; }
+                    -keep class io.flutter.** { *; }
+                    -keep class org.openreflection.handoff.ShareImport$Editor { *; }
+                '''
+                release.proguardFiles(android.getDefaultProguardFile('proguard-android-optimize.txt'), rules)
+            }
+        }
+    }
+}

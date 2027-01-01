@@ -1,0 +1,45 @@
+name: Android release device checks
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'lib/**'
+      - 'scripts/android_device*'
+      - 'scripts/android_experiment.gradle'
+      - '.github/workflows/android-device.yml'
+      - 'pubspec.yaml'
+permissions:
+  contents: read
+concurrency:
+  group: device-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android-device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check provenance
+        run: python3 scripts/audit.py
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: '3.24.5'
+          cache: true
+          cache-key: 'flutter-android-sdk-v1-:os:-:channel:-:version:-:arch:-:hash:'
+      - name: Build standard and optimized emulator APKs
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          flutter config --jdk-dir "$JAVA_HOME"
+          flutter pub get
+          flutter build apk --release --no-pub --target-platform android-x64 --no-shrink
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/standard.apk"
+          (cd android && ./gradlew --max-workers=3 -I ../scripts/android_experiment.gradle -Ptarget-platform=android-x64 -Ptarget=lib/main.dart -Ptree-shake-icons=true assembleRelease)
+          test -s build/app/outputs/mapping/release/mapping.txt
+          cp build/app/outputs/apk/release/app-release.apk "$RUNNER_TEMP/optimized.apk"
+      - name: Run release journeys on a clean API 34 emulator
+        run: bash scripts/android_device_run.sh
