@@ -725,6 +725,35 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     return label;
   }
 
+  Widget compactCandidate(int i){
+    final selected=index==i,source=tiles[i],label=batch.labels[i],style=category(i);
+    final applied=mapEquals(studio.values,batch.choices[i])&&
+        i==batch.choices.indexWhere((row)=>mapEquals(studio.values,row));
+    final caption=Text(_recipeTitle(style),maxLines:1,overflow:TextOverflow.ellipsis,
+        style:_autoCardTitleStyle(context));
+    return SizedBox(width:136,child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),
+      child:Material(key:ValueKey('auto-result-card-$i'),clipBehavior:Clip.antiAlias,
+        color:selected?_lilacWash:_interactive,
+        animationDuration:studio.motionConserve?Duration.zero:_motion(context,_Motion.fast),
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
+          side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
+        child:Semantics(selected:selected,child:InkWell(onTap:()=>pick(i),child:Column(children:[
+          SizedBox(height:82,width:120,child:Stack(fit:StackFit.expand,children:[
+            imageFor(source,small:true,onRetry:()=>retryTile(i,source)),
+            PositionedDirectional(start:0,bottom:0,child:DecoratedBox(
+              decoration:BoxDecoration(color:_interactive,borderRadius:BorderRadius.circular(8)),
+              child:Padding(padding:const EdgeInsets.symmetric(horizontal:3,vertical:2),
+                child:Text(batch.score(i),style:Theme.of(context).textTheme.labelSmall)))),
+          ])),
+          Expanded(child:Center(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:caption))),
+          if(style!=label)SizedBox(height:48,child:TextButton(
+              style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),
+              onPressed:working?null:()=>applyHere(i),child:Text(tr(label),maxLines:1,overflow:TextOverflow.ellipsis))),
+          if(applied||duplicates.contains(i))Text(tr(applied?'Applied':'Similar results'),
+              style:Theme.of(context).textTheme.labelSmall,maxLines:1,overflow:TextOverflow.ellipsis),
+        ]))))));
+  }
+
   Widget card(int i,double titleHeight,{double width=136,bool desktop=false,double artwork=120}){
     final selected=index==i;
     final label=batch.labels[i];
@@ -799,6 +828,8 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       IconButton(tooltip:tr('Close'),onPressed:menuActionPending||applying?null:()=>Navigator.pop(context),icon:const _StudioIcon(Icons.close_rounded)),
       Expanded(child:Text(tr('Auto suggestions'),textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
         style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),
+      if(!_desktop)IconButton(tooltip:tr('Score breakdown'),onPressed:working?null:()=>scoresFor(index),
+        icon:const _StudioIcon(Icons.analytics_outlined)),
       if(batch.history.isNotEmpty)IconButton(tooltip:tr('Previous suggestions'),
         onPressed:working?null:()=>setState((){
           final prior=batch.history.first;
@@ -874,6 +905,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       final sideDetails=spacious&&showDetails&&resultWidth>=748;
       gridActive=desktopGrid;
       if(!desktopGrid)gridColumns=1;
+      final compactStrip=!_desktop&&!wide&&box.maxHeight>=550&&MediaQuery.textScalerOf(ctx).scale(14)<=18;
       final strip=desktopGrid?LayoutBuilder(builder:(ctx,grid){
         final ids=desktopIds;
         final gap=spacious?_WinSpace.panel:_WinSpace.related;
@@ -889,7 +921,10 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
           padding:const EdgeInsets.fromLTRB(8,8,8,12),child:Wrap(
           spacing:gap,runSpacing:gap,alignment:WrapAlignment.center,children:[for(final i in ids)desktopCandidate(i,height,width,artwork)]));
       }):SingleChildScrollView(key:const ValueKey('auto-result-strip'),controller:roll,
-        scrollDirection:Axis.horizontal,child:IntrinsicHeight(child:Row(
+        scrollDirection:Axis.horizontal,child:compactStrip?
+          Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            for(final i in batch.rankedIds)compactCandidate(i)]):
+          IntrinsicHeight(child:Row(
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final i in batch.rankedIds)card(i,titleHeight)])));
       final panel=Column(mainAxisSize:MainAxisSize.min,children:[
         if(!spacious)...[
@@ -956,7 +991,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
               }),child:const VerticalDivider(width:12))))
           else if(wide)const SizedBox(width:12),
           SizedBox(width:wide?resultWidth:null,
-            height:wide?null:math.min(box.maxHeight*.57,MediaQuery.textScalerOf(ctx).scale(14)>18?460.0:392.0),
+            height:wide?null:compactStrip?326.0:math.min(box.maxHeight*.57,MediaQuery.textScalerOf(ctx).scale(14)>18?460.0:392.0),
             child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[
               if(wide)SizedBox(height:48,child:heading),
               Flexible(child:spacious?Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:panel):panel),

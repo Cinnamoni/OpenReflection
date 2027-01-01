@@ -1537,6 +1537,19 @@ public class FlutterHome extends TransferHost {
                 transmit(transmitting);
                 result.success(transferState());break;
             case "armNfc":armTransferTap();result.success(transferState());break;
+            case "batchProgress":
+                result.success(batchTotal==0?null:Map.of("total",batchTotal,"done",exportDone,
+                    "failed",batchRetry!=null,"writing",exportCommitting));
+                break;
+            case "batchDecision":
+                synchronized(this){
+                    boolean retry=Boolean.TRUE.equals(call.arguments);
+                    if(batchTotal==0||exportCommitting){result.success(false);break;}
+                    if(!retry)exportCancelled=true;
+                    if(batchRetry!=null)batchRetry.complete(retry);
+                    result.success(true);
+                }
+                break;
             case "libraryExportProgress":result.success(exportActive?(exportCommitting?-2:exportDone):-1);break;
             case "libraryExportCancel":
                 synchronized(this){
@@ -1655,8 +1668,9 @@ public class FlutterHome extends TransferHost {
             exportDone=0;exportCancelled=false;exportCommitting=false;exportActive=true;
             try{
                 exports.execute(studioTask(result,()->{
+                    batchTotal=inputs.size();
                     try{return exportBatch(recipe,inputs,destination,ticket);}
-                    finally{exportActive=false;}
+                    finally{batchTotal=0;batchRetry=null;exportActive=false;}
                 }));
             }catch(RejectedExecutionException closed){exportActive=false;result.error("busy","Export unavailable",null);}
             return;
@@ -1748,6 +1762,17 @@ public class FlutterHome extends TransferHost {
                 decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
             });
     }
+    private volatile int batchTotal;
+    private volatile CompletableFuture<Boolean> batchRetry;
+    private boolean retryBatchPhoto()throws Exception{
+        final CompletableFuture<Boolean> decision=new CompletableFuture<>();
+        synchronized(this){
+            if(exportCancelled||isDestroyed())return false;
+            batchRetry=decision;
+        }
+        try{return decision.get(5,TimeUnit.MINUTES);}
+        finally{batchRetry=null;}
+    }
     private int exportBatch(MethodCall recipe,List<Uri> inputs,Uri destination,int ticket)throws Exception{
         java.io.File temp=java.io.File.createTempFile("batch",".zip",getCacheDir());
         try{
@@ -1757,15 +1782,27 @@ public class FlutterHome extends TransferHost {
                 for(Uri item:inputs){
                     if(exportCancelled)return 0;
                     if(isDestroyed()||revision!=ticket)throw new java.io.IOException("Batch interrupted");
-                    Bitmap image=decodeInput(item);
-                    try{
-                        // Only the renderer needs the serial studio worker. Yield between photos.
-                        byte[] raw=worker.submit(()->(byte[])computePreview(recipe,ticket,1200,image,true,null)).get();
-                        if(exportCancelled)return 0;
-                        if(raw==null)throw new java.io.IOException("Batch interrupted");
-                        zip.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"Photo-%02d.png",++index)));
-                        zip.write(png(raw,false));zip.closeEntry();exportDone=index;
-                    }finally{image.recycle();}
+                    byte[] encoded;
+                    while(true){
+                        try{
+                            Bitmap image=decodeInput(item);
+                            try{
+                                // Never block the studio worker while waiting for user input.
+                                byte[] raw=worker.submit(()->(byte[])computePreview(recipe,ticket,1200,image,true,null)).get();
+                                if(exportCancelled)return 0;
+                                if(raw==null)throw new java.io.IOException("Batch interrupted");
+                                encoded=png(raw,false);
+                                if(encoded.length==0)throw new java.io.IOException("Cannot encode photo");
+                                break;
+                            }finally{image.recycle();}
+                        }catch(java.io.IOException|RuntimeException|ExecutionException failed){
+                            if(isDestroyed()||revision!=ticket)throw failed;
+                            if(!retryBatchPhoto())return 0;
+                        }
+                    }
+                    if(exportCancelled)return 0;
+                    zip.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"Photo-%02d.png",++index)));
+                    zip.write(encoded);zip.closeEntry();exportDone=index;
                 }
             }
             synchronized(this){
@@ -2285,7 +2322,11 @@ public class FlutterHome extends TransferHost {
     private volatile boolean exportCancelled,exportActive,exportCommitting;
     private volatile int exportDone;
     @Override protected void onDestroy(){
-        exportCancelled=true;exports.shutdown();
+        synchronized(this){
+            exportCancelled=true;
+            if(batchRetry!=null)batchRetry.complete(false);
+        }
+        exports.shutdown();
         if(librarySync!=null)librarySync.stopManual();
         savedThumbnails.close();
         revision++;displayEpoch++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();

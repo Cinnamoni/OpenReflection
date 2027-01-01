@@ -24,6 +24,18 @@ public final class Bitmap {
     public static Bitmap createBitmap(int[] pixels,int w,int h,Config config){
         Bitmap b=createBitmap(w,h,config);b.setPixels(pixels,0,w,0,0,w,h);return b;
     }
+    /** Convert directly into the final ARGB raster. Avoid a full getRGB scratch
+     * array and, for standard opaque JPEG data, a full intermediate bitmap. */
+    public static Bitmap fromDecoded(BufferedImage image,int width,int height){
+        int w=image.getWidth(),h=image.getHeight();
+        if(image.getType()==BufferedImage.TYPE_INT_ARGB||
+            (image.getType()==BufferedImage.TYPE_3BYTE_BGR&&(width!=w||height!=h)))
+            return createScaledBitmap(new Bitmap(image),width,height,true);
+        Bitmap converted=createBitmap(w,h,Config.ARGB_8888);
+        var buffer=(java.awt.image.DataBufferInt)converted.image.getRaster().getDataBuffer();
+        image.getRGB(0,0,w,h,buffer.getData(),0,w);
+        return createScaledBitmap(converted,width,height,true);
+    }
     public static Bitmap createScaledBitmap(Bitmap source,int w,int h,boolean filter){
         if(source.getWidth()==w&&source.getHeight()==h)return source;
         Bitmap b=createBitmap(w,h,Config.ARGB_8888);

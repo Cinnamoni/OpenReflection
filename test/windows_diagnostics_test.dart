@@ -19,6 +19,11 @@ void main(){
     expect(log.value.first.method,'request');
     expect(log.report,contains('Error'));
     expect(log.report,isNot(contains('private')));
+    log.stderrChunk('IOException: private phone.key'.codeUnits);
+    log.sample({'queueMs':18,'heapMiB':123,'cacheHits':2,'cacheReads':3});
+    expect(log.exportReport,contains('rendererIO'));
+    expect(log.exportReport,isNot(contains('private')));
+    expect(log.exportReport,contains('2 / 3'));
     log.clear();expect(log.value,isEmpty);
   });
   testWidgets('Desktop diagnostics updates and clears locally',(tester)async{
