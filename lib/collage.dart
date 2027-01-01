@@ -214,13 +214,25 @@ class _Photo {
   double zoom=1;
   Offset focus=const Offset(.5,.5);
   _Photo(this.id,this.size,this.thumb,{this.proof});
-  _Photo copy()=>_Photo(id,size,thumb,proof:proof)..zoom=zoom..focus=focus;
-  double scale(Rect rect)=>math.max(rect.width/size.width,rect.height/size.height)*zoom;
+  double brightness=0,contrast=0,saturation=0;
+  int turns=0;
+  bool mirror=false;
+  Size get oriented=>turns.isOdd?size.flipped:size;
+  Offset sourceDelta(Offset d)=>_turn(Offset(mirror?-d.dx:d.dx,d.dy),-turns*math.pi/2);
+  ColorFilter? get filter{
+    if(brightness==0&&contrast==0&&saturation==0)return null;
+    final gain=1+contrast,amount=gain*(1+saturation),offset=brightness*128+128*(1-gain);
+    final a=(gain-amount)*.2126,b=(gain-amount)*.7152,c=(gain-amount)*.0722;
+    return ColorFilter.matrix([a+amount,b,c,0,offset,a,b+amount,c,0,offset,a,b,c+amount,0,offset,0,0,0,1,0]);
+  }
+  _Photo copy()=>_Photo(id,size,thumb,proof:proof)..zoom=zoom..focus=focus
+    ..brightness=brightness..contrast=contrast..saturation=saturation..turns=turns..mirror=mirror;
+  double scale(Rect rect)=>math.max(rect.width/oriented.width,rect.height/oriented.height)*zoom;
   // Normalized crop centre follows the photo across template and order changes.
   Rect crop(Rect rect){
     final s=scale(rect);
-    final w=math.min(1.0,rect.width/(size.width*s));
-    final h=math.min(1.0,rect.height/(size.height*s));
+    final w=math.min(1.0,(turns.isOdd?rect.height:rect.width)/(size.width*s));
+    final h=math.min(1.0,(turns.isOdd?rect.width:rect.height)/(size.height*s));
     return Rect.fromLTWH((focus.dx-w/2).clamp(0.0,1-w).toDouble(),
       (focus.dy-h/2).clamp(0.0,1-h).toDouble(),w,h);
   }
@@ -307,7 +319,13 @@ class _BoardPainter extends CustomPainter{
         final photo=model.photos[i],image=full?[i]??photo.thumb;
         final crop=full==null||photo.proof!=null?photo.crop(inner):const Rect.fromLTWH(0,0,1,1);
         final src=Rect.fromLTRB(crop.left*image.width,crop.top*image.height,crop.right*image.width,crop.bottom*image.height);
-        c.drawImageRect(image,src,inner,Paint()..filterQuality=miniature?FilterQuality.low:FilterQuality.medium);
+        c.translate(inner.center.dx,inner.center.dy);
+        if(photo.mirror)c.scale(-1,1);
+        c.rotate(photo.turns*math.pi/2);
+        final dest=Rect.fromCenter(center:Offset.zero,width:photo.turns.isOdd?inner.height:inner.width,
+          height:photo.turns.isOdd?inner.width:inner.height);
+        c.drawImageRect(image,src,dest,Paint()..colorFilter=photo.filter
+          ..filterQuality=miniature?FilterQuality.low:FilterQuality.medium);
       }
       c.restore();
       if(style==8){
@@ -703,6 +721,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         'margin':model.margin,'gap':model.gap,'radius':model.radius,
         'sections':model.custom?.map((r)=>[r.left,r.top,r.right,r.bottom]).toList(),
         'photos':[for(final p in model.photos){
+          'brightness':p.brightness,'contrast':p.contrast,'saturation':p.saturation,'turns':p.turns,'mirror':p.mirror,
           'width':p.size.width,'height':p.size.height,'x':p.focus.dx,'y':p.focus.dy,'zoom':p.zoom,
         }],
       },model.count,(i)async{
@@ -751,7 +770,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
         final codec=await ui.instantiateImageCodec(bytes,targetWidth:480,allowUpscaling:false);
         try{
           board.photos.add(_Photo(null,size,(await codec.getNextFrame()).image,proof:bytes)
-            ..focus=focus..zoom=zoom);
+            ..focus=focus..zoom=zoom
+            ..brightness=number(row['brightness']??0,-1,1)..contrast=number(row['contrast']??0,-1,1)
+            ..saturation=number(row['saturation']??0,-1,1)..turns=number(row['turns']??0,0,3).toInt()
+            ..mirror=row['mirror']==true);
         }finally{codec.dispose();}
         if(!mounted)return;
       }
@@ -813,11 +835,44 @@ class _LayoutEditorState extends State<LayoutEditor>{
     }
     return -1;
   }
+  bool ink=false;
+  Future<void> adjustments()async{
+    if(current==null||busy)return;
+    endCropGesture();
+    final original=current!,p=original.copy();
+    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh){
+      Widget slider(String label,double value,ValueChanged<double> change)=>Column(children:[
+        Text('${tr(label)} · ${(value*100).round()}'),
+        Slider(min:-1,max:1,value:value,onChanged:(v)=>refresh(()=>change(v))),
+      ]);
+      final preview=_Collage()..copyFrom(model);
+      preview.photos[selected]=p;
+      return AlertDialog(scrollable:true,title:Text(tr('Adjustments')),content:SizedBox(width:420,
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          SizedBox(height:200,child:Center(child:AspectRatio(aspectRatio:preview.canvas.aspectRatio,
+            child:CustomPaint(painter:_BoardPainter(preview,selected:selected))))),
+          Wrap(children:[
+            IconButton(tooltip:tr('Rotate'),icon:const _StudioIcon(Icons.rotate_right),onPressed:()=>refresh(()=>p.turns=(p.turns+1)%4)),
+            IconButton(tooltip:tr('Mirror'),icon:const _StudioIcon(Icons.flip),onPressed:()=>refresh(()=>p.mirror=!p.mirror)),
+            TextButton(onPressed:()=>refresh((){
+              p.turns=0;p.mirror=false;p.brightness=p.contrast=p.saturation=0;
+            }),child:Text(tr('Reset'))),
+          ]),
+          slider('Brightness',p.brightness,(v)=>p.brightness=v),
+          slider('Contrast',p.contrast,(v)=>p.contrast=v),
+          slider('Saturation',p.saturation,(v)=>p.saturation=v),
+        ])),actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply'))),
+        ]);
+    }));
+    if(mounted&&accepted==true&&current==original)edit(()=>model.photos[selected]=p);
+  }
   bool resizing=false;
   void smart(){
     final chosen=current;
     if(busy||chosen==null)return;
-    final plan=smartCollage([for(final p in model.photos)p.size],canvas:model.canvas,
+    final plan=smartCollage([for(final p in model.photos)p.oriented],canvas:model.canvas,
       margin:model.margin,gap:model.gap,zoom:[for(final p in model.photos)p.zoom]);
     final ordered=[for(final i in plan.order)model.photos[i]];
     edit((){
@@ -919,7 +974,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         update((){
           if(continuous!='gesture')remember('gesture');
           p.zoom=(startZoom*d.scale).clamp(1.0,5.0).toDouble();
-          final delta=(startPoint*(p.zoom/startZoom)-point)/p.scale(frame.photo);
+          final delta=p.sourceDelta(startPoint*(p.zoom/startZoom)-point)/p.scale(frame.photo);
           p.focus=startFocus+Offset(delta.dx/p.size.width,delta.dy/p.size.height);
           p.focus=p.crop(frame.photo).center;
         });
@@ -927,6 +982,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       onScaleEnd:(_)=>endCropGesture(),
       child:ClipRect(child:Stack(fit:StackFit.expand,children:[
         CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:target>=0?target:selected)),
+        if(ink&&current!=null)_CollageInkView(model),
         if(resizing&&model.style<8&&current!=null)handles(scale),
       ])),
     )),_nudgeKeys((delta){
@@ -934,7 +990,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
       if(p==null||busy||touched>=0)return;
       final rect=model.frames[selected].photo;
       edit((){
-        p.focus-=Offset(delta.dx/p.size.width,delta.dy/p.size.height);
+        final shift=p.sourceDelta(delta);
+        p.focus-=Offset(shift.dx/p.size.width,shift.dy/p.size.height);
         p.focus=p.crop(rect).center;
       });
     }));
@@ -1011,11 +1068,15 @@ class _LayoutEditorState extends State<LayoutEditor>{
               case 1:history(true);
               case 2:edit((){model.custom=null;model.landscape=!model.landscape;});
               case 3:smart();
+              case 7:adjustments();
+              case 8:update(()=>ink=!ink);
               case 5:saveCollage();
               case 6:_chooseCollage(context).then((key){if(mounted&&key!=null)restoreCollage(key);});
               case 4:update(()=>resizing=!resizing);
             }
           },itemBuilder:(_)=>[
+            PopupMenuItem(value:7,enabled:!empty,child:Text(tr('Adjustments'))),
+            CheckedPopupMenuItem(value:8,enabled:!empty,checked:ink,child:Text(tr('E Ink preview'))),
             PopupMenuItem(value:5,enabled:!empty,child:Text(tr('Save collage'))),
             PopupMenuItem(value:6,child:Text(tr('Saved collages'))),
             PopupMenuItem(value:3,enabled:!empty,child:Text(tr('Smart layout'))),
@@ -1316,4 +1377,51 @@ Future<String?> _chooseCollage(BuildContext context)async{
                 }));
           })),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))])));
   }catch(e){if(context.mounted)notice(context,e);return null;}
+}
+
+class _CollageInkView extends StatefulWidget{
+  final _Collage model;
+  const _CollageInkView(this.model);
+  @override State<_CollageInkView> createState()=>_CollageInkViewState();
+}
+class _CollageInkViewState extends State<_CollageInkView>{
+  Timer? delay;
+  int token=0;
+  ui.Image? proof;
+  bool failed=false;
+  @override void initState(){super.initState();refresh();}
+  @override void didUpdateWidget(_CollageInkView old){super.didUpdateWidget(old);refresh();}
+  void refresh(){
+    final ticket=++token;
+    delay?.cancel();
+    proof?.dispose();proof=null;failed=false;
+    delay=Timer(const Duration(milliseconds:160),()async{
+      try{
+        final board=widget.model;
+        final size=board.canvas/2;
+        final recorder=ui.PictureRecorder();
+        _BoardPainter(board).paint(Canvas(recorder),size);
+        final picture=recorder.endRecording();
+        final w=size.width.toInt(),h=size.height.toInt();
+        late ByteData data;
+        try{
+          final image=await picture.toImage(w,h);
+          try{data=(await image.toByteData(format:ui.ImageByteFormat.rawRgba))!;}
+          finally{image.dispose();}
+        }finally{picture.dispose();}
+        if(!mounted||token!=ticket)return;
+        final pixels=await compute(collageInk,(data.buffer.asUint8List(),w));
+        if(!mounted||token!=ticket)return;
+        ui.decodeImageFromPixels(pixels,w,h,ui.PixelFormat.rgba8888,(image){
+          if(!mounted||token!=ticket){image.dispose();return;}
+          setState(()=>proof=image);
+        });
+      }catch(_){if(mounted&&token==ticket)setState(()=>failed=true);}
+    });
+  }
+  @override void dispose(){delay?.cancel();proof?.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>IgnorePointer(child:proof!=null?
+    RawImage(image:proof,fit:BoxFit.fill):Align(alignment:Alignment.topRight,
+      child:Card(child:Padding(padding:const EdgeInsets.all(8),child:failed?
+        Text(tr('Preview unavailable')):const SizedBox.square(dimension:16,child:CircularProgressIndicator())))));
 }
