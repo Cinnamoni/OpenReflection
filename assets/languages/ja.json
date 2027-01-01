@@ -3,6 +3,9 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Replace adjustments?": "調整を置き換えますか？",
+    "Keep tone adjustments": "トーン調整を保持",
+    "Apply entire profile": "プロファイル全体を適用",
     "Keep projects and saved photos in sync.": "プロジェクトと保存した写真を同期します。",
     "Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. The frame is not involved.": "まず Windows NFC リモートでペアリングします。両方の端末でライブラリ › プロジェクトの設定 › ライブラリ同期を開きます。プライベート Wi-Fi の PC アドレスを選び、Windows で今すぐ同期を選んでから 90 秒以内に Android でも今すぐ同期を選びます。フレームへのタップは不要です。",
     "In Settings › Photo library, turn on Automatic Library sync on both devices (off by default). Keep Windows running, even minimised. Android may defer sync to save battery. Reopen Library to refresh the list.": "設定 › 写真ライブラリで両方の端末のライブラリの自動同期をオンにします（初期設定はオフ）。Windows のアプリは最小化しても起動したままにします。Android は電池節約のため同期を遅らせることがあります。ライブラリを開き直して一覧を更新します。",

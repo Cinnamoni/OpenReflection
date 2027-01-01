@@ -3,6 +3,9 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Replace adjustments?": "Thay thế các điều chỉnh?",
+    "Keep tone adjustments": "Giữ điều chỉnh tông màu",
+    "Apply entire profile": "Áp dụng toàn bộ cấu hình",
     "Keep projects and saved photos in sync.": "Đồng bộ dự án và ảnh đã lưu.",
     "Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. The frame is not involved.": "Ghép đôi trước bằng điều khiển NFC từ xa của Windows. Trên mỗi thiết bị, mở Thư viện › Tùy chọn dự án › Đồng bộ thư viện. Chọn Địa chỉ máy tính của Wi-Fi riêng, chọn Đồng bộ ngay trên Windows rồi trên Android trong vòng 90 giây. Không cần chạm vào khung.",
     "In Settings › Photo library, turn on Automatic Library sync on both devices (off by default). Keep Windows running, even minimised. Android may defer sync to save battery. Reopen Library to refresh the list.": "Trong Cài đặt › Thư viện ảnh, bật Tự động đồng bộ thư viện trên cả hai thiết bị (mặc định tắt). Giữ ứng dụng chạy trên Windows, kể cả khi thu nhỏ. Android có thể hoãn đồng bộ để tiết kiệm pin. Mở lại Thư viện để làm mới danh sách.",
