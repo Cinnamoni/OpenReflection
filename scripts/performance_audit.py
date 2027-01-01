@@ -82,7 +82,7 @@ def bench(folder):
         catalog = host.call("catalog")
         host.call("settings")
         sample("backend_ready_ms",start)
-        recipe = dict.fromkeys("Dither Texture Filter light distanceSim rotation flip fill x y paper Brightness Sharpness Clarity Border Exposure S-curve".split(),0)
+        recipe = dict.fromkeys("Dither Texture Filter light distanceSim rotation flip fill x y paper Brightness Sharpness Clarity Border Exposure S-curve Red Yellow Green Cyan Blue Purple Shadows Highlights".split(),0)
         recipe.update({"Lab range":0,"Text protection":0,"PC-98":0,"zoom":1,"Saturation":100,"Contrast":100,
             "Strength":100,"Texture mix":55,"Pattern size":16,"Lanczos3":1,"Edges":-1,"Pixel size":4})
         def pick():
@@ -105,6 +105,8 @@ def bench(folder):
                 raise RuntimeError("Missing draft")
             if i:
                 sample("preview_ms",start)
+        if not host.call("render",recipe,binary=True):
+            raise RuntimeError("Missing approved snapshot source")
         # Request identical output through both paths, including small-image fallback.
         for binary in (False,True):
             start = clock()

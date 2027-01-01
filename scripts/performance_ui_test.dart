@@ -38,12 +38,21 @@ void main(){
     await tester.pumpAndSettle();
     final home=watch.elapsedMicroseconds/1000;
     library=true;
-    watch.reset();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    final grid=find.byKey(const ValueKey<int>(0)).evaluate().where((e)=>e.widget is GridView).single.widget as GridView;
+    await tester.enterText(find.byType(TextField).last,'Library');
+    await tester.pumpAndSettle();
+    final action=find.byKey(const ValueKey('windows-palette-library'));
+    expect(action,findsOneWidget);
+    watch.reset();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    final grids=tester.widgetList<GridView>(find.byType(GridView)).where((grid)=>
+        grid.childrenDelegate.estimatedChildCount==1000&&grid.controller?.hasClients==true);
+    expect(grids,isNotEmpty,reason:'Expected an attached 1,000-item Library grid');
+    final grid=grids.first;
     final controller=grid.controller!;
     expect(controller.position.maxScrollExtent,greaterThan(5000));
     final load=watch.elapsedMicroseconds/1000;
