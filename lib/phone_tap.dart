@@ -58,6 +58,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   List<String> addresses=[];
   String selected='',secret='',message='';
   bool listening=false;
+  bool qrManualExpanded=false;
   bool fast=false,paired=false,busy=false,manual=false,loaded=false;
   TapPhase phase=TapPhase.setup;
   int? percent;
@@ -197,6 +198,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   }
   Future<void> start() async {
     if(_desktop&&!paired){
+      qrManualExpanded=false;
       secret=await bridge.invokeMethod<String>('tapPair')??'';
       if(!mounted)return;
       if(secret.isEmpty)throw StateError('Missing code');
@@ -276,15 +278,40 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       ]));
   }
 
-  Widget qr()=>panel([
-    ClipRRect(borderRadius:BorderRadius.circular(12),child:QrImageView(
-      data:tapPairingQr(selected,secret),size:200,padding:const EdgeInsets.all(20),
-      backgroundColor:Colors.white,semanticsLabel:tr('Private Wi-Fi pairing code'))),
-    const SizedBox(height:8),
-    Text(selected,style:Theme.of(context).textTheme.labelLarge),
-    ExpansionTile(tilePadding:EdgeInsets.zero,title:Text(tr('Enter manually')),
-      children:[SelectableText(secret,style:const TextStyle(fontFamily:'monospace'))]),
-  ]);
+  Widget qr()=>Container(
+    key:const ValueKey('windows-tap-qr-panel'),
+    width:double.infinity,padding:_WinSpace.panelInsets,
+    decoration:BoxDecoration(color:_canvas,borderRadius:_desktopPanelRadius,
+      border:Border.all(color:_hairline)),
+    child:LayoutBuilder(builder:(ctx,box){
+      final theme=Theme.of(ctx).textTheme;
+      final horizontal=box.maxWidth>=350&&MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+      final image=ClipRRect(borderRadius:_desktopPanelRadius,child:QrImageView(
+        data:tapPairingQr(selected,secret),size:200,padding:const EdgeInsets.all(20),
+        backgroundColor:Colors.white,semanticsLabel:tr('Private Wi-Fi pairing code')));
+      final details=Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('PC address'),style:theme.titleSmall),
+        const SizedBox(height:_WinSpace.micro),
+        Directionality(textDirection:TextDirection.ltr,child:SelectableText(selected,
+          key:const ValueKey('windows-tap-qr-address'),style:theme.bodyMedium)),
+        const SizedBox(height:_WinSpace.related),
+        ExpansionTile(initiallyExpanded:qrManualExpanded,
+          onExpansionChanged:(value)=>qrManualExpanded=value,
+          tilePadding:EdgeInsets.zero,title:Text(tr('Enter manually')),
+          childrenPadding:const EdgeInsets.only(bottom:_WinSpace.related),
+          expandedCrossAxisAlignment:CrossAxisAlignment.start,
+          children:[Text(tr('Pairing code'),style:theme.titleSmall),
+            const SizedBox(height:_WinSpace.micro),
+            Directionality(textDirection:TextDirection.ltr,child:SelectableText(secret,
+              key:const ValueKey('windows-tap-qr-secret'),
+              style:theme.bodyMedium?.copyWith(fontFamily:'monospace')))]),
+      ]);
+      return horizontal?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        image,const SizedBox(width:_WinSpace.related),Expanded(child:details),
+      ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+        Center(child:image),const SizedBox(height:_WinSpace.related),details,
+      ]);
+    }));
 
   Widget options()=>ExpansionTile(
     tilePadding:EdgeInsets.zero,title:Text(tr('Transfer options')),
@@ -301,7 +328,8 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
           onChanged:busy?null:setFast),
         if(paired&&selected.isNotEmpty)TextButton.icon(icon:const _StudioIcon(Icons.qr_code),
           onPressed:busy?null:()=>perform(()async{
-            secret=await bridge.invokeMethod<String>('tapShowCode')??'';
+            qrManualExpanded=false;
+             secret=await bridge.invokeMethod<String>('tapShowCode')??'';
             if(mounted)phase=TapPhase.setup;
           }),label:Text(tr('Show QR code'))),
         TextButton(onPressed:busy?null:()=>perform(load),child:Text(tr('Refresh addresses'))),
