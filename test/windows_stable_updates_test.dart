@@ -151,7 +151,13 @@ void main(){
     expect(find.text('Update available'),findsOneWidget);
     expect(find.text('OpenReflection 4.01'),findsOneWidget);
     expect(find.text('Portable ZIP'),findsOneWidget);
-    expect(links,isEmpty);
+    final installed=find.byKey(const ValueKey('windows-installed-version'));
+    final latest=find.byKey(const ValueKey('windows-latest-version'));
+    expect(installed,findsOneWidget);expect(latest,findsOneWidget);
+    final oldA=tester.getRect(installed),oldB=tester.getRect(latest);
+    expect(oldA.top,closeTo(oldB.top,1));
+    expect(oldB.left-oldA.right,closeTo(16,1));
+    expect(checks,1);expect(links,isEmpty);expect(credentialWrites,isEmpty);
     await tester.ensureVisible(open);await tester.pump();await tester.tap(open);await tester.pumpAndSettle();
     expect(links,['https://github.com/Cinnamoni/OpenReflection/releases/tag/v4.01']);
     pending=Completer();await tester.ensureVisible(check);await tester.pump();await tester.tap(check);await tester.pump();
@@ -174,6 +180,47 @@ void main(){
     expect(find.text('OpenReflection 4.88'),findsNothing);
     expect(androidCalls,0);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+  });
+  for(final language in ['en','ar'])testWidgets('Windows version summary stays readable at 200% without rechecking ($language)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    app.selectAppLanguage(language);addTearDown(()=>app.selectAppLanguage('en'));
+    tester.view.physicalSize=const Size(1100,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    var checks=0;final external=<String>[];
+    WindowsUpdateService.debugOverride=WindowsUpdateService(installed:'4.00.0',request:()async{
+      checks++;return response([release('4.01')]);
+    });
+    addTearDown(()=>WindowsUpdateService.debugOverride=null);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      if(call.method=='hasWindowsReleaseAccess')return false;
+      if(['openStableWindowsRelease','saveWindowsReleaseAccess','removeWindowsReleaseAccess'].contains(call.method))
+        external.add(call.method);
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.light),
+      builder:(_,child)=>Directionality(textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
+      home:const app.SoftwareUpdates()));
+    await tester.pumpAndSettle();
+    final check=find.byKey(const ValueKey('windows-updates-check'));
+    await tester.tap(check);await tester.pumpAndSettle();
+    final installed=find.byKey(const ValueKey('windows-installed-version'));
+    final latest=find.byKey(const ValueKey('windows-latest-version'));
+    final a=tester.getRect(installed),b=tester.getRect(latest);
+    expect(language=='ar'?a.left-b.right:b.left-a.right,closeTo(16,1));
+    expect(a.top,closeTo(b.top,1));
+    tester.view.physicalSize=const Size(500,600);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(latest).top-tester.getRect(installed).bottom,closeTo(8,1));
+    expect(find.descendant(of:installed,matching:find.text('4.00')),findsOneWidget);
+    expect(find.descendant(of:latest,matching:find.text('OpenReflection 4.01')),findsOneWidget);
+    expect(checks,1);expect(external,isEmpty);expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
   });
   testWidgets('Android SoftwareUpdates retains the native APK interface',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.android;
