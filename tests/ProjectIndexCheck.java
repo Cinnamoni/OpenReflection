@@ -69,6 +69,15 @@ public final class ProjectIndexCheck {
             assert !index.expired(2,Collections.emptySet(),last).contains(first);
             assert index.list(false).size()==count;
             assert bytes==88L*thumbSize;
+            Map<String,String> originals=index.originals();
+            assert originals.size()==count&&new HashSet<>(originals.values()).size()==1;
+            byte[] different=new byte[64];different[63]=1;
+            Files.write(index.file(first,".png").toPath(),different);
+            assert index.file(first,".png").setLastModified(1600000000000L);
+            Files.delete(index.file(star,".png").toPath());
+            originals=index.originals();
+            assert originals.size()==count-2&&!originals.containsKey(first)&&!originals.containsKey(star);
+            assert index.list(false).size()==count;
             System.out.printf(java.util.Locale.ROOT,"89-project index: eager %d thumbnail bytes, metadata-only 0; warm median timings %.2f/%.2f ms%n",bytes,eager[10]/1e6,metadata[10]/1e6);
         }finally{
             try(var paths=Files.walk(root)){for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}

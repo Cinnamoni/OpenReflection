@@ -3,6 +3,13 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Variations": "变体",
+    "Stack images": "堆叠图片",
+    "Expand stack": "展开堆叠",
+    "Collapse stack": "收起堆叠",
+    "Unstack": "取消堆叠",
+    "Remove from stack": "从堆叠中移除",
+    "Could not save stacks": "无法保存堆叠",
     "Legacy profiles": "旧版配置",
     "Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.": "先选择配置，再调整亮度和对比度。展开分区可查看更多控件。",
     "Choose a profile in the Editor. Enable Legacy profiles to include older choices.": "在编辑器中选择配置。启用旧版配置可显示以前的选项。",

@@ -961,10 +961,12 @@ class _LayoutEditorState extends State<LayoutEditor>{
           final workstation=_desktop&&box.maxWidth>=900;
           final wide=workstation||box.maxWidth>=500&&box.maxWidth>box.maxHeight*1.25;
           final hint=tr(empty?'Sample layout · Choose photos to begin':
-            _desktop?'Drag to frame · Photo zoom slider':'Drag to frame · Pinch to zoom')+(empty?'':' · '+tr('Hold and drag to swap'));
+            _desktop?'Drag to frame · Photo zoom slider':'Drag to frame · Pinch to zoom');
           final captionStyle=TextStyle(fontSize:13,color:_secondaryText);
           Widget statusRow()=>ConstrainedBox(constraints:const BoxConstraints(minHeight:46),
-            child:Center(child:Text(busy?status:hint,textAlign:TextAlign.center,style:captionStyle)));
+            child:Center(child:Tooltip(
+              message:busy||empty?'':tr('Hold and drag to swap'),
+              child:Text(busy?status:hint,textAlign:TextAlign.center,style:captionStyle))));
           Widget caption(double height)=>SizedBox(height:height,child:Center(
             child:SingleChildScrollView(key:ValueKey(busy),child:statusRow())));
           double portraitCaptionHeight(){

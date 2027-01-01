@@ -107,9 +107,29 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
       target:pane?.target?.group==title?pane?.target:null,anchor:pane?.anchor);
     final groups=[
       group('Status',[
-        ListTile(leading:const _StudioIcon(Icons.info_outline),
-          title:Text(tr('Installed version')),
-          subtitle:Text(version?.toString()??tr('Version unavailable'),style:versionStyle)),
+        Padding(padding:_WinSpace.panelInsets,child:LayoutBuilder(builder:(ctx,box){
+          final paired=release!=null&&box.maxWidth>=420&&MediaQuery.textScalerOf(ctx).scale(16)<=20.8;
+          Widget versionBlock(String key,IconData icon,String label,String value)=>Row(
+            key:ValueKey(key),crossAxisAlignment:CrossAxisAlignment.start,children:[
+              SizedBox(width:_WinSpace.icon,child:_StudioIcon(icon,size:_WinSpace.icon)),
+              const SizedBox(width:_WinSpace.related),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(tr(label),style:theme.textTheme.titleSmall),
+                const SizedBox(height:_WinSpace.micro),
+                Text(value,style:versionStyle),
+              ])),
+            ]);
+          final installed=versionBlock('windows-installed-version',Icons.info_outline,
+            'Installed version',version?.toString()??tr('Version unavailable'));
+          if(release==null)return installed;
+          final latest=versionBlock('windows-latest-version',Icons.system_update_outlined,
+            'Latest stable Windows release','OpenReflection ${release.version}');
+          return paired?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Expanded(child:installed),const SizedBox(width:_WinSpace.group),Expanded(child:latest),
+          ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            installed,const SizedBox(height:_WinSpace.related),latest,
+          ]);
+        })),
         ListTile(key:const ValueKey('windows-updates-check'),
           leading:const _StudioIcon(Icons.refresh),
           title:Text(tr('Check for updates')),
@@ -142,6 +162,10 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
           enabled:!checking&&!opening,onTap:checking||opening?null:open),
         if(openFailed)ListTile(leading:const _StudioIcon(Icons.error_outline),
           title:Semantics(liveRegion:true,child:Text(tr('Could not open the browser. Try again.')))),
+        if(release!=null)for(final asset in release.assets)ListTile(
+          leading:_StudioIcon(asset.endsWith('.zip')?Icons.archive_outlined:Icons.install_desktop),
+          title:Text(tr(asset.endsWith('.zip')?'Portable ZIP':'Windows x64 installer')),
+          subtitle:SelectableText(asset,style:detailStyle)),
       ]),
       group('Read-only GitHub access',[
         ListTile(key:const ValueKey('windows-release-access'),
@@ -156,14 +180,7 @@ class _WindowsSoftwareUpdatesState extends State<SoftwareUpdates>{
           enabled:!waiting,onTap:waiting?null:()=>configureAccess(remove:true)),
         if(accessError)ListTile(title:Text(tr('Could not access Windows Credential Manager. Try again.'))),
       ]),
-      if(release!=null)_SettingsGroup('Latest stable Windows release',[
-        ListTile(leading:const _StudioIcon(Icons.system_update_outlined),
-          title:Text('OpenReflection ${release.version}',style:versionStyle)),
-        for(final asset in release.assets)ListTile(
-          leading:_StudioIcon(asset.endsWith('.zip')?Icons.archive_outlined:Icons.install_desktop),
-          title:Text(tr(asset.endsWith('.zip')?'Portable ZIP':'Windows x64 installer')),
-          subtitle:SelectableText(asset,style:detailStyle)),
-      ]),
+
     ];
     if(pane!=null)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:groups);
     return Scaffold(
