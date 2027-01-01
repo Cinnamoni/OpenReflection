@@ -87,5 +87,6 @@ void main(){
       expect(last,before);expect(renders,count);expect(saves,saved);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
     });
 }

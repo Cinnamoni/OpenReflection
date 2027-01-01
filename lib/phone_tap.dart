@@ -38,6 +38,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
   final address=TextEditingController(),code=TextEditingController();
   List<String> addresses=[];
   String selected='',secret='',message='';
+  bool phoneBluetooth=false;
   bool listening=false;
   bool qrManualExpanded=false;
   bool fast=false,paired=false,busy=false,manual=false,loaded=false;
@@ -191,7 +192,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       if(pairingSecret.isEmpty)throw StateError('Missing code');
       secret=pairingSecret;paired=true;
     }
-    await bridge.invokeMethod<bool>(_desktop&&fast?'tapStartFast':'tapStart',_desktop?selected:{
+    await bridge.invokeMethod<bool>(_desktop&&phoneBluetooth?'tapStartPhone':_desktop&&fast?'tapStartFast':'tapStart',_desktop?selected:{
       'ip':address.text.trim(),'code':code.text.trim()});
     if(!current())return;
     paired=true;
@@ -241,7 +242,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
       child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text(trFormat('{pairing} · {address} · {speed} Bluetooth',{
           'pairing':tr(paired?'Pairing configured':'Pairing needed'),
-          'address':selected.isEmpty?tr('Offline'):selected,'speed':tr(fast?'Fast':'Standard')}),
+          'address':selected.isEmpty?tr('Offline'):selected,'speed':tr(phoneBluetooth?'Phone':fast?'Fast':'Standard')}),
           key:const ValueKey('windows-connection-summary'),textAlign:TextAlign.center,style:theme.textTheme.bodySmall),
         if(running||done)...[
           const SizedBox(height:_WinSpace.related),
@@ -310,7 +311,10 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
           decoration:InputDecoration(labelText:tr('PC address')),
           items:[for(final ip in addresses)DropdownMenuItem(value:ip,child:Text(ip,textDirection:TextDirection.ltr))],
           onChanged:busy?null:(ip)=>setState(()=>selected=ip!)),
-        SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Fast Bluetooth transfer')),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Use phone Bluetooth')),
+          subtitle:Text(tr('Send the photo over Wi-Fi. Keep the Android remote open near Skipper.')),
+          value:phoneBluetooth,onChanged:busy?null:(value)=>setState(()=>phoneBluetooth=value)),
+        if(!phoneBluetooth)SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Fast Bluetooth transfer')),
           subtitle:Text(tr('Turn off if sending stalls.')),value:fast,
           onChanged:busy?null:setFast),
         if(paired&&selected.isNotEmpty)TextButton.icon(icon:const _StudioIcon(Icons.qr_code),
@@ -354,6 +358,8 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         (Icons.check_circle_outline,'Saving to Android','Skipper accepted the photo. Waiting for Android to confirm the copy.'),
       TapPhase.handedOff=>(Icons.check_circle_outline,'Tap sent to Windows','You can move your phone away. Follow the photo transfer on your PC.'),
       TapPhase.failed=>(Icons.error_outline,'Transfer interrupted',message=='Stopped'?'Return to the remote and try again.':message),
+      TapPhase.sending when !_desktop||phoneBluetooth=>(Icons.bluetooth,'Sending photo',
+        'Keep the Android remote open near Skipper and stay connected to Wi-Fi.'),
       TapPhase.sending=>(Icons.bluetooth,'Sending photo','Keep Skipper near your PC until the transfer finishes.'),
       TapPhase.connecting=>(Icons.bluetooth,'Connecting',message),
       TapPhase.reading=>(Icons.nfc,'Tap Skipper',message.startsWith('Lift')?message:
@@ -366,10 +372,12 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         'On Android, choose the NFC icon on Home. Scan this private code, then start NFC and tap Skipper.':
         'Scan this private code in Windows NFC remote. Choose Wait for tap here before starting NFC.'),
       _ when _desktop&&!paired=>(Icons.devices,'Pair your phone','Use the same trusted Wi-Fi network. Choose the NFC icon on Android’s Home screen.'),
+      _ when _desktop&&phoneBluetooth=>(Icons.phone_android,'Ready for a tap',
+        'Android will send the photo using its Bluetooth settings. Keep the phone near Skipper.'),
       _ when _desktop=>(Icons.phone_android,'Ready for a tap','Keep Skipper near your PC. After the tap, follow progress here. Library Sync handles photos.'),
       _ when needsScan=>(Icons.qr_code_scanner,'Pair with Windows','Join the same trusted Wi-Fi network. On your PC, choose File → Send to Skipper via phone NFC → Pair and wait for tap.'),
       _ when valid=>(Icons.computer,'Check your PC','Use ${address.text.trim()} only if it matches the PC waiting for your tap.'),
-      _=>(Icons.nfc,'Ready to tap','Choose Wait for tap on your PC, then start NFC here. You can close the remote once the tap is confirmed.'),
+      _=>(Icons.nfc,'Ready to tap','Choose Wait for tap on your PC, then start NFC here. Keep the remote open until the app confirms the handoff or transfer.'),
     };
     final label=done?'Done':!loaded||offline?'Refresh':_desktop?
       (!paired?'Pair and wait for tap':failed?'Try again':'Wait for tap'):
