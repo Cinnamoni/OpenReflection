@@ -1217,9 +1217,9 @@ class _WorkspaceState extends State<Workspace>{
               detail:openingProfileDetail),
           ]),
           section('Diagnostics',[
-            if(_desktop)row(Icons.save_alt_outlined,'Desktop diagnostics',()=>task(()async{
+            if(_desktop)_DesktopDiagnosticsExportRow(onExport:loading?null:()=>task(()async{
               await bridge.invokeMethod('exportDiagnostics',DesktopWorker.instance.diagnostics.exportReport);
-            }),detail:'Save to file',key:const ValueKey('desktop-export-diagnostics')),
+            })),
             if(widget.proof!=null)
               row(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!,lightweight:conserveMotion)),
                 detail:'Compare colour tables and dithering on the frame.')
@@ -1803,6 +1803,7 @@ String _settingsLabel(Widget item)=>switch(item){
   RadioListTile<bool> tile=>_widgetText(tile.title),
   RadioListTile<String> tile=>_widgetText(tile.title),
   RadioListTile<int> tile=>_desktop?_widgetText(tile.title):'',
+  _DesktopDiagnosticsExportRow _=>tr('Desktop diagnostics'),
   _DesktopCacheSelector selector=>tr(selector.label),
   _DesktopCalibrationBankRow row=>row.name,
   _=>'',
@@ -1813,6 +1814,7 @@ String _settingsSubtitle(Widget item)=>switch(item){
   RadioListTile<bool> tile=>_widgetText(tile.subtitle),
   RadioListTile<String> tile=>_desktop?_widgetText(tile.subtitle):'',
   RadioListTile<int> tile=>_desktop?_widgetText(tile.subtitle):'',
+  _DesktopDiagnosticsExportRow _=>tr('Save to file'),
   _DesktopCacheSelector selector=>selector.values.map(selector.format).join(' '),
   _DesktopCalibrationBankRow _=>tr('Apply calibration'),
   _=>'',
@@ -1901,6 +1903,33 @@ class _DesktopCacheSelector extends StatelessWidget{
       ]):Row(children:[
         Expanded(child:title),const SizedBox(width:_WinSpace.related),
         SizedBox(width:164,child:control),
+      ]);
+    }));
+}
+
+// This is a file export, not a navigation destination. Keep the visible
+// action explicit and aligned with the Windows preference controls.
+class _DesktopDiagnosticsExportRow extends StatelessWidget {
+  final VoidCallback? onExport;
+  const _DesktopDiagnosticsExportRow({required this.onExport});
+  @override Widget build(BuildContext context)=>Padding(
+    key:const ValueKey('windows-diagnostics-export-row'),
+    padding:_WinSpace.panelInsets,
+    child:LayoutBuilder(builder:(context,box){
+      final stacked=box.maxWidth<360||MediaQuery.textScalerOf(context).scale(16)>20.8;
+      final title=Row(children:[
+        const SizedBox(width:_WinSpace.icon,child:_StudioIcon(Icons.save_alt_outlined,size:_WinSpace.icon)),
+        const SizedBox(width:_WinSpace.related),
+        Expanded(child:Text(tr('Desktop diagnostics'),key:const ValueKey('windows-diagnostics-export-title'),
+          style:Theme.of(context).textTheme.bodyMedium)),
+      ]);
+      final action=OutlinedButton(key:const ValueKey('desktop-export-diagnostics'),
+        onPressed:onExport,child:Text(tr('Save to file')));
+      return stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        title,const SizedBox(height:_WinSpace.related),
+        Padding(padding:const EdgeInsetsDirectional.only(start:_WinSpace.icon+_WinSpace.related),child:action),
+      ]):Row(children:[
+        Expanded(child:title),const SizedBox(width:_WinSpace.related),action,
       ]);
     }));
 }
