@@ -106,16 +106,20 @@ void main(){
           expect(route.transitionDuration,greaterThan(Duration.zero));
           tester.view.physicalSize=const Size(460,340);
           tester.platformDispatcher.textScaleFactorTestValue=2;
-          await tester.pumpAndSettle();
+          // Startup keeps an indeterminate progress indicator behind this
+          // modal. Advance the route and layout deterministically instead of
+          // waiting for that deliberately continuous animation to settle.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds:250));
           final filename=find.byKey(const ValueKey('windows-lut-import-filename'));
-          await tester.ensureVisible(filename);await tester.pumpAndSettle();
+          await tester.ensureVisible(filename);await tester.pump();
           expect(tester.widget<SelectableText>(filename).data,selectedLut.split('\\').last);
           expect(tester.widget<SelectableText>(filename).textDirection,TextDirection.ltr);
           expect(tester.getRect(dialog).contains(tester.getRect(filename).center),isTrue);
           final cancelButton=find.byKey(const ValueKey('windows-lut-import-cancel'));
           expect(tester.widget<TextButton>(cancelButton).autofocus,isTrue);
           final action=cancel?cancelButton:find.byKey(const ValueKey('windows-lut-import-save'));
-          await tester.ensureVisible(action);await tester.pumpAndSettle();
+          await tester.ensureVisible(action);await tester.pump();
           expect(action.hitTestable(),findsOneWidget);
           expect(calls.where((c)=>c.method=='importPlusPath'),isEmpty);
           await tester.tap(action);
