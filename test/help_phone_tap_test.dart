@@ -17,7 +17,7 @@ void main(){
     'Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.',
     'On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.',
     'If enabled, vibration confirms the NFC tap, not delivery. After the tap, you can close the phone remote; follow Sending photo on Windows. Speed and written bytes show transfer activity, not panel refresh. If sending stalls, switch off Fast Bluetooth transfer and choose Try again.',
-    'Wait for Photo accepted, then check the physical panel. Choose Done or Send again with a new tap. Windows saves accepted photos in Sent when Keep sent photos is enabled. Library sync handles copies between devices.',
+    'Wait for Photo accepted, then check the physical panel. Choose Done or Send again with a new tap. Windows saves accepted photos in Exported when Keep exported photos is enabled. Library sync handles copies between devices.',
     'For later sends, Wait for tap opens the paired remote when Android is active. For screen-off alerts, enable Listen while locked and allow notifications. Tap the alert, unlock and tap Skipper. Deep sleep may delay alerts; open the app and retry on Windows. Stop the listener from its ongoing notification.',
   ];
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi','en-US'].indexed)

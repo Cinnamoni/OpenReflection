@@ -34,8 +34,9 @@ Bluetooth LE adapter on the PC.
    not panel refresh. After **Photo accepted**, choose **Done** to finish or
    **Send again** to repeat the same photo with a new phone tap. Check the
    physical panel separately against the preview.
-   Close the remote after the tap. Windows records accepted photos in Sent
-   if **Keep sent photos** is enabled. Only Library Sync copies photos between devices.
+   Close the remote after the tap. Windows records accepted photos in **Exported**
+   if **Keep exported photos** is enabled. The tap or transfer does not copy a photo
+   to the phone; Library sync can exchange these records with Android's **Sent**.
 
    To receive requests with the screen off, enable **Listen while locked**
    in the paired Android remote. Allow notifications and keep Wi-Fi connected.
@@ -580,7 +581,7 @@ Outside crop mode, Ctrl+plus and Ctrl+minus step through the preview zoom levels
 
 Ctrl+F focuses search. Escape returns focus to the collection. Use arrows, Home, End or Page Up/Down to select and scroll. Hold Shift to extend or shrink the range. Ctrl+arrows move the focus outline independently and Space toggles the focused image. Ctrl+A selects the visible collection and Ctrl+I inverts the selection. Search and filters limit the scope of both commands.
 
-Ctrl-click individual images, Shift-click a range, or draw a rectangle from a gap. Right-click a selected image or press Enter for group actions. Drag a selected image to an album in the sidebar to assign the group. The wide selection toolbar includes album assignment, comparison of two to four photos, export and available classification tools. Delete opens confirmation in Projects, Sent and Recently deleted. Escape clears the selection.
+Ctrl-click individual images, Shift-click a range, or draw a rectangle from a gap. Right-click a selected image or press Enter for group actions. Drag a selected image to an album in the sidebar to assign the group. The wide selection toolbar includes album assignment, comparison of two to four photos, export and available classification tools. Delete opens confirmation in Projects, Exported and Recently deleted. Escape clears the selection.
 
 ### Auto on Windows
 

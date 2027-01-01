@@ -2,7 +2,7 @@
 
 ## Automatic sync
 
-Pair first, then enable **Settings → Library → Automatic Library sync** on
+Pair first, then enable **Settings → Photo library → Automatic Library sync** on
 both devices. The default is off. Windows listens on the private IPv4 address
 used for a phone tap or manual sync while the app runs, including minimized.
 With multiple adapters, select the desired address in a manual sync first.
