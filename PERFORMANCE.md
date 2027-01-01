@@ -13,3 +13,23 @@ Pull requests run two synthetic workloads. No frame, personal workspace, paired 
 These checks measure workloads, not end-user speed guarantees. Startup, Library opening, recovery, archive, batch, transport and collage measurements are single trials per job. Compare several runs on the same runner image before attributing changes to a commit. Keep the reference values in `scripts/performance_audit.py` under review. Change them only after reviewing the corresponding job logs and retaining the original fixture or documenting a new one.
 
 A duration, byte count, request count or memory increase over 25% produces a warning. Throughput falling more than 20% also warns. Timing differences never fail a check. A failed operation, missing fixture, invalid result or incompatible response does fail the check. Use the existing transport benchmark for repeated encoding and allocation samples. Measure physical Android and Windows launch, frame pacing and device transfers separately.
+
+## Android release device checks
+
+The Android device workflow compares ordinary and experimental R8 release APKs
+on a fresh API 34 x86-64 emulator. It uses the repository's synthetic lake
+fixture, verifies packaged pigment resources byte-for-byte and installs the
+experimental APK over the ordinary APK. The device must still offer the saved
+project after the upgrade. CI checks editor mode changes, Auto, comparison,
+Apply, Library, backgrounding and 200% text. Java protocol fixtures exercise
+simulated radio failures separately.
+
+The job summary reports APK bytes and median cold Activity start for three
+force-stopped launches per build. It also waits for an accessible Home action
+on every start. Timing is diagnostic because shared runner loads vary.
+The experiment uses an explicit Gradle init script without adding dependencies.
+It cannot sign or publish the distribution APK. Before enabling shrinking in
+the normal build, compare ARM64 size, cold startup and frame timing on a phone,
+exercise real Bluetooth and NFC, and confirm hardware calibration, imported
+tables, backup restoration and large Library browsing. Baseline profile
+generation needs representative device traces before inclusion.
