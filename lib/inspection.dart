@@ -41,20 +41,22 @@ class _ColourComparisonState extends State<ColourComparison>{
       child:Text(name,maxLines:stacked?null:1,
         overflow:stacked?TextOverflow.clip:TextOverflow.ellipsis));
   }
-  Widget selector(bool first,{bool stacked=false})=>_desktop?LayoutBuilder(builder:(_,box)=>DropdownMenu<int>(
+  Widget selector(bool first,{bool stacked=false})=>_desktop?LayoutBuilder(builder:(_,box)=>Tooltip(
+    message:catalogDisplayName('Color',widget.names[first?a:b]),excludeFromSemantics:true,
+    child:DropdownMenu<int>(
     key:ValueKey(first?'colour-a':'colour-b'),width:box.maxWidth,initialSelection:first?a:b,
     label:Text(first?'A':'B'),enableFilter:true,requestFocusOnTap:true,menuHeight:300,
     dropdownMenuEntries:[for(final id in available)DropdownMenuEntry<int>(
       value:id,label:catalogDisplayName('Color',widget.names[id]))],
-    onSelected:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});})):
+    onSelected:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});}))):
     DropdownButtonFormField<int>(
     key:ValueKey(first?'colour-a':'colour-b'),isExpanded:true,value:first?a:b,
     isDense:!stacked,itemHeight:stacked?null:kMinInteractiveDimension,
     decoration:InputDecoration(labelText:first?'A':'B',border:const OutlineInputBorder(),isDense:true),
     items:[for(final id in available)DropdownMenuItem(value:id,child:tableLabel(id,stacked))],
     onChanged:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});});
-  bool stackMobileSelectors(BuildContext context,double width){
-    if(_desktop||MediaQuery.textScalerOf(context).scale(16)<=20.8)return false;
+  bool stackSelectors(BuildContext context,double width){
+    if(!_desktop&&MediaQuery.textScalerOf(context).scale(16)<=20.8)return false;
     final style=Theme.of(context).textTheme.titleMedium!;
     final painter=TextPainter(textDirection:Directionality.of(context),
       textScaler:MediaQuery.textScalerOf(context),maxLines:1);
@@ -68,12 +70,12 @@ class _ColourComparisonState extends State<ColourComparison>{
     }
     painter.dispose();
     // Reserve the outline's insets and the dropdown affordance first.
-    return 2*(longest+56)+8>width;
+    return 2*(longest+(_desktop?80:56))+_WinSpace.related>width;
   }
   Widget header(bool loading){
     final fields=Padding(padding:EdgeInsets.fromLTRB(12,4,12,_desktop?8:2),
       child:LayoutBuilder(builder:(context,box){
-        if(stackMobileSelectors(context,box.maxWidth))return Column(
+        if(stackSelectors(context,box.maxWidth))return Column(
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             selector(true,stacked:true),const SizedBox(height:8),selector(false,stacked:true),
           ]);
@@ -107,11 +109,15 @@ class _ColourComparisonState extends State<ColourComparison>{
             Navigator.pop(context,i==0?first:second);
           });
       }
-      return Scaffold(appBar:AppBar(title:Text(tr('Compare colours'))),body:SafeArea(child:Column(children:[
-        header(loading),Expanded(child:Center(child:loading?const CircularProgressIndicator():
+      return Scaffold(appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,
+        title:Text(tr('Compare colours'))),body:SafeArea(child:LayoutBuilder(builder:(context,box)=>Column(children:[
+        if(_desktop)ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.30),
+          child:SingleChildScrollView(primary:false,child:header(loading)))
+        else header(loading),
+        Expanded(child:Center(child:loading?const CircularProgressIndicator():
           TextButton.icon(onPressed:()=>setState((){slots.clear();refresh();}),
             icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry preview'))))),
-      ])));
+      ]))));
     });
   }
 }
