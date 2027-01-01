@@ -622,8 +622,15 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final eta=desktopBatchRemainingMs(durations,queued,active:jobs.any((j)=>j.state=='Rendering'),
       activeElapsedMs:activeClock?.elapsedMilliseconds??0);
     final theme=Theme.of(context);
-    final toolbar=Wrap(key:const ValueKey('windows-batch-toolbar'),spacing:_gap,runSpacing:_gap,
-        crossAxisAlignment:WrapCrossAlignment.center,children:[
+    Widget commandGroup(String key,List<Widget> children)=>Wrap(
+      key:ValueKey(key),spacing:_WinSpace.related,runSpacing:_WinSpace.micro,
+      crossAxisAlignment:WrapCrossAlignment.center,children:children);
+    // Keep run controls, configuration and queue housekeeping distinct even
+    // when they wrap. No operation is hidden in a menu or changes enablement.
+    final toolbar=Wrap(key:const ValueKey('windows-batch-toolbar'),
+      spacing:_WinSpace.group,runSpacing:_WinSpace.related,
+      crossAxisAlignment:WrapCrossAlignment.center,children:[
+      commandGroup('windows-batch-run-commands',[
         FilledButton.icon(key:const ValueKey('windows-batch-add'),onPressed:working||loading||problem!=null?null:add,
           icon:const _StudioIcon(Icons.add),label:Text(tr('Choose photos'))),
         FilledButton.tonal(onPressed:working||loading||problem!=null||queued+paused==0?null:run,
@@ -633,14 +640,20 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         if(processing||paused>0||queued>0)TextButton(
           onPressed:loading||problem!=null?null:processing?stopMode=='cancel'?null:()=>stop('cancel'):working?null:cancelPaused,
           child:Text(tr('Cancel batch'))),
-        if(stopMode!=null)Text(tr(stopMode=='pause'?'Pausing after current image':'Cancelling')),
+        if(stopMode!=null)Text(tr(stopMode=='pause'?'Pausing after current image':'Cancelling'),
+          style:theme.textTheme.bodySmall),
+      ]),
+      commandGroup('windows-batch-config-commands',[
         TextButton(onPressed:idle&&jobs.any(pending)?renameBatch:null,child:Text(tr('Batch rename'))),
         TextButton(onPressed:idle&&presets.isNotEmpty?managePresets:null,child:Text(tr('Export presets'))),
-        TextButton(onPressed:idle&&complete>0?()=>changeQueue():null,child:Text(tr('Clear completed'))),
-      if(failed>0)TextButton(onPressed:idle&&jobs.any((j)=>j.state=='Failed'&&j.catalogIdentity==widget.identity)?
+      ]),
+      commandGroup('windows-batch-queue-commands',[
+        if(failed>0)TextButton(onPressed:idle&&jobs.any((j)=>j.state=='Failed'&&j.catalogIdentity==widget.identity)?
           ()=>changeQueue(retryFailed:true):null,child:Text(tr('Retry failed'))),
-      if(jobs.isNotEmpty)TextButton(onPressed:idle?()=>changeQueue(all:true):null,child:Text(tr('Clear all'))),
-      ]);
+        TextButton(onPressed:idle&&complete>0?()=>changeQueue():null,child:Text(tr('Clear completed'))),
+        if(jobs.isNotEmpty)TextButton(onPressed:idle?()=>changeQueue(all:true):null,child:Text(tr('Clear all'))),
+      ]),
+    ]);
     final queueStatus=Column(key:const ValueKey('windows-batch-status'),
       mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(loading?tr('Checking…'):problem!=null&&jobs.isEmpty?tr('Unavailable'):
