@@ -581,22 +581,36 @@ extension _Workbench on _StudioState {
         enabled:available,onTap:available?()=>desktopExecuteCommand(command):null),
         enabled:available);
     }
-    Widget favouriteLook(String name){
+    Widget favouriteLook(String name,double? availableWidth){
       final VoidCallback? choose=enabled?()=>pick(look:Map<String,num>.from(looksBank[name])):null;
       // Each saved look starts the same import workflow as before. On Windows
       // it is an alternate command, so inherit desktop command geometry and
       // the focus outline instead of using a touch-style chip.
-      return _desktop?OutlinedButton(key:ValueKey('windows-home-look-$name'),
-        onPressed:choose,child:Text(name)):
-        ActionChip(label:Text(name),onPressed:choose);
+      if(_desktop)return OutlinedButton(key:ValueKey('windows-home-look-$name'),
+        onPressed:choose,child:Text(name));
+      return ActionChip(onPressed:choose,label:Builder(builder:(ctx){
+        final inherited=DefaultTextStyle.of(ctx),chip=ChipTheme.of(ctx);
+        // RawChip otherwise imposes a single-line fading label. Bound its
+        // initial measurement as well as its final layout so long user names
+        // can grow vertically. The default horizontal label inset can shrink
+        // with text scale; reserve its largest value to avoid a second wrap
+        // after the chip has computed its content height.
+        final inset=(chip.padding??const EdgeInsets.all(8)).horizontal+
+          (chip.labelPadding??const EdgeInsets.symmetric(horizontal:8)).horizontal;
+        return ConstrainedBox(constraints:BoxConstraints(maxWidth:math.max(1.0,availableWidth!-inset)),
+          child:DefaultTextStyle(style:inherited.style,textAlign:inherited.textAlign,
+            softWrap:true,overflow:TextOverflow.clip,child:Text(name)));
+      }));
     }
+    Widget favouriteLooks([double? availableWidth])=>Wrap(
+      key:_desktop?const ValueKey('windows-home-favourite-looks'):null,
+      spacing:_gap,runSpacing:_desktop?_gap:0,
+      children:[for(final name in looksBank.keys)favouriteLook(name,availableWidth)]);
     final looks=<Widget>[
       if(looksBank.isNotEmpty)...[
         SizedBox(height:_desktop?_gap:10),
         Text(tr('Favourite looks'),style:theme.textTheme.titleMedium),
-        Wrap(key:_desktop?const ValueKey('windows-home-favourite-looks'):null,
-          spacing:_gap,runSpacing:_desktop?_gap:0,
-          children:[for(final name in looksBank.keys)favouriteLook(name)])
+        _desktop?favouriteLooks():LayoutBuilder(builder:(_,box)=>favouriteLooks(box.maxWidth)),
       ],
     ];
     Widget homeHeading(String label,String id){
