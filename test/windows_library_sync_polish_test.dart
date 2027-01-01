@@ -92,4 +92,61 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
   });
+  for(final (reduced,conserve) in [(false,false),(true,false),(false,true)])
+  testWidgets('Library Sync reimport confirmation follows motion before changing history ($reduced,$conserve)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(900,720);tester.view.devicePixelRatio=1;
+    tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    app.selectAppLanguage('en');
+    const lineage='project/12345678901234567890';
+    final writes=<Object?>[];
+    bool exited=false,overlap=false;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'tapPaired':return true;
+        case 'tapAddresses':return '192.168.0.10';
+        case 'librarySyncStatus':return {'phase':'idle'};
+        case 'librarySyncHistory':return jsonEncode([
+          {'outcome':'suppressed','lineage':lineage,'date':1700000000000},
+        ]);
+        case 'librarySyncAllowReimport':
+          overlap=overlap||!exited;writes.add(call.arguments);return true;
+        case 'librarySyncDismiss':return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+      home:Scaffold(body:Builder(builder:(ctx)=>TextButton(onPressed:()=>
+        app.showLibrarySync(ctx,conserveMotion:conserve),child:const Text('Open'))))));
+    await tester.tap(find.text('Open'));await tester.pumpAndSettle();
+    final action=find.widgetWithText(TextButton,app.tr('Allow reimport'));
+    final confirm=find.widgetWithText(FilledButton,app.tr('Allow reimport'));
+    Future<ModalRoute<dynamic>> open()async{
+      await tester.ensureVisible(action);await tester.pumpAndSettle();
+      expect(action.hitTestable(),findsOneWidget);
+      await tester.tap(action);await tester.pumpAndSettle();
+      expect(confirm,findsOneWidget);
+      final route=ModalRoute.of(tester.element(confirm))!;
+      expect(route.transitionDuration,reduced||conserve?Duration.zero:const Duration(milliseconds:150));
+      return route;
+    }
+    await open();
+    final cancel=find.widgetWithText(TextButton,app.tr('Cancel'));
+    await tester.tap(cancel);await tester.pumpAndSettle();
+    expect(confirm,findsNothing);expect(writes,isEmpty);
+    final route=await open();
+    route.completed.then((_)=>exited=true);
+    await tester.tap(confirm);await tester.pump();
+    if(!reduced&&!conserve)expect(writes,isEmpty);
+    await tester.pumpAndSettle();
+    expect(exited,isTrue);expect(overlap,isFalse);expect(writes,[lineage]);
+    expect(confirm,findsNothing);expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 }
