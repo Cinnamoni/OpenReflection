@@ -5,9 +5,9 @@ typedef _Edit=Map<String,num>;
 extension _Workbench on _StudioState {
   void step(bool forward){
     if(autoLocked)return;
-    final from=forward?future:history,to=forward?history:future;
-    if(from.isEmpty)return;
-    to.add({...values});values=from.removeLast();
+    final next=_edits.step(values,forward:forward);
+    if(next==null)return;
+    values=next;
     render(direction:forward?1:-1);
   }
 
@@ -83,7 +83,7 @@ extension _Workbench on _StudioState {
   // One debounced write per settled edit. Render completion supplies the
   // thumbnail, so saving never creates a second dither/render request.
   Future<bool> saveProject({bool flush=false})async{
-    projectSaveTimer?.cancel();
+    _saves.cancel();
     if(project.isEmpty||original==null||original!.length<4)return true;
     // A late acknowledgement cannot clear a newer edit or a different tab.
     final revision=_desktop?++desktopSaveRevision:0;
@@ -98,7 +98,7 @@ extension _Workbench on _StudioState {
     }
     notice(flush?'Saving…':'Unsaved changes');
     if(!flush){
-      projectSaveTimer=Timer(const Duration(milliseconds:320),(){
+      _saves.debounce((){
         if(!mounted)return;
         if(busy||dragging){saveProject();return;}
         saveProject(flush:true);
@@ -107,15 +107,14 @@ extension _Workbench on _StudioState {
     }
     final id=project,epoch=original![3],key='$id/$epoch';
     // Reuse identical history fragments. Capture values before awaiting prior writes.
-    final state='{"edit":${encodeEdit(values)},"past":[${history.map(encodeEdit).join(',')}],'
-        '"auto":${jsonEncode(suggestionState(savedSuggestions))},"bookmarks":[${checkpoints.map(encodeEdit).join(',')}],"future":[${future.map(encodeEdit).join(',')}],"pin":${jsonEncode(referenceSettings)},"split":${jsonEncode(split)}}';
+    final state='{"edit":${_saves.encodeEdit(values)},"past":[${history.map(_saves.encodeEdit).join(',')}],'
+        '"auto":${jsonEncode(suggestionState(savedSuggestions))},"bookmarks":[${checkpoints.map(_saves.encodeEdit).join(',')}],"future":[${future.map(_saves.encodeEdit).join(',')}],"pin":${jsonEncode(referenceSettings)},"split":${jsonEncode(split)}}';
     final renderTicket=generation;
     var thumb=thumbnailGeneration==renderTicket?completedThumbnail:null;
     final token=thumbnailGeneration==renderTicket?thumbnailToken:null;
     // Snapshot synchronously and serialize writes; a later flush waits for
     // all earlier writes before replacing the native source.
-    var saved=false;
-    projectSaveTail=projectSaveTail.then((_)async{
+    final saved=await _saves.save(key,state,()async{
       if(thumb==null&&token!=null){
         try{
           // A previous flush may already have encoded the same thumbnail.
@@ -126,21 +125,13 @@ extension _Workbench on _StudioState {
           }
         }catch(_){/* Save the edit even if thumbnail encoding is unavailable. */}
       }
-      final sameProject=savedProjectKey==key;
-      final changedThumb=thumb!=null&&(!sameProject||!listEquals(thumb,savedProjectThumbnail));
-      if(sameProject&&savedProjectState==state&&!changedThumb){saved=true;return;}
+      return thumb;
+    },(changedThumb)async{
       try{
-        final ok=await bridge.invokeMethod<bool>('saveProject',{
-          'id':id,'epoch':epoch,'state':state,'thumb':changedThumb?thumb:null});
-        if(ok==true){
-          saved=true;
-          if(!sameProject)savedProjectThumbnail=null;
-          savedProjectKey=key;savedProjectState=state;
-          if(changedThumb)savedProjectThumbnail=thumb;
-        }
-      }catch(e){error(e);}
+        return await bridge.invokeMethod<bool>('saveProject',{
+          'id':id,'epoch':epoch,'state':state,'thumb':changedThumb})==true;
+      }catch(e){error(e);return false;}
     });
-    await projectSaveTail;
     notice(saved?'Saved':'Save failed');
     return saved;
   }
@@ -382,7 +373,7 @@ extension _Workbench on _StudioState {
     // after navigating home. The source and current edit were saved first.
     final wasFailed=failed;
     invalidate();
-    projectSaveTimer?.cancel();
+    _saves.cancel();
     if(animateReturn){
       // Rendering is cancelled, but the last painted proof/texture remains
       // live. Reconcile the Home index and preferences before showing it.
@@ -403,7 +394,7 @@ extension _Workbench on _StudioState {
     }
     setState((){savedSuggestions=null;project='';homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;values={};checkpoints.clear();history.clear();future.clear();reference=null;referenceSettings=null;
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
-      completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
+      completedThumbnail=null;_saves.forget();
       thumbnailGeneration=-1;thumbnailToken=null;
       // Review, Lab and export routes can add saved images while editing.
       savedShelfVersion++;

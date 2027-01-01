@@ -1,36 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
-bool _phoneTapOpen=false;
+final _phoneTransfer=PhoneTransferController(bridge,acknowledge:Platform.isAndroid);
 
+// Retain the public construction and polling API.
 class PhoneTapRequests {
-  String? _last;
-  bool _checking=false;
-
-  Future<void> check(bool Function() available,Future<void> Function() open,{bool inDialog=false})async{
-    if(_checking||(_phoneTapOpen&&!inDialog)||!available())return;
-    _checking=true;
-    try{
-      final request=await bridge.invokeMethod<String>('tapPending');
-      if(request==null||request.isEmpty||request==_last||(_phoneTapOpen&&!inDialog)||!available())return;
-      _last=request;
-      if(Platform.isAndroid)unawaited(bridge.invokeMethod<bool>('tapOpened',request).catchError((_)=>false));
-      await open();
-    }on PlatformException{
-      // A later poll can recover after a connection failure.
-    }on MissingPluginException{
-      // Older Android hosts support manual operation only.
-    }finally{_checking=false;}
-  }
+  final _poller=_phoneTransfer.poller();
+  Future<void> check(bool Function() available,Future<void> Function() open,{bool inDialog=false})=>
+      _poller.check(available,open,inDialog:inDialog);
 }
 
-Future<void> showPhoneTap(BuildContext context,{bool conserveMotion=false,bool autoArm=false}) async {
-  if(_phoneTapOpen)return;
-  _phoneTapOpen=true;
-  try{
-    await _presentPhoneTap(context,conserveMotion,autoArm);
-  }finally{_phoneTapOpen=false;}
-}
+Future<void> showPhoneTap(BuildContext context,{bool conserveMotion=false,bool autoArm=false})=>
+    _phoneTransfer.present(()=>_presentPhoneTap(context,conserveMotion,autoArm));
 
 Future<void> _presentPhoneTap(BuildContext context,bool conserveMotion,bool autoArm) async {
   final navigator=Navigator.of(context,rootNavigator:true);
@@ -40,7 +21,7 @@ Future<void> _presentPhoneTap(BuildContext context,bool conserveMotion,bool auto
     await navigator.push<void>(route);
   } finally {
     // Stop native polling/transfer immediately on dismissal, not after the fade.
-    try { await bridge.invokeMethod<bool>('tapStop'); } catch (_) {}
+    await _phoneTransfer.stop();
   }
   // Keep the caller's UI handoff blocked until the dialog has actually left.
   await route.completed;
@@ -175,7 +156,7 @@ class _PhoneTapDialogState extends State<_PhoneTapDialog> {
         secret='';
         message='Connection lost. Check both devices and try again.';
       });
-      try{await bridge.invokeMethod<bool>('tapStop');}catch(_){}
+      await _phoneTransfer.stop();
     }
     if(remoteCurrent()&&ticket==epoch&&running){
       poll=Timer(const Duration(milliseconds:400),()=>refresh(ticket));
