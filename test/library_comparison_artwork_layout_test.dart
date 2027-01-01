@@ -95,7 +95,7 @@ void main(){
       expect(chip.hitTestable(),findsOneWidget,reason:'All selection labels remain accessible');
       await tester.tap(chip);await tester.pumpAndSettle();
       if(n==2&&size.width>500){
-        await tester.tap(find.byTooltip('Compare'));await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Split comparison'));await tester.pumpAndSettle();
         final divider=find.byType(Slider);
         expect(divider.hitTestable(),findsOneWidget);
         await tester.tapAt(tester.getRect(divider).centerRight-const Offset(30,0));await tester.pumpAndSettle();
