@@ -43,7 +43,8 @@ void main(){
       expect(f.hitTestable(),findsOneWidget);await tester.tap(f);await tester.pumpAndSettle();
     }
     final picker=find.widgetWithText(AlertDialog,app.tr('Saved collages'));
-    final confirm=find.widgetWithText(AlertDialog,app.tr('Delete'));
+    final confirm=find.byWidgetPredicate((w)=>w is AlertDialog&&w.title is Text&&
+      (w.title as Text).data==app.tr('Delete'));
     final draft=find.widgetWithText(ListTile,'Gallery draft');
     final animated=!reduced&&!conserve;
     void duration(ModalRoute<dynamic> route){
