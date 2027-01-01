@@ -16,7 +16,7 @@ import 'desktop_proof_analysis.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' as semantics show CustomSemanticsAction;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/gestures.dart' show GestureBinding,DragStartBehavior,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
+import 'package:flutter/gestures.dart' show GestureBinding,DragStartBehavior,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton,kLongPressTimeout;
 import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:flutter/foundation.dart' show listEquals,mapEquals,defaultTargetPlatform;
 import 'package:flutter/services.dart';
