@@ -322,19 +322,30 @@ class _HelpDetailsPage extends StatelessWidget {
     return Scaffold(
       appBar:AppBar(toolbarHeight:_desktop?_WinSpace.toolbarHeight(context):null,title:Text(tr('Step by step'))),
       body:SafeArea(child:LayoutBuilder(builder:(ctx,box){
-        final maxWidth=math.min(700.0,box.maxWidth);
+        // Keep a comfortable reading measure, with more room for enlarged
+        // desktop text instead of creating a narrow column on a wide monitor.
+        final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+        final measure=_desktop?(700.0*scale).clamp(700.0,900.0).toDouble():700.0;
+        final maxWidth=math.min(measure,box.maxWidth);
         final inset=math.max(16.0,(box.maxWidth-maxWidth)/2+16);
+        double? badgeSize;
+        if(_desktop){
+          final digits=TextPainter(text:TextSpan(text:'${guide.steps.length}',style:text.labelMedium),
+            textDirection:TextDirection.ltr,textScaler:MediaQuery.textScalerOf(ctx))..layout();
+          badgeSize=math.max(28.0,math.max(digits.width,digits.height)+2*_WinSpace.micro);
+          digits.dispose();
+        }
         return SingleChildScrollView(
           key:const ValueKey('help-document-scroll'),
           padding:EdgeInsets.fromLTRB(inset,12,inset,24),
           child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Semantics(header:true,child:Text(guide.title.current,style:text.headlineSmall)),
-            const SizedBox(height:20),
+            SizedBox(height:_desktop?_WinSpace.group:20),
             for(int i=0;i<guide.steps.length;i++)...[
-              _HelpStepRow(index:i+1,step:guide.steps[i]),
-              if(i!=guide.steps.length-1)const SizedBox(height:18),
+              _HelpStepRow(index:i+1,step:guide.steps[i],desktopBadgeSize:badgeSize),
+              if(i!=guide.steps.length-1)SizedBox(height:_desktop?_WinSpace.group:18),
             ],
-            const SizedBox(height:24),
+            SizedBox(height:_desktop?_WinSpace.section:24),
             _HelpNote(guide),
           ]),
         );
@@ -352,11 +363,11 @@ class _HelpNote extends StatelessWidget {
         border:Border.all(color:guide.warning?theme.colorScheme.error:_hairline)),
       child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
         _StudioIcon(guide.warning?Icons.info_outline:Icons.lightbulb_outline,
-          color:guide.warning?theme.colorScheme.error:theme.colorScheme.primary,size:_desktop?23:24),
-        SizedBox(width:_desktop?12:_gap),
+          color:guide.warning?theme.colorScheme.error:theme.colorScheme.primary,size:_desktop?_WinSpace.icon:24),
+        SizedBox(width:_desktop?_WinSpace.related:_gap),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Semantics(header:true,child:Text(tr(guide.warning?'Important':'Good to know'),style:theme.textTheme.titleSmall)),
-          SizedBox(height:_desktop?5:_gap),
+          SizedBox(height:_desktop?_WinSpace.micro:_gap),
           Text(guide.tip.current,style:theme.textTheme.bodyMedium),
         ])),
       ]),
@@ -367,20 +378,24 @@ class _HelpNote extends StatelessWidget {
 class _HelpStepRow extends StatelessWidget{
   final int index;
   final _HelpStep step;
-  const _HelpStepRow({required this.index,required this.step});
+  final double? desktopBadgeSize;
+  const _HelpStepRow({required this.index,required this.step,this.desktopBadgeSize});
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);
     return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      ExcludeSemantics(child:Container(width:30,height:30,alignment:Alignment.center,
-        decoration:BoxDecoration(color:_lilacWash,borderRadius:BorderRadius.circular(16),
+      ExcludeSemantics(child:Container(key:ValueKey('help-step-badge-$index'),
+        width:desktopBadgeSize??30,height:desktopBadgeSize??30,alignment:Alignment.center,
+        decoration:BoxDecoration(color:_lilacWash,
+          borderRadius:_desktop?_desktopControlRadius:BorderRadius.circular(16),
           border:Border.all(color:_hairline)),
-        child:Text('$index',textScaler:TextScaler.noScaling,
-          style:theme.textTheme.titleSmall?.copyWith(color:_accentInk)))),
-      const SizedBox(width:12),
+        child:Text('$index',textScaler:_desktop?null:TextScaler.noScaling,
+          textDirection:_desktop?TextDirection.ltr:null,
+          style:(_desktop?theme.textTheme.labelMedium:theme.textTheme.titleSmall)?.copyWith(color:_accentInk)))),
+      SizedBox(width:_desktop?_WinSpace.related:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Semantics(header:true,label:'$index. ${step.title.current}',excludeSemantics:true,
-          child:Text(step.title.current,style:theme.textTheme.titleMedium)),
-        const SizedBox(height:5),
+          child:Text(step.title.current,key:ValueKey('help-step-title-$index'),style:theme.textTheme.titleMedium)),
+        SizedBox(height:_desktop?_WinSpace.micro:5),
         Text(step.body.current,style:theme.textTheme.bodyMedium?.copyWith(height:1.5)),
       ])),
     ]);
