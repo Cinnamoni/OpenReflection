@@ -997,7 +997,28 @@ Future<T?> _motionActionDialog<T>(BuildContext context,WidgetBuilder builder,{re
   return result;
 }
 
-Future<String?> _nameDialog(BuildContext context,String title,{String initial='',bool? conserveMotion})async{
+Future<String?> _nameDialog(BuildContext context,String title,{String initial='',bool? conserveMotion,
+    String? desktopLabel})async{
+  if(_desktop&&desktopLabel!=null){
+    // Keep metadata editing on the shared desktop form; select existing
+    // text for immediate keyboard replacement. No tag changes before Save.
+    final controller=TextEditingController(text:initial)
+      ..selection=TextSelection(baseOffset:0,extentOffset:initial.length);
+    try{
+      return await _motionActionDialog<String>(context,(ctx)=>DesktopFormDialog(
+        title:title,width:420,
+        content:TextFormField(key:const ValueKey('windows-metadata-name'),
+          controller:controller,autofocus:true,maxLength:48,
+          decoration:InputDecoration(labelText:desktopLabel),
+          onFieldSubmitted:(v)=>Navigator.pop(ctx,v.trim())),
+        actions:[
+          TextButton(key:const ValueKey('windows-metadata-cancel'),
+            onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(key:const ValueKey('windows-metadata-save'),
+            onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:Text(tr('Save'))),
+        ]),conserveMotion:conserveMotion??false);
+    }finally{controller.dispose();}
+  }
   var name=initial;
   Widget dialog(BuildContext ctx)=>AlertDialog(
     title:Text(title),content:TextFormField(initialValue:initial,autofocus:true,maxLength:48,
