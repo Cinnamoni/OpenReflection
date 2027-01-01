@@ -3,6 +3,9 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Replace adjustments?": "استبدال التعديلات؟",
+    "Keep tone adjustments": "الاحتفاظ بتعديلات الدرجات اللونية",
+    "Apply entire profile": "تطبيق ملف التعريف بالكامل",
     "Keep projects and saved photos in sync.": "حافظ على مزامنة المشاريع والصور المحفوظة.",
     "Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. The frame is not involved.": "أقرن الجهازين أولًا باستخدام جهاز التحكم NFC في Windows. افتح المكتبة › خيارات المشروع › مزامنة المكتبة على كل جهاز. اختر عنوان الكمبيوتر لشبكة Wi-Fi الخاصة، ثم زامن الآن في Windows، وبعدها زامن الآن في Android خلال 90 ثانية. لا حاجة للمس الإطار.",
     "In Settings › Photo library, turn on Automatic Library sync on both devices (off by default). Keep Windows running, even minimised. Android may defer sync to save battery. Reopen Library to refresh the list.": "في الإعدادات › مكتبة الصور، فعّل مزامنة المكتبة تلقائيًا على الجهازين (متوقفة افتراضيًا). اترك التطبيق قيد التشغيل على Windows حتى لو كان مصغرًا. قد يؤجل Android المزامنة لتوفير البطارية. افتح المكتبة مجددًا لتحديث القائمة.",

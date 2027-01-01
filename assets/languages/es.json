@@ -3,6 +3,9 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Replace adjustments?": "¿Reemplazar los ajustes?",
+    "Keep tone adjustments": "Conservar los ajustes tonales",
+    "Apply entire profile": "Aplicar el perfil completo",
     "Keep projects and saved photos in sync.": "Mantén sincronizados los proyectos y las fotos guardadas.",
     "Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. The frame is not involved.": "Empareja primero con el control remoto NFC de Windows. En ambos dispositivos, abre Biblioteca › Opciones del proyecto › Sincronización de biblioteca. Elige la Dirección del PC para tu Wi-Fi privada, selecciona Sincronizar ahora en Windows y después en Android antes de 90 segundos. No hace falta tocar el marco.",
     "In Settings › Photo library, turn on Automatic Library sync on both devices (off by default). Keep Windows running, even minimised. Android may defer sync to save battery. Reopen Library to refresh the list.": "En Ajustes › Biblioteca de fotos, activa Sincronización automática de la biblioteca en ambos dispositivos (desactivada por defecto). Deja la aplicación abierta en Windows, incluso minimizada. Android puede aplazar la sincronización para ahorrar batería. Vuelve a abrir Biblioteca para actualizar la lista.",

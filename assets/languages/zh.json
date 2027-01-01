@@ -3,6 +3,9 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Replace adjustments?": "替换调整？",
+    "Keep tone adjustments": "保留色调调整",
+    "Apply entire profile": "应用完整预设",
     "Keep projects and saved photos in sync.": "同步项目和已保存的照片。",
     "Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. The frame is not involved.": "先通过 Windows NFC 遥控功能配对。在两台设备上打开图库 › 项目选项 › 图库同步。选择私人 Wi-Fi 对应的电脑地址，在 Windows 上选择立即同步，再于 90 秒内在 Android 上选择立即同步。无需轻触相框。",
     "In Settings › Photo library, turn on Automatic Library sync on both devices (off by default). Keep Windows running, even minimised. Android may defer sync to save battery. Reopen Library to refresh the list.": "在两台设备的设置 › 照片图库中开启自动同步图库（默认关闭）。让 Windows 上的应用保持运行，即使已最小化。Android 可能为了省电而延迟同步。重新打开图库以刷新列表。",

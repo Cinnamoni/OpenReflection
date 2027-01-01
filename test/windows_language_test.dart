@@ -39,6 +39,19 @@ void main(){
     }
   });
 
+  test('Windows profile replacement decisions are translated in every language pack',(){
+    const keys=['Replace adjustments?','Keep tone adjustments','Apply entire profile'];
+    for(final pack in app.availableLanguages){
+      app.selectAppLanguage(pack.code);
+      for(final key in keys){
+        expect(pack.strings,contains(key),reason:'${pack.code}: $key');
+        expect(pack.strings[key]!.trim(),isNotEmpty);
+        expect(app.tr(key),pack.strings[key]);
+        if(pack.locale.languageCode!='en')expect(app.tr(key),isNot(key),reason:pack.code);
+      }
+    }
+  });
+
   test('Windows file filters update with language and preserve extensions',()async{
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final actions=WindowsFileActions((method,args,{paths})async=>throw StateError('Unexpected request'),translate:app.tr);
