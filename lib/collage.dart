@@ -460,7 +460,8 @@ class LayoutEditor extends StatefulWidget{
   final Map catalog;
   final List? initialPhotos;
   final bool conserveMotion;
-  const LayoutEditor({super.key,this.catalog=const {},this.initialPhotos,this.conserveMotion=false});
+  final String? projectKey;
+  const LayoutEditor({super.key,this.projectKey,this.catalog=const {},this.initialPhotos,this.conserveMotion=false});
   @override State<LayoutEditor> createState()=>_LayoutEditorState();
 }
 
@@ -589,7 +590,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
   @override void initState(){
     super.initState();
     _activeCollage=this;
-    if(widget.initialPhotos!=null)unawaited(pick('New',shared:widget.initialPhotos));
+    if(widget.projectKey!=null)unawaited(restoreCollage(widget.projectKey!));
+    else if(widget.initialPhotos!=null)unawaited(pick('New',shared:widget.initialPhotos));
   }
   Future<void> pick(String mode,{List<String>? paths,List? shared,Future<dynamic>? menuExit})async{
     if(busy)return;
@@ -680,6 +682,91 @@ class _LayoutEditorState extends State<LayoutEditor>{
       final next=(selected+direction)%model.count;
       final p=model.photos.removeAt(selected);model.photos.insert(next,p);selected=next;
     });
+  }
+  Future<void> saveCollage()async{
+    if(busy||current==null)return;
+    final initial="${tr('Collage')} · ${DateTime.now().toString().substring(0,16)}";
+    var name=initial;
+    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Save collage')),scrollable:true,
+      content:TextFormField(initialValue:name,maxLength:80,decoration:InputDecoration(labelText:tr('Name')),
+        onChanged:(v)=>name=v),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]));
+    if(!mounted||accepted!=true)return;
+    endCropGesture();
+    update((){busy=true;status=tr('Saving…');});
+    try{
+      await CollageStore.local().save({
+        'name':name.trim().isEmpty?initial:name.trim(),
+        'style':model.style,'paper':model.paper,'seed':model.seed,'landscape':model.landscape,
+        'margin':model.margin,'gap':model.gap,'radius':model.radius,
+        'sections':model.custom?.map((r)=>[r.left,r.top,r.right,r.bottom]).toList(),
+        'photos':[for(final p in model.photos){
+          'width':p.size.width,'height':p.size.height,'x':p.focus.dx,'y':p.focus.dy,'zoom':p.zoom,
+        }],
+      },model.count,(i)async{
+        final p=model.photos[i];
+        return p.proof??(await bridge.invokeMethod<Uint8List>('collageCrop',{
+          'id':p.id,'scale':1.0,'left':0.0,'top':0.0,'right':1.0,'bottom':1.0,
+        }))!;
+      });
+      if(mounted)notice(context,tr('Saved'));
+    }catch(_){if(mounted)notice(context,tr('Could not save project'));}
+    finally{update(()=>busy=false);}
+  }
+  Future<void> restoreCollage(String id)async{
+    if(busy)return;
+    endCropGesture();
+    update((){busy=true;status=tr('Opening photos…');});
+    final board=_Collage();
+    bool accepted=false;
+    try{
+      final store=CollageStore.local(),data=await store.read(id);
+      double number(dynamic value,double min,double max){
+        final n=(value as num).toDouble();
+        if(!n.isFinite||n<min||n>max)throw const FormatException();
+        return n;
+      }
+      board.style=number(data['style'],0,_styles.length-1.0).toInt();
+      board.paper=number(data['paper'],0,_papers.length-1.0).toInt();
+      board.seed=data['seed'] as int;
+      board.landscape=data['landscape'] as bool;
+      board.margin=number(data['margin'],0,100);
+      board.gap=number(data['gap'],0,58);
+      board.radius=number(data['radius'],0,80);
+      final sections=data['sections'] as List?;
+      if(sections!=null){
+        if(sections.length!=data['count'])throw const FormatException();
+        board.custom=[for(final r in sections)Rect.fromLTRB(number(r[0],0,board.canvas.width),
+          number(r[1],0,board.canvas.height),number(r[2],0,board.canvas.width),number(r[3],0,board.canvas.height))];
+        if(board.custom!.any((r)=>r.isEmpty))throw const FormatException();
+      }
+      for(int i=0;i<data['count'];i++){
+        final row=data['photos'][i];
+        final bytes=await store.image(id,i);
+        final size=Size(number(row['width'],1,1000000),number(row['height'],1,1000000));
+        final focus=Offset(number(row['x'],0,1),number(row['y'],0,1));
+        final zoom=number(row['zoom'],1,5);
+        final codec=await ui.instantiateImageCodec(bytes,targetWidth:480,allowUpscaling:false);
+        try{
+          board.photos.add(_Photo(null,size,(await codec.getNextFrame()).image,proof:bytes)
+            ..focus=focus..zoom=zoom);
+        }finally{codec.dispose();}
+        if(!mounted)return;
+      }
+      update((){
+        if(current!=null)remember();
+        model.copyFrom(board);selected=0;tab=0;resizing=false;accepted=true;
+        while(past.isNotEmpty&&live.map((p)=>p.thumb).toSet().length>24){past.removeAt(0);}
+        collect();
+      });
+      await prune();
+    }catch(_){if(mounted)notice(context,tr('Could not open project'));}
+    finally{
+      if(!accepted){for(final p in board.photos){p.thumb.dispose();}}
+      update(()=>busy=false);
+    }
   }
   Future<void> finish()async{
     if(busy||current==null)return;
@@ -924,9 +1011,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
               case 1:history(true);
               case 2:edit((){model.custom=null;model.landscape=!model.landscape;});
               case 3:smart();
+              case 5:saveCollage();
+              case 6:_chooseCollage(context).then((key){if(mounted&&key!=null)restoreCollage(key);});
               case 4:update(()=>resizing=!resizing);
             }
           },itemBuilder:(_)=>[
+            PopupMenuItem(value:5,enabled:!empty,child:Text(tr('Save collage'))),
+            PopupMenuItem(value:6,child:Text(tr('Saved collages'))),
             PopupMenuItem(value:3,enabled:!empty,child:Text(tr('Smart layout'))),
             CheckedPopupMenuItem(value:4,checked:resizing,enabled:resizing||(!empty&&model.style<8),child:Text(tr('Resize sections'))),
             PopupMenuItem(value:0,enabled:past.isNotEmpty,child:Text(tr('Undo'))),
@@ -1199,4 +1290,32 @@ class _CollageLibraryState extends State<_CollageLibrary>{
                 ])))),
           ])))))));
   }
+}
+
+Future<String?> _chooseCollage(BuildContext context)async{
+  try{
+    final store=CollageStore.local(),rows=await store.list();
+    if(!context.mounted)return null;
+    return await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(ctx,refresh)=>AlertDialog(title:Text(tr('Saved collages')),
+        content:SizedBox(width:440,child:rows.isEmpty?Text(tr('No recent projects')):
+          ListView.builder(shrinkWrap:true,itemCount:rows.length,itemBuilder:(_,i){
+            final (key,name)=rows[i];
+            return ListTile(title:Text(name),subtitle:Text(DateTime.fromMicrosecondsSinceEpoch(
+              int.parse(key)).toString().substring(0,16)),
+              onTap:()=>Navigator.pop(ctx,key),
+              trailing:IconButton(tooltip:tr('Delete'),icon:const _StudioIcon(Icons.delete_outline),
+                onPressed:()async{
+                  final confirm=await showDialog<bool>(context:ctx,builder:(dialog)=>AlertDialog(
+                    title:Text(tr('Delete')),content:Text(name),scrollable:true,actions:[
+                      TextButton(onPressed:()=>Navigator.pop(dialog),child:Text(tr('Cancel'))),
+                      FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:Text(tr('Delete')))]));
+                  if(confirm!=true||!ctx.mounted)return;
+                  try{
+                    await store.remove(key);
+                    if(ctx.mounted)refresh(()=>rows.removeWhere((r)=>r.$1==key));
+                  }catch(e){if(ctx.mounted)notice(ctx,e);}
+                }));
+          })),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))])));
+  }catch(e){if(context.mounted)notice(context,e);return null;}
 }

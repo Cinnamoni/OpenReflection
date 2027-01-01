@@ -1,3 +1,4 @@
+import 'collage_store.dart';
 import 'dart:io' show Platform;
 import 'tap_pairing.dart';
 import 'package:qr_flutter/qr_flutter.dart' show QrImageView;
