@@ -137,4 +137,99 @@ void main(){
       debugDefaultTargetPlatformOverride=null;
     }
   });
+
+  for(final (mode,reduced) in [('Full',false),('Off',false),('Full',true)]){
+    testWidgets('Windows Library removal waits for dialog exit ($mode, reduced $reduced)',(tester)async{
+      f.size(tester,const Size(1280,900));
+      tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final tags={a:{'name':'Ink study'},b:{'name':'Still life'}};
+      final projects=[a,b];
+      final trash=<Map<String,dynamic>>[];
+      final views=[app.DesktopSmartCollection(id:viewId,name:'Saved study',scope:0,
+        order:'Recent',rules:const {}).toJson()];
+      final writes=<MethodCall>[];
+      f.messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'claimLaunchAnimation':return false;
+          case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
+            'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+            'projectTags':jsonEncode(tags),'languageCode':'en'};
+          case 'settings':return {'presets':'{}','hardware':'skipper','appearance':'Light',
+            'animationMode':mode,'motionConstrained':false};
+          case 'projects':return [for(final id in projects)[id,1700000000000,f.png,100,1]];
+          case 'libraryIndex':return jsonEncode({'tags':tags,'trash':trash,'photos':[],'browse':{}});
+          case 'list':return [];
+          case 'thumb':return f.png;
+          case 'libraryEdit':return jsonEncode(app.editorDefaults(1));
+          case 'libraryBrowse':return true;
+          case 'desktopLibraryClassification':return '{}';
+          case 'desktopSmartCollections':return jsonEncode(views);
+          case 'removeDesktopSmartCollection':
+            writes.add(call);views.clear();return jsonEncode(views);
+          case 'libraryTrash':
+            writes.add(call);final id=call.arguments['id'] as String;
+            projects.remove(id);
+            trash.add({'kind':'project','id':id,'token':'trash-$id','date':1700000000000,'tags':tags[id]});
+            return 'trash-$id';
+          case 'libraryPurge':
+            writes.add(call);trash.removeWhere((row)=>row['token']==call.arguments);return true;
+        }
+        return null;
+      });
+      addTearDown(()=>f.messenger.setMockMethodCallHandler(app.bridge,null));
+      final animate=mode=='Full'&&!reduced;
+      final dialog=by('windows-library-removal-dialog');
+      Future<void> tap(Finder button)async{
+        await tester.ensureVisible(button);await tester.pumpAndSettle();
+        await tester.tap(button);await tester.pumpAndSettle();
+      }
+      Future<void> complete(Finder button,{required String? expected})async{
+        await tester.ensureVisible(button);await tester.pumpAndSettle();
+        final route=ModalRoute.of(tester.element(button))!;
+        expect(route.transitionDuration==Duration.zero,!animate);
+        expect(route.reverseTransitionDuration==Duration.zero,!animate);
+        final before=writes.length;
+        final animation=route.animation!;
+        var reversing=false;
+        await tester.tap(button);await tester.pump();
+        for(var frame=0;frame<25;frame++){
+          if(animation.status==AnimationStatus.reverse){
+            reversing=true;
+            expect(writes.length,before,reason:'Keep saved records unchanged while confirmation closes');
+          }
+          await tester.pump(const Duration(milliseconds:16));
+        }
+        await tester.pumpAndSettle();
+        expect(reversing,animate);
+        expect(writes.length,before+(expected==null?0:1));
+        if(expected!=null)expect(writes.last.method,expected);
+        expect(dialog,findsNothing);
+        expect(tester.takeException(),isNull);
+      }
+      try{
+        app.main();await tester.pumpAndSettle();
+        await tap(by('windows-home-library'));
+        await tester.longPress(by('record-project/$a'));await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.delete);await tester.pumpAndSettle();
+        await complete(by('windows-library-removal-cancel'),expected:null);
+        expect(projects,[a,b]);
+        await tester.longPress(by('record-project/$a'));await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.delete);await tester.pumpAndSettle();
+        await complete(by('windows-library-removal-confirm'),expected:'libraryTrash');
+        expect(projects,[b]);
+        await tap(by('windows-library-trash'));
+        await tap(find.widgetWithText(TextButton,app.tr('Empty trash')));
+        await complete(by('windows-library-removal-confirm'),expected:'libraryPurge');
+        expect(trash,isEmpty);
+        await tap(by('home-recent'));
+        await tap(by('windows-smart-menu'));await tap(by('windows-smart-open:$viewId'));
+        await tap(by('windows-smart-remove'));
+        await complete(by('windows-smart-remove-confirm'),expected:'removeDesktopSmartCollection');
+        expect(views,isEmpty);expect(projects,[b]);
+      }finally{
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },variant:TargetPlatformVariant.only(TargetPlatform.windows));
+  }
 }

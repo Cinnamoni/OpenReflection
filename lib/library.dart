@@ -1848,7 +1848,7 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
       notice(context,tr('Profile saved'));
   }
   Future<bool?> _desktopRemovalConfirmation(String title,String body,String action,Key confirmKey,
-      {bool permanent=false})=>showDialog<bool>(context:context,builder:(ctx){
+      {bool permanent=false})=>_motionActionDialog<bool>(context,(ctx){
     final colors=Theme.of(ctx).colorScheme;
     return DesktopFormDialog(key:const ValueKey('windows-library-removal-dialog'),
       title:tr(title),width:420,content:Text(tr(body)),actions:[
@@ -1859,7 +1859,7 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
             foregroundColor:colors.onError):null,
           onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(action))),
       ]);
-  });
+  },conserveMotion:studio.motionConserve);
   Future<bool> confirm(String title,String body,{required bool permanent})async{
     if(_desktop)return await _desktopRemovalConfirmation(title,body,'Delete',
       const ValueKey('windows-library-removal-confirm'),permanent:permanent)==true;
