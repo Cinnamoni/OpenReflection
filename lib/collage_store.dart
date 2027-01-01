@@ -37,7 +37,7 @@ class CollageStore {
         await File('${dir.path}/$i.png').writeAsBytes(bytes, flush: true);
       }
       await File('${dir.path}/board.json').writeAsString(
-          jsonEncode({...data, 'version': 1, 'count': count}),
+          jsonEncode({...data, 'version': data.containsKey('styleId') ? 2 : 1, 'count': count}),
           flush: true);
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       await dir.rename(_folder(id).path);
@@ -53,7 +53,7 @@ class CollageStore {
         jsonDecode(await File('${_folder(id).path}/board.json').readAsString())
             as Map<String, dynamic>;
     final count = map['count'];
-    if (map['version'] != 1 || count is! int || count < 2 || count > 12)
+    if (!const [1, 2].contains(map['version']) || count is! int || count < 2 || count > 12)
       throw const FormatException();
     return map;
   }
@@ -76,5 +76,42 @@ class CollageStore {
       }
     }
     return result..sort((a, b) => b.$1.compareTo(a.$1));
+  }
+}
+
+// Frozen v1 positions. Never derive old IDs from the current picker order.
+const legacyCollageStyles = ['Grid','Columns','Cover','Offset','Mosaic','Cascade',
+  'Triptych','Film','Pinned','Hanging','Scatter'];
+const legacyCollagePapers = ['Porcelain','Ink','Sand','Lilac','Sage','Cork'];
+
+int collageChoice(Map<String,dynamic> data, String key, List<String> choices) {
+  final legacy = key == 'style' ? legacyCollageStyles : legacyCollagePapers;
+  final index = data[key];
+  final id = data['version'] == 1
+      ? (index is int && index >= 0 && index < legacy.length ? legacy[index] : null)
+      : data['${key}Id'];
+  if (id is! String) throw const FormatException();
+  final selected = choices.indexOf(id);
+  return selected < 0 ? 0 : selected;
+}
+
+// Keep an independent working copy so deleting a project cannot break undo.
+class CollageSource {
+  final File _file;
+  CollageSource._(this._file);
+  static Future<CollageSource> snapshot(Uint8List bytes) async {
+    final dir = await Directory.systemTemp.createTemp('or-collage-');
+    try {
+      return CollageSource._(await File('${dir.path}/source.png').writeAsBytes(bytes));
+    } catch (_) {
+      await dir.delete(recursive: true);
+      rethrow;
+    }
+  }
+  Future<Uint8List> read() => _file.readAsBytes();
+  Future<void> dispose() async {
+    try { await _file.parent.delete(recursive: true); } on FileSystemException {
+      // The system may already have evicted the temporary file.
+    }
   }
 }

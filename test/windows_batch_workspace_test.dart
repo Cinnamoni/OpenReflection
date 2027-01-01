@@ -704,7 +704,16 @@ void main(){
     await tester.tap(find.byKey(const ValueKey('windows-batch-preset-delete-confirm')));await tester.pumpAndSettle();
     expect(app.readDesktopBatchPresets(saved),isEmpty);
     expect(states(),['Completed','Completed','Cancelled']);
-    await tester.tap(find.text('Clear finished'));await tester.pumpAndSettle();
+    Future<void> clearAll()async{
+      final before=states();
+      await tester.tap(find.widgetWithText(TextButton,'Clear all'));await tester.pumpAndSettle();
+      expect(states(),before);
+      await tester.tap(find.widgetWithText(FilledButton,'Clear all'));await tester.pumpAndSettle();
+      expect(states(),isEmpty);
+    }
+    await tester.tap(find.text('Clear completed'));await tester.pumpAndSettle();
+    expect(states(),['Cancelled']);
+    await clearAll();
     await tester.tap(find.byKey(const ValueKey('windows-batch-add')));await tester.pumpAndSettle();
     await tester.tap(find.text('Start batch'));await tester.pump();
     await tester.pump(const Duration(milliseconds:100));
@@ -719,7 +728,7 @@ void main(){
     expect(find.byKey(const ValueKey('windows-batch-eta')),findsNothing);
     expect(notifications,isEmpty); // no pause or cancellation requests
     Future<void> addAndFinish()async{
-      await tester.tap(find.text('Clear finished'));await tester.pumpAndSettle();
+      await clearAll();
       await tester.tap(find.byKey(const ValueKey('windows-batch-add')));await tester.pumpAndSettle();
       await tester.tap(find.text('Start batch'));await tester.pumpAndSettle();
     }
@@ -745,7 +754,7 @@ void main(){
     await DesktopNotifications.save(true,(_)async=>true);
     // No toast if the final terminal save fails; the stored last image
     // remains interrupted even if native render itself returned success.
-    await tester.tap(find.text('Clear finished'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear completed'));await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('windows-batch-add')));await tester.pumpAndSettle();
     failTerminalSave=true;
     await tester.tap(find.text('Start batch'));await tester.pumpAndSettle();
@@ -792,7 +801,7 @@ void main(){
     expect(find.textContaining('Existing file retained.'),findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('windows-batch-add'))).onPressed,isNull);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Start batch')).onPressed,isNull);
-    expect(tester.widget<TextButton>(find.widgetWithText(TextButton,'Clear finished')).onPressed,isNull);
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton,'Clear completed')).onPressed,isNull);
     expect(calls.where((c)=>['saveDesktopBatchQueue','chooseBatchPhotos','renderBatchItem'].contains(c)),isEmpty);
     await tester.pageBack();await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar,'Batch processing'),findsNothing);

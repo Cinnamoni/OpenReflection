@@ -53,6 +53,16 @@ Map<String,num> _batchRecipe(Object? input){
   return Map<String,num>.from(input);
 }
 
+List<DesktopBatchJob> batchWithoutCompleted(Iterable<DesktopBatchJob> jobs)=>
+    jobs.where((job)=>job.state!='Completed').toList();
+
+List<DesktopBatchJob> batchRetryFailed(Iterable<DesktopBatchJob> jobs,String identity)=>[
+  for(final job in jobs)
+    if(job.state=='Failed'&&job.catalogIdentity==identity)
+      job.copyWith(state:'Queued',output:'',error:'')
+    else job,
+];
+
 /// Desktop-local queue; never added to the shared portable workspace.
 class DesktopBatchJob {
   final String source,folder,catalogIdentity,namePattern;
@@ -232,11 +242,22 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>working=false);}
   }
-  Future<void> clearFinished()async{
+  Future<void> changeQueue({bool all=false,bool retryFailed=false})async{
     if(working||loading||problem!=null)return;
     setState(()=>working=true);
     try{
-      final next=jobs.where((j)=>j.state=='Queued'||j.state=='Paused').toList();
+      if(all){
+        final confirmed=await _motionActionDialog<bool>(context,(ctx)=>DesktopFormDialog(
+          title:tr('Clear all'),width:400,
+          content:Text(tr('Remove all jobs from the queue? Exported files will be kept.')),
+          actions:[
+            TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Clear all'))),
+          ]),conserveMotion:widget.studio.motionConserve);
+        if(!mounted||confirmed!=true)return;
+      }
+      final next=all?<DesktopBatchJob>[]:retryFailed?
+          batchRetryFailed(jobs,widget.identity):batchWithoutCompleted(jobs);
       await persist(next);
       if(mounted)setState(()=>jobs=next);
     }catch(e){if(mounted)notice(context,e);}
@@ -606,8 +627,10 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         if(stopMode!=null)Text(tr(stopMode=='pause'?'Pausing after current image':'Cancelling')),
         TextButton(onPressed:idle&&jobs.any(pending)?renameBatch:null,child:Text(tr('Batch rename'))),
         TextButton(onPressed:idle&&presets.isNotEmpty?managePresets:null,child:Text(tr('Export presets'))),
-        TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued'||j.state=='Paused')?null:clearFinished,
-          child:Text(tr('Clear finished'))),
+        TextButton(onPressed:idle&&complete>0?()=>changeQueue():null,child:Text(tr('Clear completed'))),
+      if(failed>0)TextButton(onPressed:idle&&jobs.any((j)=>j.state=='Failed'&&j.catalogIdentity==widget.identity)?
+          ()=>changeQueue(retryFailed:true):null,child:Text(tr('Retry failed'))),
+      if(jobs.isNotEmpty)TextButton(onPressed:idle?()=>changeQueue(all:true):null,child:Text(tr('Clear all'))),
       ]);
     final queueStatus=Column(key:const ValueKey('windows-batch-status'),
       mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
