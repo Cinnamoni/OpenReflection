@@ -183,7 +183,15 @@ void main(){
       await messenger.handlePlatformMessage(WindowsFileActions.picker.name,
         const StandardMethodCodec().encodeMethodCall(const MethodCall('filesDropped',paths)),(_){});
       await tester.pumpAndSettle();
-      await tap(find.widgetWithText(TextButton,'Batch export'));
+      final dropForm=find.byKey(const ValueKey('windows-form-dialog'));
+      final dropRoute=ModalRoute.of(tester.element(dropForm))!;
+      var dropExited=false;dropRoute.completed.then((_)=>dropExited=true);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('windows-drop-count'))).data,'2 selected');
+      expect(tester.widget<SelectableText>(find.byKey(const ValueKey('windows-drop-file-0'))).data,'first.png');
+      expect(tester.widget<SelectableText>(find.byKey(const ValueKey('windows-drop-file-1'))).data,'second.png');
+      expect(tester.widget<TextButton>(find.byKey(const ValueKey('windows-drop-cancel'))).autofocus,isTrue);
+      await tap(find.byKey(const ValueKey('windows-drop-batch')));
+      expect(dropExited,isTrue);
       final count=find.byKey(const ValueKey('windows-batch-zip-count'));
       expect(tester.widget<Text>(count).data,'2 selected');
       expect(dropped,isEmpty);
