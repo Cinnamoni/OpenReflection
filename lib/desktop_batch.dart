@@ -686,7 +686,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         final compact=box.maxHeight<360||box.maxHeight<250*scale||box.maxWidth<400*scale;
         if(compact)return CustomScrollView(key:const PageStorageKey('batch-compact'),slivers:[
           SliverToBoxAdapter(child:Column(children:header)),
-          if(jobs.isEmpty)SliverFillRemaining(hasScrollBody:false,child:emptyQueue())
+          if(jobs.isEmpty)SliverToBoxAdapter(child:emptyQueue())
           else SliverList(delegate:SliverChildBuilderDelegate((ctx,i)=>jobTile(i,compact:true),childCount:jobs.length)),
         ]);
         return Column(children:[...header,
