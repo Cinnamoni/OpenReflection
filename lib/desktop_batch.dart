@@ -579,7 +579,8 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       ]);
     final queueStatus=Column(key:const ValueKey('windows-batch-status'),
       mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}${failed>0?' · $failed ${tr('Failed')}':''}',
+        Text(loading?tr('Checking…'):problem!=null&&jobs.isEmpty?tr('Unavailable'):
+          '$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}${failed>0?' · $failed ${tr('Failed')}':''}',
           style:theme.textTheme.labelMedium?.copyWith(color:theme.colorScheme.onSurface)),
         if(processing)Text(eta==null?tr('Estimating remaining time…'):
           '${tr("Estimated time remaining")}: ${desktopBatchEta(eta)}',
@@ -587,7 +588,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       ]);
     final header=<Widget>[
       if(loading)const LinearProgressIndicator(),
-      if(problem!=null)Padding(padding:const EdgeInsets.all(12),child:Text(problem!)),
+      if(problem!=null&&jobs.isNotEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(problem!)),
       DecoratedBox(decoration:BoxDecoration(color:theme.colorScheme.surfaceContainerLow,
         border:Border(bottom:BorderSide(color:theme.colorScheme.outlineVariant))),
         child:Padding(padding:const EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:_gap),
@@ -603,6 +604,26 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           }))),
       if(jobs.isNotEmpty)LinearProgressIndicator(value:complete/jobs.length,minHeight:3),
     ];
+    Widget emptyQueue(){
+      final colors=theme.colorScheme;
+      final error=problem!=null;
+      final label=loading?tr('Checking…'):error?tr('Unavailable'):tr('Choose photos');
+      return Center(child:Padding(padding:_WinSpace.pageInsets,child:ConstrainedBox(
+        constraints:const BoxConstraints(maxWidth:340),
+        child:Semantics(liveRegion:true,container:true,
+          child:Column(key:ValueKey(loading?'windows-batch-loading':error?'windows-batch-error':'windows-batch-empty'),
+            mainAxisSize:MainAxisSize.min,children:[
+              ExcludeSemantics(child:_StudioIcon(
+                loading?Icons.hourglass_top:error?Icons.error_outline:Icons.photo_library_outlined,
+                size:32,color:highContrast?colors.onSurface:error?colors.error:colors.onSurfaceVariant)),
+              const SizedBox(height:_WinSpace.related),
+              Text(label,textAlign:TextAlign.center,style:theme.textTheme.titleMedium),
+              if(error)...[
+                const SizedBox(height:_WinSpace.related),
+                Text(problem!,textAlign:TextAlign.center,style:theme.textTheme.bodyMedium),
+              ],
+            ])))));
+    }
     Widget jobTile(int i,{required bool compact}){
       final job=jobs[i],name=job.source.split(RegExp(r'[/\\]')).last;
       final destination=job.output.isEmpty?job.folder:job.output;
@@ -665,11 +686,11 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         final compact=box.maxHeight<360||box.maxHeight<250*scale||box.maxWidth<400*scale;
         if(compact)return CustomScrollView(key:const PageStorageKey('batch-compact'),slivers:[
           SliverToBoxAdapter(child:Column(children:header)),
-          if(jobs.isEmpty)SliverFillRemaining(hasScrollBody:false,child:Center(child:Text(tr('Choose photos'))))
+          if(jobs.isEmpty)SliverFillRemaining(hasScrollBody:false,child:emptyQueue())
           else SliverList(delegate:SliverChildBuilderDelegate((ctx,i)=>jobTile(i,compact:true),childCount:jobs.length)),
         ]);
         return Column(children:[...header,
-          Expanded(child:jobs.isEmpty?Center(child:Text(tr('Choose photos'))):ListView.builder(
+          Expanded(child:jobs.isEmpty?emptyQueue():ListView.builder(
             key:const PageStorageKey('batch-list'),itemCount:jobs.length,itemBuilder:(ctx,i)=>jobTile(i,compact:false))),
         ]);
       }))));
