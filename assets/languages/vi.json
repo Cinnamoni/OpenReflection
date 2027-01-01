@@ -3,6 +3,9 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.": "Mở Cài đặt › Thư viện ảnh › Sao lưu không gian làm việc. Chọn Ảnh ghép đã lưu, tiếp tục và lưu tệp ZIP ở nơi an toàn. Để khôi phục bảng, mở Khôi phục không gian làm việc và chọn Ảnh ghép đã lưu. Các bảng hiện có không bị ghi đè.",
+    "Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards.": "Đồng bộ thư viện không bao gồm ảnh ghép có thể chỉnh sửa. Trên Windows, chỉ thư mục không gian làm việc di động không mang theo các bảng.",
+    "Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.": "Mở Công cụ › Cài đặt › Thư viện ảnh › Sao lưu không gian làm việc. Chọn các nhóm cần đưa vào, gồm Ảnh ghép đã lưu nếu muốn giữ các bảng có thể chỉnh sửa. Tiếp tục và lưu tệp ZIP ở nơi an toàn. Tệp lưu trữ không được mã hóa.",
     "Run Auto from the options panel": "Chạy Auto từ bảng tùy chọn",
     "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "Chọn Auto ở đầu bảng tùy chọn bên phải; bánh răng bên cạnh mở Tùy chọn Auto. Nếu bảng bị ẩn, dùng Auto trên thanh tiêu đề. Áp dụng, Dùng A hoặc Dùng B trở về trình chỉnh sửa sau khi áp dụng kết quả. Quay lại từ So sánh sẽ về các đề xuất.",
     "Save and reopen collages": "Lưu và mở lại ảnh ghép",

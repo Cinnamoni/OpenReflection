@@ -226,7 +226,7 @@ const _windowsBackupHelp=_HelpGuide('windows-backup',_HelpText('Back up and rest
     _HelpPanel(_HelpText('Back up workspace'),Icons.archive_outlined,'windows-backup-create'),
     _HelpPanel(_HelpText('Restore workspace'),Icons.restore,'windows-backup-restore'),
   ],[
-    _HelpStep(_HelpText('Back up workspace'),_HelpText('Open Tools › Settings › Photo library › Back up workspace. Continue and save the ZIP in a safe location. The archive is not encrypted.')),
+    _HelpStep(_HelpText('Back up workspace'),_HelpText('Open Tools › Settings › Photo library › Back up workspace. Select the groups to include, including Saved collages for editable boards. Continue and save the ZIP in a safe location. The archive is not encrypted.')),
     _HelpStep(_HelpText('Restore workspace'),_HelpText('Choose Restore workspace and select the groups you need. For media only, leave LUT and Settings unchecked. Continue and select your own backup ZIP. Existing files or conflicting settings stop the restore. Restart after a successful restore.')),
   ],_HelpText('A backup cannot recover edits made after it was saved. Keep your original files.'),warning:true);
 
@@ -410,7 +410,7 @@ const _exampleSteps = <String,List<int>>{
   'auto':[0,1,4,5,6,8,7,9], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3,4],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
-  'library-groups':[0,1,2], 'looks':[0,0,1,2], 'collage':[0,1,2,4,3], 'collage-boards':[0,1], 'reading':[0,1,2], 'table_styles':[0,1,2,4],
+  'library-groups':[0,1,2], 'looks':[0,0,1,2], 'collage':[0,1,2,4,3], 'collage-boards':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2,4],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1,1,4,5],
   'frameprefs':[0,1,2,3], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
 };

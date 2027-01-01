@@ -274,10 +274,12 @@ const _helpGroups=<_HelpGroup>[
       _HelpText("Keep the editable board separate from the finished picture."),Icons.dashboard_customize_outlined,[
         _HelpPanel(_HelpText("Save collage"),Icons.save_alt_rounded,"collage-board-save"),
         _HelpPanel(_HelpText("Saved collages"),Icons.photo_library_outlined,"collage-board-pick"),
+        _HelpPanel(_HelpText("Back up workspace"),Icons.archive_outlined,"collage-board-backup"),
       ],[
         _HelpStep(_HelpText("Save collage"),_HelpText("Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.")),
         _HelpStep(_HelpText("Saved collages"),_HelpText("Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.")),
-      ],_HelpText("Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards."),warning:true),
+        _HelpStep(_HelpText("Back up workspace"),_HelpText("Open Settings › Photo library › Back up workspace. Select Saved collages, then continue and save the ZIP securely. To recover a board, open Restore workspace and select Saved collages. Existing boards are not overwritten.")),
+      ],_HelpText("Library sync does not include editable collages. On Windows, a portable workspace folder alone does not carry the boards."),warning:true),
     _HelpGuide("reading",_HelpText("Read and send book pages"),
       _HelpText("Open an EPUB, CBZ or PDF and send one page at a time."),Icons.menu_book_outlined,[
         _HelpPanel(_HelpText("Open book"),Icons.menu_book_outlined,"icon"),
