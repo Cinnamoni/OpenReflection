@@ -217,6 +217,7 @@ void main(){
       tester.view.physicalSize=const Size(1440,900);tester.platformDispatcher.textScaleFactorTestValue=1;
       await tester.pumpAndSettle();
       expect(last,proofBefore);expect(renders,proofRenders);expect(scoreCalls,proofScores);expect(previews,proofPreviews);
+      debugPrint('Auto pair restored focus: ${FocusManager.instance.primaryFocus?.debugLabel}');
       await press(LogicalKeyboardKey.keyS);
       expect(tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>).last).value,1);
       await press(LogicalKeyboardKey.keyS);

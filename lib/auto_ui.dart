@@ -623,7 +623,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
         icon:const _StudioIcon(Icons.swap_horiz),label:Text(tr('Swap'))),
     ]),
   ]));
-  Future<void> explain()async{
+  Future<void> explain({bool shortcut=false})async{
     const labels=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
     final result=widget.results;
     if(_desktop){
@@ -684,7 +684,16 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
       // A compact resize can rebuild the controls while the modal owns
       // focus. Restore the comparison shortcut scope only if appropriate.
       if(mounted&&ModalRoute.isCurrentOf(context)==true&&
-          (wasPrimary||!comparisonFocus.hasFocus))comparisonFocus.requestFocus();
+          (shortcut||wasPrimary||!comparisonFocus.hasFocus)){
+        comparisonFocus.requestFocus();
+        // Focus restoration by the outgoing route may still be queued.
+        // Reassert keyboard-invoked focus after the next frame only while
+        // the same comparison is current and no new modal owns focus.
+        if(shortcut)WidgetsBinding.instance.addPostFrameCallback((_){
+          if(mounted&&ModalRoute.isCurrentOf(context)==true&&!comparisonFocus.hasPrimaryFocus)
+            comparisonFocus.requestFocus();
+        });
+      }
       return;
     }
     await _adaptiveTool<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
@@ -733,7 +742,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
         stableLabels:widget.results.rankedIds.map(label).toList(),
         onRetry:done&&!ready?()=>setState((){slots.clear();refresh();}):null,
         header:header,details:TextButton.icon(key:_desktop?const ValueKey('windows-auto-pair-scores'):null,
-          onPressed:explain,icon:const _StudioIcon(Icons.analytics_outlined),
+          onPressed:()=>explain(),icon:const _StudioIcon(Icons.analytics_outlined),
           label:Text(tr('Score breakdown'))),onSelect:(i){
             // Select only the completed pair that supplied these pixels,
             // even before a changed selector or display mode repaints.
@@ -752,7 +761,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
         case LogicalKeyboardKey.keyS:swapPair();return KeyEventResult.handled;
         case LogicalKeyboardKey.keyI:
           setState((){simulated=!simulated;refresh();});return KeyEventResult.handled;
-        case LogicalKeyboardKey.keyD:explain();return KeyEventResult.handled;
+        case LogicalKeyboardKey.keyD:explain(shortcut:true);return KeyEventResult.handled;
         default:return KeyEventResult.ignored;
       }
     },child:content);
