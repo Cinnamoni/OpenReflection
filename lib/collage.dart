@@ -208,7 +208,7 @@ List<CollageDivider> collageDividers(List<Rect> rects,double gap){
 
 class _Photo {
   final int? id;
-  final Uint8List? proof;
+  final CollageSource? proof;
   final Size size;
   final ui.Image thumb;
   double zoom=1;
@@ -530,6 +530,23 @@ class LayoutEditor extends StatefulWidget{
 // A session draft keeps the user's individual crops when returning from Edit.
 final _draftCollage=_Collage();
 
+int collageDecodeWidth(int w,int h,double requestedWidth,int budget){
+  final limit=math.sqrt(math.max(1,budget)*w/h).floor();
+  return math.max(1,math.min(w,math.min(limit,requestedWidth.ceil())));
+}
+
+Future<ui.Image> _decodeCollageSource(Uint8List data,double scale,double width,int budget)async{
+  final buffer=await ui.ImmutableBuffer.fromUint8List(data);
+  try{
+    final info=await ui.ImageDescriptor.encoded(buffer);
+    try{
+      final target=collageDecodeWidth(info.width,info.height,width*scale*1.15,budget);
+      final codec=await info.instantiateCodec(targetWidth:target);
+      try{return (await codec.getNextFrame()).image;}finally{codec.dispose();}
+    }finally{info.dispose();}
+  }finally{buffer.dispose();}
+}
+
 Future<ui.Image> _decodePrint(Uint8List data)async{
   final codec=await ui.instantiateImageCodec(data);
   try{return (await codec.getNextFrame()).image;}finally{codec.dispose();}
@@ -583,6 +600,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   void update(VoidCallback fn){if(mounted)setState(fn);}
   final past=<_BoardStep>[],future=<_BoardStep>[];
   final retained=<ui.Image>{};
+  final sources=<CollageSource>{};
   Iterable<_Photo> get live sync*{
     yield* model.photos;
     for(final step in [...past,...future]){yield* step.board.photos;}
@@ -590,6 +608,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
   _BoardStep snapshot()=>(board:_Collage()..copyFrom(model),index:selected);
   void collect(){
     final used=live.map((p)=>p.thumb).toSet();
+    final next=live.map((p)=>p.proof).whereType<CollageSource>().toSet();
+    for(final source in sources.difference(next)){unawaited(source.dispose());}
+    sources..clear()..addAll(next);
     final expired=retained.difference(used);
     retained..clear()..addAll(used);
     if(expired.isNotEmpty){
@@ -633,7 +654,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   }
   @override void dispose(){
     if(_activeCollage==this)_activeCollage=null;
-    past.clear();future.clear();collect();
+    past.clear();future.clear();model.photos.clear();collect();
     unawaited(prune());
     super.dispose();
   }
@@ -694,7 +715,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           final codec=await ui.instantiateImageCodec(bytes,targetWidth:480,allowUpscaling:false);
           try{
             final thumb=(await codec.getNextFrame()).image;
-            fresh.add(_Photo(null,Size(thumb.width.toDouble(),thumb.height.toDouble()),thumb,proof:bytes));
+            fresh.add(_Photo(null,Size(thumb.width.toDouble(),thumb.height.toDouble()),thumb,proof:await CollageSource.snapshot(bytes)));
           }finally{codec.dispose();}
           if(!mounted)return;
         }
@@ -726,7 +747,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       collect();
     }catch(e){if(mounted)notice(context,e);}
     finally{
-      for(final p in fresh)p.thumb.dispose();
+      for(final p in fresh){p.thumb.dispose();await p.proof?.dispose();}
       try{if(pruneNeeded)await prune();}finally{update(()=>busy=false);}
     }
   }
@@ -773,7 +794,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         'name':name.trim().isEmpty?initial:name.trim(),
         'title':model.title,'date':model.date,'location':model.location,'fontSize':model.fontSize,
         'background':model.background,'blur':model.blur,'backdrop':model.backdrop,
-        'style':model.style,'paper':model.paper,'seed':model.seed,'landscape':model.landscape,
+        'styleId':_styles[model.style],'paperId':_papers[model.paper],'seed':model.seed,'landscape':model.landscape,
         'margin':model.margin,'gap':model.gap,'radius':model.radius,
         'sections':model.custom?.map((r)=>[r.left,r.top,r.right,r.bottom]).toList(),
         'photos':[for(final p in model.photos){
@@ -783,7 +804,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
         }],
       },model.count,(i)async{
         final p=model.photos[i];
-        return p.proof??(await bridge.invokeMethod<Uint8List>('collageCrop',{
+        if(p.proof!=null)return p.proof!.read();
+        return (await bridge.invokeMethod<Uint8List>('collageCrop',{
           'id':p.id,'scale':1.0,'left':0.0,'top':0.0,'right':1.0,'bottom':1.0,
         }))!;
       });
@@ -816,8 +838,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
       board.title=data['title']??'';board.date=data['date']??'';board.location=data['location']??'';
       board.fontSize=number(data['fontSize']??36,24,64);
       board.background=data['background'];board.blur=data['blur']==true;board.backdrop=data['backdrop']??0;
-      board.style=number(data['style'],0,_styles.length-1.0).toInt();
-      board.paper=number(data['paper'],0,_papers.length-1.0).toInt();
+      board.style=collageChoice(data,'style',_styles);
+      board.paper=collageChoice(data,'paper',_papers);
       board.seed=data['seed'] as int;
       board.landscape=data['landscape'] as bool;
       board.margin=number(data['margin'],0,100);
@@ -838,7 +860,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
         final zoom=number(row['zoom'],1,5);
         final codec=await ui.instantiateImageCodec(bytes,targetWidth:480,allowUpscaling:false);
         try{
-          board.photos.add(_Photo(null,size,(await codec.getNextFrame()).image,proof:bytes)
+          board.photos.add(_Photo(null,size,(await codec.getNextFrame()).image,proof:await CollageSource.snapshot(bytes))
             ..focus=focus..zoom=zoom
             ..caption=row['caption']??''..border=number(row['border']??0,0,24)
             ..borderColour=row['borderColour']??0xffffffff..shadow=row['shadow']
@@ -867,15 +889,25 @@ class _LayoutEditorState extends State<LayoutEditor>{
     endCropGesture();
     update((){busy=true;status=tr('Preparing collage…');});
     final full=<ui.Image>[];
+    int usedPixels=0;
     try{
       final frames=model.frames;
       for(int i=0;i<frames.length;i++){
         final p=model.photos[i],rect=frames[i].photo,src=p.crop(rect);
         update(()=>status=trFormat('Preparing photo {current} of {total}',{'current':i+1,'total':frames.length}));
-        final bytes=p.proof??await bridge.invokeMethod<Uint8List>('collageCrop',{
+        final bytes=p.proof!=null?await p.proof!.read():await bridge.invokeMethod<Uint8List>('collageCrop',{
           'id':p.id,'scale':p.scale(rect),'left':src.left,'right':src.right,'top':src.top,'bottom':src.bottom,
         });
-        full.add(await _decodePrint(bytes!));
+        if(!mounted)return;
+        if(p.proof==null){
+          full.add(await _decodePrint(bytes!));
+        }else{
+          final remaining=model.photos.skip(i).where((photo)=>photo.proof!=null).length;
+          final budget=(16000000-usedPixels)~/remaining;
+          final image=await _decodeCollageSource(bytes!,p.scale(rect),p.size.width,budget);
+          full.add(image);
+          usedPixels+=image.width*image.height;
+        }
       }
       final recorder=ui.PictureRecorder();
       // Both native hosts expect panel coordinates, even for a sideways frame.
