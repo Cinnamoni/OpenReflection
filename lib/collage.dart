@@ -206,6 +206,13 @@ List<CollageDivider> collageDividers(List<Rect> rects,double gap){
   return out;
 }
 
+Future<_Photo> _snapshotPhoto(ui.Image thumb,Uint8List bytes,[Size? size])async{
+  try{
+    final source=await CollageSource.snapshot(bytes);
+    return _Photo(null,size??Size(thumb.width.toDouble(),thumb.height.toDouble()),thumb,proof:source);
+  }catch(_){thumb.dispose();rethrow;}
+}
+
 class _Photo {
   final int? id;
   final CollageSource? proof;
@@ -715,7 +722,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           final codec=await ui.instantiateImageCodec(bytes,targetWidth:480,allowUpscaling:false);
           try{
             final thumb=(await codec.getNextFrame()).image;
-            fresh.add(_Photo(null,Size(thumb.width.toDouble(),thumb.height.toDouble()),thumb,proof:await CollageSource.snapshot(bytes)));
+            fresh.add(await _snapshotPhoto(thumb,bytes));
           }finally{codec.dispose();}
           if(!mounted)return;
         }
@@ -860,14 +867,16 @@ class _LayoutEditorState extends State<LayoutEditor>{
         final zoom=number(row['zoom'],1,5);
         final codec=await ui.instantiateImageCodec(bytes,targetWidth:480,allowUpscaling:false);
         try{
-          board.photos.add(_Photo(null,size,(await codec.getNextFrame()).image,proof:await CollageSource.snapshot(bytes))
+          final restored=await _snapshotPhoto((await codec.getNextFrame()).image,bytes,size);
+          board.photos.add(restored);
+          restored
             ..focus=focus..zoom=zoom
             ..caption=row['caption']??''..border=number(row['border']??0,0,24)
             ..borderColour=row['borderColour']??0xffffffff..shadow=row['shadow']
             ..corners=row['corners']==null?null:number(row['corners'],0,80)
             ..brightness=number(row['brightness']??0,-1,1)..contrast=number(row['contrast']??0,-1,1)
             ..saturation=number(row['saturation']??0,-1,1)..turns=number(row['turns']??0,0,3).toInt()
-            ..mirror=row['mirror']==true);
+            ..mirror=row['mirror']==true;
         }finally{codec.dispose();}
         if(!mounted)return;
       }
@@ -880,7 +889,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       await prune();
     }catch(_){if(mounted)notice(context,tr('Could not open project'));}
     finally{
-      if(!accepted){for(final p in board.photos){p.thumb.dispose();}}
+      if(!accepted){for(final p in board.photos){p.thumb.dispose();await p.proof?.dispose();}}
       update(()=>busy=false);
     }
   }
