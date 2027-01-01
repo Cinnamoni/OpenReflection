@@ -153,22 +153,44 @@ class _FramePickerState extends State<_FramePicker>{
   }
 }
 
+Future<bool?> _openReadRetry(BuildContext context,String title,String detail,
+    {required bool conserveMotion}){
+  if(_desktop)return _motionActionDialog<bool>(context,(ctx){
+    final theme=Theme.of(ctx);
+    return DesktopFormDialog(title:tr(title),width:420,
+      content:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        ExcludeSemantics(child:_StudioIcon(Icons.error_outline,
+          color:theme.colorScheme.error,size:_WinSpace.icon)),
+        const SizedBox(width:_WinSpace.related),
+        Expanded(child:Text(tr(detail),key:const ValueKey('windows-open-retry-detail'),
+          style:theme.textTheme.bodyMedium)),
+      ]),
+      actions:[
+        TextButton(key:const ValueKey('windows-open-retry-cancel'),autofocus:true,
+          onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(key:const ValueKey('windows-open-retry-confirm'),
+          onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
+      ]);
+  },conserveMotion:conserveMotion);
+  return showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    title:Text(tr(title)),content:Text(tr(detail)),
+    actions:[
+      TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+      FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
+    ]));
+}
+
 /// The native library may return null (e.g. an unreadable file) as well as
 /// throwing. Never silently dismiss the tap or interpret failure as deletion.
-Future<Uint8List?> _readSavedPhoto(BuildContext context,Map args)async{
+Future<Uint8List?> _readSavedPhoto(BuildContext context,Map args,{bool conserveMotion=false})async{
   while(context.mounted){
     try{
       final bytes=await bridge.invokeMethod<Uint8List>('saved',args);
       if(bytes!=null&&bytes.isNotEmpty)return bytes;
     }catch(_){/* The same recovery is available for native read exceptions. */}
     if(!context.mounted)return null;
-    final retry=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Could not open photo')),
-      content:Text(tr('Try opening this saved photo again.')),
-      actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
-      ]));
+    final retry=await _openReadRetry(context,'Could not open photo',
+      'Try opening this saved photo again.',conserveMotion:conserveMotion);
     if(retry!=true)return null;
   }
   return null;
