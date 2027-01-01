@@ -131,6 +131,10 @@ jobs:
           FLUTTER_TEST_SLOT: ${{ matrix.shard }}
           FLUTTER_TEST_COUNT: ${{ steps.plan.outputs.count }}
         run: python3 scripts/run_flutter_tests.py --shards "$FLUTTER_TEST_COUNT" --index "$FLUTTER_TEST_SLOT" --workers 4
+      - name: Measure synthetic Home and Library workload
+        if: matrix.shard == 0 && steps.plan.outputs.active == 'true' && github.event_name == 'pull_request'
+        timeout-minutes: 3
+        run: python3 scripts/performance_audit.py --ui
       # Only the first shard saves a cache, avoiding duplicate uploads. Android
       # and web binaries are not needed by the native Flutter widget tester.
       - name: Trim test-only SDK cache
@@ -341,6 +345,10 @@ jobs:
           # Bound native compilation to two jobs while the JVM stage overlaps.
           CMAKE_BUILD_PARALLEL_LEVEL: '2'
         run: python scripts/build_windows.py --parallel --verify-installer --version "${{ steps.windows_version.outputs.name }}.0"
+      - name: Measure renderer, batch, collage, backup and recovery
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        run: python scripts/performance_audit.py
       - name: Benchmark actual desktop preview reply transport
         if: github.event_name == 'pull_request'
         run: dart scripts/benchmark_windows_preview_transport.dart "$env:JAVA_HOME\bin\java.exe" "build/desktop/openreflection-desktop.jar;build/desktop/json.jar"
