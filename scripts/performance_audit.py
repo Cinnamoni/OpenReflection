@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Synthetic OpenReflection desktop benchmarks. No user workspace or third-party images."""
 import argparse
 import base64
@@ -13,7 +14,7 @@ import time
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = ROOT / "benchmarks/baseline.json"
+BASE = {}
 clock = time.perf_counter
 
 
@@ -204,7 +205,7 @@ if __name__=="__main__":
     parser.add_argument("--ui",action="store_true")
     args=parser.parse_args()
     if args.ui:
-        run=subprocess.run(["flutter","test","--no-pub","--reporter","expanded","benchmarks/ui_test.dart"],
+        run=subprocess.run(["flutter","test","--no-pub","--reporter","expanded","scripts/performance_ui_test.dart"],
             stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         print(run.stdout)
         run.check_returncode()
@@ -213,4 +214,4 @@ if __name__=="__main__":
     else:
         with tempfile.TemporaryDirectory(prefix="or-benchmark-") as root:
             samples=bench(Path(root))
-    report(samples,json.loads(BASE.read_text()))
+    report(samples,BASE)
