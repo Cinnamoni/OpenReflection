@@ -412,7 +412,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
             onSelected:makingSheet?null:(_)=>selectPanel(i))),
       ]),
       if(_desktop&&!widget.fixedOnly)desktopControls() else ...[
-      Text(_desktop?'A–D · Wheel to zoom · Drag to pan · Enter to apply':tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
+      Text(tr(_desktop?'A–D · Wheel to zoom · Drag to pan · Enter to apply':'Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
         for(final key in widget.fixedOnly?[widget.comparisonKey]:['Profile','Color','Dither'])
           Padding(padding:EdgeInsets.symmetric(horizontal:_desktop?_WinSpace.panel:14),child:selector(key)),
       ],
