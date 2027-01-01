@@ -571,31 +571,40 @@ class _AutoWorkspace extends StatefulWidget {
   const _AutoWorkspace(this.results,this.catalog,this.pro,{this.conserveMotion=false,this.initial});
   @override State<_AutoWorkspace> createState()=>_AutoWorkspaceState();
 }
-class _AutoWorkspaceState extends State<_AutoWorkspace> with WidgetsBindingObserver{
+class _AutoWorkspaceState extends State<_AutoWorkspace>{
   late int a,b;
   bool simulated=true;
   final textures=_ProofTextures();
   final viewport=_ProofViewport();
   final comparisonFocus=FocusNode(debugLabel:'Auto comparison shortcut focus');
-  bool restoreScoreShortcuts=false;
+  bool shortcutsRegistered=false;
   void restoreComparisonFocus(){
     if(mounted&&ModalRoute.isCurrentOf(context)==true&&comparisonFocus.context!=null)
       comparisonFocus.requestFocus();
   }
-  @override void didChangeMetrics(){
-    // Resizing after dismissing a keyboard-invoked score dialog may rebuild
-    // the previously focused control. Restore only the same current route.
-    if(_desktop&&restoreScoreShortcuts)WidgetsBinding.instance.addPostFrameCallback((_) {
-      if(restoreScoreShortcuts)restoreComparisonFocus();
-    });
+  // The pair has no text entry. Route-gate its commands rather than
+  // depending on a control that may be rebuilt beneath a modal on resize.
+  bool pairShortcut(KeyEvent event){
+    final keys=HardwareKeyboard.instance;
+    if(!_desktop||!mounted||event is! KeyDownEvent||keys.isAltPressed||keys.isControlPressed||
+        keys.isMetaPressed||keys.isShiftPressed||ModalRoute.isCurrentOf(context)!=true)return false;
+    switch(event.logicalKey){
+      case LogicalKeyboardKey.keyS:swapPair();return true;
+      case LogicalKeyboardKey.keyI:
+        setState((){simulated=!simulated;refresh();});return true;
+      case LogicalKeyboardKey.keyD:explain(shortcut:true);return true;
+      default:return false;
+    }
   }
   final slots=<String,({String key,Future<_ProofFrame?> future})>{};
   late Future<List<_ProofFrame?>> pair;
   @override void initState(){
-    super.initState();WidgetsBinding.instance.addObserver(this);a=widget.initial??widget.results.selected;
+    super.initState();if(_desktop){HardwareKeyboard.instance.addHandler(pairShortcut);shortcutsRegistered=true;}
+    a=widget.initial??widget.results.selected;
     b=widget.results.rankedIds.firstWhere((id)=>id!=a);refresh();
   }
-  @override void dispose(){WidgetsBinding.instance.removeObserver(this);comparisonFocus.dispose();textures.close();super.dispose();}
+  @override void dispose(){if(shortcutsRegistered)HardwareKeyboard.instance.removeHandler(pairShortcut);
+    comparisonFocus.dispose();textures.close();super.dispose();}
   Future<_ProofFrame?> proof(String slot,int id){
     final key='$id/$simulated';
     final existing=slots[slot];
@@ -643,7 +652,6 @@ class _AutoWorkspaceState extends State<_AutoWorkspace> with WidgetsBindingObser
       // previews, reorder candidates or mutate the approved image.
       final first=a,second=b;
       final wasPrimary=comparisonFocus.hasPrimaryFocus;
-      restoreScoreShortcuts=shortcut;
       await _motionActionDialog<void>(context,(ctx){
         final theme=Theme.of(ctx);
         final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
@@ -699,7 +707,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace> with WidgetsBindingObser
       if(mounted&&(shortcut||wasPrimary||!comparisonFocus.hasFocus)){
         restoreComparisonFocus();
         if(shortcut)WidgetsBinding.instance.addPostFrameCallback((_){
-          if(restoreScoreShortcuts)restoreComparisonFocus();
+          restoreComparisonFocus();
         });
       }
       return;
@@ -759,21 +767,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace> with WidgetsBindingObser
           });
     });
     if(!_desktop)return content;
-    return Listener(onPointerDown:(_)=>restoreScoreShortcuts=false,child:Focus(focusNode:comparisonFocus,autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
-      final keys=HardwareKeyboard.instance;
-      if(event is! KeyDownEvent||keys.isAltPressed||keys.isControlPressed||
-          keys.isMetaPressed||keys.isShiftPressed||ModalRoute.isCurrentOf(context)!=true){
-        return KeyEventResult.ignored;
-      }
-      restoreScoreShortcuts=false;
-      switch(event.logicalKey){
-        case LogicalKeyboardKey.keyS:swapPair();return KeyEventResult.handled;
-        case LogicalKeyboardKey.keyI:
-          setState((){simulated=!simulated;refresh();});return KeyEventResult.handled;
-        case LogicalKeyboardKey.keyD:explain(shortcut:true);return KeyEventResult.handled;
-        default:return KeyEventResult.ignored;
-      }
-    },child:content));
+    return Focus(focusNode:comparisonFocus,autofocus:true,skipTraversal:true,child:content);
   }
 }
 
