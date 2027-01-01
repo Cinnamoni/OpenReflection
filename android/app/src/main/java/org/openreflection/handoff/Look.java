@@ -213,13 +213,15 @@ class Look {
    // Apply once to the prepared RGB raster, before any internal trial or
    // pigment selection. Never soften the packed six-ink result.
    if(idealSofteningActive(panels))IdealSoftening.apply(pixels,idealSoftening);
-   int[] coolSource=null,paleSource=null,cobaltSource=null,shoulderSource=null,goldenBacklightSource=null,twilightCitySource=null,coolBlueShadowSource=null,moonlitNeutralSource=null,brightCelShadowSource=null,roseGoldMaterialSource=null,coolVioletTwilightSource=null;
+   int[] coolSource=null,paleSource=null,cobaltSource=null,shoulderSource=null,goldenBacklightSource=null,twilightCitySource=null,coolBlueShadowSource=null,moonlitNeutralSource=null,brightCelShadowSource=null,roseGoldMaterialSource=null,coolVioletTwilightSource=null,coolVioletTextileSource=null;
    if(!pc&&!auto&&mode==SkipperHybrid.BALANCED&&calibration==SpectraLooks.slot(Skipper.IDEAL)
        &&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
     Panel map=renderingTable(panels);
     if(map!=null&&map.spectraCoordinates()){
      int w=FrameTools.width(pixels);
      IdealSamples sourceStats=IdealSamples.read(pixels,w,pixels.length/w);
+     if(IdealCoolVioletTextileCoverage.accepts(sourceStats))
+      coolVioletTextileSource=pixels.clone();
      if(IdealCoolVioletTwilightCoverage.accepts(sourceStats))
       coolVioletTwilightSource=pixels.clone();
      if(IdealRoseGoldMaterialCoverage.accepts(sourceStats))
@@ -317,6 +319,13 @@ class Look {
    }
    if(coolVioletTwilightSource!=null){
     byte[] candidate=IdealCoolVioletTwilightCoverage.choose(coolVioletTwilightSource,raw);
+    if(candidate!=raw){
+     raw=candidate;
+     for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+    }
+   }
+   if(coolVioletTextileSource!=null){
+    byte[] candidate=IdealCoolVioletTextileCoverage.choose(coolVioletTextileSource,raw);
     if(candidate!=raw){
      raw=candidate;
      for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
