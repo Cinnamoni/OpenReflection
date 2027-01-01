@@ -132,7 +132,7 @@ void main(){
       expect(renders,count);expect(drafts,draftCount);expect(lastRecipe,recipe);
     }
     Future<void> closeStats()async{
-      await tester.pageBack();await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));await tester.pumpAndSettle();
     }
     await openStats();
     expect(read('compare-stat-provenance'),app.tr('Full render request'));

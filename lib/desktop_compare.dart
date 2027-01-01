@@ -636,7 +636,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     return LayoutBuilder(builder:(ctx,box){
       // Give the labels the unused column width. At magnified text a narrow
       // analysis rail reads better as stacked label/value pairs.
-      final stacked=box.maxWidth<valueWidth+scaler.scale(112)+_WinSpace.related||
+      final stacked=box.maxWidth<valueWidth+scaler.scale(88)+_WinSpace.related||
         (scaler.scale(16)>20.8&&box.maxWidth<600);
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         for(final (label,value,key) in rows)
