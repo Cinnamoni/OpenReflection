@@ -1541,16 +1541,22 @@ public class FlutterHome extends TransferHost {
                 result.success(transferState());break;
             case "armNfc":armTransferTap();result.success(transferState());break;
             case "batchProgress":
-                result.success(batchTotal==0?null:Map.of("total",batchTotal,"done",exportDone,
-                    "failed",batchRetry!=null,"writing",exportCommitting));
+                synchronized(this){
+                    long retryId=batchRetry.awaiting();
+                    result.success(batchTotal==0?null:Map.of("total",batchTotal,"done",exportDone,
+                        "failed",retryId!=0,"retryId",retryId,"writing",exportCommitting));
+                }
                 break;
             case "batchDecision":
                 synchronized(this){
-                    boolean retry=Boolean.TRUE.equals(call.arguments);
                     if(batchTotal==0||exportCommitting){result.success(false);break;}
-                    if(!retry)exportCancelled=true;
-                    if(batchRetry!=null)batchRetry.complete(retry);
-                    result.success(true);
+                    if(Boolean.FALSE.equals(call.arguments)){
+                        exportCancelled=true;
+                        batchRetry.cancel();
+                        result.success(true);
+                    }else if(call.arguments instanceof Number){
+                        result.success(batchRetry.retry(((Number)call.arguments).longValue()));
+                    }else result.success(false);
                 }
                 break;
             case "libraryExportProgress":result.success(exportActive?(exportCommitting?-2:exportDone):-1);break;
@@ -1671,9 +1677,9 @@ public class FlutterHome extends TransferHost {
             exportDone=0;exportCancelled=false;exportCommitting=false;exportActive=true;
             try{
                 exports.execute(studioTask(result,()->{
-                    batchTotal=inputs.size();
+                    synchronized(this){batchTotal=inputs.size();}
                     try{return exportBatch(recipe,inputs,destination,ticket);}
-                    finally{batchTotal=0;batchRetry=null;exportActive=false;}
+                    finally{synchronized(this){batchTotal=0;exportActive=false;}}
                 }));
             }catch(RejectedExecutionException closed){exportActive=false;result.error("busy","Export unavailable",null);}
             return;
@@ -1765,16 +1771,16 @@ public class FlutterHome extends TransferHost {
                 decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
             });
     }
-    private volatile int batchTotal;
-    private volatile CompletableFuture<Boolean> batchRetry;
+    private int batchTotal;
+    private final BatchRetryGate batchRetry=new BatchRetryGate();
     private boolean retryBatchPhoto()throws Exception{
-        final CompletableFuture<Boolean> decision=new CompletableFuture<>();
+        final CompletableFuture<Boolean> decision;
         synchronized(this){
             if(exportCancelled||isDestroyed())return false;
-            batchRetry=decision;
+            decision=batchRetry.begin();
         }
         try{return decision.get(5,TimeUnit.MINUTES);}
-        finally{batchRetry=null;}
+        finally{batchRetry.finish(decision);}
     }
     private int exportBatch(MethodCall recipe,List<Uri> inputs,Uri destination,int ticket)throws Exception{
         java.io.File temp=java.io.File.createTempFile("batch",".zip",getCacheDir());
@@ -2327,7 +2333,7 @@ public class FlutterHome extends TransferHost {
     @Override protected void onDestroy(){
         synchronized(this){
             exportCancelled=true;
-            if(batchRetry!=null)batchRetry.complete(false);
+            batchRetry.cancel();
         }
         exports.shutdown();
         if(librarySync!=null)librarySync.stopManual();
