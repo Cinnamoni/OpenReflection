@@ -117,7 +117,8 @@ void main(){
       expect(language=='ar'?a.left-b.right:b.left-a.right,greaterThanOrEqualTo(0));
       expect(open.hitTestable(),findsOneWidget);
       await tap(delete);
-      final confirm=find.widgetWithText(AlertDialog,app.tr('Delete'));
+      final confirm=find.byWidgetPredicate((w)=>w is AlertDialog&&w.title is Text&&
+        (w.title as Text).data==app.tr('Delete'));
       expect(confirm,findsOneWidget);
       await tap(find.descendant(of:confirm,matching:find.widgetWithText(TextButton,app.tr('Cancel'))));
       expect(store.removed,isEmpty);expect(chosen,isNull);
