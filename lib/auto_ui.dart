@@ -827,6 +827,19 @@ const frameRatings=['Looks right','Too dark','Too bright','Too grainy','Lost det
 // Both entry points teach the same seven local ratings. Present the same
 // compact, scrollable sheet and return only after it has actually exited.
 Future<String?> _chooseFrameRating(BuildContext context,{required bool conserveMotion})async{
+  if(_desktop)return _motionActionDialog<String>(context,(ctx)=>DesktopFormDialog(
+    title:tr('Rate frame result'),width:360,
+    content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      for(final label in frameRatings)...[
+        if(label!=frameRatings.first)const SizedBox(height:_WinSpace.related),
+        OutlinedButton(key:ValueKey('windows-frame-rating-$label'),
+          style:OutlinedButton.styleFrom(alignment:AlignmentDirectional.centerStart),
+          onPressed:()=>Navigator.pop(ctx,label),child:Text(tr(label))),
+      ],
+    ]),
+    actions:[TextButton(key:const ValueKey('windows-frame-rating-cancel'),autofocus:true,
+      onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))]),
+    conserveMotion:conserveMotion);
   ModalRoute<dynamic>? route;
   final rating=await _adaptiveTool<String>(context:context,showDragHandle:true,
     isScrollControlled:true,
