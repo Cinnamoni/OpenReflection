@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'package:openreflection_flutter/desktop_bridge.dart';
 import 'support/image_fixture.dart';
 
 void main(){
@@ -33,6 +34,7 @@ void main(){
     final png=onePixelPng();
     final pending=Completer<int>(),export=Completer<bool>();
     int batches=0,exports=0,renders=0,drafts=0;
+    final dropped=<Map>[];
     Map last={},recipe={};
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -51,6 +53,7 @@ void main(){
         case 'snapshot':return png;
         case 'saveProject':return true;
         case 'batchZip':batches++;recipe=Map.of(call.arguments as Map);return pending.future;
+        case 'batchPaths':dropped.add(Map.of(call.arguments as Map));return 2;
         case 'export':exports++;return export.future;
       }
       return null;
@@ -112,6 +115,28 @@ void main(){
     expect(confirmation.transitionDuration,animate?greaterThan(Duration.zero):Duration.zero);
     await capture('dialog');
     bool confirmClosed=false;confirmation.completed.then((_)=>confirmClosed=true);
+    if(desktop){
+      final form=find.byKey(const ValueKey('windows-form-dialog'));
+      final cancel=find.byKey(const ValueKey('windows-batch-zip-cancel'));
+      final proceed=find.byKey(const ValueKey('windows-batch-zip-continue'));
+      expect(form,findsOneWidget);expect(tester.widget<TextButton>(cancel).autofocus,isTrue);
+      for(final language in ['en','ar']){
+        app.selectAppLanguage(language);
+        tester.view.physicalSize=const Size(460,340);
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        await tester.pumpAndSettle();
+        expect(Directionality.of(tester.element(form)),language=='ar'?TextDirection.rtl:TextDirection.ltr);
+        expect(find.byKey(const ValueKey('windows-batch-zip-description')),findsOneWidget);
+        for(final button in [cancel,proceed]){
+          await tester.ensureVisible(button);await tester.pumpAndSettle();
+          expect(button.hitTestable(),findsOneWidget);
+          expect(tester.getSize(button).height,greaterThanOrEqualTo(34));
+        }
+        expect(batches,0);expect(tester.takeException(),isNull);
+      }
+      app.selectAppLanguage('en');tester.view.physicalSize=const Size(980,660);
+      tester.platformDispatcher.textScaleFactorTestValue=1;await tester.pumpAndSettle();
+    }
     final choose=find.text('Choose photos');await tester.ensureVisible(choose);await tester.pumpAndSettle();
     await tester.tap(choose);await tester.pump();
     bool nativeOverlap=false;
@@ -150,6 +175,21 @@ void main(){
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pumpAndSettle();
       expect(dialog,findsNothing);
       expect(tester.widget<PopupMenuButton<String>>(menu).enabled,isTrue);
+    }
+    if(desktop){
+      // Native drag-and-drop already supplied the inputs: make that explicit
+      // without reopening a source picker or changing the active photo.
+      const paths=[r'C:\Photos\first.png',r'C:\Photos\second.png'];
+      await messenger.handlePlatformMessage(WindowsFileActions.picker.name,
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('filesDropped',paths)),(_){});
+      await tester.pumpAndSettle();
+      await tap(find.widgetWithText(TextButton,'Batch export'));
+      final count=find.byKey(const ValueKey('windows-batch-zip-count'));
+      expect(tester.widget<Text>(count).data,'2 selected');
+      expect(dropped,isEmpty);
+      await tap(find.byKey(const ValueKey('windows-batch-zip-continue')));
+      expect(dropped.single['paths'],paths);
+      expect(dropped.single['recipe'],recipe);
     }
     expect(last,before);expect(renders,r);expect(drafts,d);
     expect(batches,1);expect(exports,1);expect(tester.takeException(),isNull);

@@ -1612,16 +1612,34 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         ModalRoute<dynamic>? confirmationRoute;
         Widget dialog(BuildContext ctx){
           confirmationRoute=ModalRoute.of(ctx);
+          final description=tr('Choose up to 12 photos. Apply this look with Fit or Fill to each photo and save a ZIP of PNGs. Rotation, zoom and local masks are excluded.');
+          if(_desktop)return DesktopFormDialog(title:tr('Batch export'),width:420,
+            content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              if(desktopInputs!=null)...[
+                Text(trFormat('{count} selected',{'count':desktopInputs.length}),
+                  key:const ValueKey('windows-batch-zip-count'),style:Theme.of(ctx).textTheme.titleSmall),
+                const SizedBox(height:_WinSpace.related),
+              ],
+              Text(description,key:const ValueKey('windows-batch-zip-description'),
+                style:Theme.of(ctx).textTheme.bodyMedium),
+            ]),
+            actions:[
+              TextButton(key:const ValueKey('windows-batch-zip-cancel'),autofocus:true,
+                onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+              FilledButton(key:const ValueKey('windows-batch-zip-continue'),
+                onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(desktopInputs==null?'Choose photos':'Save to file'))),
+            ]);
           return AlertDialog(scrollable:true,
           title:Text(tr('Batch export')),
-          content:Text(tr('Choose up to 12 photos. Apply this look with Fit or Fill to each photo and save a ZIP of PNGs. Rotation, zoom and local masks are excluded.')),
+          content:Text(description),
           actions:[
             TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
             FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(desktopInputs==null?'Choose photos':'Save to file'))),
           ]);
         }
         final navigator=Navigator.of(context,rootNavigator:true);
-        final confirmed=await (motionConserve||!_decorativeMotionEnabled(context)?
+        final confirmed=await (_desktop?_motionActionDialog<bool>(context,dialog,conserveMotion:motionConserve):
+          motionConserve||!_decorativeMotionEnabled(context)?
           navigator.push<bool>(_InstantDialogRoute<bool>(context:context,builder:dialog,
             themes:InheritedTheme.capture(from:context,to:navigator.context),
             barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
