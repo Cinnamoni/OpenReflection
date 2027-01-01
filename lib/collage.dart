@@ -791,6 +791,15 @@ class _LayoutEditorState extends State<LayoutEditor>{
     }catch(_){if(mounted)notice(context,tr('Could not save project'));}
     finally{update(()=>busy=false);}
   }
+  Future<void> chooseSavedCollage({Future<dynamic>? menuExit})async{
+    if(busy)return;
+    if(menuExit!=null)await menuExit;
+    final life=WidgetsBinding.instance.lifecycleState;
+    if(!mounted||busy||ModalRoute.isCurrentOf(context)!=true||
+        !(life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached))return;
+    final key=await showSavedCollages(context,conserveMotion:widget.conserveMotion);
+    if(mounted&&!busy&&key!=null&&ModalRoute.isCurrentOf(context)==true)await restoreCollage(key);
+  }
   Future<void> restoreCollage(String id)async{
     if(busy)return;
     endCropGesture();
@@ -1248,7 +1257,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
               case 7:adjustments();
               case 8:update(()=>ink=!ink);
               case 5:saveCollage(menuExit:exit);
-              case 6:_chooseCollage(context).then((key){if(mounted&&key!=null)restoreCollage(key);});
+              case 6:chooseSavedCollage(menuExit:exit);
               case 4:update(()=>resizing=!resizing);
             }
           },itemBuilder:(_){toolsRoute=null;return [
@@ -1258,7 +1267,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
             PopupMenuItem(value:5,enabled:!empty,child:Builder(builder:(ctx){
               toolsRoute=ModalRoute.of(ctx);return Text(tr('Save collage'));
             })),
-            PopupMenuItem(value:6,child:Text(tr('Saved collages'))),
+            PopupMenuItem(value:6,child:Builder(builder:(ctx){
+              toolsRoute=ModalRoute.of(ctx);return Text(tr('Saved collages'));
+            })),
             PopupMenuItem(value:3,enabled:!empty,child:Text(tr('Smart layout'))),
             CheckedPopupMenuItem(value:4,checked:resizing,enabled:resizing||(!empty&&model.style<8),child:Text(tr('Resize sections'))),
             PopupMenuItem(value:0,enabled:past.isNotEmpty,child:Text(tr('Undo'))),
@@ -1533,31 +1544,35 @@ class _CollageLibraryState extends State<_CollageLibrary>{
   }
 }
 
-Future<String?> _chooseCollage(BuildContext context)async{
+Future<String?> showSavedCollages(BuildContext context,{required bool conserveMotion,CollageStore? store})async{
   try{
-    final store=CollageStore.local(),rows=await store.list();
-    if(!context.mounted)return null;
-    return await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(
+    final storage=store??CollageStore.local(),rows=await storage.list();
+    if(!context.mounted||ModalRoute.isCurrentOf(context)!=true)return null;
+    return await _motionActionDialog<String>(context,(ctx)=>StatefulBuilder(
       builder:(ctx,refresh)=>AlertDialog(title:Text(tr('Saved collages')),
-        content:SizedBox(width:440,child:rows.isEmpty?Text(tr('No recent projects')):
-          ListView.builder(shrinkWrap:true,itemCount:rows.length,itemBuilder:(_,i){
+        content:SizedBox(width:440,
+          height:rows.isEmpty?null:math.min(360.0,MediaQuery.sizeOf(ctx).height*.45),
+          child:rows.isEmpty?Text(tr('No recent projects')):
+          ListView.builder(itemCount:rows.length,itemBuilder:(_,i){
             final (key,name)=rows[i];
             return ListTile(title:Text(name),subtitle:Text(DateTime.fromMicrosecondsSinceEpoch(
               int.parse(key)).toString().substring(0,16)),
               onTap:()=>Navigator.pop(ctx,key),
               trailing:IconButton(tooltip:tr('Delete'),icon:const _StudioIcon(Icons.delete_outline),
                 onPressed:()async{
-                  final confirm=await showDialog<bool>(context:ctx,builder:(dialog)=>AlertDialog(
+                  final confirm=await _motionActionDialog<bool>(ctx,(dialog)=>AlertDialog(
                     title:Text(tr('Delete')),content:Text(name),scrollable:true,actions:[
                       TextButton(onPressed:()=>Navigator.pop(dialog),child:Text(tr('Cancel'))),
-                      FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:Text(tr('Delete')))]));
-                  if(confirm!=true||!ctx.mounted)return;
+                      FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:Text(tr('Delete')))]),
+                    conserveMotion:conserveMotion);
+                  if(confirm!=true||!ctx.mounted||ModalRoute.isCurrentOf(ctx)!=true)return;
                   try{
-                    await store.remove(key);
+                    await storage.remove(key);
                     if(ctx.mounted)refresh(()=>rows.removeWhere((r)=>r.$1==key));
                   }catch(e){if(ctx.mounted)notice(ctx,e);}
                 }));
-          })),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))])));
+          })),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))])),
+      conserveMotion:conserveMotion);
   }catch(e){if(context.mounted)notice(context,e);return null;}
 }
 

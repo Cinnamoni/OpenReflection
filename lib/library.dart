@@ -2269,7 +2269,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
               if(value=='collages'){
                 await exit;
                 if(!currentLibrary)return;
-                final key=await _chooseCollage(context);
+                final key=await showSavedCollages(context,conserveMotion:studio.motionConserve);
                 if(key!=null&&currentLibrary)Navigator.pop(context,'collage:$key');
                 return;
               }
