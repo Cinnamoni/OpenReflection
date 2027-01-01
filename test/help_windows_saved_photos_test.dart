@@ -107,9 +107,8 @@ void main(){
 
   for(final (i,code) in ['en','en-US','nb','zh','hi','es','ar','fr','ja','vi'].indexed)
   testWidgets('Android batch Help illustrates retry and progress without changing exports ($code)',(tester)async{
-    debugDefaultTargetPlatformOverride=TargetPlatform.android;
     app.selectAppLanguage(code);app.appearance.value=i.isEven?'Light':'Dark';
-    addTearDown((){debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');});
+    addTearDown(()=>app.selectAppLanguage('en'));
     f.viewport(tester,const Size(320,780),scale:2);
     f.mockSettings(appearance:app.appearance.value);
     const progressTitle="Check batch progress";
@@ -147,5 +146,5 @@ void main(){
     expect(f.calls.length,calls);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
-  });
+  },variant:TargetPlatformVariant.only(TargetPlatform.android));
 }
