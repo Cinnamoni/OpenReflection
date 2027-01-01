@@ -1335,15 +1335,22 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           throw StateError(tr('Could not save preferences'));
         await bridge.invokeMethod<void>('recordRecentFile',path);
       }else{
-        final approved=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-          title:Text(tr('Imported LUT')),scrollable:true,
-          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(path.split(RegExp(r'[\\/]')).last),
-            const SizedBox(height:12),
-            Text(tr('In Settings › Colour tables, Import .bin LUT accepts compatible EI41 v1 64³ tables. After import, select Imported LUT in the editor. A new import replaces the previous private Imported LUT; it does not replace your camera measurements.')),
+        final approved=await _motionActionDialog<bool>(context,(ctx)=>DesktopFormDialog(
+          title:tr('Imported LUT'),width:440,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            SelectableText(path.split(RegExp(r'[\\/]')).last,
+              key:const ValueKey('windows-lut-import-filename'),textDirection:TextDirection.ltr,
+              style:Theme.of(ctx).textTheme.titleSmall),
+            const SizedBox(height:_WinSpace.panel),
+            Text(tr('In Settings › Colour tables, Import .bin LUT accepts compatible EI41 v1 64³ tables. After import, select Imported LUT in the editor. A new import replaces the previous private Imported LUT; it does not replace your camera measurements.'),
+              style:Theme.of(ctx).textTheme.bodyMedium),
           ]),
-          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]));
+          actions:[
+            TextButton(key:const ValueKey('windows-lut-import-cancel'),autofocus:true,
+              onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+            FilledButton(key:const ValueKey('windows-lut-import-save'),
+              onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save'))),
+          ]),conserveMotion:motionConserve);
         if(!mounted||approved!=true)return;
         // The native importer checks the entire EI41 payload and replaces
         // its private LUT atomically only after successful validation.

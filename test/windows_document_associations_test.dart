@@ -38,12 +38,16 @@ void main(){
     expect(requests.length,2);
   });
 
-  for(final mode in ['look-save','look-cancel','look-invalid','look-duplicate','lut-save','lut-cancel','lut-invalid','android','multiple','stream']){
+  for(final mode in ['look-save','look-cancel','look-invalid','look-duplicate','lut-save','lut-cancel','lut-invalid','lut-narrow-en-cancel','lut-narrow-ar-save','android','multiple','stream']){
     testWidgets('Document startup requires explicit consent and never opens an editor ($mode)',(tester)async{
       debugDefaultTargetPlatformOverride=mode=='android'?TargetPlatform.android:TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
       tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
       addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+      final narrow=mode.startsWith('lut-narrow'),arabic=mode=='lut-narrow-ar-save';
+      final selectedLut=narrow?r'C:\Styles\Warm Paper calibration table with a long descriptive filename for the studio.orlut':lut;
+      bool routeExited=false,importBeforeExit=false;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final calls=<MethodCall>[];
       final initial=Completer<void>();
       int reads=0;
@@ -57,10 +61,10 @@ void main(){
           case 'claimLaunchAnimation':return false;
           case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
             'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
-            'languageCode':'en','projectTags':'{}'};
+            'languageCode':arabic?'ar':'en','projectTags':'{}'};
           case 'settings':
             if(reads++==0)await initial.future;
-            return {'presets':jsonEncode(bank),'hardware':'skipper','animationMode':'Off','privatePlus':installed};
+            return {'presets':jsonEncode(bank),'hardware':'skipper','animationMode':narrow?'Full':'Off','privatePlus':installed};
           case 'projects':case 'list':return [];
           case 'importLookPath':
             return jsonEncode({'format':'orlook-1','name':'Fjell','settings':{
@@ -68,6 +72,7 @@ void main(){
               'Brightness':8,'rotation':90,'unexpected':2}});
           case 'presets':bank=jsonDecode(call.arguments as String) as Map;return true;
           case 'importPlusPath':
+            if(narrow&&!routeExited)importBeforeExit=true;
             if(mode=='lut-invalid')throw PlatformException(code:'invalid_lut');
             installed=true;return true;
         }
@@ -76,7 +81,7 @@ void main(){
       addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
       final isLut=mode.startsWith('lut'),isLook=mode.startsWith('look');
       final hasDialog=(isLook&&mode!='look-invalid')||isLut;
-      final arguments=mode=='multiple'?[look,lut]:mode=='stream'?[r'C:\Styles\host:stream.orlook']:[isLut?lut:look];
+      final arguments=mode=='multiple'?[look,lut]:mode=='stream'?[r'C:\Styles\host:stream.orlook']:[isLut?selectedLut:look];
       app.main(arguments);
       await tester.pump();await tester.pump(const Duration(milliseconds:120));
       expect(reads,1);
@@ -90,12 +95,35 @@ void main(){
       final lookCalls=calls.where((c)=>c.method=='importLookPath').toList();
       expect(lookCalls.map((c)=>c.arguments),isLook?[look]:isEmpty);
       if(hasDialog){
-        final dialog=find.byType(AlertDialog);
+        final dialog=isLut?find.byKey(const ValueKey('windows-form-dialog')):find.byType(AlertDialog);
         expect(dialog,findsOneWidget,reason:'Calls: ${calls.map((c)=>c.method).toList()}; '
           'visible messages: ${find.byType(SnackBar).evaluate().map((e)=>(e.widget as SnackBar).content)}');
         expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
         final cancel=mode.endsWith('cancel');
-        await tester.tap(find.descendant(of:dialog,matching:find.text(cancel?'Cancel':'Save')));
+        if(narrow){
+          final route=ModalRoute.of(tester.element(dialog))!;
+          route.completed.then((_)=>routeExited=true);
+          expect(route.transitionDuration,greaterThan(Duration.zero));
+          tester.view.physicalSize=const Size(460,340);
+          tester.platformDispatcher.textScaleFactorTestValue=2;
+          await tester.pumpAndSettle();
+          final filename=find.byKey(const ValueKey('windows-lut-import-filename'));
+          await tester.ensureVisible(filename);await tester.pumpAndSettle();
+          expect(tester.widget<SelectableText>(filename).data,selectedLut.split('\\').last);
+          expect(tester.widget<SelectableText>(filename).textDirection,TextDirection.ltr);
+          expect(tester.getRect(dialog).contains(tester.getRect(filename).center),isTrue);
+          final cancelButton=find.byKey(const ValueKey('windows-lut-import-cancel'));
+          expect(tester.widget<TextButton>(cancelButton).autofocus,isTrue);
+          final action=cancel?cancelButton:find.byKey(const ValueKey('windows-lut-import-save'));
+          await tester.ensureVisible(action);await tester.pumpAndSettle();
+          expect(action.hitTestable(),findsOneWidget);
+          expect(calls.where((c)=>c.method=='importPlusPath'),isEmpty);
+          await tester.tap(action);
+          await tester.pump();
+          expect(calls.where((c)=>c.method=='importPlusPath'),isEmpty);
+        }else{
+          await tester.tap(find.descendant(of:dialog,matching:find.text(cancel?'Cancel':'Save')));
+        }
       }else{
         expect(find.byType(AlertDialog),findsNothing);
       }
@@ -103,10 +131,11 @@ void main(){
       expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
       expect(calls.where((c)=>['pick','pickPaths','source','render','draft','importLook','importPlus'].contains(c.method)),isEmpty);
       expect(calls.where((c)=>c.method=='importLookPath').length,isLook?1:0);
-      expect(calls.where((c)=>c.method=='importPlusPath').map((c)=>c.arguments),isLut&&!mode.endsWith('cancel')?[lut]:isEmpty);
+      expect(calls.where((c)=>c.method=='importPlusPath').map((c)=>c.arguments),isLut&&!mode.endsWith('cancel')?[selectedLut]:isEmpty);
       expect(calls.where((c)=>c.method=='presets').length,mode=='look-save'?1:0);
       expect(calls.where((c)=>c.method=='recordRecentFile').map((c)=>c.arguments),mode=='look-save'?[look]:isEmpty);
-      expect(installed,mode=='lut-save');
+      expect(installed,mode=='lut-save'||mode=='lut-narrow-ar-save');
+      if(narrow){expect(routeExited,isTrue);expect(importBeforeExit,isFalse);}
       if(mode=='look-save'){
         expect(bank['Fjell'],{'Profile':0,'Color':1,'Dither':0,'Texture':0,'Filter':0,'Brightness':8});
         expect(bank['Existing'],original['Existing']);
@@ -121,6 +150,7 @@ void main(){
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       debugDefaultTargetPlatformOverride=null;
+      app.selectAppLanguage('en');
     });
   }
 }
