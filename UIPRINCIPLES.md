@@ -240,6 +240,9 @@ pixel ratios separately from text scaling. Record hardware results separately.
 - Give compact editor header icons the same 36 × 32 target and 18 px glyph,
   including Search, Auto preferences, Tools and document actions. Keep the
   28 px document strip height when tabs move to their own row.
+- Pin Auto and its settings above the scrolling Windows inspector, with
+  the current choices below the button. Keep the header preferences shortcut
+  and restore the header action when space or focus mode hides the panel.
 - Keep Redo disabled in its slot while unavailable. Save indicators reserve
   their width. Check the tab, plus button and Auto positions through a change,
   Undo and Redo at both sides of the 960 px destination breakpoint.

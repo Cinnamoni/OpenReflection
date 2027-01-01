@@ -1254,7 +1254,11 @@ extension _DesktopStudioWorkspace on _StudioState{
           data:theme.copyWith(visualDensity:inspectorDensity,
             iconButtonTheme:IconButtonThemeData(style:theme.iconButtonTheme.style?.copyWith(
               visualDensity:inspectorDensity))),
-          child:stationDock(inspector,locked||dragging))),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            // Keep the offstage panel's viewport stable while the rail closes.
+            if(desktopAutoDocked)desktopPinnedAuto(locked||dragging),
+            Expanded(child:stationDock(inspector,locked||dragging)),
+          ]))),
         inspectorAction:Row(mainAxisSize:MainAxisSize.min,children:[
           if(optionsOpen)IconButton(key:const ValueKey('windows-close-options'),
             tooltip:tr('Show adjustments'),icon:const _StudioIcon(Icons.close,size:_WinSpace.icon),
