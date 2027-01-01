@@ -1,4 +1,4 @@
-# Windows development roadmap (243 improvements)
+# Windows development roadmap (246 improvements)
 
 WR-236 through WR-245 are reserved for later phases and excluded from the total.
 
@@ -306,6 +306,9 @@ not authorize unrelated changes or bypass normal review and CI.
 | 251 | 12 | Bounded thumbnail recovery (#1130) | Physical checks pending | Java recovery size smoke test and windows_home_scroll_test.dart. |
 | 252 | 12 | Coalesce artwork access timestamps (#1130) | Hardware measurement pending | DesktopArtworkCache.selfTest covers warm and aged entries. |
 | 253 | 12 | Indexed batch checkpoints (#1130) | Physical checks pending | desktop_batch.dart retains original queue positions and checkpoint cadence. |
+| 254 | 13 | Direct import conversion (#1135) | Measurement pending | Bitmap.fromDecoded, smoke parity for BGR and ABGR. |
+| 255 | 13 | Request cancellation and grace period (#1135) | Physical checks pending | desktop_recovery_test.dart covers active and queued timeouts. |
+| 256 | 13 | Export local renderer diagnostics (#1135) | Physical checks pending | windows_diagnostics_test.dart and Settings diagnostics action. |
 
 ## Phase 9 verification
 

@@ -198,9 +198,8 @@ final class DesktopHost extends Context {
                 var decoded=reader.read(0,params);
                 w=decoded.getWidth();h=decoded.getHeight();
                 double scale=Math.min(1,(double)limit/Math.max(w,h));
-                Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-                bitmap.setPixels(decoded.getRGB(0,0,w,h,null,0,w),0,w,0,0,w,h);
-                return JpegOrientation.apply(Bitmap.createScaledBitmap(bitmap,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true),orientation);
+                return JpegOrientation.apply(Bitmap.fromDecoded(decoded,Math.max(1,(int)(w*scale)),
+                    Math.max(1,(int)(h*scale))),orientation);
             }finally{reader.dispose();}
     }
     private static byte[] bitmapPng(Bitmap b)throws IOException{
@@ -987,6 +986,13 @@ final class DesktopHost extends Context {
                     return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
                 }
             }
+            case "exportDiagnostics":{
+                File dest=selectedFile(m);
+                if(!dest.getName().toLowerCase(Locale.ROOT).endsWith(".txt")||
+                        !(m.arguments instanceof String report)||report.length()>32768)
+                    throw new IOException("Expected a diagnostic text file");
+                write(dest,report.getBytes(StandardCharsets.UTF_8));return true;
+            }
             case "exportLook":{
                 File f=selectedFile(m);
                 write(f,((String)m.arguments).getBytes(StandardCharsets.UTF_8));return true;
@@ -1557,6 +1563,17 @@ final class DesktopHost extends Context {
             readRequest(framed).getInt("id")!=2||readRequest(framed)!=null)
             throw new AssertionError("Binary command framing");
         DesktopArtworkCache.selfTest();
+        for(int type:new int[]{java.awt.image.BufferedImage.TYPE_3BYTE_BGR,java.awt.image.BufferedImage.TYPE_4BYTE_ABGR}){
+            var test=new java.awt.image.BufferedImage(127,91,type);
+            var random=new Random(22);
+            for(int y=0;y<91;y++)for(int x=0;x<127;x++)test.setRGB(x,y,random.nextInt());
+            var original=Bitmap.createBitmap(test.getRGB(0,0,127,91,null,0,127),127,91,Bitmap.Config.ARGB_8888);
+            for(int size:new int[]{55,127}){
+                int height=size==55?43:91;
+                if(!Arrays.equals(bitmapPng(Bitmap.createScaledBitmap(original,size,height,true)),
+                    bitmapPng(Bitmap.fromDecoded(test,size,height))))throw new AssertionError("Decode pixel parity");
+            }
+        }
         for(int gib:new int[]{8,64,128,0,32}){
             if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopDiskGiB",gib)))||
                 diskBudget()!=gib||artwork.budget()!=gib)throw new AssertionError("Disk budget round trip");
@@ -2357,10 +2374,27 @@ final class DesktopHost extends Context {
         System.out.println(new JSONObject().put("id",id).put(key,value));
         System.out.flush();
     }
+    // 0 queued, 1 started, 2 cancellation requested. Only unstarted work
+    // can be acknowledged immediately. A real commit always wins a late cancel.
+    private final ConcurrentMap<Long,java.util.concurrent.atomic.AtomicInteger> requests=new ConcurrentHashMap<>();
+    private void started(long id,String name,long queued){
+        var runtime=Runtime.getRuntime();
+        var data=new JSONObject().put("id",id).put("started",name)
+            .put("queueMs",TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-queued))
+            .put("heapMiB",(runtime.totalMemory()-runtime.freeMemory())>>20)
+            .put("cacheHits",artwork.hits.sum()).put("cacheReads",artwork.reads.sum());
+        synchronized(DesktopHost.class){System.out.println(data);System.out.flush();}
+    }
     private void accept(JSONObject request){
         long id=request.getLong("id");
         String name=request.getString("method");
         if(name.equals("rendererPing")){event(id,"alive",true);return;}
+        if(name.equals("cancelRequest")){
+            var state=requests.get(id);
+            if(state!=null&&state.getAndSet(2)==0)
+                reply(id,null,new IOException("Queued request timed out"));
+            return;
+        }
         // Opt-in per known preview request. Older clients receive the exact
         // existing stream and older hosts can ignore the new request field.
         boolean binary=Boolean.TRUE.equals(request.opt("binaryPreview"))&&
@@ -2397,12 +2431,16 @@ final class DesktopHost extends Context {
         java.util.function.BooleanSupplier stale=()->ticket!=revision||options!=(auto?autoEpoch:idea?ideasEpoch:optionEpoch);
         boolean preview=Arrays.asList("render","draft","scorePreview","scorePreviewBatch","optionPreview","shadowProof","inkProof","refreshProof").contains(name);
         boolean option=preview&&!Arrays.asList("render","draft","refreshProof").contains(name);
+        long queued=System.nanoTime();
+        var state=new java.util.concurrent.atomic.AtomicInteger();
+        requests.put(id,state);
         Runnable task=()->{
             try{
-                if(request.optBoolean("reportStart",false))event(id,"started",name);
+                if(!state.compareAndSet(0,1))return;
+                if(request.optBoolean("reportStart",false))started(id,name,queued);
                 if(preview&&(ticket!=revision||option&&stale.getAsBoolean()||source==null)){reply(id,null,null);return;}
-                if(preview)FrameTools.superseded.set(()->ticket!=revision||option&&stale.getAsBoolean());
-                if(batchCancelled!=null)FrameTools.superseded.set(batchCancelled::get);
+                if(preview)FrameTools.superseded.set(()->state.get()==2||ticket!=revision||option&&stale.getAsBoolean());
+                if(batchCancelled!=null)FrameTools.superseded.set(()->state.get()==2||batchCancelled.get());
                 Object result=name.equals("catalog")?catalog():action(m);
                 if(name.equals("saveProject")&&Boolean.TRUE.equals(result)){
                     try{Files.deleteIfExists(importCheckpoint(m.argument("id")).toPath());}
@@ -2411,13 +2449,13 @@ final class DesktopHost extends Context {
                 reply(id,preview&&(ticket!=revision||option&&stale.getAsBoolean())?null:result,null,binary);
             }catch(CancellationException cancelled){reply(id,null,null);}
             catch(Exception|OutOfMemoryError e){reply(id,null,e);}
-            finally{FrameTools.superseded.remove();if(batchRequestId!=null)batchRequests.remove(batchRequestId,batchCancelled);}
+            finally{requests.remove(id,state);FrameTools.superseded.remove();if(batchRequestId!=null)batchRequests.remove(batchRequestId,batchCancelled);}
         };
         // Admit only one background saved/project thumbnail at a time, as
         // Android does. Interactive requests already queued on this worker
         // take precedence over the remaining thumbnail backlog.
         if(name.equals("thumb")||name.equals("projectThumb")||name.equals("homeOriginal")||name.equals("desktopThumbnailSource"))
-            savedThumbnails.offer(task,()->reply(id,null,new IOException("Thumbnail queue closed")));
+            savedThumbnails.offer(task,()->{requests.remove(id);reply(id,null,new IOException("Thumbnail queue closed"));});
         else worker.execute(task);
     }
     private void shutdownWorker(){syncClock.shutdownNow();if(librarySync!=null)librarySync.stop();windowsTap.shutdown();savedThumbnails.close();worker.shutdownNow();retainPhotos(List.of());}
