@@ -98,6 +98,7 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> with WidgetsBind
     'cancelled'=>'Cancelled',
     'error'=>switch(status['reason']){
       'connection'=>'Cannot reach the paired device. Check Wi-Fi and open OpenReflection on both devices.',
+      'interrupted'=>'Android interrupted the sync.',
       'timeout'=>'Sync timed out. Check the connection and try again.',
       'address'=>'Pair with Windows again to update the PC address.',
       'storage'=>'Could not update the Library. Check available storage.',
@@ -228,6 +229,8 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> with WidgetsBind
         if(!_desktop)...[
           if(running)...[const SizedBox(height:12),const LinearProgressIndicator()],
           if(phase!='idle')...[const SizedBox(height:12),Text(syncCounts())],
+          if(status['retryAt'] is int&&!running)
+            Text('${tr('Estimated retry')} · ${TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(status['retryAt'] as int)).format(context)}'),
           if(last!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text(last)),
         ],
         if(history.isNotEmpty)...[

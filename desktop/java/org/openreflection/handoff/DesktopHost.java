@@ -36,7 +36,52 @@ final class DesktopHost extends Context {
     private String approvedGeometry;
     private int[] sampled,scanPixels;
     private int sampledPage=-1;
-    private final Map<Integer,Bitmap> photos=new HashMap<>();
+    private final Map<Integer,File> photos=new HashMap<>();
+    // Normalised, private PNGs survive edits to the original file. Keep
+    // at most two small crops in memory and no full imported bitmaps.
+    private final Map<String,byte[]> cropCache=new LinkedHashMap<>(4,.75f,true){
+        @Override protected boolean removeEldestEntry(Map.Entry<String,byte[]> entry){return size()>2;}
+    };
+    private void retainPhotos(Collection<?> keep){
+        cropCache.clear();
+        photos.entrySet().removeIf(e->{
+            if(keep.contains(e.getKey()))return false;
+            e.getValue().delete();return true;
+        });
+    }
+    private byte[] readCrop(MethodCall m)throws IOException{
+        int id=val(m,"id");
+        File image=photos.get(id);
+        if(image==null)throw new IOException("Select the photo again");
+        try(var stream=javax.imageio.ImageIO.createImageInputStream(image)){
+            if(stream==null)throw new IOException("Collage image unavailable");
+            var reader=javax.imageio.ImageIO.getImageReadersByFormatName("png").next();
+            try{
+                reader.setInput(stream);
+                int w=reader.getWidth(0),h=reader.getHeight(0);
+                int l=Math.min(w-1,Math.max(0,(int)Math.round(w*((Number)m.argument("left")).doubleValue())));
+                int t=Math.min(h-1,Math.max(0,(int)Math.round(h*((Number)m.argument("top")).doubleValue())));
+                int r=Math.min(w,Math.max(l+1,(int)Math.round(w*((Number)m.argument("right")).doubleValue())));
+                int b=Math.min(h,Math.max(t+1,(int)Math.round(h*((Number)m.argument("bottom")).doubleValue())));
+                double scale=m.hasArgument("scale")?((Number)m.argument("scale")).doubleValue():1;
+                scale=Math.min(1,scale*1.15);
+                int tw=Math.max(1,(int)Math.round((r-l)*scale)),th=Math.max(1,(int)Math.round((b-t)*scale));
+                String key=id+":"+l+":"+t+":"+r+":"+b+":"+tw+":"+th;
+                byte[] hit=cropCache.get(key);
+                if(hit!=null)return hit;
+                var params=reader.getDefaultReadParam();
+                params.setSourceRegion(new java.awt.Rectangle(l,t,r-l,b-t));
+                int sample=Math.max(1,Math.min((r-l)/tw,(b-t)/th)/2);
+                params.setSourceSubsampling(sample,sample,0,0);
+                var decoded=reader.read(0,params);
+                int x=decoded.getWidth(),y=decoded.getHeight();
+                Bitmap region=Bitmap.createBitmap(decoded.getRGB(0,0,x,y,null,0,x),x,y,Bitmap.Config.ARGB_8888);
+                byte[] out=bitmapPng(x==tw&&y==th?region:Bitmap.createScaledBitmap(region,tw,th,true));
+                if(out.length<=2*1024*1024)cropCache.put(key,out);
+                return out;
+            }finally{reader.dispose();}
+        }
+    }
     private int nextPhoto;
     // Shared renderer automatically falls back to PNG in the absence of a texture.
     private static final class PreviewSurface {
@@ -46,6 +91,8 @@ final class DesktopHost extends Context {
     private DesktopHost(File home)throws IOException{this(home,new File(home,"cache"),null);}
     private DesktopHost(File home,File cache,DesktopStorage storage)throws IOException{
         this.home=home;this.cache=cache;this.storage=storage;
+        File[] expired=cache.listFiles((dir,name)->name.matches("(collage-input-|pending-photo-)[0-9]+[.]png"));
+        if(expired!=null)for(File file:expired)if(file.isFile()&&file.lastModified()<System.currentTimeMillis()-172800000L)file.delete();
         Files.createDirectories(cache.toPath());
         artwork=new DesktopArtworkCache(cache,home,diskBudget());
         if(storage!=null&&storage.freshDefaultHome){
@@ -949,17 +996,8 @@ final class DesktopHost extends Context {
                 boolean multiple=Boolean.TRUE.equals(m.arguments);
                 return collagePhotos(selectedPaths(m,1,multiple?12:1),multiple);
             }
-            case "collageKeep":photos.keySet().retainAll((List<?>)m.arguments);return true;
-            case "collageCrop":{
-                Bitmap b=photos.get(val(m,"id"));if(b==null)throw new IllegalArgumentException("Select the photo again");
-                int w=b.getWidth(),h=b.getHeight();
-                int l=Math.min(w-1,Math.max(0,(int)Math.round(w*((Number)m.argument("left")).doubleValue())));
-                int t=Math.min(h-1,Math.max(0,(int)Math.round(h*((Number)m.argument("top")).doubleValue())));
-                int r=Math.min(w,Math.max(l+1,(int)Math.round(w*((Number)m.argument("right")).doubleValue())));
-                int bottom=Math.min(h,Math.max(t+1,(int)Math.round(h*((Number)m.argument("bottom")).doubleValue())));
-                int[] pixels=new int[(r-l)*(bottom-t)];b.getPixels(pixels,0,r-l,l,t,r-l,bottom-t);
-                return bitmapPng(Bitmap.createBitmap(pixels,r-l,bottom-t,Bitmap.Config.ARGB_8888));
-            }
+            case "collageKeep":retainPhotos((List<?>)m.arguments);return true;
+            case "collageCrop":return readCrop(m);
             case "design":{
                 byte[] data=m.arguments();Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length);
                 if(b==null||b.getWidth()!=1200||b.getHeight()!=1600)throw new IllegalArgumentException("Invalid collage");
@@ -977,17 +1015,26 @@ final class DesktopHost extends Context {
         if(!multiple&&picked.length!=1)throw new IllegalArgumentException("Choose one photo");
         if(picked.length>12)throw new IllegalArgumentException("Choose up to 12 photos");
         List<Object> result=new ArrayList<>();
-        Map<Integer,Bitmap> prepared=new HashMap<>();
+        Map<Integer,File> prepared=new HashMap<>();
+        try{
         for(File path:picked){
             Bitmap b=load(path);int id=++nextPhoto;
             double ratio=Math.min(1,640.0/Math.max(b.getWidth(),b.getHeight()));
             Bitmap small=Bitmap.createScaledBitmap(b,Math.max(1,(int)(b.getWidth()*ratio)),
                 Math.max(1,(int)(b.getHeight()*ratio)),true);
             result.add(Map.of("id",id,"w",b.getWidth(),"h",b.getHeight(),"png",bitmapPng(small)));
-            prepared.put(id,b);
+            File staged=File.createTempFile("collage-input-",".png",cache);
+            prepared.put(id,staged);
+            try(var stream=new BufferedOutputStream(new FileOutputStream(staged))){
+                if(!b.compress(Bitmap.CompressFormat.PNG,100,stream))throw new IOException("Cannot cache photo");
+            }
         }
         photos.putAll(prepared);
         return result;
+        }catch(IOException|RuntimeException|Error failure){
+            for(File file:prepared.values())file.delete();
+            throw failure;
+        }
     }
     private void zip(File file,List<Map<String,Object>> rows)throws Exception{
         var temp=Files.createTempFile(file.toPath().getParent(),"openreflection-",".zip");
@@ -2072,6 +2119,10 @@ final class DesktopHost extends Context {
         int a=collageId(first.get(0)),b=collageId(first.get(1));
         action(new MethodCall("collageKeep",List.of(a,b)));
         byte[] cropA=collageCropSelfTest(a),cropB=collageCropSelfTest(b);
+        byte[] smaller=(byte[])action(new MethodCall("collageCrop",Map.of(
+            "id",a,"scale",0.25,"left",0.0,"top",0.0,"right",1.0,"bottom",1.0)));
+        Bitmap scaled=BitmapFactory.decodeByteArray(smaller,0,smaller.length);
+        if(scaled.getWidth()!=23||scaled.getHeight()!=35)throw new AssertionError("Scaled crop");
         if(Arrays.equals(cropA,cropB))throw new AssertionError("Distinct collage fixtures");
         if(collagePhotos(null,false)!=null||collagePhotos(new File[0],true)!=null||
             !photos.keySet().equals(Set.of(a,b)))throw new AssertionError("Cancelled collage selection");
@@ -2365,7 +2416,7 @@ final class DesktopHost extends Context {
             savedThumbnails.offer(task,()->reply(id,null,new IOException("Thumbnail queue closed")));
         else worker.execute(task);
     }
-    private void shutdownWorker(){syncClock.shutdownNow();if(librarySync!=null)librarySync.stop();windowsTap.shutdown();savedThumbnails.close();worker.shutdownNow();}
+    private void shutdownWorker(){syncClock.shutdownNow();if(librarySync!=null)librarySync.stop();windowsTap.shutdown();savedThumbnails.close();worker.shutdownNow();retainPhotos(List.of());}
     // Standalone developer benchmark: actual reply encoder, no real workspace
     // or image access. Only synthetic six-ink PNGs, cached before timing.
     private static void previewTransportBenchmark()throws Exception{
