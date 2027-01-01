@@ -958,18 +958,30 @@ extension _DesktopCommands on _StudioState{
       }
       final canBatch=ready&&!editing;
       final ticket=generation,id=project;
-      ModalRoute<dynamic>? route;
-      final selection=await showDialog<String>(context:context,builder:(ctx){
-        route=ModalRoute.of(ctx);
-        return AlertDialog(title:Text(tr('Choose photos')),
-          content:Text('${paths.length} ${tr('Photos')}'),
-          actions:[
-            TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-            if(canBatch)TextButton(onPressed:()=>Navigator.pop(ctx,'batch'),child:Text(tr('Batch export'))),
-            FilledButton(onPressed:()=>Navigator.pop(ctx,'collage'),child:Text(tr('Create collage'))),
-          ]);
-      });
-      await route?.completed;
+      final selection=await _motionActionDialog<String>(context,(ctx)=>DesktopFormDialog(
+        title:tr('Choose photos'),width:440,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(trFormat('{count} selected',{'count':paths.length}),
+            key:const ValueKey('windows-drop-count'),style:Theme.of(ctx).textTheme.titleSmall),
+          const SizedBox(height:_WinSpace.related),
+          const Divider(height:1),
+          const SizedBox(height:_WinSpace.micro),
+          for(int i=0;i<paths.length;i++)Padding(
+            padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+            child:Tooltip(message:paths[i],excludeFromSemantics:true,
+              child:SelectableText(paths[i].split(RegExp(r'[\\/]')).last,
+                key:ValueKey('windows-drop-file-$i'),textDirection:TextDirection.ltr,
+                style:Theme.of(ctx).textTheme.bodyMedium)),
+          ),
+        ]),
+        actions:[
+          TextButton(key:const ValueKey('windows-drop-cancel'),autofocus:true,
+            onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          if(canBatch)OutlinedButton(key:const ValueKey('windows-drop-batch'),
+            onPressed:()=>Navigator.pop(ctx,'batch'),child:Text(tr('Batch export'))),
+          FilledButton(key:const ValueKey('windows-drop-collage'),
+            onPressed:()=>Navigator.pop(ctx,'collage'),child:Text(tr('Create collage'))),
+        ]),conserveMotion:motionConserve);
       if(!desktopCommandsAvailable||generation!=ticket||project!=id||busy)return;
       if(selection=='batch'&&canBatch)await saveReadyPhoto('batchZip',desktopInputs:paths);
       if(selection=='collage')await createCollage(desktopInputs:paths);
