@@ -84,7 +84,11 @@ void main(){
     }
     readable(selected);
     await tester.tap(command);await tester.pumpAndSettle();
-    final menuLabel=find.text(label).last;
+    // The dropdown's scrolling route is separate from the form. Its
+    // variable-height menu may need to reveal the selected command.
+    final popup=find.byType(Scrollable).last;
+    final menuLabel=find.descendant(of:popup,matching:find.text(label));
+    await tester.scrollUntilVisible(menuLabel,100,scrollable:popup,maxScrolls:50);
     await tester.ensureVisible(menuLabel);await tester.pumpAndSettle();
     expect(menuLabel.hitTestable(),findsOneWidget);
     readable(menuLabel);
