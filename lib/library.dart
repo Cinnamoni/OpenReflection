@@ -1820,7 +1820,7 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
       // Open on the already requested thumbnail, not on a blocking full
       // proof. The larger proof is requested only by this focused route.
       final thumbnail=r['kind']=='project'
-        ?studio.projectPreviews.image(r['row'],360,enabled:true)
+        ?studio.projectPreviews.browse(r['row'],360,enabled:true)
         :StatefulBuilder(builder:(_,refresh)=>_SavedPhotoPreview(recoverySource:{'name':r['id'],'stars':r['kind']=='favorite'},
           thumbnail:photoThumbnail(r),decodeWidth:360,retryKey:const ValueKey('museum-artwork-thumbnail-retry'),
           retry:()=>refresh(()=>thumbnails.remove(thumbnailKey(r)))));
@@ -2007,7 +2007,7 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
         child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(14,0,14,12),children:[
           ListTile(title:Text(one?r['name']:trFormat('{count} selected',{'count':list.length})),
             leading:one&&tab!=3?SizedBox(width:48,height:56,child:r['kind']=='project'
-              ?studio.projectPreviews.image(r['row'],140,enabled:true)
+              ?studio.projectPreviews.browse(r['row'],140,enabled:true)
               :StatefulBuilder(builder:(_,refresh){
                   final key=thumbnailKey(r);
                   return _SavedPhotoPreview(recoverySource:{'name':r['id'],'stars':r['kind']=='favorite'},thumbnail:photoThumbnail(r),
@@ -2225,7 +2225,7 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
     if(tab==3){
       artwork=_libraryDeletedLabel(r['kind'],r['name']);
     }else if(r['kind']=='project'){
-      artwork=studio.projectPreviews.image(r['row'],decodeWidth,enabled:true);
+      artwork=studio.projectPreviews.browse(r['row'],decodeWidth,enabled:true);
     }else{
       final hash=thumbnailKey(r);
       artwork=thumbnails.queue.tile(hash,cached:thumbnails.containsKey(hash),read:()=>photoThumbnail(r),
@@ -2241,7 +2241,7 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
       PageController? galleryMotion,int? galleryIndex,bool museumFrame=false}){
     final id=keyOf(r),checked=selected.contains(id);
     final artwork=variations.containsKey(id)&&r['kind']=='project'
-      ?studio.projectPreviews.homeImage(r['row'],decodeWidth,enabled:true)
+      ?studio.projectPreviews.browse(r['row'],decodeWidth,original:true,enabled:true)
       :libraryArtwork(r,decodeWidth);
     double galleryDistance()=>galleryMotion!=null&&galleryIndex!=null&&
       galleryMotion.hasClients&&galleryMotion.position.hasContentDimensions?

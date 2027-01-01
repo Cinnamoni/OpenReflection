@@ -71,8 +71,11 @@ final class DesktopRenderService {
             return inks;
         }
     }
+    int[] thumbnailPalette(){
+        return preferences.getBoolean("libraryInkPreview",true)?paperSnapshot():Photo.palette.clone();
+    }
     byte[] cachedSavedThumbnail(File file)throws Exception{
-        int[] inks=paperSnapshot();
+        int[] inks=thumbnailPalette();
         var slot=artwork.preview(file,"saved-v1/"+Arrays.toString(inks));
         byte[] png=slot==null?null:slot.load();
         if(png!=null)return png;

@@ -29,6 +29,8 @@ void main(){
       await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
         home:const app.Workspace(null,null,initialCategory:'library')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Auto-delete old projects'));
+      await tester.pumpAndSettle();
     }
     final row=find.text('Auto-delete old projects');
     final input=find.byKey(const ValueKey('project-limit-input'));

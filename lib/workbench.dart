@@ -533,7 +533,7 @@ extension _Workbench on _StudioState {
       onPressed:continueProject,
       icon:projects.isEmpty?const _StudioIcon(Icons.play_circle_outline,size:20):
         ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
-          child:projectPreviews.homeImage(projects.first,decodeWidth,enabled:projectEnabled))),
+          child:projectPreviews.browse(projects.first,decodeWidth,original:true,enabled:projectEnabled))),
       label:Text(tr('Continue editing'),semanticsLabel:_desktop?resumeLabel:null));
     final resume=Align(alignment:AlignmentDirectional.centerStart,
       // Name the actual destination without adding text to the artwork.
@@ -799,7 +799,7 @@ extension _Workbench on _StudioState {
                   Semantics(key:ValueKey('home-open-project-${row[0]}'),
                     label:_projectArtworkLabel(name,starred),button:true,enabled:projectEnabled,explicitChildNodes:true,onTap:open,
                     child:InkWell(onTap:open,onLongPress:projectEnabled?()=>libraryManager(select:'project/${row[0]}'):null,excludeFromSemantics:true,
-                      child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.homeImage(row,decodeWidth,enabled:projectEnabled),starred)))),
+                      child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.browse(row,decodeWidth,original:true,enabled:projectEnabled),starred)))),
                   Positioned(left:menuOnRight?null:0,right:menuOnRight?0:null,bottom:0,
                     child:SizedBox.square(dimension:48,
                     child:_PhotoActionMenu(key:ValueKey('home-project-actions-${row[0]}'),

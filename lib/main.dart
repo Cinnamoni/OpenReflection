@@ -1180,6 +1180,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
       setState((){
         hardware=model as String;
+        projectPreviews.inkPreview=prefs?['libraryInkPreview'] as bool?;
         contrastMode.value=prefs?['highContrast']==true;
         looksBank=jsonDecode(prefs?['presets']??'{}');
         tags=jsonDecode(data?['projectTags']??'{}');
