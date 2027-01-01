@@ -84,11 +84,14 @@ void main(){
     await tester.tapAt(position(1));await tester.pumpAndSettle();
     expect(find.text('2 / 3'),findsOneWidget);
     await tap(find.byTooltip('Remove photo'));await waitFor(()=>keeps.length==2);
-    expect(keeps.last,[1,3]);expect(tester.takeException(),isNull);
+    expect(keeps.last,[1,3,2]);expect(tester.takeException(),isNull);
+    await tap(find.byTooltip('Tools'));await tap(find.text('Undo'));
+    expect(find.text('2 / 3'),findsOneWidget);
+    await tap(find.byTooltip('Tools'));await tap(find.text('Redo'));
     expect(tester.widget<FilledButton>(open).onPressed,isNotNull);
     await tap(find.byType(PopupMenuButton<String>));await tester.tap(find.text('Add photos'));await tester.pump();
     await waitFor(()=>keeps.length==3);
-    expect(keeps.last,[1,3,4]);expect(nativeIds,{1,3,4});
+    expect(keeps.last,[1,3,4,2]);expect(nativeIds,{1,3,4,2});
     await tester.tapAt(position(0));await tester.pumpAndSettle();
     expect(tester.widget<Slider>(slider).value,zoom,reason:'Cleanup does not change the retained crop');
     await tester.tap(find.text('Open in editor'));await tester.pump();

@@ -947,6 +947,8 @@ extension _DesktopCommands on _StudioState{
   }
 
   Future<void> desktopFilesDropped(Object? args)async{
+    final collage=_activeCollage;
+    if(collage!=null){await collage.dropFiles(args);return;}
     if(!desktopCommandsAvailable||busy||catalog.isEmpty)return;
     try{
       final paths=WindowsFileActions.checkedPhotoPaths(args);
