@@ -11,7 +11,7 @@ void main(){
   const summary='Keep projects and saved photos in sync.';
   const tip='Sync is not a backup or a frame delivery confirmation. Keep originals and review conflicts.';
   const bodies=[
-    'Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. No frame tap is needed.',
+    'Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. The frame is not involved.',
     'In Settings › Photo library, turn on Automatic Library sync on both devices (off by default). Keep Windows running, even minimised. Android may defer sync to save battery. Reopen Library to refresh the list.',
     'Sync complete shows imported, sent, skipped and conflict counts. A Conflict copy keeps both edited versions; choose Review copy in History to inspect it. Projects, Favourites and saved outputs (Sent on Android, Exported on Windows) are shared; settings and calibrations are not.',
     'Deletion stays local. Kept deleted locally in History means sync will not bring the record back. Allow reimport permits the next sync to restore it; it does not start sync. You can also Restore from Recently deleted.',

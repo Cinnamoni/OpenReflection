@@ -200,7 +200,7 @@ const _librarySyncHelp=_HelpGuide('library-sync',_HelpText('Library sync'),
     _HelpPanel(_HelpText('Review copy'),Icons.compare_outlined,'sync-conflict'),
     _HelpPanel(_HelpText('Allow reimport'),Icons.restore,'sync-reimport'),
   ],[
-    _HelpStep(_HelpText('Sync now'),_HelpText('Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. No frame tap is needed.')),
+    _HelpStep(_HelpText('Sync now'),_HelpText('Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. The frame is not involved.')),
     _HelpStep(_HelpText('Automatic Library sync'),_HelpText('In Settings › Photo library, turn on Automatic Library sync on both devices (off by default). Keep Windows running, even minimised. Android may defer sync to save battery. Reopen Library to refresh the list.')),
     _HelpStep(_HelpText('Review copy'),_HelpText('Sync complete shows imported, sent, skipped and conflict counts. A Conflict copy keeps both edited versions; choose Review copy in History to inspect it. Projects, Favourites and saved outputs (Sent on Android, Exported on Windows) are shared; settings and calibrations are not.')),
     _HelpStep(_HelpText('Allow reimport'),_HelpText('Deletion stays local. Kept deleted locally in History means sync will not bring the record back. Allow reimport permits the next sync to restore it; it does not start sync. You can also Restore from Recently deleted.')),
