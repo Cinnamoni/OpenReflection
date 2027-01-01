@@ -110,6 +110,45 @@ void main(){
         debugDefaultTargetPlatformOverride=null;
         return;
       }
+      // The single-candidate score dialog is distinct from the A/B
+      // comparison below. Verify both directions and the short bounded
+      // form while keeping the approved editor and ranking untouched.
+      final singleBefore=Map.of(last),singleRenders=renders,singleScores=scoreCalls;
+      await tap(find.descendant(of:cards.first,matching:find.byTooltip(app.tr('Score breakdown'))));
+      final single=find.byKey(const ValueKey('windows-auto-single-score-dialog'));
+      final singleClose=find.byKey(const ValueKey('windows-auto-single-scores-close'));
+      expect(single,findsOneWidget);
+      final overall=find.byKey(const ValueKey('windows-auto-single-score-value-quality'));
+      expect(tester.widget<Text>(overall).data,isNotEmpty);
+      final anchor=tester.getRect(find.byKey(const ValueKey('windows-auto-single-score-value-0')));
+      for(int i=0;i<6;i++){
+        final value=find.byKey(ValueKey('windows-auto-single-score-value-$i'));
+        final label=find.byKey(ValueKey('windows-auto-single-score-label-$i'));
+        final number=tester.getRect(value),name=tester.getRect(label);
+        expect(tester.widget<Text>(value).data,'50/100');
+        expect(language=='ar'?number.left:number.right,closeTo(language=='ar'?anchor.left:anchor.right,.1));
+        expect(language=='ar'?name.left-number.right:number.left-name.right,greaterThanOrEqualTo(8));
+      }
+      tester.view.physicalSize=const Size(560,400);
+      tester.platformDispatcher.textScaleFactorTestValue=2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      for(int i=0;i<6;i++){
+        final row=find.byKey(ValueKey('windows-auto-single-score-row-$i'));
+        final value=find.byKey(ValueKey('windows-auto-single-score-value-$i'));
+        final label=find.byKey(ValueKey('windows-auto-single-score-label-$i'));
+        await tester.ensureVisible(row);await tester.pumpAndSettle();
+        expect(tester.widget<Text>(value).data,'50/100');
+        final bounds=tester.getRect(row);
+        expect(bounds.contains(tester.getRect(value).center)&&bounds.contains(tester.getRect(label).center),isTrue);
+        expect(tester.takeException(),isNull);
+      }
+      await tap(singleClose);
+      expect(single,findsNothing);
+      expect(last,singleBefore);expect(renders,singleRenders);expect(scoreCalls,singleScores);
+      tester.view.physicalSize=const Size(1440,900);tester.platformDispatcher.textScaleFactorTestValue=1;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(),isNull);
       if(language=='ar'){
         await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
         expect(find.byKey(const ValueKey('windows-auto-side-by-side')),findsOneWidget);
