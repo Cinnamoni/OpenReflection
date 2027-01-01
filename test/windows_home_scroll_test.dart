@@ -38,7 +38,7 @@ void main(){
     await tester.pumpAndSettle();
     final tile=find.byKey(const ValueKey('home-open-project-a'));
     await expectDecoded(tester,tile);
-    expect(fixture.calls.any((c)=>c.method=='desktopThumbnailSource'&&c.arguments=='a'),isTrue);
+    expect(fixture.calls.any((c)=>c.method=='desktopThumbnailSource'&&c.arguments['source']=='a'&&c.arguments['edge']>0),isTrue);
     expect(fixture.calls.any((c)=>c.method=='openProject'),isFalse);
     expect(tester.takeException(),isNull);
   },variant:TargetPlatformVariant.only(TargetPlatform.windows));

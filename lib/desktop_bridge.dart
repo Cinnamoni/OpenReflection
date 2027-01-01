@@ -606,7 +606,7 @@ class DesktopWorker {
     if(_closed||!identical(_process,process))
       throw StateError('Desktop renderer stopped. Restart OpenReflection.');
     final id=++_serial;
-    final binary=const {'render','draft','refreshProof','optionPreview','shadowProof','inkProof','collageCrop','libraryProof','copyImage','snapshot','homeOriginal','projectThumb','thumb'}.contains(method);
+    final binary=const {'render','draft','refreshProof','optionPreview','shadowProof','inkProof','collageCrop','libraryProof','copyImage','snapshot','homeOriginal','projectThumb','thumb','desktopThumbnailSource'}.contains(method);
     final payload=args is Uint8List&&args.isNotEmpty&&args.length<=64*1024*1024&&
         const {'design','pickClipboard'}.contains(method)?args:null;
     final line=jsonEncode({'id':id,'method':method,'reportStart':true,

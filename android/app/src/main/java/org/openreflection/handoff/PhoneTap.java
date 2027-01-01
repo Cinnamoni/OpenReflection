@@ -16,7 +16,8 @@ final class PhoneTap {
         // Library sync shares these pairing records with the remote.
         prefs = host.getSharedPreferences("phoneTap", 0);
     }
-    String status() { return status; }
+    private java.util.Map<String,Object> snapshot=java.util.Map.of("phase","idle","message","Ready");
+    java.util.Map<String,Object> snapshot(){return snapshot;}
     boolean paired() { return prefs.contains("key"); }
     void forget() { RemoteListener.disable(host); stop(); prefs.edit().clear().apply(); }
     void stop() { host.transport.stopRemote(this); }
@@ -37,7 +38,7 @@ final class PhoneTap {
         update.putString("key",code).putString("address",address).apply();
     }
 
-    void changed(String phase, boolean running, int percent) {
+    void changed(String phase, boolean running, int percent, java.util.Map<String,Object> state) {
         int flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
         if ("handoff".equals(phase) && (host.getWindow().getAttributes().flags & flag) == 0) {
             host.getWindow().addFlags(flag);
@@ -70,5 +71,8 @@ final class PhoneTap {
             default -> running ? "Connecting to Skipper. Keep this phone nearby."
                 : "Transfer stopped. Check Bluetooth and the frame before retrying.";
         };
+        var next=new java.util.HashMap<>(state);
+        next.put("message",status);
+        snapshot=next;
     }
 }

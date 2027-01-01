@@ -56,6 +56,7 @@ final class Transfer {
   private final int limit;
   private final byte[] image;
   private byte[] message;
+  volatile int uploadedBytes;
   private int stage, offset, pos, index, seq, percent = -1;
   private boolean fast, last, local, replied, ended;
   private final ByteArrayOutputStream response = new ByteArrayOutputStream();
@@ -182,6 +183,7 @@ final class Transfer {
     if (!local || last && !replied) return;
     if (stage == 2) {
       int sent = Math.min(offset + 60000, image.length) - (message.length - pos);
+      uploadedBytes = Math.max(0, sent);
       int pct = Math.min(99, Math.max(0, sent) * 100 / image.length);
       if (pct != percent) port.progress("upload", percent = pct);
     }

@@ -59,6 +59,10 @@ public final class FrameSender {
     m.put("accepted", phase.equals("accepted"));
     m.put("nfcArmed", current != null && current.armed);
     m.put("percent", percent);
+    if (current != null && current.tx != null && phase.equals("upload")) {
+      m.put("uploaded", current.tx.uploadedBytes);
+      m.put("elapsed", SystemClock.elapsedRealtime() - current.transferStart);
+    }
     m.put("log", phase);
     m.put("text", host.text(phase));
     state = Collections.unmodifiableMap(m);
