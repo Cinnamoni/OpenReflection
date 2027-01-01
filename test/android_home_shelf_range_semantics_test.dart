@@ -24,8 +24,10 @@ void main() {
         app.main();await tester.pumpAndSettle();
         final dashboard=find.byKey(const ValueKey('home-dashboard'));
         final vertical=find.descendant(of:dashboard,matching:find.byType(Scrollable)).first;
-        Future<void> reveal(Finder target)async{
-          if(target.evaluate().isEmpty)await tester.scrollUntilVisible(target,120,scrollable:vertical);
+        Future<void> reveal(Finder target,{bool above=false})async{
+          // After paging, a lazy Home heading/tab can be above the current
+          // viewport. Browse back to it rather than scrolling past the shelf.
+          if(target.evaluate().isEmpty)await tester.scrollUntilVisible(target,above?-120:120,scrollable:vertical);
           await tester.ensureVisible(target);await tester.pumpAndSettle();
           expect(target.hitTestable(),findsOneWidget);
         }
@@ -63,12 +65,12 @@ void main() {
         fixtures.calls.clear();
         await page(true,true);await verify(true,3,4);
         final favourite=find.byKey(const ValueKey('home-favourites'));
-        await reveal(favourite);await tester.tap(favourite);await tester.pumpAndSettle();
+        await reveal(favourite,above:true);await tester.tap(favourite);await tester.pumpAndSettle();
         await verify(false,1,2);
         await page(false,true);await verify(false,3,4);
         await page(false,false);await verify(false,1,2);
         final recent=find.byKey(const ValueKey('home-recent'));
-        await reveal(recent);await tester.tap(recent);await tester.pumpAndSettle();
+        await reveal(recent,above:true);await tester.tap(recent);await tester.pumpAndSettle();
         await verify(true,3,4);
         await page(true,false);await verify(true,1,2);
         expect(fixtures.calls.where((call)=>const [
