@@ -93,7 +93,7 @@ void main(){
     Future<double> changeBrightness()async{
       await tester.ensureVisible(slider('Brightness'));await tester.pumpAndSettle();
       final rect=tester.getRect(slider('Brightness'));
-      await tester.tapAt(Offset(rect.left+rect.width*(lang=='ar'?.25:.75),rect.center.dy));
+      await tester.tapAt(Offset(rect.left+rect.width*(lang=='ar'?0.25:0.75),rect.center.dy));
       await tester.pumpAndSettle();
       expect(value('Brightness'),greaterThan(0));return value('Brightness');
     }
