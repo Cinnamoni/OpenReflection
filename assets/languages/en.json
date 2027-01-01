@@ -2605,6 +2605,8 @@
     "Text size": "Text size",
     "Background": "Background",
     "Border colour": "Border colour",
-    "Corners": "Corners"
+    "Corners": "Corners",
+    "Check batch progress": "Check batch progress",
+    "After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins.": "After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins."
   }
 }

@@ -2605,6 +2605,8 @@
     "Text size": "文字サイズ",
     "Background": "背景",
     "Border colour": "枠線の色",
-    "Corners": "角"
+    "Corners": "角",
+    "Check batch progress": "一括書き出しの進行状況",
+    "After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins.": "ZIPの保存先を選ぶと、処理中の写真番号と合計枚数が表示されます。処理できない写真は再試行をタップしてください。ZIPへの書き込みが始まるまではキャンセルできます。"
   }
 }

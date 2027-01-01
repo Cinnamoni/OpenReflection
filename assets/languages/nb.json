@@ -2605,6 +2605,8 @@
     "Text size": "Tekststørrelse",
     "Background": "Bakgrunn",
     "Border colour": "Rammefarge",
-    "Corners": "Hjørner"
+    "Corners": "Hjørner",
+    "Check batch progress": "Se eksportfremdriften",
+    "After choosing the ZIP destination, progress shows the current photo and total. If a photo cannot be processed, tap Retry to try it again. Cancel is available until ZIP writing begins.": "Når du har valgt hvor ZIP-filen skal lagres, vises gjeldende bilde og totalt antall. Hvis et bilde ikke kan behandles, trykker du på Prøv igjen. Avbryt er tilgjengelig til skrivingen av ZIP-filen starter."
   }
 }

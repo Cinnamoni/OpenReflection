@@ -1178,7 +1178,22 @@ class _HelpUiExample extends StatelessWidget {
               crossAxisAlignment:CrossAxisAlignment.start,children:[
                 for(final label in ['Save to Favourites','Export PNG','Batch export'])
                   PopupMenuItem<String>(value:label,child:Text(tr(label))),
-              ])))],actions:[icon(Icons.more_vert)]);
+              ]))),
+          if(!_desktop)...[
+            const SizedBox(height:12),
+            // The progress example appears after both Android document pickers.
+            Material(key:const ValueKey('help-batch-progress'),color:Theme.of(ctx).colorScheme.surfaceContainerHigh,
+              borderRadius:_cardRadius,child:Padding(padding:const EdgeInsets.all(12),
+                child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  Text(tr('Batch export'),style:Theme.of(ctx).textTheme.titleMedium),
+                  const SizedBox(height:8),
+                  Text('${tr("Could not open photo")} 2 / 3'),
+                  const SizedBox(height:12),
+                  const LinearProgressIndicator(value:1/3),
+                  const SizedBox(height:8),
+                  phoneActions(secondary:'Cancel',primary:'Retry'),
+                ]))),
+          ],],actions:[icon(Icons.more_vert)]);
       case ('saved',4):
         return screen(ctx,'Library',[
           libraryTabs(1,allProjects:true),
