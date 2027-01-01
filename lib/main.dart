@@ -23,6 +23,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart' show Ticker, TickerProvider, SchedulerBinding;
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'editor_history.dart';
+import 'editor_render_controller.dart';
+import 'project_save_controller.dart';
+import 'library_controller.dart';
+import 'phone_transfer_controller.dart';
 import 'editor_change.dart';
 import 'editor_render_budget.dart';
 import 'animation_policy.dart';
@@ -309,7 +314,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }finally{if(mounted)setState(()=>openingSettings=false);}
   }
   Map<String,num> values={};
-  final future=<_Edit>[];
+  final _edits=EditorHistory();
+  List<_Edit> get future=>_edits.future;
   int suggested=-1;
   bool didTour=false,launching=true,launchClaimResolved=false,launchStarted=false;
   bool sharedImportChecked=false,receivingShared=false,sharedImportPaused=false;
@@ -385,20 +391,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   bool get homeNavigating=>homeNavigationRequest||(editing&&homeOpenedProject==project);
   int homeDecodeTicket=0;
-  Timer? projectSaveTimer;
+  final _saves=ProjectSaveController();
   int desktopSaveRevision=0;
   final desktopSaveNotice=ValueNotifier<(String,String)>(('',''));
-  final encodedEdits=Expando<({Map<String,num> copy,String json})>();
-  String encodeEdit(Map<String,num> edit){
-    final old=encodedEdits[edit];
-    if(old!=null&&mapEquals(old.copy,edit))return old.json;
-    final json=jsonEncode(edit);
-    encodedEdits[edit]=(copy:{...edit},json:json);
-    return json;
-  }
-  Future<void> projectSaveTail=Future.value();
-  String? savedProjectKey,savedProjectState;
-  Uint8List? completedThumbnail,savedProjectThumbnail;
+  Uint8List? completedThumbnail;
   int thumbnailGeneration=-1;
   int? thumbnailToken;
   List projects=[];
@@ -415,10 +411,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Map looksBank={};
   Map tags={};
   final checkpoints=<_Edit>[];
-  final history=<Map<String,num>>[];
-  // A crop or slider gesture can end at its initial setting. Keep the
-  // displaced history until the provisional edit is settled.
-  ({Map<String,num> before,List<Map<String,num>> redo,Map<String,num>? oldest})? _dragHistory;
+  List<_Edit> get history=>_edits.past;
   final shelf=_Shelf();
   bool showOriginal=false;
   Timer? originalTimeout;
@@ -492,7 +485,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool busy=false,picking=false,failed=false,returningHome=false,finishingEditor=false;
   bool savingBookmark=false;
   Uint8List? proof;
-  Timer? timer;
+  final _renders=EditorRenderController();
   int generation=0;
   double startZoom=1;
   bool? scaleGestureFraming;
@@ -1104,13 +1097,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     desktopSaveNotice.dispose();
     desktopToolFocus.dispose();desktopCanvasFocus.dispose();desktopPropertyFocus.dispose();
     previewMotion.dispose();sliderMotion.dispose();settledEditRevision.dispose();
-    projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();
+    _saves.cancel();_renders.cancel();flight.dispose();snap.dispose();
     _inspectionWheelClock?.dispose();super.dispose();
   }
   bool recoveringRenderer=false;
   void rendererStopped(){
     if(!mounted||!DesktopWorker.instance.stopped.value)return;
-    timer?.cancel();projectSaveTimer?.cancel();ideaTimer?.cancel();
+    _renders.cancel();_saves.cancel();ideaTimer?.cancel();
     generation++;desktopStopLivePreview();
     setState((){
       busy=false;failed=true;gpu=false;texture=null;proof=null;savedSnapshot=null;
@@ -1363,11 +1356,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
-  void remember(){
-    future.clear();
-    if(history.length>=30)history.removeAt(0);
-    history.add({...values});
-  }
+  void remember()=>_edits.remember(values);
   bool displayRefreshActive=false;
   static const _displayOnlySettings={'paper','light','distanceSim'};
   void change(Map<String,num> delta,{bool fromAuto=false}){
@@ -1385,9 +1374,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   // Viewing distance and paper lighting only change how that frame is shown.
   Future<void> refreshDisplay()async{
     final ticket=++generation;
-    timer?.cancel();
+    _renders.cancel();
     cancelIdeas();
-    pendingWidth=null;
+
     savedSnapshot=null;
     setState((){busy=true;failed=false;displayRefreshActive=true;});
     final clock=Stopwatch()..start();
@@ -1416,8 +1405,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   int? texture;
   List? original;
-  bool gpu=false,dragging=false,drafting=false;
-  int? pendingWidth;
+  bool gpu=false,dragging=false;
   final previewBudget=EditorRenderBudget();
   double get draftCost=>previewBudget.cost;
   int get interactiveWidth=>previewBudget.interactive(economy:economy,performance:renderBudget=='Performance');
@@ -1903,41 +1891,33 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Future<void> draft(int width)async{
     // A live GPU gesture does not need a CPU draft it will never display.
     if(dragging&&gpu)return;
-    pendingWidth=width;
-    if(drafting)return;
-    drafting=true;
-    try{
-      while(mounted&&pendingWidth!=null&&busy){
-        final n=pendingWidth!,ticket=generation;
-        pendingWidth=null;
+    await _renders.draft(width,()=>mounted&&busy,(n)async{
+        final ticket=generation;
         final clock=Stopwatch()..start();
         final data=await bridge.invokeMethod<Map>('draft',{...values,'previewWidth':n});
-        if(!mounted||data==null||ticket!=generation||!busy)continue;
+        if(!mounted||data==null||ticket!=generation||!busy)return;
         draftTime=metrics(data,clock);
         if(data['cached']!=true)previewBudget.observeDraft(n,clock.elapsedMilliseconds);
         if(!dragging||!gpu){
           if(proof!=null||texture!=null||gpu)updatePreview(()=>displayResult(data));
           else setState(()=>displayResult(data));
         }
-      }
-    }catch(_){/* The full proof still runs if a draft is unavailable. */}
-    finally{drafting=false;}
+    });
   }
   void invalidate(){
-    _dragHistory=null;
+    _edits.gesture=null;
     ideaTimer?.cancel();
     autoResults=null;autoVisualFinishing=false;autoPresentPending=false;autoRetryPending=false;
     originalTimeout?.cancel();showOriginal=false;lensPoint=null;lensTicket++;
     snap.stop();stopInspectionWheel();
-    generation++;timer?.cancel();pendingWidth=null;
+    generation++;_renders.cancel();
     busy=true;failed=false;savedSnapshot=null;displayRefreshActive=false;
     bridge.invokeMethod<void>('invalidate');
   }
   void beginDrag(bool showSource){
-    final redo=List<Map<String,num>>.of(future);
-    final oldest=history.length>=30?history.first:null;
-    remember();invalidate();
-    _dragHistory=(before:history.last,redo:redo,oldest:oldest);
+    final gesture=_edits.begin(values);
+    invalidate();
+    _edits.gesture=gesture;
     previewBudget.resetFramePressure();
     setState((){dragging=true;gpu=showSource&&hasTexture;});
   }
@@ -1962,17 +1942,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     desktopCropDrag=null;
     if(_desktop&&desktopLivePreviewProject!=null&&desktopLivePreviewProject!=project)
       desktopStopLivePreview();
-    final provisionalDrag=_dragHistory;
+    final provisionalDrag=_edits.gesture;
     invalidate();
     constrainFill();
     // Only roll back this exact provisional entry, never an intervening
     // edit or an explicit Undo/Redo. The renderer still receives the settled edit.
-    if(direction==0&&provisionalDrag!=null&&history.isNotEmpty&&
-        identical(history.last,provisionalDrag.before)&&mapEquals(values,provisionalDrag.before)){
-      history.removeLast();
-      if(provisionalDrag.oldest!=null)history.insert(0,provisionalDrag.oldest!);
-      future..clear()..addAll(provisionalDrag.redo);
-    }
+    if(direction==0)_edits.settle(provisionalDrag,values);
     settledEditRevision.value++;
     final ticket=generation;
     setState((){
@@ -1986,7 +1961,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       draft(proof==null&&texture==null?300:settledWidth);
     }
     // Only the expensive final pass waits for the control to settle.
-    timer=Timer(Duration(milliseconds:cached!=null?0:draftCost>95?120:65),()async{
+    _renders.schedule(cached:cached!=null,draftCost:draftCost,render:()async{
       final clock=Stopwatch()..start();
       try{
         final result=await bridge.invokeMethod('render',{...values,'deferThumbnail':true});

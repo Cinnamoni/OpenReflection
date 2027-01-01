@@ -1332,8 +1332,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   Future<void> reload({bool first=false})async{
     try{
-      final data=jsonDecode((first?widget.initialIndex:null)??(await bridge.invokeMethod<String>('libraryIndex'))!) as Map;
-      final projects=(await bridge.invokeMethod<List>('projects',true))!;
+      final loadedIndex=await _libraryController.load(first?widget.initialIndex:null);
+      final data=loadedIndex.index,projects=loadedIndex.projects;
       if(!mounted)return;
       if(first)readBrowse(data);
       rows=libraryRecords(projects,data);
@@ -1646,31 +1646,17 @@ class _LibraryManagerState extends State<_LibraryManager>{
         ])))));
     if(mounted){rememberBrowse(persist:true);resetGrid();}
   }
+  static const _libraryController=LibraryController(bridge);
   int? exportCount;
   int exportTotal=0;
   Future<void> exportLibraryRows(List<_RowData> rows)async{
-    if(!Platform.isAndroid){await bridge.invokeMethod('libraryExport',rows);return;}
-    bool polling=false,finished=false;
     exportTotal=rows.length;
-    final timer=Timer.periodic(const Duration(milliseconds:350),(_)async{
-      if(polling||finished||!mounted)return;
-      polling=true;
-      try{
-        final count=await bridge.invokeMethod<int>('libraryExportProgress');
-        if(!finished&&mounted&&count!=null&&count!=-1&&count!=exportCount){
-          setState(()=>exportCount=count);
-        }
-      }on PlatformException{/* Keep the native export running. */}
-      on MissingPluginException{/* Compatibility with older hosts. */}
-      finally{polling=false;}
-    });
     try{
-      final result=await bridge.invokeMethod('libraryExport',rows);
-      if(mounted&&result==0)notice(context,tr('Cancelled'));
-    }finally{
-      finished=true;timer.cancel();
-      if(mounted)setState(()=>exportCount=null);
-    }
+      final cancelled=await _libraryController.export(rows,track:Platform.isAndroid,progress:(count){
+        if(mounted&&count!=exportCount)setState(()=>exportCount=count);
+      });
+      if(mounted&&cancelled)notice(context,tr('Cancelled'));
+    }finally{if(mounted&&exportCount!=null)setState(()=>exportCount=null);}
   }
   Future<_RowData> prepare(_RowData r)=>_prepareLibraryRecord(r,studio.defaults,studio.catalog);
   bool get currentLibrary=>mounted&&ModalRoute.isCurrentOf(context)==true;
@@ -2391,7 +2377,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(exportCount!=null&&exportCount!>=0)Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
             Semantics(liveRegion:true,child:Text('${exportCount!} / $exportTotal')),
             TextButton(onPressed:()async{
-              try{await bridge.invokeMethod<bool>('libraryExportCancel');}
+              try{await _libraryController.cancelExport();}
               catch(e){if(mounted)notice(context,e);}
             },child:Text(tr('Cancel'))),
           ]),
