@@ -12,7 +12,7 @@ void main(){
   setUpAll(()async{await app.loadLanguagePacks();});
   Finder by(String key)=>find.byKey(ValueKey(key));
   for(final (lang,ratio,density) in [
-    ('en',1.25,VisualDensity.standard),('ar',2.0,VisualDensity.compact),
+    ('en',1.25,VisualDensity.standard),('ar',2.0,const VisualDensity(horizontal:-1,vertical:-1)),
   ])testWidgets('Windows diagnostics export stays explicit and reachable ($lang)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     app.selectAppLanguage(lang);
@@ -49,7 +49,7 @@ void main(){
     expect(action.hitTestable(),findsOneWidget);
     expect(tester.widget<OutlinedButton>(action).child,isA<Text>());
     expect((tester.widget<OutlinedButton>(action).child as Text).data,app.tr('Save to file'));
-    expect(tester.getSize(action).height,greaterThanOrEqualTo(density==VisualDensity.compact?34:38));
+    expect(tester.getSize(action).height,greaterThanOrEqualTo(density.vertical<0?34:38));
     final a=tester.getRect(action),t=tester.getRect(title);
     expect(lang=='ar'?t.left-a.right:a.left-t.right,greaterThanOrEqualTo(8));
     expect((a.center.dy-t.center.dy).abs(),lessThan(2));
@@ -79,6 +79,7 @@ void main(){
     expect(calls.map((c)=>c.method),['settings','exportDiagnostics','exportDiagnostics']);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
   });
 
   testWidgets('Android Settings has no desktop diagnostics export control',(tester)async{
@@ -97,5 +98,6 @@ void main(){
     expect(find.text(app.tr('Desktop diagnostics')),findsNothing);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
 }
