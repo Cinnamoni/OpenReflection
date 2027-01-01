@@ -619,13 +619,42 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     });
   }
 
-  Widget statisticLine(String label,String value,String key)=>Padding(
-    padding:const EdgeInsets.symmetric(vertical:3),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Expanded(child:Text(tr(label),style:Theme.of(context).textTheme.bodySmall)),const SizedBox(width:8),
-      Expanded(child:Text(value,key:ValueKey(key),textAlign:TextAlign.end,
-        style:Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontWeight:FontWeight.w600,fontFeatures:const [ui.FontFeature.tabularFigures()]))),
-    ]));
+  Widget statisticLines(List<(String,String,String)> rows){
+    final theme=Theme.of(context);
+    final scaler=MediaQuery.textScalerOf(context),direction=Directionality.of(context);
+    final labelStyle=theme.textTheme.bodyMedium!;
+    final valueStyle=theme.textTheme.labelMedium!.copyWith(
+      fontWeight:FontWeight.w600,fontFeatures:const [ui.FontFeature.tabularFigures()]);
+    TextDirection valueDirection(String value)=>value==tr('Unavailable')||value==tr('Cached')?
+      direction:TextDirection.ltr;
+    double measure(String value){
+      final painter=TextPainter(text:TextSpan(text:value,style:valueStyle),
+        textDirection:valueDirection(value),textScaler:scaler)..layout();
+      final width=painter.width;painter.dispose();return width;
+    }
+    final valueWidth=rows.map((row)=>measure(row.$2)).reduce(math.max).ceilToDouble()+2;
+    return LayoutBuilder(builder:(ctx,box){
+      // Give the labels the unused column width. At magnified text a narrow
+      // analysis rail reads better as stacked label/value pairs.
+      final stacked=box.maxWidth<valueWidth+scaler.scale(112)+_WinSpace.related||
+        (scaler.scale(16)>20.8&&box.maxWidth<600);
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        for(final (label,value,key) in rows)
+          Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+            child:Builder(builder:(_){
+              final title=Text(tr(label),key:ValueKey('$key-label'),style:labelStyle);
+              final number=Text(value,key:ValueKey(key),textDirection:valueDirection(value),
+                textAlign:direction==TextDirection.ltr?TextAlign.right:TextAlign.left,style:valueStyle);
+              return stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                title,const SizedBox(height:_WinSpace.micro),number,
+              ]):Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Expanded(child:title),const SizedBox(width:_WinSpace.related),
+                SizedBox(width:valueWidth,child:number),
+              ]);
+            })),
+      ]);
+    });
+  }
 
   Widget statisticsControls(){
     final quality=qualityStatistics,timing=widget.statistics.timing;
@@ -648,11 +677,13 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           if(statisticsLoading||loadingAnalysis)const LinearProgressIndicator()
           else if(statisticsFailed||analysisFailed)TextButton(onPressed:loadStatistics,child:Text(tr('Retry')))
           else if(quality!=null)...[
-            statisticLine('RGB mean absolute error',percent(quality.rgbMaePercent),'compare-stat-rgb'),
-            statisticLine('Linear luma mean absolute error',percent(quality.lumaMaePercent),'compare-stat-luma'),
-            statisticLine('8×8 block luma error',percent(quality.blockLumaMaePercent),'compare-stat-block-error'),
-            statisticLine('8×8 block luma contrast relative to source',
-              quality.blockContrastPercent==null?unavailable:percent(quality.blockContrastPercent!),'compare-stat-contrast'),
+            statisticLines([
+              ('RGB mean absolute error',percent(quality.rgbMaePercent),'compare-stat-rgb'),
+              ('Linear luma mean absolute error',percent(quality.lumaMaePercent),'compare-stat-luma'),
+              ('8×8 block luma error',percent(quality.blockLumaMaePercent),'compare-stat-block-error'),
+              ('8×8 block luma contrast relative to source',
+                quality.blockContrastPercent==null?unavailable:percent(quality.blockContrastPercent!),'compare-stat-contrast'),
+            ]),
             analysisNote('Block metrics average 8×8 pixels. Contrast 100% equals source; uniform source has no contrast ratio.'),
           ],
           const Divider(height:20),
@@ -661,13 +692,15 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           else ...[
             Text(tr(timing.displayOnly?'Display-only refresh':timing.cached?'Cached final request':'Full render request'),
               key:const ValueKey('compare-stat-provenance')),
-            statisticLine('Request elapsed','${timing.requestMs.toStringAsFixed(2)} ms','compare-stat-request'),
-            statisticLine('Native resize',timing.resizeMs==null?tr('Cached'):ms(timing.resizeMs!),'compare-stat-resize'),
-            statisticLine('Native processing',ms(timing.processingMs),'compare-stat-processing'),
-            statisticLine('Native output',ms(timing.outputMs),'compare-stat-output'),
-            statisticLine('Native processing throughput',
-              timing.megapixelsPerSecond==null?unavailable:'${timing.megapixelsPerSecond!.toStringAsFixed(2)} MP/s',
-              'compare-stat-throughput'),
+            statisticLines([
+              ('Request elapsed','${timing.requestMs.toStringAsFixed(2)} ms','compare-stat-request'),
+              ('Native resize',timing.resizeMs==null?tr('Cached'):ms(timing.resizeMs!),'compare-stat-resize'),
+              ('Native processing',ms(timing.processingMs),'compare-stat-processing'),
+              ('Native output',ms(timing.outputMs),'compare-stat-output'),
+              ('Native processing throughput',
+                timing.megapixelsPerSecond==null?unavailable:'${timing.megapixelsPerSecond!.toStringAsFixed(2)} MP/s',
+                'compare-stat-throughput'),
+            ]),
             if(timing.prepared&&!timing.displayOnly&&!timing.cached)Text(tr('Reused prepared adjustments.')),
             analysisNote('Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.'),
           ],
