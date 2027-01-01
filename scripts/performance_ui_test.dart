@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
   testWidgets('Synthetic desktop Home and Library workload',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -36,6 +38,7 @@ void main(){
     final watch=Stopwatch()..start();
     app.main();
     await tester.pumpAndSettle();
+    expect(find.byType(app.Studio),findsOneWidget);
     final home=watch.elapsedMicroseconds/1000;
     library=true;
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

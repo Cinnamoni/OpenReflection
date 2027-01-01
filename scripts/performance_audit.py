@@ -14,7 +14,26 @@ import time
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = {}
+# Initial Windows 2022 runner sample, workflow run 53137033455.
+BASE = {
+    "backend_ready_ms": 210.2,
+    "backup_bytes": 87718,
+    "backup_ms": 23.407,
+    "balanced_ms": 998.125,
+    "batch4_ms": 2950.741,
+    "collage12_ms": 3147.054,
+    "collage_peak_mib": 218.516,
+    "images_per_minute": 81.336,
+    "preview_ms": 38.753,
+    "preview_ms_p95": 64.27,
+    "quality_ms": 882.191,
+    "queue_write_requests": 9,
+    "recovery_ms": 1020.466,
+    "snapshot_binary_bytes": 633103,
+    "snapshot_binary_ms": 127.908,
+    "snapshot_legacy_bytes": 844098,
+    "snapshot_legacy_ms": 138.226
+}
 clock = time.perf_counter
 
 
