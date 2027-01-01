@@ -63,7 +63,8 @@ void main(){
     expect(DesktopRenderTiming.fromResult({...raw,'processing':-1},1000,displayOnly:false),isNull);
     expect(DesktopRenderTiming.fromResult({'width':1200},1000,displayOnly:false),isNull);
   });
-  testWidgets('Windows real approved comparison statistics track full, refresh and unavailable proof identity',(tester)async{
+  for(final language in ['en','ar'])
+  testWidgets('Windows approved comparison statistics preserve identity and align readouts ($language)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     tester.view.physicalSize=const Size(1280,900);
@@ -80,7 +81,7 @@ void main(){
       switch(call.method){
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
           'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
-          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':language,'projectTags':'{}'};
         case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
         case 'claimLaunchAnimation':return false;
         case 'projects':case 'list':return [];
@@ -98,6 +99,7 @@ void main(){
       return null;
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    addTearDown(()=>app.selectAppLanguage('en'));
     app.main();await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-choose-photo')));
     await tester.pumpAndSettle();
@@ -110,13 +112,13 @@ void main(){
     Future<void> openStats()async{
       final count=renders,recipe=Map.of(lastRecipe!),draftCount=drafts;
       await ctrl(LogicalKeyboardKey.keyK);
-      await tester.enterText(find.descendant(of:find.byType(app.DesktopCommandPalette),matching:find.byType(TextField)),'Compare original and rendered');
+      await tester.enterText(find.descendant(of:find.byType(app.DesktopCommandPalette),matching:find.byType(TextField)),app.tr('Compare original and rendered'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile,'Compare original and rendered'));await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile,app.tr('Compare original and rendered')));await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('compare-100')));await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('compare-analysis-toggle')));await tester.pump();
       final section=find.byKey(const ValueKey('compare-statistics-section'));
-      final label=find.descendant(of:section,matching:find.text('Render statistics'));
+      final label=find.descendant(of:section,matching:find.text(app.tr('Render statistics')));
       await tester.ensureVisible(label);await tester.pump();await tester.tap(label);await tester.pump();
       final metric=find.byKey(const ValueKey('compare-stat-rgb'));
       for(int n=0;n<160&&metric.evaluate().isEmpty;n++){
@@ -125,17 +127,45 @@ void main(){
       }
       expect(metric,findsOneWidget);
       expect(read('compare-stat-rgb'),'100.00%');expect(read('compare-stat-luma'),'100.00%');
-      expect(read('compare-stat-block-error'),'100.00%');expect(read('compare-stat-contrast'),'Unavailable');
+      expect(read('compare-stat-block-error'),'100.00%');expect(read('compare-stat-contrast'),app.tr('Unavailable'));
       expect(tester.getSize(find.byKey(const ValueKey('compare-rendered-image'))),const Size(1200,1600));
       expect(renders,count);expect(drafts,draftCount);expect(lastRecipe,recipe);
     }
     Future<void> closeStats()async{
-      await tester.pageBack();await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));await tester.pumpAndSettle();
     }
     await openStats();
-    expect(read('compare-stat-provenance'),'Full render request');
+    expect(read('compare-stat-provenance'),app.tr('Full render request'));
     expect(read('compare-stat-processing'),'1000 ms');
     expect(read('compare-stat-throughput'),'1.92 MP/s');
+    final count=renders,recipe=Map.of(lastRecipe!),draftCount=drafts;
+    final qualityKeys=['compare-stat-rgb','compare-stat-luma','compare-stat-block-error','compare-stat-contrast'];
+    final timingKeys=['compare-stat-request','compare-stat-resize','compare-stat-processing','compare-stat-output','compare-stat-throughput'];
+    Finder field(String key)=>find.byKey(ValueKey(key));
+    double end(Rect rect)=>language=='ar'?rect.left:rect.right;
+    for(final group in [qualityKeys,timingKeys]){
+      final anchor=end(tester.getRect(field(group.first)));
+      for(final key in group){
+        final label=tester.getRect(field('$key-label')),value=tester.getRect(field(key));
+        expect(end(value),closeTo(anchor,0.01));
+        expect(language=='ar'?label.left-value.right:value.left-label.right,greaterThanOrEqualTo(8));
+      }
+    }
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    for(final key in [...qualityKeys,...timingKeys]){
+      final label=tester.getRect(field('$key-label')),value=tester.getRect(field(key));
+      expect(value.top-label.bottom,greaterThanOrEqualTo(4));
+      expect(value.left,label.left);expect(value.right,label.right);
+    }
+    expect(read('compare-stat-throughput'),'1.92 MP/s');
+    expect(tester.widget<Text>(field('compare-stat-throughput')).textDirection,TextDirection.ltr);
+    expect(tester.widget<Text>(field('compare-stat-contrast')).textDirection,language=='ar'?TextDirection.rtl:TextDirection.ltr);
+    await tester.ensureVisible(field('compare-stat-throughput'));await tester.pumpAndSettle();
+    expect(field('compare-stat-throughput').hitTestable(),findsOneWidget);
+    expect(renders,count);expect(drafts,draftCount);expect(lastRecipe,recipe);expect(tester.takeException(),isNull);
+    tester.platformDispatcher.textScaleFactorTestValue=1;await tester.pumpAndSettle();
     await closeStats();
     // Same proof can reopen without requesting a new renderer calculation.
     await openStats();expect(read('compare-stat-processing'),'1000 ms');await closeStats();
@@ -143,8 +173,8 @@ void main(){
     await tester.ensureVisible(paper);await tester.pump();await tester.tap(paper);await tester.pumpAndSettle();
     expect(refreshes,1);
     await openStats();
-    expect(read('compare-stat-provenance'),'Display-only refresh');
-    expect(read('compare-stat-processing'),'0 ms');expect(read('compare-stat-throughput'),'Unavailable');
+    expect(read('compare-stat-provenance'),app.tr('Display-only refresh'));
+    expect(read('compare-stat-processing'),'0 ms');expect(read('compare-stat-throughput'),app.tr('Unavailable'));
     await closeStats();
     // A different accepted project/PNG with no timing must never inherit
     // the earlier full-render or display-only timing.
