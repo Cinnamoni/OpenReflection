@@ -63,7 +63,7 @@ void main(){
       print('ARCHIVE $mode reduced=$reduced power=$power desktop=$desktop restore=$restore duration=${route.transitionDuration} overlap=$overlap');
       expect(calls,hasLength(expected));
       expect(calls.last.method,restore?'workspaceRestore':'workspaceSave');
-      expect(calls.last.arguments,restore?['projects','favourites','sent']:['projects','favourites','sent','lut','settings']);
+      expect(calls.last.arguments,restore?['projects','favourites','sent','collages']:['projects','favourites','sent','collages','lut','settings']);
       expect(overlap,isFalse,reason:'Do not launch the native archive picker beneath the exiting dialog');
       expect(route.transitionDuration,normal?const Duration(milliseconds:150):Duration.zero);
       expect(dialog,findsNothing);
