@@ -52,6 +52,22 @@ void main(){
     }
   });
 
+  test('Live Windows and shared labels do not fall back in any language pack',(){
+    const keys=["Six-colour raster · Render complete","Source","Source will be enlarged","Check cropped edges","E Ink simulation is preview only","Review output","Modified settings","Name this history step (this session)","Show names","Favourites only","Sort by name","Remove","Latest","Zoom relative to fit","Actual pixels","Fit to window","Browse in panel","Lanczos3","Preview only","Turn off E Ink simulation","Show all projects","Exported this session","Select","A–D · Wheel to zoom · Drag to pan · Enter to apply","Invert selection","Pairing code"];
+    for(final pack in app.availableLanguages){
+      app.selectAppLanguage(pack.code);
+      for(final key in keys){
+        final value=pack.strings[key];
+        expect(value,isNotNull,reason:'${pack.code}: $key');
+        expect(value!.trim(),isNotEmpty);
+        expect(app.tr(key),value);
+        if(pack.locale.languageCode!='en'&&key!='Lanczos3'&&!(key=='Source'&&pack.code=='fr'))
+          expect(value,isNot(key),reason:'${pack.code}: $key');
+        if(key=='Lanczos3')expect(value,key);
+      }
+    }
+  });
+
   test('Windows file filters update with language and preserve extensions',()async{
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final actions=WindowsFileActions((method,args,{paths})async=>throw StateError('Unexpected request'),translate:app.tr);

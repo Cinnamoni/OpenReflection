@@ -55,6 +55,28 @@ void main(){
       expect(app.currentLanguage.rtl,isTrue);
     }finally{app.selectAppLanguage('en');}
   });
+  test('Core colour-table guidance is localized in all non-English packs',(){
+    const tables=['Off','Skipper','Ideal','Skipper Refined','Skipper Smooth','My Frame','Imported'];
+    for(final pack in app.availableLanguages.where((pack)=>pack.locale.languageCode!='en')){
+      app.selectAppLanguage(pack.code);
+      for(final name in tables){
+        final detail=app.catalogDetails('Color',name)!;
+        for(final text in [detail.features,detail.bestFor,detail.strengths,detail.tradeOffs]){
+          expect(pack.strings[text],isNotNull,reason:'${pack.code}: $name: $text');
+          expect(app.tr(text),isNot(text),reason:'${pack.code}: $name: $text');
+        }
+      }
+      final warm=app.catalogDetails('Profile','Skipper Smooth')!;
+      expect(app.tr(warm.strengths),isNot(warm.strengths));
+      expect(app.tr(warm.tradeOffs),isNot(warm.tradeOffs));
+    }
+    app.selectAppLanguage('nb');
+    expect(app.tr(app.catalogDetails('Color','Off')!.features),'Hopper over korrigering med fargetabell.');
+    app.selectAppLanguage('ar');
+    expect(app.tr(app.catalogDetails('Color','My Frame')!.bestFor),'معايرة مخصصة للإطار.');
+    expect(app.currentLanguage.rtl,isTrue);
+    app.selectAppLanguage('en');
+  });
   test('Renaming changes labels only; saved recipes and LUT identities remain distinct',(){
     app.selectAppLanguage('en');
     expect(app.catalogDisplayName('Profile','Skipper Balanced'),'Skipper Legacy');
