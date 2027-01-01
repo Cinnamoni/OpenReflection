@@ -16,6 +16,11 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 # Initial Windows 2022 runner sample, workflow run 53137033455.
 BASE = {
+    # UI samples from run 53137597793, captured before the teardown fix.
+    "home_widget_ms": 1115.672,
+    "library1000_ms": 661.699,
+    "scroll_step_ms": 46.971000000000004,
+    "scroll_step_ms_p95": 61.51,
     "backend_ready_ms": 210.2,
     "backup_bytes": 87718,
     "backup_ms": 23.407,

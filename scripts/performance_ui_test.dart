@@ -69,5 +69,6 @@ void main(){
     print('OR_UI ${jsonEncode({'home_widget_ms':[home],'library1000_ms':[load],'scroll_step_ms':scroll})}');
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
 }
