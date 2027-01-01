@@ -112,11 +112,13 @@ Widget _libraryDeletedLabel(Object? kind,Object? name)=>Center(child:Padding(pad
 
 List<Map<String,dynamic>> libraryRecords(List projects,Map index){
   final tags=index['tags'] as Map;
+  final originals=index['originals'];
   final rows=<_RowData>[],byId=<String,_RowData>{};
   for(final p in projects){
     final id=p[0] as String;
     final row=<String,dynamic>{...?tags[id] as Map?,'id':id,'project':id,'date':p[1],
       'name':_projectTitle(p,tags),'kind':'project','size':p.length>3?p[3]:0,'row':p,'count':0};
+    if(originals is Map&&originals[id] is String)row['original']=originals[id];
     final created=int.tryParse(id);
     row['created']=created!=null&&id.length==16?created~/1000:p[1];
     rows.add(row);byId[id]=row;
@@ -127,6 +129,7 @@ List<Map<String,dynamic>> libraryRecords(List projects,Map index){
     final r=Map<String,dynamic>.from(raw as Map);
     final p=byId[r['project']];
     r['linked']=p!=null;
+    if(p?['original']!=null)r['original']=p!['original'];
     r['name']=p?['name']??_dateLabel(r['date']);
     r['album']??=p?['album'];
     if(r['kind']=='favorite'){
@@ -1024,6 +1027,188 @@ class _LibraryManagerState extends State<_LibraryManager>{
       }
     }
   }
+  // Keep the underlying records independent. Filtering happens before this
+  // projection so a matching variation is never hidden by another edit.
+  final variations=<String,List<_RowData>>{};
+  final variationCover=<String,String>{};
+  List<_RowData> consolidate(List<_RowData> list){
+    variations.clear();
+    variationCover.clear();
+    if(tab==3||showingGallery||temporarySelectionScope)return list;
+    final families=<String,List<_RowData>>{};
+    for(final row in list){
+      final source=row['original'];
+      if(source is String)(families[source]??=[]).add(row);
+    }
+    for(final family in families.values){
+      if(family.length<2)continue;
+      final cover=keyOf(family.first);
+      variations[cover]=family;
+      for(final member in family)variationCover[keyOf(member)]=cover;
+    }
+    return [for(final row in list)
+      if(!variationCover.containsKey(keyOf(row))||variations.containsKey(keyOf(row)))row];
+  }
+
+  Future<_RowData?> chooseVariation(List<_RowData> family)async{
+    ModalRoute<dynamic>? route;
+    final choice=await _adaptiveTool<_RowData>(context:context,showDragHandle:true,isScrollControlled:true,
+      sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
+      builder:(ctx){
+        route=ModalRoute.of(ctx);
+        final theme=Theme.of(ctx);
+        return SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
+          child:Column(mainAxisSize:MainAxisSize.min,children:[
+            Padding(padding:const EdgeInsetsDirectional.fromSTEB(16,8,8,8),child:Row(children:[
+              Expanded(child:Text(tr('Variations'),style:theme.textTheme.titleLarge)),
+              IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const _StudioIcon(Icons.close)),
+            ])),
+            Flexible(child:ListView.separated(shrinkWrap:true,padding:const EdgeInsets.only(bottom:12),
+              itemCount:family.length,separatorBuilder:(_,__)=>const Divider(height:1),
+              itemBuilder:(_,i){
+                final row=family[i];
+                final detail=[_dateLabel(row['date']),...labels(row).values].join(' · ');
+                return InkWell(key:ValueKey('variation-${keyOf(row)}'),onTap:()=>Navigator.pop(ctx,row),
+                  child:Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:Row(children:[
+                    SizedBox(width:80,height:100,child:ClipRRect(borderRadius:BorderRadius.circular(8),
+                      child:libraryArtwork(row,240))),
+                    const SizedBox(width:12),
+                    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text('${i+1}. ${row["name"]}',style:theme.textTheme.titleMedium,maxLines:2,overflow:TextOverflow.ellipsis),
+                      const SizedBox(height:4),
+                      Text(detail,style:theme.textTheme.bodySmall,maxLines:3,overflow:TextOverflow.ellipsis),
+                    ])),
+                    const _StudioIcon(Icons.chevron_right),
+                  ])));
+              })),
+          ])));
+      });
+    await route?.completed;
+    return choice;
+  }
+
+  // Stacks are local to a collection. A starred project can be organised
+  // independently in Projects and Favourites. The first member is the cover.
+  Map<String,List<List<String>>> stacks={};
+  final expandedStacks=<String>{};
+  final stackFor=<String,List<String>>{};
+  bool get stackView=>tab!=3&&!showingGallery&&!temporarySelectionScope&&
+    activeSmartId==null&&filters.isEmpty&&search.text.trim().isEmpty;
+
+  void readStacks(Object? data){
+    stacks={};
+    if(data is! Map)return;
+    for(final scope in ['0','1','2']){
+      final groups=data[scope];
+      if(groups is! List)continue;
+      final seen=<String>{};
+      for(final group in groups){
+        if(group is! List||group.length<2||group.any((id)=>id is! String||seen.contains(id))||
+            group.toSet().length!=group.length)continue;
+        final ids=group.cast<String>();
+        seen.addAll(ids);
+        (stacks[scope]??=[]).add(ids);
+      }
+    }
+  }
+
+  List<_RowData> grouped(List<_RowData> list){
+    stackFor.clear();
+    if(!stackView||stacks['$tab']==null)return list;
+    final records={for(final row in list)keyOf(row):row};
+    for(final group in stacks['$tab']!){
+      final live=group.map((id)=>variationCover[id]??id)
+        .where((id)=>records.containsKey(id)&&!stackFor.containsKey(id)).toSet().toList();
+      if(live.length>1)for(final id in live)stackFor[id]=live;
+    }
+    final result=<_RowData>[];
+    for(final row in list){
+      final id=keyOf(row),group=stackFor[id];
+      if(group==null){result.add(row);continue;}
+      if(group.first!=id)continue;
+      result.add(row);
+      if(expandedStacks.contains(id))result.addAll(group.skip(1).map((key)=>records[key]!));
+    }
+    return result;
+  }
+
+  Future<void> changeStack(List<_RowData> items,{bool split=false,bool removeOne=false})async{
+    if(!currentLibrary||!studio.foreground||busy||pinning||!stackView||
+        items.any((r)=>!rows.contains(r)||!belongs(r)))return;
+    final keys=items.map((r)=>variationCover[keyOf(r)]??keyOf(r)).toList();
+    final affected=<String>{};
+    for(final key in keys){
+      final group=stackFor[key];
+      if(group!=null&&!removeOne&&(split||key==keys.first||!expandedStacks.contains(group.first))){
+        affected.addAll(group);
+      }else{
+        affected.add(key);
+      }
+    }
+    if(!removeOne&&affected.length<2)return;
+    // A manual stack holds the whole original even when its cover changes.
+    for(final id in affected.toList()){
+      final family=variations[id];
+      if(family!=null)affected.addAll(family.map(keyOf));
+    }
+    final groups=<List<String>>[];
+    for(final group in stacks['$tab']??const <List<String>>[]){
+      final rest=group.where((id)=>!affected.contains(id)).toList();
+      if(rest.length>1)groups.add(rest);
+    }
+    if(!split&&!removeOne)groups.add(affected.toList());
+    final next={...stacks,'$tab':groups};
+    setState(()=>busy=true);
+    try{
+      if(await bridge.invokeMethod<bool>('libraryStacks',jsonEncode(next))!=true){
+        throw StateError('libraryStacks');
+      }
+      if(!mounted)return;
+      stacks=next;
+      expandedStacks.removeAll(affected);
+      endSelection();
+    }catch(_){
+      if(mounted)notice(context,tr('Could not save stacks'));
+    }finally{
+      if(mounted)setState(()=>busy=false);
+    }
+  }
+
+  Widget stackTarget(_RowData row,Widget child){
+    final id=keyOf(row),group=stackFor[id];
+    final expanded=group!=null&&expandedStacks.contains(group.first);
+    bool accepts(_RowData source)=>stackView&&currentLibrary&&studio.foreground&&
+      !busy&&!pinning&&!openingActions&&rows.contains(source)&&belongs(source)&&
+      keyOf(source)!=id&&!selected.contains(id)&&!(group?.contains(keyOf(source))??false);
+    return DragTarget<_RowData>(
+      onWillAcceptWithDetails:(drop)=>accepts(drop.data),
+      onAcceptWithDetails:(drop){
+        if(!accepts(drop.data))return;
+        final sources=selected.contains(keyOf(drop.data))
+          ?visible().where((item)=>selected.contains(keyOf(item))).toList():[drop.data];
+        changeStack([row,...sources]);
+      },
+      builder:(_,hover,__)=>Stack(fit:StackFit.expand,children:[
+        child,
+        if(group!=null)Align(alignment:AlignmentDirectional.bottomStart,
+          child:Tooltip(message:tr(expanded?'Collapse stack':'Expand stack'),child:InkResponse(
+            onTap:busy||pinning||selectionMode?null:()=>setState((){
+              if(expanded)expandedStacks.remove(group.first);else expandedStacks.add(group.first);
+            }),
+            child:Container(key:ValueKey('stack-$id'),height:48,width:56,alignment:Alignment.center,
+              constraints:const BoxConstraints(minWidth:48,maxWidth:80),
+              child:Material(color:Theme.of(context).colorScheme.inverseSurface,
+                borderRadius:BorderRadius.circular(8),child:Padding(padding:const EdgeInsets.all(4),
+                  child:Row(mainAxisSize:MainAxisSize.min,children:[
+                    Icon(expanded?Icons.expand_less:Icons.layers_outlined,size:18,color:Theme.of(context).colorScheme.onInverseSurface),
+                    Flexible(child:Text(expanded?'${group.indexOf(id)+1}/${group.length}':'${group.length}',
+                      maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Theme.of(context).colorScheme.onInverseSurface))),
+                  ]))))))),
+        if(hover.isNotEmpty)IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
+          border:Border.all(color:_accentInk,width:3),color:_accentInk.withOpacity(.24),
+          borderRadius:_artworkRadius),child:Center(child:FittedBox(fit:BoxFit.scaleDown,child:Chip(label:Text(tr('Stack images'))))))),
+      ]));
+  }
   Widget albumTarget(String name,Widget child){
     bool accepts(_RowData row)=>currentLibrary&&studio.foreground&&!busy&&!pinning&&tab!=3&&
       rows.contains(row)&&belongs(row)&&(desktopCanNavigate||selected.contains(keyOf(row)))&&
@@ -1039,7 +1224,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         color:hover.isEmpty?Colors.transparent:_accentInk.withOpacity(.25),child:child));
   }
   Widget albumDrag(_RowData row,Widget child,bool enabled)=>Draggable<_RowData>(
-    data:row,maxSimultaneousDrags:enabled?1:0,affinity:Axis.horizontal,
+    data:row,maxSimultaneousDrags:enabled?1:0,affinity:_desktop?null:Axis.horizontal,
     allowedButtonsFilter:(buttons)=>buttons==kPrimaryMouseButton,
     dragAnchorStrategy:pointerDragAnchorStrategy,
     feedback:Material(elevation:4,borderRadius:BorderRadius.circular(8),
@@ -1148,6 +1333,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(first)readBrowse(data);
       rows=libraryRecords(projects,data);
       tags=data['tags'];
+      readStacks(data['stacks']);
       if(_desktop){await loadDesktopClassification();await loadSmartCollections();}
       if(!mounted)return;
       // Persisted recipe filters must not produce false empty results.
@@ -1375,7 +1561,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       final cmp=((b[field]??0) as num).compareTo(a[field]??0);
       return cmp!=0?cmp:keyOf(a).compareTo(keyOf(b));
     });
-    return list;
+    return grouped(consolidate(list));
   }
   Future<void> loadSummaries()async{
     final raw=await bridge.invokeMethod<String>('librarySummaries');
@@ -1670,7 +1856,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
     // A project recipe is loaded lazily. Reserve this action sheet before
     // awaiting native work so rapid taps cannot open two different edits.
     openingActions=true;
-    try{await _showActions(list);}
+    try{
+      final family=list.length==1?variations[keyOf(list.first)]:null;
+      if(family==null){await _showActions(list);return;}
+      final choice=await chooseVariation(family);
+      if(choice!=null&&currentLibrary&&rows.contains(choice))await _showActions([choice]);
+    }
     finally{openingActions=false;}
   }
   Future<void> _showActions(List<_RowData> list)async{
@@ -1704,6 +1895,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(list.any((x)=>x['star']==true))'Unfavourite':Icons.heart_broken_outlined,
         if(one&&r['edit']!=null)'Save as Profile':Icons.bookmark_add_outlined,
         'Set album':Icons.folder_outlined,
+        if(stackView&&!one)'Stack images':Icons.layers_outlined,
+        if(stackView&&one&&stackFor.containsKey(variationCover[keyOf(r)]??keyOf(r)))...{
+          'Remove from stack':Icons.remove_circle_outline,
+          'Unstack':Icons.layers_clear_outlined,
+        },
         if(desktopClassification&&list.every((row)=>DesktopLibraryClassification.validKey(_identity(row))))...{
           'Star rating':Icons.star_outline,
           'Colour label':Icons.label_outline,
@@ -1781,6 +1977,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
   Future<void> _applyActionChoice(String? choice,List<_RowData> list,{Future<dynamic>? actionExit})async{
     final r=list.first;
     if(choice!=null&&mounted){
+      if(choice=='Stack images'||choice=='Remove from stack'||choice=='Unstack'){
+        await actionExit;
+        await changeStack(list,split:choice=='Unstack',removeOne:choice=='Remove from stack');
+        return;
+      }
       if(choice=='Image metadata'){
         await actionExit;
         if(currentLibrary)await inspectMetadata(r);
@@ -1911,7 +2112,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
           const SizedBox(width:12),
           Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,
             crossAxisAlignment:CrossAxisAlignment.start,children:[
-              line(r['name'],theme.textTheme.titleSmall),
+              line(variations.containsKey(keyOf(r))?
+                "${variations[keyOf(r)]!.length} ${tr('Variations')} · ${r['name']}":r['name'],theme.textTheme.titleSmall),
               const SizedBox(height:2),
               line([detailed&&r['kind']=='project'?'${tr('Modified')}: $date':date,
                 if(desktopClassification&&classification(r).assigned)classificationDescription(r)].join(' · '),theme.textTheme.bodySmall),
@@ -1928,10 +2130,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
           ],
         ]))));
   }
-  Widget tile(_RowData r,int decodeWidth,{DesktopLibraryView rowView=DesktopLibraryView.grid,
-      VoidCallback? focusGallery,bool gallerySide=false,
-      PageController? galleryMotion,int? galleryIndex,bool museumFrame=false}){
-    final id=keyOf(r),checked=selected.contains(id);
+  Widget libraryArtwork(_RowData r,int decodeWidth){
+    final id=keyOf(r);
     Widget artwork;
     if(tab==3){
       artwork=_libraryDeletedLabel(r['kind'],r['name']);
@@ -1945,6 +2145,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
         onDecoded:(bytes,width)=>thumbnails.recordPaint(hash,bytes,width),
         retry:()=>setState(()=>thumbnails.remove(hash))));
     }
+    return artwork;
+  }
+  Widget tile(_RowData r,int decodeWidth,{DesktopLibraryView rowView=DesktopLibraryView.grid,
+      VoidCallback? focusGallery,bool gallerySide=false,
+      PageController? galleryMotion,int? galleryIndex,bool museumFrame=false}){
+    final id=keyOf(r),checked=selected.contains(id);
+    final artwork=variations.containsKey(id)&&r['kind']=='project'
+      ?studio.projectPreviews.homeImage(r['row'],decodeWidth,enabled:true)
+      :libraryArtwork(r,decodeWidth);
     double galleryDistance()=>galleryMotion!=null&&galleryIndex!=null&&
       galleryMotion.hasClients&&galleryMotion.position.hasContentDimensions?
       ((galleryMotion.page??galleryIndex.toDouble())-galleryIndex).abs():
@@ -1983,7 +2192,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
             focusGallery();return;
           }
           if(selectionMode){toggle(r);return;}
-          if(tab==3||(!direct&&!full)){actions([r]);return;}
+          final group=stackFor[id];
+          if(stackView&&group!=null&&!expandedStacks.contains(group.first)){
+            setState(()=>expandedStacks.add(group.first));return;
+          }
+          if(variations.containsKey(id)||tab==3||(!direct&&!full)){actions([r]);return;}
           if(tab==0){Navigator.pop(context,r['project']);return;}
           run(()=>preview(r));
         },
@@ -1991,6 +2204,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(galleryMotion!=null)AnimatedBuilder(animation:galleryChanges(galleryMotion),child:artwork,builder:(_,child)=>
             Semantics(label:r['name'],selected:galleryCentred(),child:child))
           else Semantics(label:r['name'],selected:checked||showingGallery&&!gallerySide,child:artwork),
+          if(variations.containsKey(id)&&!checked)
+            Align(alignment:Alignment.centerLeft,child:IgnorePointer(child:Tooltip(
+              message:tr('Variations'),child:Material(color:Theme.of(context).colorScheme.inverseSurface,
+                borderRadius:BorderRadius.circular(8),child:Padding(padding:const EdgeInsets.all(4),
+                  child:Row(mainAxisSize:MainAxisSize.min,children:[
+                    Icon(Icons.photo_library_outlined,size:18,color:Theme.of(context).colorScheme.onInverseSurface),
+                    const SizedBox(width:4),
+                    Flexible(child:Text('${variations[id]!.length}',maxLines:1,overflow:TextOverflow.ellipsis,
+                      style:TextStyle(color:Theme.of(context).colorScheme.onInverseSurface))),
+                  ])))))),
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:_StudioIcon(Icons.check_circle,color:Colors.white))),
           if(desktopClassification&&!museumFrame&&!showingGallery&&classification(r).assigned)
             Positioned(left:4,top:4,child:classificationBadge(r)),
@@ -2224,8 +2447,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
                     decoration:BoxDecoration(borderRadius:_desktop?_desktopPanelRadius:BorderRadius.circular(12),
                       border:cursor==ids[i]&&libraryKeys.hasPrimaryFocus?Border.all(color:_accentInk,width:2):null),
                     child:child):child;
-                  return wrap(i,_desktop&&tab!=3?
-                    albumDrag(list[i],card,desktopRail&&!moving&&!busy&&!pinning&&(desktopCanNavigate||selected.contains(ids[i]))):card);
+                  if(tab==3)return wrap(i,card);
+                  final draggable=albumDrag(list[i],stackTarget(list[i],card),(stackView||desktopRail)&&!moving&&!busy&&!pinning&&
+                    (desktopCanNavigate||selected.contains(ids[i])));
+                  return wrap(i,draggable);
                 });
               if(!_desktop)return Scrollbar(controller:scrolls[tab],child:body);
               return _DesktopLibraryMarquee(key:ValueKey('marquee-$tab'),child:body,ids:ids,scroll:scrolls[tab],
