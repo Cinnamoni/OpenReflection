@@ -86,9 +86,17 @@ void main(){
       final color=field('Color');
       final dropdown=find.descendant(of:color,matching:find.byType(DropdownButton<int>));
       final items=tester.widget<DropdownButton<int>>(dropdown).items!;
-      final other=items.firstWhere((item)=>item.value!=original['Color']).value!;
+      final index=items.indexWhere((item)=>item.value==original['Color']);
+      expect(index,greaterThanOrEqualTo(0));expect(items.length,greaterThan(1));
+      final other=items[index+1<items.length?index+1:index-1].value!;
+      final formRoute=ModalRoute.of(tester.element(form))!;
       await tap(dropdown);
-      final choice=find.byKey(ValueKey('windows-auto-combine-Color-choice-$other'));
+      // The selected-field IndexedStack also contains menu item widgets.
+      // Interact with the actual popup route, not a hidden duplicate.
+      final choice=find.byElementPredicate((element)=>
+        element.widget.key==ValueKey('windows-auto-combine-Color-choice-$other')&&
+        ModalRoute.of(element)!=formRoute);
+      expect(choice,findsOneWidget);
       await tap(choice);
       expect(selected('Color'),other);
       expect(selected('Profile'),original['Profile']);expect(selected('Dither'),original['Dither']);
