@@ -139,14 +139,18 @@ void main(){
     app.selectAppLanguage('en');
   });
 
-  testWidgets('Windows calibration workspace validates explicit six-ink measurement',(tester)async{
+  for(final (mode,reduced) in [('Off',false),('Full',false),('Full',true)])
+  testWidgets('Windows calibration workspace validates explicit six-ink measurement ($mode, reduced $reduced)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     final applied=<Int32List>[];
+    bool exited=false,overlap=false;
+    tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
-      if(call.method=='settings')return {'presets':'{}','hardware':'skipper','animationMode':'Off','measured':applied.isNotEmpty};
-      if(call.method=='desktopApplyMeasuredInks'){applied.add(call.arguments as Int32List);return true;}
+      if(call.method=='settings')return {'presets':'{}','hardware':'skipper','animationMode':mode,'measured':applied.isNotEmpty};
+      if(call.method=='desktopApplyMeasuredInks'){overlap=overlap||!exited;applied.add(call.arguments as Int32List);return true;}
       return null;
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
@@ -156,6 +160,12 @@ void main(){
     await tester.pumpAndSettle();
     expect(find.text('Colour calibration workspace'),findsOneWidget);
     await tester.tap(find.text('Enter measured inks'));await tester.pumpAndSettle();
+    final dialog=find.byKey(const ValueKey('windows-form-dialog'));
+    final route=ModalRoute.of(tester.element(dialog))!;
+    route.completed.then((_)=>exited=true);
+    final animate=mode=='Full'&&!reduced;
+    expect(route.transitionDuration==Duration.zero,!animate);
+    expect(route.reverseTransitionDuration==Duration.zero,!animate);
     expect(applied,isEmpty);
     await tester.tap(find.text('Apply calibration'));await tester.pumpAndSettle();
     expect(applied,isEmpty);
@@ -166,6 +176,7 @@ void main(){
     }
     await tester.tap(find.text('Apply calibration'));await tester.pumpAndSettle();
     expect(applied.single.map((v)=>v&0xffffff),values.map((v)=>int.parse(v,radix:16)));
+    expect(exited,isTrue);expect(overlap,isFalse);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;

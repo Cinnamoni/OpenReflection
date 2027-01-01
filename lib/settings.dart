@@ -902,11 +902,9 @@ class _WorkspaceState extends State<Workspace>{
       final text=v.trim().replaceFirst(RegExp(r'^#'),'');
       return RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(text)?int.parse(text,radix:16):null;
     }
-    ModalRoute<dynamic>? route;
     Int32List? samples;
     try{
-      samples=await showDialog<Int32List>(context:context,builder:(ctx){
-        route=ModalRoute.of(ctx);
+      samples=await _motionActionDialog<Int32List>(context,(ctx){
         return LayoutBuilder(builder:(ctx,box){
           final available=box.maxWidth-MediaQuery.viewInsetsOf(ctx).horizontal-
             2*_WinSpace.panel-2*_WinSpace.group;
@@ -943,8 +941,7 @@ class _WorkspaceState extends State<Workspace>{
               },child:Text(tr('Apply calibration'))),
             ]);
         });
-      });
-      await route?.completed;
+      },conserveMotion:conserveMotion);
     }finally{
       for(final controller in controllers)controller.dispose();
     }
