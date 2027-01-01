@@ -409,8 +409,34 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
               child:Text(tr('Catalogue changed'),style:theme.textTheme.labelMedium?.copyWith(color:colors.onSurfaceVariant))),
           ]),
           enabled:enabled,onTap:enabled?()=>Navigator.pop(ctx,(true,i)):null,
-          trailing:IconButton(tooltip:tr('Delete preset'),onPressed:()=>Navigator.pop(ctx,(false,i)),
-            icon:const _StudioIcon(Icons.delete_outline)),
+          trailing:IconButton(tooltip:tr('Delete preset'),onPressed:()async{
+            // Keep the preset list and its focus/scroll position underneath
+            // confirmation. Cancelling never changes the queue or presets.
+            final confirmed=await _motionActionDialog<bool>(ctx,(confirmCtx){
+              final confirmationTheme=Theme.of(confirmCtx);
+              final confirmationColors=confirmationTheme.colorScheme;
+              return DesktopFormDialog(
+                key:const ValueKey('windows-batch-preset-delete-dialog'),
+                title:tr('Delete preset'),width:400,
+                content:Column(mainAxisSize:MainAxisSize.min,
+                  crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                    Text(preset.name,style:confirmationTheme.textTheme.titleMedium),
+                    const SizedBox(height:_WinSpace.related),
+                    Text(tr('This cannot be undone.')),
+                  ]),
+                actions:[
+                  TextButton(key:const ValueKey('windows-batch-preset-delete-cancel'),
+                    autofocus:true,onPressed:()=>Navigator.pop(confirmCtx,false),
+                    child:Text(tr('Cancel'))),
+                  FilledButton(key:const ValueKey('windows-batch-preset-delete-confirm'),
+                    style:FilledButton.styleFrom(backgroundColor:confirmationColors.error,
+                      foregroundColor:confirmationColors.onError),
+                    onPressed:()=>Navigator.pop(confirmCtx,true),child:Text(tr('Delete'))),
+                ]);
+            },conserveMotion:widget.studio.motionConserve);
+            if(confirmed==true&&ctx.mounted&&ModalRoute.isCurrentOf(ctx)==true)
+              Navigator.pop(ctx,(false,i));
+          },icon:const _StudioIcon(Icons.delete_outline)),
         );
       }
       return AlertDialog(
