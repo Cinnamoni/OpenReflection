@@ -39,12 +39,22 @@ final class WorkspaceArchive {
         try(InputStream in=new FileInputStream(f)){copy(in,out,512L<<20);}
         out.closeEntry();
     }
+    private static boolean linked(File file)throws IOException{
+        // Parent paths may contain Windows short names. Check each component
+        // against its resolved parent instead of comparing path spellings.
+        if(Files.isSymbolicLink(file.toPath()))return true;
+        if(!file.exists())return false;
+        File parent=file.getAbsoluteFile().getParentFile().getCanonicalFile();
+        return !file.getCanonicalFile().equals(new File(parent,file.getName()))||
+            Files.readAttributes(file.toPath(),java.nio.file.attribute.BasicFileAttributes.class,
+                java.nio.file.LinkOption.NOFOLLOW_LINKS).isOther();
+    }
     private File safeCollage(String path)throws IOException{
         if(!path.startsWith("collages/")||!valid(path))throw new IOException("Invalid collage entry");
         File cursor=collageHome;
         for(String part:path.split("/")){
             cursor=new File(cursor,part);
-            if(Files.isSymbolicLink(cursor.toPath())||!cursor.getCanonicalFile().equals(cursor.getAbsoluteFile()))
+            if(linked(cursor))
                 throw new IOException("Unexpected collage link");
         }
         return cursor;
@@ -82,7 +92,7 @@ final class WorkspaceArchive {
     private void saveCollages(ZipOutputStream out)throws Exception{
         File folder=new File(collageHome,"collages");
         if(!folder.exists())return;
-        if(!folder.getCanonicalFile().equals(folder.getAbsoluteFile()))throw new IOException("Linked collage folder");
+        if(linked(folder))throw new IOException("Linked collage folder");
         File[] dirs=folder.listFiles();
         if(dirs==null)throw new IOException("Cannot list collages");
         Set<String> written=new HashSet<>();
