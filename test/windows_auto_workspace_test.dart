@@ -11,7 +11,11 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final language in ['en','nb','ar'])testWidgets('Windows Auto grid supports sorting, score detail and selected full-screen comparison ($language)',(tester)async{
+  for(final (language,choice) in [
+    for(final language in ['en','nb','ar'])(language,''),
+    ('en','Use A'),('en','Use B'),
+  ])testWidgets(choice.isEmpty?'Windows Auto grid supports sorting, score detail and selected full-screen comparison ($language)':
+    'Windows Compare $choice commits the selected proof and closes Auto',(tester)async{
       app.selectAppLanguage(language);addTearDown(()=>app.selectAppLanguage('en'));
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
@@ -24,6 +28,7 @@ void main(){
       final original=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGN8HyDEwMDAwMDAxAAD2FgAM6sBWS/iMJoAAAAASUVORK5CYII=');
       int smartCalls=0,scoreCalls=0,renders=0,previews=0;
       Map last={};
+      final proofs=<String,Map>{};
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
@@ -42,6 +47,7 @@ void main(){
           case 'snapshot':return png;
           case 'optionPreview':previews++;return call.arguments['originalCrop']==true?original:png;
           case 'inkProof':
+            if(call.arguments['proofSlot']!=null)proofs[call.arguments['proofSlot'] as String]=Map.of(call.arguments as Map);
             if(call.arguments['proofSlot']!=null)return {'texture':call.arguments['proofSlot']=='a'?91:92};
             return png;
           case 'draft':return {'texture':300};
@@ -79,6 +85,25 @@ void main(){
         (w.key as ValueKey<String>).value.startsWith('auto-result-card-')));
       expect(cards.evaluate().length,greaterThan(1));
       expect(tester.getSize(cards.first).width,greaterThanOrEqualTo(200));
+      if(choice.isNotEmpty){
+        final count=renders;
+        await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
+        final selected=proofs[choice=='Use A'?'a':'b']!;
+        await tap(find.widgetWithText(FilledButton,app.tr(choice)));
+        await tester.pump(const Duration(milliseconds:100));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('windows-auto-side-by-side')),findsNothing);
+        expect(find.text(app.tr('Auto suggestions')),findsNothing);
+        expect(auto,findsOneWidget);
+        expect(renders,greaterThan(count));
+        expect(renders,count+1);
+        for(final key in ['Profile','Brightness']){
+          expect(last[key],selected[key],reason:'$choice must use the displayed proof');
+        }
+        expect(tester.takeException(),isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        return;
+      }
       if(language=='ar'){
         await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
         expect(find.byKey(const ValueKey('windows-auto-side-by-side')),findsOneWidget);
@@ -237,10 +262,10 @@ void main(){
       await tester.pumpAndSettle();
       expect(cards.first.evaluate().single.widget.key,const ValueKey('auto-result-card-1'));
       await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
-      await tap(find.widgetWithText(FilledButton,app.tr('Use A')));
+      await tap(find.byType(BackButton));
       expect(grid,findsOneWidget);
       expect(find.text(app.tr('Auto suggestions')),findsOneWidget);
-      expect(renders,greaterThan(count));
+      expect(renders,count);
       expect(tester.widget<IconButton>(pin).tooltip,language=='nb'?'Løsne forslag':'Unpin candidate');
       await tap(pin);
       expect(tester.widget<IconButton>(pin).tooltip,language=='nb'?'Fest forslag':'Pin candidate');
