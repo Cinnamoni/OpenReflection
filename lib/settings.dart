@@ -289,7 +289,7 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> chooseWindowsNotifications()async{
     var enabled=DesktopNotifications.enabled;
     final capability=DesktopNotifications.capability();
-    final applied=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+    final applied=await _motionActionDialog<bool>(context,(ctx)=>StatefulBuilder(
       builder:(ctx,update){
         final theme=Theme.of(ctx);
         final supporting=theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant);
@@ -325,7 +325,7 @@ class _WorkspaceState extends State<Workspace>{
             FilledButton(key:const ValueKey('windows-notifications-apply'),
               onPressed:()=>Navigator.pop(ctx,enabled),child:Text(tr('Apply')))],
         );
-      }));
+      }),conserveMotion:conserveMotion);
     if(!mounted||applied==null)return;
     await task(()async{
       if(!await DesktopNotifications.save(applied,(value)=>bridge.invokeMethod<bool>('saveDesktopNotifications',value)))
