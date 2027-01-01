@@ -272,18 +272,49 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   Widget desktopDetails(){
     const names=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
     final scores=batch.criteria[index],before=studio.values;
-    final changes=[for(final key in edit.keys)if(before[key]!=edit[key])
-      '${tr(key)} ${before[key]} → ${edit[key]}'];
+    final changes=[for(final key in edit.keys)if(before[key]!=edit[key])key];
+    final theme=Theme.of(context).textTheme;
+    final numbers=theme.labelMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]);
     return SingleChildScrollView(key:ValueKey('windows-auto-details-$index'),
-      padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text('${_recipeTitle(batch.labels[index])} · ${batch.score(index)}'),
-        const SizedBox(height:12),
-        if(scores.length==6)Wrap(spacing:16,runSpacing:8,children:[
-          for(int i=0;i<6;i++)Text('${tr(names[i])} ${(scores[i]*100).round()}/100'),
-        ])else Text(tr('Detailed scores unavailable')),
-        const Divider(),
-        Text(changes.isEmpty?tr('Current edit'):changes.join(' · ')),
-      ]));
+      padding:_WinSpace.panelInsets,child:LayoutBuilder(builder:(ctx,box){
+        // This inspector can be a narrow side rail or a wider lower pane.
+        // Use its measured width, not the overall window's breakpoint.
+        final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+        final stacked=box.maxWidth<220*scale;
+        Widget metric(String id,String name,String value,{bool quality=false}){
+          final label=Text(name,key:ValueKey('windows-auto-detail-label-$id'),
+            style:quality?theme.titleSmall:theme.bodyMedium);
+          final amount=Text(value,key:ValueKey('windows-auto-detail-value-$id'),
+            style:quality?theme.titleSmall?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]):numbers,
+            textDirection:TextDirection.ltr,textAlign:TextAlign.end);
+          return Padding(key:ValueKey('windows-auto-detail-row-$id'),
+            padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+            child:stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              label,const SizedBox(height:_WinSpace.micro),
+              Align(alignment:AlignmentDirectional.centerEnd,child:amount),
+            ]):Row(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+              Expanded(flex:3,child:label),const SizedBox(width:_WinSpace.related),
+              Flexible(flex:2,child:amount),
+            ]));
+        }
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(_recipeTitle(batch.labels[index]),style:theme.titleMedium),
+          const SizedBox(height:_WinSpace.related),
+          metric('quality',tr('Quality'),batch.score(index),quality:true),
+          const SizedBox(height:_WinSpace.micro),const Divider(height:1),
+          const SizedBox(height:_WinSpace.micro),
+          if(scores.length==6)
+            for(int i=0;i<6;i++)metric('score-$i',tr(names[i]),'${(scores[i]*100).round()}/100')
+          else Text(tr('Detailed scores unavailable'),style:theme.bodyMedium),
+          const SizedBox(height:_WinSpace.related),const Divider(height:1),
+          const SizedBox(height:_WinSpace.related),
+          if(changes.isEmpty)Text(tr('Current edit'),style:theme.bodyMedium)
+          else ...[
+            Text(tr('Adjustments'),style:theme.titleSmall),
+            for(final key in changes)metric('change-$key',tr(key),'${before[key]} → ${edit[key]}'),
+          ],
+        ]);
+      }));
   }
   final pinned=<String>{};
   final refinementStages=<String>[];

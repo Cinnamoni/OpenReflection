@@ -149,6 +149,47 @@ void main(){
       tester.view.physicalSize=const Size(1440,900);tester.platformDispatcher.textScaleFactorTestValue=1;
       await tester.pumpAndSettle();
       expect(tester.takeException(),isNull);
+      // Inspect the inline score and change rail, separate from the
+      // single-score dialog and the A/B form. It reflows within its own width.
+      final inlineBefore=Map.of(last),inlineRenders=renders,inlineScores=scoreCalls;
+      final inspect=find.byKey(const ValueKey('windows-auto-details-toggle'));
+      await tap(inspect);
+      Finder detail(String part,String id)=>find.byKey(ValueKey('windows-auto-detail-$part-$id'));
+      expect(detail('value','quality'),findsOneWidget);
+      final scoreEdge=tester.getRect(detail('value','score-0'));
+      for(int i=0;i<6;i++){
+        final label=tester.getRect(detail('label','score-$i'));
+        final number=tester.getRect(detail('value','score-$i'));
+        expect(tester.widget<Text>(detail('value','score-$i')).data,'50/100');
+        expect(language=='ar'?number.left:number.right,
+          closeTo(language=='ar'?scoreEdge.left:scoreEdge.right,.5));
+        expect(language=='ar'?label.left-number.right:number.left-label.right,greaterThanOrEqualTo(8));
+      }
+      final changeRows=find.byWidgetPredicate((w)=>w.key is ValueKey<String>&&
+        (w.key as ValueKey<String>).value.startsWith('windows-auto-detail-row-change-'));
+      if(changeRows.evaluate().isEmpty)expect(find.text(app.tr('Current edit')),findsWidgets);
+      else{
+        expect(find.text(app.tr('Adjustments')),findsWidgets);
+        for(final row in changeRows.evaluate()){
+          final id=(row.widget.key as ValueKey<String>).value.substring('windows-auto-detail-row-'.length);
+          expect(tester.widget<Text>(detail('value',id)).data,contains(' → '));
+        }
+      }
+      tester.platformDispatcher.textScaleFactorTestValue=2;
+      await tester.pumpAndSettle();
+      for(int i=0;i<6;i++){
+        final row=detail('row','score-$i'),label=detail('label','score-$i'),number=detail('value','score-$i');
+        await tester.ensureVisible(row);await tester.pumpAndSettle();
+        expect(tester.widget<Text>(number).data,'50/100');
+        expect(tester.getRect(number).top,greaterThanOrEqualTo(tester.getRect(label).bottom+4));
+        final bounds=tester.getRect(row);
+        expect(bounds.contains(tester.getRect(label).center)&&bounds.contains(tester.getRect(number).center),isTrue);
+        expect(tester.takeException(),isNull);
+      }
+      tester.platformDispatcher.textScaleFactorTestValue=1;
+      await tester.pumpAndSettle();await tap(inspect);
+      expect(detail('value','quality'),findsNothing);
+      expect(last,inlineBefore);expect(renders,inlineRenders);expect(scoreCalls,inlineScores);
       if(language=='ar'){
         await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
         expect(find.byKey(const ValueKey('windows-auto-side-by-side')),findsOneWidget);
