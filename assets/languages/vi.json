@@ -3,6 +3,12 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Save and reopen collages": "Lưu và mở lại ảnh ghép",
+    "Keep the editable board separate from the finished picture.": "Giữ bảng ghép có thể chỉnh sửa tách biệt với ảnh hoàn chỉnh.",
+    "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "Mở Tạo ảnh ghép ở Trang chủ. Chọn 2–12 ảnh từ thiết bị hoặc Thư viện. Trong Công cụ, chọn Lưu ảnh ghép, nhập tên rồi chọn Lưu.",
+    "Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.": "Tìm Ảnh ghép đã lưu trong Công cụ ghép ảnh hoặc Thư viện › Tùy chọn dự án. Lưu ảnh ghép cập nhật cùng một bảng ghép, kể cả tên; dùng Lưu thành để giữ cả hai phiên bản. Mở trong trình chỉnh sửa tạo một ảnh kết hợp để gửi hoặc xuất, nhưng không thể mở lại dưới dạng ảnh ghép có thể chỉnh sửa.",
+    "Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards.": "Ảnh ghép có thể chỉnh sửa chỉ lưu trên thiết bị này. Sao lưu không gian làm việc và Đồng bộ thư viện không bao gồm chúng. Trên Windows, thư mục không gian làm việc di động cũng không mang theo các bảng ghép.",
+    "Save as": "Lưu thành",
     "Variations and stacks": "Biến thể và chồng ảnh",
     "Group library images without losing individual edits.": "Nhóm ảnh trong thư viện mà không mất các bản chỉnh sửa riêng.",
     "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "Chạm vào ảnh đã nhóm rồi chọn một phiên bản trong Biến thể. Bạn có thể xem trước, chỉnh sửa hoặc xóa riêng từng phiên bản. Các bản chỉnh sửa từ cùng một tệp gốc được nhóm tự động.",

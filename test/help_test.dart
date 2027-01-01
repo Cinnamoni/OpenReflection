@@ -13,9 +13,9 @@ void main(){
   final visibleTap=fixture.visibleTap;
   const docs=HelpFixture.docs;
   // Keep the historical regression name for the protected CI manifest; the
-  // traversal includes all 27 original guides plus paired phone tap, sync and groups.
+  // traversal includes all 27 original guides plus paired phone tap, sync, groups and saved collages.
   testWidgets('Help menu contains all 27 illustrated guides; every chapter is readable and navigable',(tester)async{
-    expect(docs.expand((group)=>group).length,30);
+    expect(docs.expand((group)=>group).length,31);
     viewport(tester,const Size(393,851));await openSettings(tester);
     await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
     expect(find.widgetWithText(AppBar,'Help'),findsOneWidget);

@@ -3,6 +3,12 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Save and reopen collages": "コラージュを保存して再編集",
+    "Keep the editable board separate from the finished picture.": "編集可能なボードと完成画像を分けて保存します。",
+    "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "ホームでコラージュを作成を開きます。端末またはライブラリから写真を2～12枚選択します。ツールでコラージュを保存を選び、名前を入力して保存します。",
+    "Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.": "コラージュのツールまたはライブラリ › プロジェクトの設定から保存したコラージュを開きます。コラージュを保存は名前も含めて同じボードを更新します。両方を残すには名前を付けて保存を選びます。エディターで開くと送信・書き出し可能な1枚の合成画像になりますが、編集可能なコラージュとして再度開くことはできません。",
+    "Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards.": "編集可能なコラージュはこの端末に残ります。ワークスペースをバックアップやライブラリ同期には含まれません。Windowsではポータブルワークスペースフォルダーにも含まれません。",
+    "Save as": "名前を付けて保存",
     "Variations and stacks": "バリエーションとスタック",
     "Group library images without losing individual edits.": "個別の編集を失わずにライブラリの画像をまとめます。",
     "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "まとめられた画像をタップし、バリエーションから編集版を選びます。各編集版は個別にプレビュー、編集、削除できます。同じ元ファイルの編集版は自動的にまとまります。",

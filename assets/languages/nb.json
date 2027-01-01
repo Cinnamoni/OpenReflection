@@ -3,6 +3,12 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Save and reopen collages": "Lagre og åpne kollasjer",
+    "Keep the editable board separate from the finished picture.": "Hold den redigerbare kollasjen adskilt fra det ferdige bildet.",
+    "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "Åpne Lag kollasj på Hjem. Velg 2–12 bilder fra enheten eller Bibliotek. I Verktøy velger du Lagre kollasj, skriver inn et navn og velger Lagre.",
+    "Find Saved collages in collage Tools or Library › Project options. Save collage updates the same board, including its name; use Save as to keep both versions. Open in editor creates one combined picture that you can send or export, but it cannot reopen as an editable board.": "Finn Lagrede kollasjer i kollasjens Verktøy eller Bibliotek › Prosjektvalg. Lagre kollasj oppdaterer samme kollasj, inkludert navnet; bruk Lagre som for å beholde begge versjonene. Åpne i redigeringen lager ett samlet bilde som kan sendes eller eksporteres, men som ikke kan åpnes igjen som en redigerbar kollasj.",
+    "Editable collages stay on this device. Back up workspace and Library sync do not include them. On Windows, even a portable workspace folder does not carry the editable boards.": "Redigerbare kollasjer blir på denne enheten. Sikkerhetskopier arbeidsområde og Biblioteksynkronisering omfatter dem ikke. På Windows følger de heller ikke med en portabel arbeidsområdemappe.",
+    "Save as": "Lagre som",
     "Variations and stacks": "Varianter og bildestabler",
     "Group library images without losing individual edits.": "Grupper bilder i biblioteket uten å miste enkeltredigeringer.",
     "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "Trykk på et gruppert bilde, og velg en versjon i Varianter. Du kan forhåndsvise, redigere eller slette hver versjon separat. Redigeringer av den samme originalfilen grupperes automatisk.",
