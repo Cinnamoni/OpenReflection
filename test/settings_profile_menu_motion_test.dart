@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
@@ -189,6 +190,73 @@ void main(){
     expect(writes,1);expect(profiles['Warm proof'],{'Brightness':22});
     expect(confirmation.transitionDuration,mode=='Full'?greaterThan(Duration.zero):Duration.zero);
     expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for(final language in ['en','ar'])
+  testWidgets('Windows saved-look replacement identifies the destination and preserves the other recipes ($language)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    app.selectAppLanguage(language);addTearDown(()=>app.selectAppLanguage('en'));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    tester.view.physicalSize=const Size(1100,760);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const name='Gallery portrait — warm afternoon reference saved look';
+    Map profiles={name:{'Brightness':13},'Night proof':{'Brightness':-10}};
+    final writes=<Map>[];
+    bool exited=false,overlap=false;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      if(call.method=='settings')return {'hardware':'skipper','presets':jsonEncode(profiles),
+        'profileNotes':jsonEncode({name:'Gallery tones'}),'defaultProfile':'look:$name',
+        'appearance':'Light','animationMode':'Full','languageCode':language};
+      if(call.method=='profileManager'){
+        overlap=overlap||!exited;writes.add(Map.of(call.arguments as Map));
+        profiles=jsonDecode(writes.last['profiles']);return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.light),
+      builder:(_,child)=>Directionality(textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
+      home:const app.Workspace({'Brightness':22,'Color':1,'fill':1,'zoom':2,'@mask':5},null,initialCategory:'looks')));
+    await tester.pumpAndSettle();
+    final dialog=find.byKey(const ValueKey('windows-form-dialog'));
+    final detail=find.byKey(const ValueKey('windows-update-look-name'));
+    final cancel=find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Cancel')));
+    final replace=find.descendant(of:dialog,matching:find.widgetWithText(FilledButton,app.tr('Replace')));
+    Future<void> tap(Finder target)async{
+      await tester.ensureVisible(target);await tester.pumpAndSettle();
+      expect(target.hitTestable(),findsOneWidget);
+      await tester.tap(target);await tester.pumpAndSettle();
+    }
+    Future<void> open()async{
+      final tile=find.ancestor(of:find.text(name),matching:find.byType(ListTile)).first;
+      await tap(find.descendant(of:tile,matching:find.byTooltip(app.tr('Profile options'))));
+      await tap(find.text(app.tr('Update from current edit')).last);
+      expect(dialog,findsOneWidget);
+      expect(tester.widget<Text>(detail).data,name);
+      expect(find.descendant(of:dialog,matching:find.text(app.tr('Current edit'))),findsOneWidget);
+      expect(tester.widget<TextButton>(cancel).autofocus,isTrue);
+      exited=false;
+      ModalRoute.of(tester.element(dialog))!.completed.then((_)=>exited=true);
+      expect(writes,isEmpty);
+    }
+    await open();await tester.sendKeyEvent(LogicalKeyboardKey.enter);await tester.pumpAndSettle();
+    expect(dialog,findsNothing);expect(writes,isEmpty);
+    await open();
+    tester.view.physicalSize=const Size(500,320);tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();expect(tester.takeException(),isNull);
+    expect(tester.widget<Text>(detail).data,name);
+    await tester.ensureVisible(replace);await tester.pumpAndSettle();expect(replace.hitTestable(),findsOneWidget);
+    await tap(cancel);expect(writes,isEmpty);expect(dialog,findsNothing);
+    tester.view.physicalSize=const Size(1100,760);tester.platformDispatcher.textScaleFactorTestValue=1;
+    await tester.pumpAndSettle();await open();await tap(replace);
+    expect(exited,isTrue);expect(overlap,isFalse);expect(writes,hasLength(1));
+    expect(profiles,{name:{'Brightness':22,'Color':1},'Night proof':{'Brightness':-10}});
+    expect(jsonDecode(writes.single['notes']),{name:'Gallery tones'});expect(writes.single.containsKey('default'),isFalse);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;app.selectAppLanguage('en');
   });
 
 }
