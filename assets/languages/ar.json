@@ -3,6 +3,12 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Variations and stacks": "التنويعات والمجموعات",
+    "Group library images without losing individual edits.": "جمّع صور المكتبة دون فقد التعديلات الفردية.",
+    "Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.": "اضغط على صورة مجمّعة ثم اختر إصدارًا في التنويعات. يمكنك معاينة كل إصدار أو تحريره أو حذفه منفردًا. تُجمّع تعديلات الملف الأصلي نفسه تلقائيًا.",
+    "Drag one image onto another, or select several and choose Actions › Stack images. Tap the stack to expand it.": "اسحب صورة فوق أخرى، أو حدد عدة صور واختر الإجراءات › تجميع الصور. اضغط على المجموعة لتوسيعها.",
+    "Use Remove from stack or Unstack in Actions. Clear search and filters, and leave Smart collections to see your stacks.": "اختر إزالة من المجموعة أو فك التجميع من الإجراءات. امسح البحث وعوامل التصفية واخرج من المجموعات الذكية لرؤية مجموعاتك.",
+    "Stacks are local to each device and collection. Grouping does not merge or delete saved projects.": "المجموعات محلية لكل جهاز ولكل مجموعة مكتبة. لا يؤدي التجميع إلى دمج المشاريع المحفوظة أو حذفها.",
     "Six-colour raster · Render complete": "صورة نقطية بستة ألوان · اكتمل التصيير",
     "Source": "المصدر",
     "Source will be enlarged": "سيتم تكبير الصورة الأصلية",

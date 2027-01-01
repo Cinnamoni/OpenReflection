@@ -216,6 +216,16 @@ const _helpGroups=<_HelpGroup>[
         _HelpStep(_HelpText("Library"),_HelpText("Tap the Library heading on Home to open the combined Recent, Favourites and Sent library. Use Sort and filter or search by photo or album. Manage and View all open the same Library, with All projects showing every working copy.")),
         _HelpStep(_HelpText("Actions"),_HelpText("Tap an item for actions. Hold an item to select several, then tap Actions. Compare two to four photos, export a ZIP or set an album. Edit is available when an editable project exists.")),
       ],_HelpText("Deleting a project removes its saved edits and working copy, not your original gallery photo or previously sent image. Uninstalling or clearing app storage can erase local projects."),warning:true),
+    _HelpGuide("library-groups",_HelpText("Variations and stacks"),
+      _HelpText("Group library images without losing individual edits."),Icons.layers_outlined,[
+        _HelpPanel(_HelpText("Variations"),Icons.photo_library_outlined,"library-variations"),
+        _HelpPanel(_HelpText("Stack images"),Icons.layers_outlined,"library-stacking"),
+        _HelpPanel(_HelpText("Expand stack"),Icons.expand_less,"library-stack-expanded"),
+      ],[
+        _HelpStep(_HelpText("Variations"),_HelpText("Tap a grouped image, then choose a version in Variations. You can preview, edit or delete each version separately. Edits of the same original file are grouped automatically.")),
+        _HelpStep(_HelpText("Stack images"),_HelpText("Drag one image onto another, or select several and choose Actions › Stack images. Tap the stack to expand it.")),
+        _HelpStep(_HelpText("Expand stack"),_HelpText("Use Remove from stack or Unstack in Actions. Clear search and filters, and leave Smart collections to see your stacks.")),
+      ],_HelpText("Stacks are local to each device and collection. Grouping does not merge or delete saved projects.")),
     _HelpGuide("saved",_HelpText("Saved photos: Favourites and Sent"),
       _HelpText("Find ready-to-send versions without reopening the editor."),Icons.favorite_border,[
         _HelpPanel(_HelpText("Editable project"),Icons.edit_outlined,"art"),

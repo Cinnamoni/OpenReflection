@@ -1074,6 +1074,34 @@ class _HelpUiExample extends StatelessWidget {
             FilledButton(onPressed:_noop,child:Text('${tr('Send')} A')),
           ]),
         ],actions:[icon(Icons.compare,tooltip:'Compare'),icon(Icons.zoom_out_map)]);
+      case ('library-groups',0):
+        return screen(ctx,'Variations',[
+          for(final (i,kind) in ['art','soft','bright'].indexed)
+            Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
+              artwork(ctx,kind:kind,height:56),const SizedBox(width:10),
+              Expanded(child:Text('${i+1}. ${tr('Photo')}',style:Theme.of(ctx).textTheme.titleSmall)),
+              const _StudioIcon(Icons.chevron_right),
+            ])),
+        ],back:false,actions:[icon(Icons.close,tooltip:'Close')]);
+      case ('library-groups',1):
+        return screen(ctx,trFormat('{count} selected',{'count':2}),[
+          thumbnails(ctx,selection:true),
+          _librarySelectionDock(duration:Duration.zero,showFavourite:true,showDelete:true,trash:false,
+            favourite:_noop,delete:_noop,actions:_noop),
+          const Divider(),tile('Stack images',Icons.layers_outlined,selected:true),
+        ],actions:[icon(Icons.select_all,tooltip:'Select all')]);
+      case ('library-groups',2):
+        return screen(ctx,'Library',[
+          libraryTabs(0,allProjects:true),librarySearch(),
+          Row(children:[for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(3),
+            child:Stack(children:[SizedBox(height:76,width:double.infinity,
+              child:ClipRRect(borderRadius:_cardRadius,child:CustomPaint(
+                painter:_HelpArt(['art','bright'][i],Theme.of(ctx).colorScheme)))),
+              PositionedDirectional(start:4,bottom:4,child:Chip(label:Text('${i+1}/2'),
+                avatar:const _StudioIcon(Icons.expand_less,size:18))),
+            ])))]),
+          tile('Remove from stack',Icons.remove_circle_outline),tile('Unstack',Icons.layers_clear_outlined),
+        ],actions:[icon(Icons.more_vert,tooltip:'Project options')]);
       case ('projects',6):
         return screen(ctx,'Recently deleted',[
           ListTile(contentPadding:EdgeInsets.zero,leading:icon(Icons.photo_library_outlined,tooltip:'Library'),
