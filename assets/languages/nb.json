@@ -3,6 +3,8 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Run Auto from the options panel": "Start Auto fra alternativpanelet",
+    "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "Velg Auto øverst i alternativpanelet til høyre; tannhjulet ved siden av åpner Auto-innstillinger. Hvis panelet er skjult, bruker du Auto i toppfeltet. Bruk, Bruk A eller Bruk B går tilbake til redigeringen når resultatet er brukt. Tilbake fra Sammenlign går tilbake til forslagene.",
     "Save and reopen collages": "Lagre og åpne kollasjer",
     "Keep the editable board separate from the finished picture.": "Hold den redigerbare kollasjen adskilt fra det ferdige bildet.",
     "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "Åpne Lag kollasj på Hjem. Velg 2–12 bilder fra enheten eller Bibliotek. I Verktøy velger du Lagre kollasj, skriver inn et navn og velger Lagre.",

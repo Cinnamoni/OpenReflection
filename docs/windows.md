@@ -585,6 +585,11 @@ Ctrl-click individual images, Shift-click a range, or draw a rectangle from a ga
 
 ### Auto on Windows
 
+From 3.95, **Auto** and its settings are pinned above the scrollable right
+options panel. Use the header if the panel is hidden or space is limited.
+A successful **Apply**, **Use A** or **Use B** returns to the editor; Back
+from Compare returns to suggestions without applying either result.
+
 Wide windows place the comparison controls below the preview. Open score details to inspect the selected result alongside the grid when space permits. Drag the divider to resize the grid or double-click it to reset. Right-click a candidate for pinning, scores, comparison or Apply.
 
 Arrow keys follow the displayed order, including pinned results. Home and End jump to the first and last suggestions. Numbers 1–9 select by position. In grid view, P toggles a pin and D toggles details. R toggles the reference, Ctrl+0 resets zoom, C opens comparison and Ctrl+Enter applies the selected result.

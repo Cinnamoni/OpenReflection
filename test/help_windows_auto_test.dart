@@ -15,7 +15,7 @@ void main(){
   const compareBody='Select Compare on a candidate or Compare any two to see the proofs side by side. Choose Use A or Use B to apply that result. In the main preview, use Hold to compare, Inspect changes and Reset zoom to examine detail. Use Swap to reverse the pair, and choose E Ink preview or Ink pixels.';
   const variationsBody='Use Generate variations and choose Refine to explore a goal. Open More options for Combine or Save as Profile. Auto respects locks. Select Apply to use a result or Previous suggestions to revisit an earlier set.';
   const frameBody='Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.';
-  for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed)
+  for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi','en-US'].indexed)
   testWidgets('Windows Auto Help teaches local score refresh instead of frame rating ($code)',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
@@ -34,7 +34,7 @@ void main(){
     await tester.enterText(search,app.tr('Learn from my choices'));await tester.pumpAndSettle();
     await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-auto')));
     final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-auto')));
-    expect(pager.childrenDelegate.estimatedChildCount,8,reason:'Keep all relevant Auto illustrations');
+    expect(pager.childrenDelegate.estimatedChildCount,9,reason:'Keep all existing Auto illustrations and the new Windows entry point');
     pager.controller!.jumpToPage(3);await tester.pumpAndSettle();
     final learning=find.byKey(const ValueKey('help-example-auto-2'));
     expect(find.descendant(of:learning,matching:find.text(app.tr('Learn from my choices'))),findsOneWidget);
@@ -113,6 +113,22 @@ void main(){
     expect(app.currentLanguage.strings.containsKey(retryBody),isTrue);
     for(final key in ['Retry preview','Hold to compare'])expect(app.tr(retryBody),contains(app.tr(key)));
     await f.readDetails(tester,app.tr(retryBody),title:app.tr('Retry preview'));
+    pager.controller!.jumpToPage(8);await tester.pumpAndSettle();
+    final entry=find.byKey(const ValueKey('help-example-auto-7'));
+    expect(entry,findsOneWidget);
+    final run=find.descendant(of:entry,matching:find.text(app.tr('Auto')));
+    final preferences=find.descendant(of:entry,matching:find.byTooltip(app.tr('Auto preferences')));
+    expect(run,findsOneWidget);expect(preferences,findsOneWidget);
+    expect(run.hitTestable(),findsNothing);expect(preferences.hitTestable(),findsNothing);
+    expect(find.byKey(ValueKey(wide?'help-windows-auto-inspector':'help-windows-auto-header')),findsOneWidget);
+    await capture('entry',target:entry);
+    const entryTitle='Run Auto from the options panel';
+    const entryBody='Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.';
+    expect(app.currentLanguage.strings.containsKey(entryTitle),isTrue);
+    expect(app.currentLanguage.strings.containsKey(entryBody),isTrue);
+    for(final key in ['Auto','Auto preferences','Apply','Use A','Use B','Compare','Back'])
+      expect(app.tr(entryBody),contains(app.tr(key)),reason:'$code: $key');
+    await f.readDetails(tester,app.tr(entryBody),title:app.tr(entryTitle));
     await f.visibleTap(tester,find.byKey(const ValueKey('help-read-steps')));
     expect(find.text(app.tr(frameBody)),findsNothing);
     expect(find.text(app.tr('Rate frame result')),findsNothing);

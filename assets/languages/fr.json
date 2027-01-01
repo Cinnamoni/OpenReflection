@@ -3,6 +3,8 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Run Auto from the options panel": "Lancer Auto depuis le panneau d’options",
+    "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "Choisissez Auto en haut du panneau d’options droit ; l’engrenage voisin ouvre Préférences Auto. Si le panneau est masqué, utilisez Auto dans l’en-tête. Appliquer, Utiliser A ou Utiliser B ramène à l’éditeur après l’application du résultat. Retour depuis Comparer revient aux suggestions.",
     "Save and reopen collages": "Enregistrer et rouvrir des collages",
     "Keep the editable board separate from the finished picture.": "Gardez le collage modifiable séparé de l’image finale.",
     "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "Ouvrez Créer un collage sur l’accueil. Choisissez de 2 à 12 photos de l’appareil ou de Bibliothèque. Dans Outils, sélectionnez Enregistrer le collage, saisissez un nom et choisissez Enregistrer.",

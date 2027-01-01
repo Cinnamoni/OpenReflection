@@ -3,6 +3,8 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Run Auto from the options panel": "从选项面板运行自动优化",
+    "Choose Auto at the top of the right options panel; the nearby gear opens Auto preferences. If the panel is hidden, use Auto in the header. Apply, Use A or Use B returns to the editor after the result is applied. Back from Compare returns to the suggestions.": "在右侧选项面板顶部选择自动优化；旁边的齿轮可打开自动优化首选项。如果面板隐藏，请使用标题栏中的自动优化。应用、使用 A 或 使用 B 成功应用结果后返回编辑器。从比较中返回则回到建议。",
     "Save and reopen collages": "保存和重新打开拼贴画",
     "Keep the editable board separate from the finished picture.": "将可编辑的拼贴画与完成的图片分开保存。",
     "Open Create collage on Home. Choose 2–12 pictures from your device or Library. In Tools, select Save collage, enter a name and choose Save.": "在首页打开创建拼贴画。从设备或图库选择2–12张照片。在工具中选择保存拼图，输入名称后选择保存。",

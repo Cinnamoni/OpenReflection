@@ -828,6 +828,31 @@ class _HelpUiExample extends StatelessWidget {
         ]);
       case ('auto',6):
         return autoSuggestions(ctx,retry:true);
+      case ('auto',7):
+        // Windows-only example: the pinned action sits outside the
+        // scrolling inspector; narrow or enlarged layouts keep header access.
+        return LayoutBuilder(builder:(context,box){
+          final docked=box.maxWidth>=420&&MediaQuery.textScalerOf(context).scale(16)<=20.8;
+          final run=button('Auto',glyph:Icons.auto_awesome_outlined);
+          final preferences=icon(Icons.settings_outlined,tooltip:'Auto preferences');
+          return screen(ctx,'Editor',[
+            if(docked)Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(child:artwork(ctx,height:150)),const SizedBox(width:8),
+              Expanded(child:Container(key:const ValueKey('help-windows-auto-inspector'),
+                padding:const EdgeInsets.all(8),decoration:BoxDecoration(
+                  border:Border.all(color:_hairline),borderRadius:_desktopPanelRadius),
+                child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  Row(children:[Expanded(child:run),preferences]),
+                  Text('${tr('Balanced')} · ${tr('Fast')} · ${tr('Review')}',
+                    style:Theme.of(ctx).textTheme.bodySmall,maxLines:2,overflow:TextOverflow.ellipsis),
+                  const Divider(),tile('Profile',Icons.tune),tile('Adjust',Icons.tune_rounded),
+                ]))),
+            ])else...[
+              Row(key:const ValueKey('help-windows-auto-header'),children:[Expanded(child:run),preferences]),
+              artwork(ctx,height:100),
+            ],
+          ],back:false);
+        });
       case ('profiles',0):
         return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const _StudioIcon(Icons.expand_more))]);
       case ('profiles',1):
@@ -1429,7 +1454,7 @@ class _HelpUiExample extends StatelessWidget {
     final scale=math.min(1.15,MediaQuery.textScalerOf(context).scale(16)/16);
     // Give the Windows Auto grid and comparison the extra presentation space
     // they have in the real workspace, while retaining the same Help material.
-    final width=_desktop&&guide=='auto'?(index==1?560.0:index==3?460.0:360.0):
+    final width=_desktop&&guide=='auto'?((index==1||index==7)?560.0:index==3?460.0:360.0):
       _desktop&&guide=='windows-updates'&&index!=3?560.0:360.0;
     return ExcludeSemantics(child:ExcludeFocus(excluding:true,child:IgnorePointer(child:
       ConstrainedBox(constraints:BoxConstraints(maxWidth:width),

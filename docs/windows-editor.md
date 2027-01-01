@@ -27,8 +27,10 @@ for linked inspection, **View → Split comparison** to pin or clear an A/B refe
 and **View → Loupe** to enable the magnifier on hold. The preview tools are also
 available by right-clicking the canvas, including when the menu bar is hidden.
 Use **Image → Frame** to crop and **Image → Composition grid** to toggle the grid.
-In Pro Edit, **Tools → Options** opens the active section’s options. An edit invalidates a previous
-inspection image. Check the view label again after changing the recipe.
+On 3.95 or later, live tool options are docked in the resizable inspector when space permits,
+with a compact fallback. In the older split Quick/Pro editor (3.77–3.90),
+**Tools → Options** opens the active section’s options.
+An edit invalidates a previous inspection image. Check the view label again after changing the recipe.
 
 The zoom multiplier is relative to the fitted image. The percentage presets
 use physical display pixels at the current window size and Windows scale.
