@@ -232,6 +232,9 @@ final class LibraryStore {
         JSONObject result=new JSONObject().put("tags",tags()).put("trash",deleted(true)).put("limit",limit());
         // Browsing preferences are independent of project tags and recipes.
         // An invalid preference must never prevent the library from opening.
+        result.put("originals",new JSONObject(new ProjectIndex(new File(root,"projects")).originals()));
+        try{result.put("stacks",new JSONObject(prefs.getString("libraryStacks","{}")));}
+        catch(JSONException ignored){}
         try{result.put("browse",new JSONObject(prefs.getString("libraryBrowse","{}")));}
         catch(JSONException ignored){}
         JSONArray rows=new JSONArray();
