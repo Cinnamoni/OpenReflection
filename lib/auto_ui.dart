@@ -625,6 +625,62 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   Future<void> explain()async{
     const labels=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
     final result=widget.results;
+    if(_desktop){
+      // Snapshot the inspected pair. Looking at scores must not request new
+      // previews, reorder candidates or mutate the approved image.
+      final first=a,second=b;
+      await _motionActionDialog<void>(context,(ctx){
+        final theme=Theme.of(ctx);
+        final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+        final available=MediaQuery.sizeOf(ctx).width-2*_WinSpace.panel-2*_WinSpace.group;
+        final sideBySide=available>=660&&scale<=1.3;
+        Widget candidate(int id,String slot){
+          final scores=result.criteria[id];
+          return Container(key:ValueKey('windows-auto-score-breakdown-$slot'),
+            padding:_WinSpace.panelInsets,
+            decoration:BoxDecoration(borderRadius:_desktopPanelRadius,
+              border:Border.all(color:theme.colorScheme.outlineVariant)),
+            child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Text('$slot · ${label(id)}',style:theme.textTheme.titleMedium),
+              const SizedBox(height:_WinSpace.micro),
+              Text(_description(id),style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant)),
+              const SizedBox(height:_WinSpace.panel),
+              if(scores.length==labels.length)...[
+                for(int i=0;i<labels.length;i++)Padding(
+                  padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+                  child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Expanded(child:Text(tr(labels[i]),style:theme.textTheme.bodyMedium)),
+                    const SizedBox(width:_WinSpace.related),
+                    Text('${(100*scores[i]).round()}/100',key:ValueKey('windows-auto-score-$slot-$i'),
+                      textDirection:TextDirection.ltr,style:theme.textTheme.labelMedium?.copyWith(
+                        fontFeatures:const [ui.FontFeature.tabularFigures()])),
+                  ])),
+                const SizedBox(height:_WinSpace.related),
+                Text('${tr('Highest criterion')}: ${tr(labels[scores.indexOf(scores.reduce(math.max))])} · ${tr('Lowest criterion')}: ${tr(labels[scores.indexOf(scores.reduce(math.min))])}',
+                  style:theme.textTheme.bodySmall),
+              ]else if(scores.isEmpty)Text(tr('Detailed scores unavailable')),
+            ]));
+        }
+        return DesktopFormDialog(title:tr('Estimated rendering scores'),width:740,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            if(result.confidence.isNotEmpty)...[
+              Text(tr(result.confidence),style:theme.textTheme.titleSmall),
+              const SizedBox(height:_WinSpace.micro),
+            ],
+            Text(tr('Relative estimates from the same crop, not physical measurements.'),
+              style:theme.textTheme.bodyMedium),
+            const SizedBox(height:_WinSpace.group),
+            if(sideBySide)Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(child:candidate(first,'A')),const SizedBox(width:_WinSpace.related),
+              Expanded(child:candidate(second,'B')),
+            ])else...[
+              candidate(first,'A'),const SizedBox(height:_WinSpace.related),candidate(second,'B'),
+            ],
+          ]),
+          actions:[TextButton(autofocus:true,onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]);
+      },conserveMotion:widget.conserveMotion);
+      return;
+    }
     await _adaptiveTool<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
       builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
