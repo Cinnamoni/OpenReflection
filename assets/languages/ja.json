@@ -3,6 +3,13 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Keep projects and saved photos in sync.": "プロジェクトと保存した写真を同期します。",
+    "Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. No frame tap is needed.": "まず Windows NFC リモートでペアリングします。両方の端末でライブラリ › プロジェクトの設定 › ライブラリ同期を開きます。プライベート Wi-Fi の PC アドレスを選び、Windows で今すぐ同期を選んでから 90 秒以内に Android でも今すぐ同期を選びます。フレームへのタップは不要です。",
+    "In Settings › Photo library, turn on Automatic Library sync on both devices (off by default). Keep Windows running, even minimised. Android may defer sync to save battery. Reopen Library to refresh the list.": "設定 › 写真ライブラリで両方の端末のライブラリの自動同期をオンにします（初期設定はオフ）。Windows のアプリは最小化しても起動したままにします。Android は電池節約のため同期を遅らせることがあります。ライブラリを開き直して一覧を更新します。",
+    "Sync complete shows imported, sent, skipped and conflict counts. A Conflict copy keeps both edited versions; choose Review copy in History to inspect it. Projects, Favourites and saved outputs (Sent on Android, Exported on Windows) are shared; settings and calibrations are not.": "同期が完了しましたにはインポート、送信、スキップ、競合の件数が表示されます。競合コピーは両方の編集版を保持します。履歴のコピーを確認で内容を確認できます。プロジェクト、お気に入り、保存結果（Android では送信済み、Windows ではエクスポート済み）は共有されますが、設定やキャリブレーションは共有されません。",
+    "Wait for Photo accepted, then check the physical panel. Choose Done or Send again with a new tap. Windows saves accepted photos in Exported when Keep exported photos is enabled. Library sync handles copies between devices.": "写真を受理しましたと表示されるのを待ち、実際のパネルを確認してください。完了を選ぶか、再度タップして再送信します。エクスポート済み写真を保持する設定がオンの場合、Windowsは受理された写真をエクスポート済みに保存します。端末間のコピーはライブラリ同期が行います。",
+    "Deletion stays local. Kept deleted locally in History means sync will not bring the record back. Allow reimport permits the next sync to restore it; it does not start sync. You can also Restore from Recently deleted.": "削除は端末内に限られます。履歴のローカル削除を維持は、同期で項目を戻さないことを示します。再インポートを許可すると次回の同期で復元できますが、同期は開始されません。最近削除した項目から復元することもできます。",
+    "Sync is not a backup or a frame delivery confirmation. Keep originals and review conflicts.": "同期はバックアップでもフレームへの送信完了の確認でもありません。元のファイルを保管し、競合を確認してください。",
     "Variations": "バリエーション",
     "Stack images": "画像をスタックにまとめる",
     "Expand stack": "スタックを展開",

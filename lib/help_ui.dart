@@ -717,6 +717,57 @@ class _HelpUiExample extends StatelessWidget {
           const SizedBox(height:8),
           button('Start NFC'),
         ]);
+      case ('library-sync',0):
+        return screen(ctx,'Library sync',[
+          Center(child:_StudioIcon(Icons.link,size:32,color:_accentInk)),
+          Text(tr('Paired device'),textAlign:TextAlign.center),
+          Text(tr('Start Sync on this PC, then start Sync on Android.')),
+          const SizedBox(height:8),
+          DropdownButtonFormField<String>(key:const ValueKey('help-sync-address'),
+            value:'192.168.1.10',isExpanded:true,decoration:InputDecoration(labelText:tr('PC address')),
+            items:const [DropdownMenuItem(value:'192.168.1.10',child:Text('192.168.1.10',textDirection:TextDirection.ltr))],
+            onChanged:(_){}),
+          phoneActions(secondary:'Close',primary:'Sync now'),
+          const Divider(),
+          const Center(child:_StudioIcon(Icons.smartphone,size:32)),
+          Text(tr('Start Sync on Windows first. Both devices must be on the same private Wi-Fi.')),
+        ]);
+      case ('library-sync',1):
+        return screen(ctx,'Photo library',[
+          Center(child:_StudioIcon(Icons.devices,size:38,color:_accentInk)),
+          toggle('Automatic Library sync',Icons.refresh,value:true,
+            detail:'Enable on both paired devices. Android syncs periodically over Wi-Fi while OpenReflection is running on Windows.'),
+          const Divider(),
+          Row(children:[const _StudioIcon(Icons.link),const SizedBox(width:8),
+            Expanded(child:Text(tr('Paired device')))]),
+        ]);
+      case ('library-sync',2):
+        return screen(ctx,'Library sync',[
+          Row(children:[const _StudioIcon(Icons.check_circle_outline),const SizedBox(width:8),
+            Expanded(child:Text(tr('Sync complete'),style:Theme.of(ctx).textTheme.titleMedium))]),
+          Text(trFormat('{imported} imported · {sent} sent · {skipped} skipped · {conflicts} conflicts',
+            {'imported':2,'sent':1,'skipped':0,'conflicts':1})),
+          const Divider(),
+          Text(tr('History'),style:Theme.of(ctx).textTheme.titleSmall),
+          Row(children:[Expanded(child:Text(tr('Conflict copy'))),
+            icon(Icons.open_in_new,tooltip:'Review copy')]),
+          Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Expanded(child:artwork(ctx,height:64)),
+            const Padding(padding:EdgeInsets.symmetric(horizontal:6),child:_StudioIcon(Icons.compare_outlined)),
+            Expanded(child:artwork(ctx,kind:'bright',height:64)),
+          ]),
+          phoneActions(secondary:'Close'),
+        ]);
+      case ('library-sync',3):
+        return screen(ctx,'Library sync',[
+          Text(tr('History'),style:Theme.of(ctx).textTheme.titleSmall),
+          Row(children:[const _StudioIcon(Icons.remove_circle_outline),const SizedBox(width:8),
+            Expanded(child:Text(tr('Kept deleted locally')))]),
+          const Divider(),
+          Text(tr('Allow reimport?'),style:Theme.of(ctx).textTheme.titleMedium),
+          Text(tr('The next sync may restore this record from the paired device.')),
+          phoneActions(secondary:'Cancel',primary:'Allow reimport'),
+        ]);
       case ('first',0):
       case ('home',0):
         return screen(ctx,'OpenReflection',[homeCreate(ctx)],actions:[icon(Icons.language_rounded,tooltip:'Language')],back:false);

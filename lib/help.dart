@@ -188,9 +188,23 @@ const _phoneTapHelp=_HelpGuide('phone-tap',_HelpText('Send from Windows with a p
     _HelpStep(_HelpText('Pair Windows'),_HelpText('Use matching builds, trusted private Wi-Fi, phone NFC and PC Bluetooth. Finish editing in Windows, then choose File › Send to Skipper via phone NFC › Pair and wait for tap.')),
     _HelpStep(_HelpText('Pair and tap with Android'),_HelpText('On Android Home, tap the NFC icon (Windows NFC remote), then Scan QR code. Allow camera access, check the PC address, choose Start NFC and tap the NFC corner of Skipper. For manual pairing choose Enter manually.')),
     _HelpStep(_HelpText('Follow Windows transfer progress'),_HelpText('If enabled, vibration confirms the NFC tap, not delivery. After the tap, you can close the phone remote; follow Sending photo on Windows. Speed and written bytes show transfer activity, not panel refresh. If sending stalls, switch off Fast Bluetooth transfer and choose Try again.')),
-    _HelpStep(_HelpText('Check Windows and the frame'),_HelpText('Wait for Photo accepted, then check the physical panel. Choose Done or Send again with a new tap. Windows saves accepted photos in Sent when Keep sent photos is enabled. Library sync handles copies between devices.')),
+    _HelpStep(_HelpText('Check Windows and the frame'),_HelpText('Wait for Photo accepted, then check the physical panel. Choose Done or Send again with a new tap. Windows saves accepted photos in Exported when Keep exported photos is enabled. Library sync handles copies between devices.')),
     _HelpStep(_HelpText('Receive paired requests'),_HelpText('For later sends, Wait for tap opens the paired remote when Android is active. For screen-off alerts, enable Listen while locked and allow notifications. Tap the alert, unlock and tap Skipper. Deep sleep may delay alerts; open the app and retry on Windows. Stop the listener from its ongoing notification.')),
   ],_HelpText('Keep the QR code and pairing key private; use Forget pairing on both devices if exposed. Physical hardware testing is still needed.'),warning:true);
+
+// Sync uses the existing pairing, but neither a frame tap nor Bluetooth.
+const _librarySyncHelp=_HelpGuide('library-sync',_HelpText('Library sync'),
+  _HelpText('Keep projects and saved photos in sync.'),Icons.sync,[
+    _HelpPanel(_HelpText('Sync now'),Icons.sync,'sync-manual'),
+    _HelpPanel(_HelpText('Automatic Library sync'),Icons.refresh,'sync-automatic'),
+    _HelpPanel(_HelpText('Review copy'),Icons.compare_outlined,'sync-conflict'),
+    _HelpPanel(_HelpText('Allow reimport'),Icons.restore,'sync-reimport'),
+  ],[
+    _HelpStep(_HelpText('Sync now'),_HelpText('Pair with the Windows NFC remote first. On each device open Library › Project options › Library sync. Choose the PC address for your private Wi-Fi, select Sync now on Windows, then Sync now on Android within 90 seconds. No frame tap is needed.')),
+    _HelpStep(_HelpText('Automatic Library sync'),_HelpText('In Settings › Photo library, turn on Automatic Library sync on both devices (off by default). Keep Windows running, even minimised. Android may defer sync to save battery. Reopen Library to refresh the list.')),
+    _HelpStep(_HelpText('Review copy'),_HelpText('Sync complete shows imported, sent, skipped and conflict counts. A Conflict copy keeps both edited versions; choose Review copy in History to inspect it. Projects, Favourites and saved outputs (Sent on Android, Exported on Windows) are shared; settings and calibrations are not.')),
+    _HelpStep(_HelpText('Allow reimport'),_HelpText('Deletion stays local. Kept deleted locally in History means sync will not bring the record back. Allow reimport permits the next sync to restore it; it does not start sync. You can also Restore from Recently deleted.')),
+  ],_HelpText('Sync is not a backup or a frame delivery confirmation. Keep originals and review conflicts.'),warning:true);
 
 // Windows workspace changes are optional and take effect only on restart.
 const _windowsStorageHelp=_HelpGuide('windows-storage',_HelpText('Desktop storage locations'),
@@ -235,7 +249,7 @@ const _windowsUpdatesHelp=_HelpGuide('windows-updates',_HelpText('Software updat
 List<_HelpGroup> get _platformHelpGroups {
   // Keep the optional Windows handoff separate from the existing guided
   // first-photo walkthrough, including its final Contents action.
-  const phoneGroup=_HelpGroup(_HelpText('Windows'),[_phoneTapHelp]);
+  const phoneGroup=_HelpGroup(_HelpText('Windows'),[_phoneTapHelp,_librarySyncHelp]);
   if(!_desktop)return [_helpGroups.first,phoneGroup,..._helpGroups.skip(1)];
   const excluded={'first','transfer','reading','calibration','wizard','lut','frameprefs','updates','troubleshoot'};
   return [
@@ -375,7 +389,7 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'windows-save':[0,1,2,3], 'windows-storage':[0,1,2], 'windows-backup':[0,1], 'windows-updates':[0,1,2,3,4], 'phone-tap':[0,1,2,3,4], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
+  'windows-save':[0,1,2,3], 'windows-storage':[0,1,2], 'windows-backup':[0,1], 'windows-updates':[0,1,2,3,4], 'phone-tap':[0,1,2,3,4], 'library-sync':[0,1,2,3], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
   'auto':[0,1,4,5,6,8,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3,4],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],

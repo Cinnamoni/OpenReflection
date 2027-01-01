@@ -71,7 +71,7 @@ class HelpFixture {
   }
   static const docs=[
     [('first','Send your first photo'),('home','Find your way around Home'),('frame','Fit, Fill and framing'),('transfer','Send and refresh the frame')],
-    [('phone-tap','Send from Windows with a phone tap')],
+    [('phone-tap','Send from Windows with a phone tap'),('library-sync','Library sync')],
     [('auto','Auto: choose a good result'),('profiles','Profiles and colour styles'),('colours','Colour tables explained'),('dither','Dithering and smooth gradients'),('adjust','Brightness, contrast and detail'),('compare','Preview, compare and history'),('pro','Quick Edit and advanced tools'),('patterns','Pattern controls and experimental finishes'),('local','Colour mixer and local adjustments'),('lab','Lab, test sheets and diagnostics')],
     [('projects','Projects, albums and favourites'),('saved','Saved photos: Favourites and Sent'),('looks','Save and reuse looks'),('collage','Build a photo collage'),('reading','Read and send book pages')],
     [('table_styles','Creative colour table reference'),('calibration','Camera calibration: when and why'),('wizard','Measure a calibration chart'),('lut','Calibration profiles and LUT files')],
