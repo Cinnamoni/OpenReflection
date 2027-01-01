@@ -108,12 +108,36 @@ class _ProfileRecipe extends StatelessWidget{
   const _ProfileRecipe(this.catalog,this.edit);
   @override Widget build(BuildContext context){
     final theme=Theme.of(context);
+    final rows=profileRecipeRows(catalog,edit);
+    if(_desktop)return ExpansionTile(
+      key:const ValueKey('profile-recipe'),tilePadding:EdgeInsets.zero,dense:true,
+      title:Text(tr('Profile recipe'),style:theme.textTheme.titleSmall),
+      children:[LayoutBuilder(builder:(ctx,box){
+        final stacked=box.maxWidth<300||MediaQuery.textScalerOf(ctx).scale(16)>20.8;
+        final labelStyle=theme.textTheme.titleSmall;
+        final valueStyle=theme.textTheme.bodyMedium?.copyWith(
+          fontFeatures:const [ui.FontFeature.tabularFigures()]);
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          for(final row in rows.entries)Padding(padding:const EdgeInsets.only(bottom:_WinSpace.related),child:MergeSemantics(
+            child:stacked?Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(tr(row.key),key:ValueKey('windows-profile-recipe-label-${row.key}'),style:labelStyle),
+              const SizedBox(height:_WinSpace.micro),
+              Text(row.value,key:ValueKey('windows-profile-recipe-value-${row.key}'),style:valueStyle),
+            ]):Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(flex:2,child:Text(tr(row.key),key:ValueKey('windows-profile-recipe-label-${row.key}'),style:labelStyle)),
+              const SizedBox(width:_WinSpace.related),
+              Expanded(flex:3,child:Text(row.value,key:ValueKey('windows-profile-recipe-value-${row.key}'),
+                textAlign:TextAlign.start,style:valueStyle)),
+            ]))),
+        ]);
+      })],
+    );
     return ExpansionTile(
       key:const ValueKey('profile-recipe'),
       tilePadding:EdgeInsets.zero,
       title:Text(tr('Profile recipe'),style:theme.textTheme.titleSmall),
       children:[
-        for(final row in profileRecipeRows(catalog,edit).entries)
+        for(final row in rows.entries)
           Padding(padding:const EdgeInsets.only(bottom:8),child:MergeSemantics(
             child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Expanded(child:Text(tr(row.key),style:theme.textTheme.bodySmall)),
