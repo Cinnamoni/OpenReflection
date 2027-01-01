@@ -3,6 +3,13 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Variations": "Variantes",
+    "Stack images": "Empiler les images",
+    "Expand stack": "Développer la pile",
+    "Collapse stack": "Réduire la pile",
+    "Unstack": "Dissocier la pile",
+    "Remove from stack": "Retirer de la pile",
+    "Could not save stacks": "Impossible d’enregistrer les piles",
     "Legacy profiles": "Anciens profils",
     "Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.": "Choisissez un profil, puis ajustez la luminosité et le contraste. Développez une section pour afficher plus de réglages.",
     "Choose a profile in the Editor. Enable Legacy profiles to include older choices.": "Choisissez un profil dans l’éditeur. Activez Anciens profils pour afficher les profils précédents.",

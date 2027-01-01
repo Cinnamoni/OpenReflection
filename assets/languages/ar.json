@@ -3,6 +3,13 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Variations": "التنويعات",
+    "Stack images": "تجميع الصور",
+    "Expand stack": "توسيع المجموعة",
+    "Collapse stack": "طي المجموعة",
+    "Unstack": "فك التجميع",
+    "Remove from stack": "إزالة من المجموعة",
+    "Could not save stacks": "تعذّر حفظ المجموعات",
     "Legacy profiles": "الملفات التعريفية القديمة",
     "Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.": "اختر ملفًا تعريفيًا ثم اضبط السطوع والتباين. وسّع أي قسم لرؤية المزيد من الخيارات.",
     "Choose a profile in the Editor. Enable Legacy profiles to include older choices.": "اختر ملفًا تعريفيًا في المحرر. فعّل الملفات التعريفية القديمة لإظهار الخيارات السابقة.",

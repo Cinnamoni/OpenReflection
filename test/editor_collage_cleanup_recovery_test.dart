@@ -65,7 +65,8 @@ void main(){
     final home=find.byKey(const ValueKey('home-create-collage'));
     await waitFor(()=>home.hitTestable().evaluate().isNotEmpty);await tap(home);
     final choose=find.text('Choose 2–12 photos');
-    if(choose.evaluate().isNotEmpty){await tester.tap(choose);}
+    final replacingDraft=choose.evaluate().isEmpty;
+    if(!replacingDraft){await tester.tap(choose);}
     else{await tap(find.byType(PopupMenuButton<String>));await tester.tap(find.text('Replace all photos'));}
     await tester.pump();await waitFor(()=>keeps.isNotEmpty&&find.text('Open in editor').evaluate().isNotEmpty);
     final open=find.ancestor(of:find.text('Open in editor'),matching:find.byWidgetPredicate((w)=>w is FilledButton));
@@ -84,7 +85,9 @@ void main(){
     await tester.tapAt(position(1));await tester.pumpAndSettle();
     expect(find.text('2 / 3'),findsOneWidget);
     await tap(find.byTooltip('Remove photo'));await waitFor(()=>keeps.length==2);
-    expect(keeps.last,[1,3,2]);expect(tester.takeException(),isNull);
+    // The process-wide draft survives widget teardown. Replace all is
+    // undoable too, so its previous fourth source remains in the history.
+    expect(keeps.last,[1,3,if(replacingDraft)4,2]);expect(tester.takeException(),isNull);
     await tap(find.byTooltip('Tools'));await tap(find.text('Undo'));
     expect(find.text('2 / 3'),findsOneWidget);
     await tap(find.byTooltip('Tools'));await tap(find.text('Redo'));

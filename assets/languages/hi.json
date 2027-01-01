@@ -3,6 +3,13 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Variations": "रूपांतर",
+    "Stack images": "चित्रों का समूह बनाएँ",
+    "Expand stack": "समूह खोलें",
+    "Collapse stack": "समूह समेटें",
+    "Unstack": "समूह भंग करें",
+    "Remove from stack": "समूह से हटाएँ",
+    "Could not save stacks": "समूह सहेजे नहीं जा सके",
     "Legacy profiles": "पुरानी प्रोफ़ाइलें",
     "Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.": "पहले प्रोफ़ाइल चुनें, फिर चमक और कंट्रास्ट बदलें। और नियंत्रण देखने के लिए अनुभाग खोलें।",
     "Choose a profile in the Editor. Enable Legacy profiles to include older choices.": "एडिटर में प्रोफ़ाइल चुनें। पहले के विकल्प देखने के लिए पुरानी प्रोफ़ाइलें चालू करें।",

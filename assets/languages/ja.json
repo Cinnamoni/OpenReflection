@@ -3,6 +3,13 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Variations": "バリエーション",
+    "Stack images": "画像をスタックにまとめる",
+    "Expand stack": "スタックを展開",
+    "Collapse stack": "スタックを折りたたむ",
+    "Unstack": "スタックを解除",
+    "Remove from stack": "スタックから外す",
+    "Could not save stacks": "スタックを保存できませんでした",
     "Legacy profiles": "旧プロファイル",
     "Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.": "プロファイルを選び、明るさとコントラストを調整します。各項目を展開すると、さらに細かく調整できます。",
     "Choose a profile in the Editor. Enable Legacy profiles to include older choices.": "エディターでプロファイルを選択します。旧プロファイルを有効にすると以前のものも表示されます。",

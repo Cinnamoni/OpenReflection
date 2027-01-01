@@ -3,6 +3,13 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Variations": "Varianter",
+    "Stack images": "Stable bilder",
+    "Expand stack": "Vis bildestabel",
+    "Collapse stack": "Skjul bildestabel",
+    "Unstack": "Løs opp stabel",
+    "Remove from stack": "Fjern fra stabel",
+    "Could not save stacks": "Kunne ikke lagre bildestablene",
     "Legacy profiles": "Eldre profiler",
     "Start with a profile, then adjust brightness and contrast. Expand a section to see more controls.": "Velg en profil og juster lysstyrke og kontrast. Utvid en del for å se flere valg.",
     "Choose a profile in the Editor. Enable Legacy profiles to include older choices.": "Velg en profil i redigeringen. Slå på Eldre profiler for å vise tidligere profiler.",
