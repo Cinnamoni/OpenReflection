@@ -119,6 +119,93 @@ List<CollagePrint> collagePlan(int count,int style,double margin,double gap,int 
   }()];
 }
 
+// A mask represents the photos already placed. At most 4096 masks per
+// template. Ties retain the user's original ordering.
+({int style,List<int> order,double visible}) smartCollage(List<Size> photos,
+    {Size canvas=_page,double margin=42,double gap=20,List<double>? zoom}){
+  final n=photos.length;
+  if(n<2||n>12)throw ArgumentError.value(n);
+  final end=(1<<n)-1;
+  var best=(style:0,order:<int>[],visible:-1.0);
+  for(int style=0;style<8;style++){
+    final frames=collagePlan(n,style,margin,gap,0,canvas:canvas);
+    final scores=[for(final frame in frames)[for(int p=0;p<n;p++)(){
+      final ratio=photos[p].aspectRatio/frame.photo.size.aspectRatio;
+      final z=zoom?[p]??1;
+      return math.min(ratio,1/ratio)/(z*z);
+    }()]];
+    final dp=List.filled(end+1,0.0),choice=List.filled(end,-1);
+    for(int mask=end-1;mask>=0;mask--){
+      int row=0;
+      for(int bits=mask;bits!=0;bits&=bits-1){row++;}
+      for(int p=0;p<n;p++){
+        final bit=1<<p;
+        if((mask&bit)!=0)continue;
+        final score=scores[row][p]+dp[mask|bit];
+        if(choice[mask]<0||score>dp[mask]+1e-9){
+          dp[mask]=score;choice[mask]=p;
+        }
+      }
+    }
+    if(dp[0]/n>best.visible+1e-9){
+      final order=<int>[];
+      for(int mask=0;mask!=end;mask|=1<<choice[mask]){order.add(choice[mask]);}
+      best=(style:style,order:order,visible:dp[0]/n);
+    }
+  }
+  return best;
+}
+
+// Move every coincident edge together. Keep the original gutter and
+// prevent a junction from sliding past an unrelated tile.
+class CollageDivider{
+  final List<Rect> source;
+  final bool vertical;
+  final double position,gap;
+  final Offset handle;
+  CollageDivider(this.source,this.vertical,this.position,this.gap,this.handle);
+  double start(Rect r)=>vertical?r.left:r.top;
+  double end(Rect r)=>vertical?r.right:r.bottom;
+  bool before(Rect r)=>(end(r)+gap/2-position).abs()<.01;
+  bool after(Rect r)=>(start(r)-gap/2-position).abs()<.01;
+  double get low=>source.where(before).map((r)=>start(r)+gap/2+math.min(96.0,end(r)-start(r))).reduce(math.max);
+  double get high=>source.where(after).map((r)=>end(r)-gap/2-math.min(96.0,end(r)-start(r))).reduce(math.min);
+  List<Rect> move(double value,Size canvas){
+    final centre=vertical?canvas.width/2:canvas.height/2;
+    if((value-centre).abs()<12)value=centre;
+    final d=value.clamp(low,high)-position;
+    return [for(final r in source)Rect.fromLTRB(
+      r.left+(vertical&&after(r)?d:0),r.top+(!vertical&&after(r)?d:0),
+      r.right+(vertical&&before(r)?d:0),r.bottom+(!vertical&&before(r)?d:0))];
+  }
+}
+
+List<CollageDivider> collageDividers(List<Rect> rects,double gap){
+  final out=<CollageDivider>[];
+  for(final v in [true,false]){
+    for(final r in rects){
+      final pos=(v?r.right:r.bottom)+gap/2;
+      if(out.any((d)=>d.vertical==v&&(d.position-pos).abs()<.01))continue;
+      final edge=CollageDivider(rects,v,pos,gap,v?Offset(pos,r.center.dy):Offset(r.center.dx,pos));
+      if(!rects.any(edge.after)||edge.high-edge.low<1)continue;
+      // Only expose complete seams, never a T junction with unmatched edges.
+      bool safe=true;
+      for(final a in rects.where((r)=>edge.before(r)||edge.after(r))){
+        for(final b in rects){
+          if(a==b)continue;
+          final overlap=v?math.min(a.bottom,b.bottom)-math.max(a.top,b.top):
+            math.min(a.right,b.right)-math.max(a.left,b.left);
+          if(overlap<=.01)continue;
+          if(edge.before(a)&&edge.start(b)>edge.end(a)-.01&&!edge.after(b)&&edge.start(b)<edge.high+gap/2-.01)safe=false;
+          if(edge.after(a)&&edge.end(b)<edge.start(a)+.01&&!edge.before(b)&&edge.end(b)>edge.low-gap/2+.01)safe=false;
+        }
+      }
+      if(safe)out.add(edge);
+    }
+  }
+  return out;
+}
+
 class _Photo {
   final int? id;
   final Uint8List? proof;
@@ -147,10 +234,12 @@ class _Collage {
   int get count=>photos.isEmpty?5:photos.length;
   bool landscape=false;
   Size get canvas=>landscape?const Size(1600,1200):_page;
-  List<CollagePrint> plan(int layout)=>collagePlan(count,layout,margin,gap,seed,canvas:canvas);
+  List<Rect>? custom;
+  List<CollagePrint> plan(int layout)=>layout==style&&custom?.length==count?
+    [for(final rect in custom!)CollagePrint(rect,layout)]:collagePlan(count,layout,margin,gap,seed,canvas:canvas);
   List<CollagePrint> get frames=>plan(style);
   void copyFrom(_Collage other){
-    style=other.style;paper=other.paper;seed=other.seed;landscape=other.landscape;
+    custom=other.custom;style=other.style;paper=other.paper;seed=other.seed;landscape=other.landscape;
     margin=other.margin;gap=other.gap;radius=other.radius;
     photos..clear()..addAll(other.photos.map((p)=>p.copy()));
   }
@@ -386,6 +475,35 @@ Future<ui.Image> _decodePrint(Uint8List data)async{
 _LayoutEditorState? _activeCollage;
 typedef _BoardStep=({_Collage board,int index});
 
+class _SeamHandle extends StatefulWidget{
+  final CollageDivider edge;
+  final double scale;
+  final VoidCallback onStart;
+  final ValueChanged<double> onMove;
+  const _SeamHandle({required this.edge,required this.scale,required this.onStart,required this.onMove});
+  @override State<_SeamHandle> createState()=>_SeamHandleState();
+}
+class _SeamHandleState extends State<_SeamHandle>{
+  late Offset origin;
+  late double start;
+  void step(double delta){widget.onStart();widget.onMove(widget.edge.position+delta);}
+  @override Widget build(BuildContext context){
+    final v=widget.edge.vertical;
+    return Semantics(label:tr('Resize sections'),onIncrease:()=>step(24),onDecrease:()=>step(-24),
+      child:CallbackShortcuts(bindings:{
+        SingleActivator(v?LogicalKeyboardKey.arrowLeft:LogicalKeyboardKey.arrowUp):()=>step(-24),
+        SingleActivator(v?LogicalKeyboardKey.arrowRight:LogicalKeyboardKey.arrowDown):()=>step(24),
+      },child:Focus(child:MouseRegion(cursor:v?SystemMouseCursors.resizeLeftRight:SystemMouseCursors.resizeUpDown,
+        child:GestureDetector(behavior:HitTestBehavior.opaque,
+          onPanStart:(d){origin=d.globalPosition;start=widget.edge.position;widget.onStart();},
+          onPanUpdate:(d){
+            final delta=d.globalPosition-origin;
+            widget.onMove(start+(v?delta.dx:delta.dy)*widget.scale);
+          },child:SizedBox.square(dimension:48,child:Center(child:CircleAvatar(radius:16,
+            child:_StudioIcon(v?Icons.swap_horiz:Icons.swap_vert)))))))));
+  }
+}
+
 class _LayoutEditorState extends State<LayoutEditor>{
   final model=_draftCollage;
   int selected=0,tab=0,tool=0;
@@ -536,6 +654,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           if(mode!='Add'){model.photos.clear();}
           selected=model.photos.length;model.photos.addAll(fresh);
         }
+        if(mode!='Replace')model.custom=null;
         fresh.clear();
       });
       while(past.isNotEmpty&&live.map((p)=>p.thumb).toSet().length>24){past.removeAt(0);}
@@ -549,7 +668,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   void remove(){
     if(busy)return;
     endCropGesture();
-    remember();model.photos.removeAt(selected);
+    remember();model.custom=null;model.photos.removeAt(selected);
     update(()=>selected=math.min(selected,model.photos.length-1));
     collect();
     unawaited(prune());
@@ -603,6 +722,30 @@ class _LayoutEditorState extends State<LayoutEditor>{
       if(frames[i].frame.contains(frames[i].local(p)))return i;
     }
     return -1;
+  }
+  bool resizing=false;
+  void smart(){
+    final chosen=current;
+    if(busy||chosen==null)return;
+    final plan=smartCollage([for(final p in model.photos)p.size],canvas:model.canvas,
+      margin:model.margin,gap:model.gap,zoom:[for(final p in model.photos)p.zoom]);
+    final ordered=[for(final i in plan.order)model.photos[i]];
+    edit((){
+      model.custom=null;model.style=plan.style;
+      model.photos..clear()..addAll(ordered);
+      selected=ordered.indexOf(chosen);
+      tab=0;
+    });
+  }
+  Widget handles(double scale){
+    final edges=collageDividers([for(final f in model.frames)f.frame],model.gap);
+    return Stack(children:[for(final edge in edges)
+      Positioned(left:edge.handle.dx/scale-24,top:edge.handle.dy/scale-24,
+        child:_SeamHandle(edge:edge,scale:scale,
+          onStart:(){if(!busy)remember();},
+          onMove:(value){if(!busy&&resizing&&model.style<8&&model.count==edge.source.length){
+            update(()=>model.custom=edge.move(value,model.canvas));
+          }}))]);
   }
   int moving=-1,target=-1;
   void cancelMove(){moving=target=-1;}
@@ -692,7 +835,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
         });
       },
       onScaleEnd:(_)=>endCropGesture(),
-      child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:target>=0?target:selected))),
+      child:ClipRect(child:Stack(fit:StackFit.expand,children:[
+        CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:target>=0?target:selected)),
+        if(resizing&&model.style<8&&current!=null)handles(scale),
+      ])),
     )),_nudgeKeys((delta){
       final p=current;
       if(p==null||busy||touched>=0)return;
@@ -708,7 +854,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     padding:_desktop?const EdgeInsets.symmetric(horizontal:_WinSpace.panel,vertical:_WinSpace.micro):const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>SizedBox(width:_desktop?_gap:5),itemCount:_styles.length,
     itemBuilder:(_,i)=>_collageLayoutChoice(context,model,i,selected:model.style==i,
-      duration:choiceMotion,onTap:()=>edit(()=>model.style=i))));
+      duration:choiceMotion,onTap:()=>edit((){model.style=i;model.custom=null;}))));
   Widget spacing(){
     final val=[model.margin,model.gap,model.radius][tool];
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
@@ -718,6 +864,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       ],alignment:MainAxisAlignment.spaceEvenly),
       Row(children:[
         Expanded(child:Slider(value:val,max:[100.0,58.0,80.0][tool],onChanged:(x)=>edit((){
+          if(tool!=2)model.custom=null;
           if(tool==0)model.margin=x;else if(tool==1)model.gap=x;else model.radius=x;
         },'spacing$tool'))),
         Padding(padding:const EdgeInsets.only(right:8),child:Text('${val.round()} px')),
@@ -748,7 +895,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           mainAxisExtent:(layouts?84:66)+MediaQuery.textScalerOf(context).scale(13)*1.5),
         itemCount:labels.length,itemBuilder:(_,i)=>layouts?
           _collageLayoutChoice(context,model,i,selected:model.style==i,
-            duration:choiceMotion,onTap:()=>edit(()=>model.style=i)):paperChoice(i));
+            duration:choiceMotion,onTap:()=>edit((){model.style=i;model.custom=null;})):paperChoice(i));
     });
   }
   Widget cropTools(){
@@ -772,9 +919,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
             switch(value){
               case 0:history(false);
               case 1:history(true);
-              case 2:edit(()=>model.landscape=!model.landscape);
+              case 2:edit((){model.custom=null;model.landscape=!model.landscape;});
+              case 3:smart();
+              case 4:update(()=>resizing=!resizing);
             }
           },itemBuilder:(_)=>[
+            PopupMenuItem(value:3,enabled:!empty,child:Text(tr('Smart layout'))),
+            CheckedPopupMenuItem(value:4,checked:resizing,enabled:resizing||(!empty&&model.style<8),child:Text(tr('Resize sections'))),
             PopupMenuItem(value:0,enabled:past.isNotEmpty,child:Text(tr('Undo'))),
             PopupMenuItem(value:1,enabled:future.isNotEmpty,child:Text(tr('Redo'))),
             PopupMenuItem(value:2,child:Text(tr(model.landscape?'Portrait':'Landscape'))),
