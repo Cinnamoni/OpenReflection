@@ -1140,18 +1140,30 @@ extension _DesktopStudioWorkspace on _StudioState{
                   title:Text(tr('Frame simulation'),style:Theme.of(ctx).textTheme.titleSmall),tilePadding:_WinSpace.inspectorLabel,
                   dense:true,backgroundColor:Theme.of(ctx).colorScheme.surfaceContainerLow,
                   children:[
-                    SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('E Ink preview')),
+                    SwitchListTile(key:const ValueKey('windows-paper-enabled'),
+                      contentPadding:_WinSpace.inspectorLabel,dense:true,title:Text(tr('E Ink preview')),
                       value:values['paper']==1,onChanged:canOpen?(on)=>change({'paper':on?1:0}):null),
-                    for(final key in ['light','distanceSim'])...[
-                      Align(alignment:AlignmentDirectional.centerStart,
-                        child:Text(tr(key=='light'?'Lighting':'Viewing distance'))),
-                      Wrap(spacing:4,runSpacing:4,children:[
-                        for(int k=0;k<4;k++)ChoiceChip(
-                          key:ValueKey('windows-paper-$key-$k'),
-                          label:Text(tr((key=='light'?['Daylight','Warm','Cool','Dim']:['Pixels','60 cm','1 m','2 m'])[k])),
-                          selected:values[key]==k,onSelected:canOpen?(_)=>change({key:k,'paper':1}):null),
-                      ]),
-                    ],
+                    Padding(padding:_WinSpace.inspectorLabel.add(const EdgeInsets.only(bottom:_WinSpace.panel)),
+                      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                        Text(tr('Preview only · Uses camera measurements when available'),
+                          style:Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                            color:highContrast?Theme.of(ctx).colorScheme.onSurface:
+                              Theme.of(ctx).colorScheme.onSurfaceVariant)),
+                        const SizedBox(height:_WinSpace.panel),
+                        for(final key in ['light','distanceSim'])...[
+                          Text(tr(key=='light'?'Lighting':'Viewing distance'),
+                            key:ValueKey('windows-paper-heading-$key'),style:Theme.of(ctx).textTheme.titleSmall),
+                          const SizedBox(height:_WinSpace.related),
+                          Wrap(key:ValueKey('windows-paper-options-$key'),
+                            spacing:_WinSpace.related,runSpacing:_WinSpace.related,children:[
+                              for(int k=0;k<4;k++)ChoiceChip(
+                                key:ValueKey('windows-paper-$key-$k'),
+                                label:Text(tr((key=='light'?['Daylight','Warm','Cool','Dim']:['Pixels','60 cm','1 m','2 m'])[k])),
+                                selected:values[key]==k,onSelected:canOpen?(_)=>change({key:k,'paper':1}):null),
+                            ]),
+                          if(key=='light')const SizedBox(height:_WinSpace.panel),
+                        ],
+                      ])),
                   ]),
                 const SizedBox(height:8),
                 ],
