@@ -102,7 +102,9 @@ void main(){
         pending.complete(Uint8List(0));await tester.pumpAndSettle();
         expect(positions(),compact);
         expect(tester.widget<FilledButton>(apply).onPressed,isNull);
-        await tester.tap(find.text(app.tr('Retry preview')));await settleCatalogueProof(tester);
+        final retry=find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Retry preview')));
+        expect(retry.hitTestable(),findsOneWidget);
+        await tester.tap(retry);await settleCatalogueProof(tester);
         expect(positions(),compact);expect(proofs,2);
         expect(tester.widget<FilledButton>(apply).onPressed,isNotNull);
         expect(apply.hitTestable(),findsOneWidget);

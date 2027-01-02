@@ -521,7 +521,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
                       reportFrame(failed:true);return const SizedBox.expand();
                     }),
                 ])),
-              if(!loading&&!valid)Center(child:TextButton(
+              if(!_desktop&&!loading&&!valid)Center(child:TextButton(
                 onPressed:retry,
                 child:Column(mainAxisSize:MainAxisSize.min,children:[
                   const _StudioIcon(Icons.refresh),Text(tr('Retry preview'),textAlign:TextAlign.center),
@@ -536,6 +536,16 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
                       child:move?TickerMode(enabled:loading,child:const CircularProgressIndicator(strokeWidth:2.5)):
                         const _StudioIcon(Icons.hourglass_top,size:24))))))))),
             ]))));
+        // The desktop proof is often a narrow portrait inside a much wider
+        // pane. Keep recovery in the pane, not inside the artwork's aspect
+        // ratio, so long translated labels can wrap without clipping.
+        Widget proofPane()=>_desktop?Stack(alignment:Alignment.center,children:[
+          Center(child:frame),
+          if(!loading&&!valid)Positioned.fill(child:Center(child:TextButton.icon(
+            onPressed:retry,icon:const _StudioIcon(Icons.refresh),
+            label:Text(tr('Retry preview'),textAlign:TextAlign.center),
+          ))),
+        ]):Center(child:frame);
         final back=TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Back')));
         // The enlarged proof must finish before it can be applied.
         final apply=FilledButton(onPressed:valid?()=>Navigator.pop(ctx,true):null,child:Text(tr('Apply')));
@@ -552,7 +562,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
             child:LayoutBuilder(builder:(context,box){
               final compact=details!=null||box.maxHeight<430||MediaQuery.textScalerOf(context).scale(14)>20;
               if(!compact)return Column(mainAxisSize:MainAxisSize.min,children:[
-                header,const SizedBox(height:12),Flexible(child:frame),
+                header,const SizedBox(height:12),Flexible(child:_desktop?proofPane():frame),
                 const SizedBox(height:14),actions,
               ]);
               // Keep the inspected recipe's name in view while its longer
@@ -585,10 +595,10 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
               return SizedBox(width:box.maxWidth,height:box.maxHeight,child:Column(children:[
                 Expanded(child:wide?Row(children:[
                   Expanded(child:Center(child:reading())),const SizedBox(width:12),
-                  Expanded(child:Center(child:frame)),
+                  Expanded(child:proofPane()),
                 ]):LayoutBuilder(builder:(_,body)=>Column(children:[
                   ConstrainedBox(constraints:BoxConstraints(maxHeight:body.maxHeight*.37),child:reading()),
-                  const SizedBox(height:8),Expanded(child:Center(child:frame)),
+                  const SizedBox(height:8),Expanded(child:proofPane()),
                 ]))),
                 const SizedBox(height:10),actions,
               ]));
