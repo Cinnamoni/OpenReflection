@@ -161,12 +161,14 @@ void main(){
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     f.size(tester,const Size(1280,900));
     final saved=<Map<String,dynamic>>[];
+    final longAlbum=lang=='ar'?'دراسات تصويرية طويلة للزهور والمناظر الطبيعية في متحف الفن خلال المساء':'Botanical studies and landscape photographs from the museum in fading evening light';
+    final tagged={a:{'name':'Compact artwork','album':longAlbum}};
     f.messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
         case 'claimLaunchAnimation':return false;
         case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
           'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
-          'languageCode':lang,'projectTags':jsonEncode({a:{'name':'Compact artwork'}})};
+          'languageCode':lang,'projectTags':jsonEncode(tagged)};
         case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off','languageCode':lang};
         case 'projects':return [[a,1700000000001,f.png,1048576,1]];
         case 'list':return [];
@@ -174,7 +176,7 @@ void main(){
         case 'libraryEdit':return jsonEncode({'Profile':0});
         case 'thumb':return f.png;
         case 'libraryBrowse':return true;
-        case 'libraryIndex':return jsonEncode({'tags':{a:{'name':'Compact artwork'}},'trash':[],'photos':[],'browse':{}});
+        case 'libraryIndex':return jsonEncode({'tags':tagged,'trash':[],'photos':[],'browse':{}});
         case 'desktopLibraryClassification':return '{}';
         case 'desktopSmartCollections':return jsonEncode(saved);
         case 'saveDesktopSmartCollection':
@@ -188,7 +190,7 @@ void main(){
     await tester.tap(find.byKey(const ValueKey('windows-home-library')));await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('windows-smart-menu')));await tester.pumpAndSettle();
     await tester.tap(find.text(app.tr('New smart collection')));await tester.pumpAndSettle();
-    final dialog=find.byType(AlertDialog);
+    final dialog=find.byKey(const ValueKey('windows-form-dialog'));
     expect(dialog,findsOneWidget);
     Finder field(String key)=>find.byKey(ValueKey(key));
     final scope=field('windows-smart-scope'),sort=field('windows-smart-order');
@@ -197,8 +199,8 @@ void main(){
       final a=tester.getRect(first),b=tester.getRect(second);
       expect(a.top,closeTo(b.top,1));
       expect(a.width,closeTo(b.width,1));
-      if(lang=='ar')expect(a.left-b.right,closeTo(12,1));
-      else expect(b.left-a.right,closeTo(12,1));
+      if(lang=='ar')expect(a.left-b.right,closeTo(8,1));
+      else expect(b.left-a.right,closeTo(8,1));
     }
     aligned(scope,sort);aligned(rating,label);
     aligned(field('windows-smart-rule:Favourites'),field('windows-smart-rule:Sent'));
@@ -217,6 +219,15 @@ void main(){
     expect(tester.getRect(sort).top,greaterThan(tester.getRect(scope).bottom));
     expect(tester.takeException(),isNull);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final album=field('windows-smart-rule:Album');
+    await tester.ensureVisible(album);await tester.pumpAndSettle();
+    expect(album.hitTestable(),findsOneWidget);
+    await tester.tap(album);await tester.pumpAndSettle();
+    final option=find.text(longAlbum).hitTestable().last;
+    expect(tester.widget<Text>(option).maxLines,isNull);
+    await tester.tap(option);await tester.pumpAndSettle();
+    expect(find.descendant(of:album,matching:find.byTooltip(longAlbum)),findsOneWidget);
+    expect(saved,isEmpty);
     tester.view.physicalSize=const Size(480,320);await tester.pumpAndSettle();
     expect(tester.takeException(),isNull);
     tester.view.physicalSize=const Size(320,240);await tester.pumpAndSettle();
@@ -229,6 +240,7 @@ void main(){
     expect(save.hitTestable(),findsOneWidget);
     await tester.tap(save);await tester.pumpAndSettle();
     expect(saved.single['name'],'Compact study');
+    expect(saved.single['rules'],{'Album':longAlbum});
     expect(tester.takeException(),isNull);
     final search=find.byType(TextField);
     await tester.ensureVisible(search);await tester.pumpAndSettle();
