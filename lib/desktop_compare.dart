@@ -749,10 +749,21 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
             SizedBox(height:96,width:double.infinity,child:CustomPaint(
               key:const ValueKey('compare-histogram'),
               painter:_DesktopHistogram(data,luminanceOnly,Theme.of(context).colorScheme.onSurface))),
-            Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-              const Text('0'),Expanded(child:Text(tr(luminanceOnly?'Linear Y · log counts':'RGB · log counts'),
-                textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),const Text('255'),
-            ]),
+            // The histogram paints bin zero at the physical left and bin
+            // 255 at the right. Keep its axis matched in RTL as well.
+            Row(key:const ValueKey('compare-histogram-axis'),textDirection:TextDirection.ltr,
+              mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+                Text('0',key:const ValueKey('compare-histogram-min'),textDirection:TextDirection.ltr,
+                  style:Theme.of(context).textTheme.labelMedium),
+                const SizedBox(width:_WinSpace.micro),
+                Expanded(child:Text(tr(luminanceOnly?'Linear Y · log counts':'RGB · log counts'),
+                  key:const ValueKey('compare-histogram-caption'),
+                  textDirection:Directionality.of(context),textAlign:TextAlign.center,
+                  style:Theme.of(context).textTheme.bodySmall)),
+                const SizedBox(width:_WinSpace.micro),
+                Text('255',key:const ValueKey('compare-histogram-max'),textDirection:TextDirection.ltr,
+                  style:Theme.of(context).textTheme.labelMedium),
+              ]),
             Divider(height:highContrast?_WinSpace.section:_inset),
             Text(tr('Clipping endpoints'),style:Theme.of(context).textTheme.titleSmall),
             const SizedBox(height:6),
@@ -767,7 +778,10 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           Text(tr('Colour sampler'),style:Theme.of(context).textTheme.titleSmall),
           if(sample==null)analysisNote('Click either image to sample the same pixel in both.')
           else...[
-            Text('x: ${sample.$1}   y: ${sample.$2}',key:const ValueKey('compare-sample-coordinate')),
+            Text('x: ${sample.$1}   y: ${sample.$2}',key:const ValueKey('compare-sample-coordinate'),
+              textDirection:TextDirection.ltr,
+              style:Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontFeatures:const [ui.FontFeature.tabularFigures()])),
             if(originalRaster!=null&&renderedRaster!=null)...[
               _DesktopSampleReadout('Original',originalRaster!.sample(sample.$1,sample.$2)),
               _DesktopSampleReadout('Rendered',renderedRaster!.sample(sample.$1,sample.$2)),
@@ -943,8 +957,10 @@ class _EndpointCount extends StatelessWidget{
     child:Row(children:[
       Container(width:12,height:12,decoration:BoxDecoration(color:colour,
         border:Border.all(color:Theme.of(context).colorScheme.outline),borderRadius:BorderRadius.circular(2))),
-      const SizedBox(width:7),Expanded(child:Text(tr(label))),
-      Text('${(count*100/total).toStringAsFixed(1)}%',style:Theme.of(context).textTheme.bodyMedium?.copyWith(
+      const SizedBox(width:_WinSpace.related),Expanded(child:Text(tr(label))),
+      const SizedBox(width:_WinSpace.related),
+      Text('${(count*100/total).toStringAsFixed(1)}%',textDirection:TextDirection.ltr,
+        style:Theme.of(context).textTheme.bodyMedium?.copyWith(
         fontWeight:FontWeight.w600,fontFeatures:const [ui.FontFeature.tabularFigures()])),
     ]));
 }
@@ -955,15 +971,20 @@ class _DesktopSampleReadout extends StatelessWidget{
   const _DesktopSampleReadout(this.title,this.sample);
   @override Widget build(BuildContext context){
     final lab=sample.lab;
-    return Padding(padding:const EdgeInsets.only(top:8),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    final numbers=Theme.of(context).textTheme.bodyMedium?.copyWith(
+      fontFeatures:const [ui.FontFeature.tabularFigures()]);
+    return Padding(padding:const EdgeInsets.only(top:_WinSpace.related),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Container(width:28,height:28,decoration:BoxDecoration(
         color:Color.fromARGB(255,sample.red,sample.green,sample.blue),
         borderRadius:BorderRadius.circular(4),border:Border.all(color:Theme.of(context).colorScheme.outline))),
       const SizedBox(width:8),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
-        SelectableText('RGB ${sample.red}, ${sample.green}, ${sample.blue}'),
-        SelectableText('Lab D65 ${lab.$1.toStringAsFixed(1)}, ${lab.$2.toStringAsFixed(1)}, ${lab.$3.toStringAsFixed(1)}'),
+        const SizedBox(height:_WinSpace.micro),
+        SelectableText('RGB ${sample.red}, ${sample.green}, ${sample.blue}',
+          textDirection:TextDirection.ltr,style:numbers),
+        SelectableText('Lab D65 ${lab.$1.toStringAsFixed(1)}, ${lab.$2.toStringAsFixed(1)}, ${lab.$3.toStringAsFixed(1)}',
+          textDirection:TextDirection.ltr,style:numbers),
       ])),
     ]));
   }

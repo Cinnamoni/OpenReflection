@@ -164,6 +164,40 @@ void main(){
     expect(tester.widget<Text>(field('compare-stat-contrast')).textDirection,language=='ar'?TextDirection.rtl:TextDirection.ltr);
     await tester.ensureVisible(field('compare-stat-throughput'));await tester.pumpAndSettle();
     expect(field('compare-stat-throughput').hitTestable(),findsOneWidget);
+    // Numeric axes keep their physical direction at both text sizes while
+    // the caption follows the active language. Sample readouts are not
+    // mirrored, and toggling histogram views never requests a new proof.
+    Future<void> checkAxis()async{
+      final histogram=field('compare-histogram'),axis=field('compare-histogram-axis');
+      final min=field('compare-histogram-min'),max=field('compare-histogram-max');
+      final caption=field('compare-histogram-caption');
+      await tester.ensureVisible(axis);await tester.pumpAndSettle();
+      final plot=tester.getRect(histogram);
+      expect(tester.getRect(min).left,closeTo(plot.left,1));
+      expect(tester.getRect(max).right,closeTo(plot.right,1));
+      expect(tester.getRect(min).right,lessThan(tester.getRect(caption).left));
+      expect(tester.getRect(caption).right,lessThan(tester.getRect(max).left));
+      expect(tester.widget<Text>(caption).textDirection,
+        language=='ar'?TextDirection.rtl:TextDirection.ltr);
+      expect(read('compare-histogram-min'),'0');
+      expect(read('compare-histogram-max'),'255');
+    }
+    await checkAxis();
+    final luminance=find.widgetWithText(ChoiceChip,app.tr('Luminance'));
+    await tester.ensureVisible(luminance);await tester.pumpAndSettle();
+    await tester.tap(luminance);await tester.pumpAndSettle();
+    expect(read('compare-histogram-caption'),app.tr('Linear Y · log counts'));
+    await checkAxis();
+    final pane=field('compare-original-pane');
+    await tester.tapAt(tester.getCenter(pane));await tester.pumpAndSettle();
+    final coordinate=field('compare-sample-coordinate');
+    await tester.ensureVisible(coordinate);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(coordinate).textDirection,TextDirection.ltr);
+    final sample=find.byWidgetPredicate((w)=>w is SelectableText&&w.data=='RGB 0, 0, 0');
+    expect(sample,findsOneWidget);
+    expect(tester.widget<SelectableText>(sample).textDirection,TextDirection.ltr);
+    tester.platformDispatcher.textScaleFactorTestValue=1;await tester.pumpAndSettle();
+    await checkAxis();
     expect(renders,count);expect(drafts,draftCount);expect(lastRecipe,recipe);expect(tester.takeException(),isNull);
     tester.platformDispatcher.textScaleFactorTestValue=1;await tester.pumpAndSettle();
     await closeStats();
