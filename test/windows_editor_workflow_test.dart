@@ -313,6 +313,45 @@ void main(){
       expect(refreshes.last['paper'],0);
       expect(find.byTooltip('Turn off E Ink simulation'),findsNothing);
       expect(renders,count,reason:'Simulation refreshes only the display');
+      final simulation=find.byKey(const PageStorageKey('windows-paper-simulation'));
+      final inspector=find.byKey(const PageStorageKey('windows-adjustment-list'));
+      if(simulation.evaluate().isEmpty){
+        await tester.scrollUntilVisible(simulation,200,
+          scrollable:find.descendant(of:inspector,matching:find.byType(Scrollable)).first);
+      }
+      await tap(simulation);
+      final light=find.byKey(const ValueKey('windows-paper-heading-light'));
+      final distance=find.byKey(const ValueKey('windows-paper-heading-distanceSim'));
+      final lamp=find.byKey(const ValueKey('windows-paper-options-light'));
+      final viewing=find.byKey(const ValueKey('windows-paper-options-distanceSim'));
+      void checkSimulation(){
+        expect(tester.getRect(light).left,closeTo(tester.getRect(distance).left,1));
+        expect(tester.getRect(light).left,closeTo(tester.getRect(lamp).left,1));
+        expect(tester.getRect(distance).left,closeTo(tester.getRect(viewing).left,1));
+        expect(tester.getRect(lamp).top-tester.getRect(light).bottom,closeTo(8,1));
+        expect(tester.getRect(distance).top-tester.getRect(lamp).bottom,closeTo(12,1));
+        expect(tester.getRect(viewing).top-tester.getRect(distance).bottom,closeTo(8,1));
+        expect(tester.takeException(),isNull);
+      }
+      checkSimulation();
+      final previewCount=refreshes.length;
+      tester.platformDispatcher.textScaleFactorTestValue=1.25;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      checkSimulation();
+      expect(refreshes,hasLength(previewCount));
+      final warm=find.byKey(const ValueKey('windows-paper-light-1'));
+      await tap(warm);
+      expect(refreshes.last['paper'],1);expect(refreshes.last['light'],1);
+      await tap(find.byKey(const ValueKey('windows-paper-distanceSim-2')));
+      expect(refreshes.last['distanceSim'],2);
+      await tap(find.byKey(const ValueKey('windows-paper-light-0')));
+      await tap(find.byKey(const ValueKey('windows-paper-distanceSim-0')));
+      await tap(find.byKey(const ValueKey('windows-paper-enabled')));
+      expect(refreshes.last['paper'],0);expect(renders,count);
+      tester.platformDispatcher.textScaleFactorTestValue=1;
+      await tester.pumpAndSettle();
+      await tap(simulation);
       if(pro){
         await menu('Tools');expect(tester.widget<MenuItemButton>(item('Options')).onPressed,isNotNull);
         expect(item('Tools'),findsNothing);
