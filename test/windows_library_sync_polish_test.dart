@@ -108,6 +108,9 @@ void main(){
     await tester.tap(review);await tester.pumpAndSettle();
     expect(reviewed,copy);
     expect(calls.last,'librarySyncDismiss');
+    final dismissedCalls=List<String>.of(calls);
+    await tester.pump(const Duration(seconds:5));
+    expect(calls,dismissedCalls);
     expect(starts,hasLength(1));
     expect(reimports,isEmpty);
     expect(tester.takeException(),isNull);

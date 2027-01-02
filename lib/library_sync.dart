@@ -62,14 +62,18 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> with WidgetsBind
     if(mounted)history=rows.whereType<Map>().toList();
   }
   Future<void> poll({bool force=false})async{
-    if(!mounted||pending||WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused)return;
+    // The exit transition may leave this state mounted after the native
+    // session has been dismissed. Never poll a closing or covered route.
+    if(!mounted||(_desktop&&ModalRoute.of(context)?.isCurrent!=true)||pending||
+        WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused)return;
     if(!force&&!running&&++idleTicks<6)return;
     idleTicks=0;
     final previous=status,oldPhase=phase;
     pending=true;
     try{
       await readStatus();
-      if(!running&&(force||phase!=oldPhase||!mapEquals(status,previous)))await readHistory();
+      if(mounted&&(!_desktop||ModalRoute.of(context)?.isCurrent==true)&&!running&&
+          (force||phase!=oldPhase||!mapEquals(status,previous)))await readHistory();
     }catch(_){phase='error';}
     finally{pending=false;if(mounted&&(force||phase!=oldPhase||!mapEquals(status,previous)))setState((){});}
   }
