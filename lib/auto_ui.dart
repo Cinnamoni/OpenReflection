@@ -669,21 +669,34 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
   void swapPair()=>setState((){final old=a;a=b;b=old;refresh();});
   String label(int id)=>'${_recipeTitle(widget.results.labels[id])} · ${widget.results.score(id)}';
-  Widget selector(bool first)=>Expanded(child:Padding(padding:_desktop?EdgeInsets.zero:const EdgeInsets.symmetric(horizontal:4),
-    child:DropdownButtonFormField<int>(isExpanded:true,value:first?a:b,
-      itemHeight:_desktop?kMinInteractiveDimension:null,
-      selectedItemBuilder:_desktop?null:(_)=>[
+  Widget selector(bool first)=>Padding(padding:_desktop?EdgeInsets.zero:const EdgeInsets.symmetric(horizontal:4),
+    child:DropdownButtonFormField<int>(
+      key:_desktop?ValueKey('windows-auto-pair-selector-${first?'A':'B'}'):null,
+      isExpanded:true,value:first?a:b,itemHeight:null,
+      selectedItemBuilder:(_)=>[
         for(final i in widget.results.rankedIds)if(i!=(first?b:a))
-          Align(alignment:AlignmentDirectional.centerStart,child:Text(label(i),
-            overflow:TextOverflow.ellipsis,maxLines:1))],
+          Align(alignment:AlignmentDirectional.centerStart,
+            child:_desktop?Tooltip(message:label(i),excludeFromSemantics:true,
+              child:Text(label(i),overflow:TextOverflow.ellipsis,maxLines:1)):
+              Text(label(i),overflow:TextOverflow.ellipsis,maxLines:1))],
       decoration:InputDecoration(labelText:first?'A':'B',isDense:true,border:_desktop?null:const OutlineInputBorder()),
       items:[for(final i in widget.results.rankedIds)if(i!=(first?b:a))
-        DropdownMenuItem(value:i,child:_desktop?Text(label(i),overflow:TextOverflow.ellipsis,maxLines:1):
-          ConstrainedBox(constraints:const BoxConstraints(minHeight:_target),
-            child:Align(alignment:AlignmentDirectional.centerStart,child:Text(label(i)))))],
-      onChanged:(value){if(value!=null)setState((){if(first){a=value;}else{b=value;}refresh();});})));
+        DropdownMenuItem(value:i,child:ConstrainedBox(
+          constraints:BoxConstraints(minHeight:_desktop?kMinInteractiveDimension:_target),
+          child:Align(alignment:AlignmentDirectional.centerStart,child:_desktop?
+            Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+              child:Text(label(i))):Text(label(i)))))],
+      onChanged:(value){if(value!=null)setState((){if(first){a=value;}else{b=value;}refresh();});}));
   Widget get header=>Padding(padding:const EdgeInsets.fromLTRB(12,4,12,4),child:Column(children:[
-    Row(children:[selector(true),if(_desktop)const SizedBox(width:_gap),selector(false)]),
+    if(_desktop)LayoutBuilder(builder:(context,box){
+      final scale=MediaQuery.textScalerOf(context).scale(16);
+      if(box.maxWidth>=math.max(600.0,34*scale))
+        return Row(children:[Expanded(child:selector(true)),const SizedBox(width:_WinSpace.related),
+          Expanded(child:selector(false))]);
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        selector(true),const SizedBox(height:_WinSpace.related),selector(false),
+      ]);
+    })else Row(children:[Expanded(child:selector(true)),Expanded(child:selector(false))]),
     Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:_desktop?_gap:0,children:[
       // Keep the mode choices the same width in either state so a check
       // mark cannot reflow the header and resize the inspected artwork.

@@ -213,6 +213,12 @@ void main(){
         final close=find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Close')));
         await tap(close);
         expect(dialog,findsNothing);
+        final selectorA=find.byKey(const ValueKey('windows-auto-pair-selector-A'));
+        final selectorB=find.byKey(const ValueKey('windows-auto-pair-selector-B'));
+        expect(tester.getRect(selectorB).top-tester.getRect(selectorA).bottom,closeTo(8,1));
+        expect(tester.getRect(selectorA).width,closeTo(tester.getRect(selectorB).width,1));
+        await tester.ensureVisible(selectorB);await tester.pumpAndSettle();
+        expect(selectorB.hitTestable(),findsOneWidget);
         expect(last,before);expect(renders,count);expect(scoreCalls,scored);expect(previews,previewCount);
         expect(tester.takeException(),isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -309,6 +315,35 @@ void main(){
       expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==92),findsOneWidget);
       expect(tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>).first).value,1);
       final proofBefore=Map.of(last),proofRenders=renders,proofScores=scoreCalls,proofPreviews=previews;
+      final selectorA=find.byKey(const ValueKey('windows-auto-pair-selector-A'));
+      final selectorB=find.byKey(const ValueKey('windows-auto-pair-selector-B'));
+      final fieldA=find.descendant(of:selectorA,matching:find.byType(DropdownButton<int>));
+      final fieldB=find.descendant(of:selectorB,matching:find.byType(DropdownButton<int>));
+      final valueBefore=(tester.widget<DropdownButton<int>>(fieldA).value,tester.widget<DropdownButton<int>>(fieldB).value);
+      expect(tester.getRect(selectorA).top,closeTo(tester.getRect(selectorB).top,1));
+      expect(tester.getRect(selectorB).left-tester.getRect(selectorA).right,closeTo(8,1));
+      expect(find.descendant(of:selectorA,matching:find.byType(Tooltip)),findsWidgets);
+      final oldProofs=Map.of(proofs);
+      tester.view.physicalSize=const Size(560,400);tester.platformDispatcher.textScaleFactorTestValue=2;
+      await tester.pumpAndSettle();
+      expect(tester.getRect(selectorB).top-tester.getRect(selectorA).bottom,closeTo(8,1));
+      expect(tester.getRect(selectorA).width,closeTo(tester.getRect(selectorB).width,1));
+      await tester.ensureVisible(selectorB);await tester.pumpAndSettle();
+      expect(selectorB.hitTestable(),findsOneWidget);
+      // Menu names wrap rather than clipping to a single line at double scale.
+      await tap(selectorB);
+      expect(find.byType(DropdownMenuItem<int>),findsWidgets);
+      for(final item in find.byType(DropdownMenuItem<int>).evaluate()){
+        final name=find.descendant(of:find.byWidget(item.widget),matching:find.byType(Text));
+        for(final text in name.evaluate())expect((text.widget as Text).maxLines,isNull);
+      }
+      await press(LogicalKeyboardKey.escape);
+      expect(tester.takeException(),isNull);
+      tester.view.physicalSize=const Size(1440,900);tester.platformDispatcher.textScaleFactorTestValue=1;
+      await tester.pumpAndSettle();
+      expect((tester.widget<DropdownButton<int>>(fieldA).value,tester.widget<DropdownButton<int>>(fieldB).value),valueBefore);
+      expect(proofs,oldProofs);expect(last,proofBefore);expect(renders,proofRenders);
+      expect(scoreCalls,proofScores);expect(previews,proofPreviews);
       await press(LogicalKeyboardKey.keyD);
       final breakdown=find.byKey(const ValueKey('windows-form-dialog'));
       final candidateA=find.byKey(const ValueKey('windows-auto-score-breakdown-A'));
