@@ -106,6 +106,21 @@ void main(){
       final apply=find.byKey(const ValueKey('windows-collage-creative-apply'));
       final cancel=find.byKey(const ValueKey('windows-collage-creative-cancel'));
       expect(dialog,desktop?findsOneWidget:findsNothing);
+      final creativeSlider=find.byKey(const ValueKey('windows-collage-creative-slider-Text size'));
+      final creativeLabel=find.byKey(const ValueKey('windows-collage-creative-label-Text size'));
+      final creativeValue=find.byKey(const ValueKey('windows-collage-creative-value-Text size'));
+      Future<double> checkCreativeValue(TextDirection direction)async{
+        await tester.ensureVisible(creativeSlider);await tester.pumpAndSettle();
+        expect(creativeSlider.hitTestable(),findsOneWidget);
+        final value=tester.widget<Slider>(creativeSlider).value;
+        expect(tester.widget<Text>(creativeValue).data,'${value.round()+24}');
+        final labelRect=tester.getRect(creativeLabel),numberRect=tester.getRect(creativeValue);
+        expect(direction==TextDirection.rtl?labelRect.left-numberRect.right:numberRect.left-labelRect.right,
+          greaterThanOrEqualTo(8));
+        expect(tester.takeException(),isNull);
+        return value;
+      }
+      double? chosenTextSize;
       if(desktop){
         expect(title,findsOneWidget);
         expect(tester.getRect(preview).right,lessThan(tester.getRect(controls).left));
@@ -115,10 +130,17 @@ void main(){
       await tester.pumpAndSettle();
       final beforeRenders=renders,beforeCrops=crops.length;
       if(desktop){
+        final initial=await checkCreativeValue(TextDirection.ltr);
+        final rect=tester.getRect(creativeSlider);
+        await tester.tapAt(Offset(rect.left+rect.width*(initial>25 ? .25 : .75),rect.center.dy));
+        await tester.pumpAndSettle();
+        chosenTextSize=await checkCreativeValue(TextDirection.ltr);
+        expect(chosenTextSize,isNot(initial));
         tester.platformDispatcher.textScaleFactorTestValue=2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         tester.view.physicalSize=const Size(640,320);await tester.pumpAndSettle();
         expect(tester.getRect(preview).bottom,lessThanOrEqualTo(tester.getRect(controls).top));
+        expect(await checkCreativeValue(TextDirection.ltr),chosenTextSize);
         await tester.ensureVisible(apply);await tester.pumpAndSettle();
         expect(apply.hitTestable(),findsOneWidget);expect(tester.takeException(),isNull);
       }
@@ -133,8 +155,15 @@ void main(){
       if(desktop){
         expect(Directionality.of(tester.element(dialog)),TextDirection.rtl);
         await tester.enterText(find.byType(TextFormField).first,'Cancelled edit');await tester.pumpAndSettle();
+        expect(await checkCreativeValue(TextDirection.rtl),chosenTextSize);
+        final rect=tester.getRect(creativeSlider);
+        await tester.tapAt(Offset(rect.left+rect.width*(chosenTextSize!>25 ? .75 : .25),rect.center.dy));
+        await tester.pumpAndSettle();
+        final cancelledSize=await checkCreativeValue(TextDirection.rtl);
+        expect(cancelledSize,isNot(chosenTextSize));
         tester.platformDispatcher.textScaleFactorTestValue=2;
         tester.view.physicalSize=const Size(640,320);await tester.pumpAndSettle();
+        expect(await checkCreativeValue(TextDirection.rtl),cancelledSize);
         await tester.ensureVisible(cancel);await tester.pumpAndSettle();
         expect(cancel.hitTestable(),findsOneWidget);expect(tester.takeException(),isNull);
       }
@@ -145,6 +174,7 @@ void main(){
         await tap(find.byTooltip('Tools'));await tap(find.text('Text and borders'));
         expect(find.text('Winter light'),findsOneWidget);
         expect(find.text('Cancelled edit'),findsNothing);
+        expect(await checkCreativeValue(TextDirection.ltr),chosenTextSize);
         await tap(cancel);
         expect(renders,beforeRenders);expect(crops.length,beforeCrops);
       }
