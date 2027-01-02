@@ -56,6 +56,12 @@ void main(){
         lang=='en'?greaterThan(Duration.zero):Duration.zero);
     }
     await open();
+    final defaultChord=find.descendant(of:find.byKey(const ValueKey('windows-shortcut-default')),
+      matching:find.text(app.tr('Ctrl+O')));
+    expect(defaultChord,findsOneWidget);
+    expect(tester.widget<Text>(defaultChord).textDirection,TextDirection.ltr);
+    expect(find.descendant(of:command,matching:find.byWidgetPredicate((w)=>
+      w is Tooltip&&w.message==app.tr('Choose photo'))),findsOneWidget);
     await tester.tap(command);await tester.pumpAndSettle();
     final choice=find.text(label).last;
     await tester.scrollUntilVisible(choice,160,scrollable:find.byType(Scrollable).last);
@@ -92,6 +98,10 @@ void main(){
     await tester.ensureVisible(menuLabel);await tester.pumpAndSettle();
     expect(menuLabel.hitTestable(),findsOneWidget);
     readable(menuLabel);
+    final menuItem=find.ancestor(of:menuLabel,matching:find.byType(DropdownMenuItem<String>));
+    expect(menuItem,findsOneWidget);
+    expect(tester.getRect(menuItem).height,greaterThanOrEqualTo(48));
+    expect(tester.getRect(menuItem).height,greaterThanOrEqualTo(tester.getRect(menuLabel).height+8));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
     expect(command,findsOneWidget); // only the dropdown is dismissed
     expect(modifier,findsOneWidget);expect(keyField,findsOneWidget);
