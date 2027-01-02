@@ -1662,7 +1662,7 @@ class _CollageLibraryState extends State<_CollageLibrary>{
     final filters=_desktop?LayoutBuilder(builder:(context,box){
       final collection=DropdownButtonFormField<String>(
         key:const ValueKey('collage-library-collection'),
-        initialValue:kind,isExpanded:true,
+        value:kind,isExpanded:true,
         decoration:InputDecoration(labelText:tr('Collection')),
         items:[for(final e in labels.entries)DropdownMenuItem(
           value:e.key,child:Text(tr(e.value)))],
