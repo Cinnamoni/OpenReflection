@@ -31,7 +31,6 @@ class _GroupedShelfState extends State<_GroupedShelf> with _ArtworkGroups<_Group
   @override void didUpdateWidget(_GroupedShelf old){
     super.didUpdateWidget(old);
     if(old.tab!=tab||old.revision!=widget.revision||!listEquals(old.ids,widget.ids)){
-      if(old.tab!=tab)expandedStacks.clear();
       records=null;
       loadGroups();
     }
@@ -82,16 +81,11 @@ class _GroupedShelfState extends State<_GroupedShelf> with _ArtworkGroups<_Group
 
   Widget groupedTile(BuildContext ctx,_RowData row,int index,List<_RowData> covers){
     final id=keyOf(row),group=stackFor[id],family=variations[id];
-    final expanded=group!=null&&expandedStacks.contains(group.first);
-    void toggle()=>setState((){
-      if(expanded)expandedStacks.remove(group.first);else expandedStacks.add(group!.first);
-    });
     Future<void> open()async{
       if(!active)return;
       var selected=row;
-      if(group!=null&&!expanded){
-        if(_desktop){toggle();return;}
-        final member=await mobileStack(group,covers);
+      if(group!=null){
+        final member=await chooseStackMember(group,covers);
         if(member==null||!active||records?[member['id']]!=member)return;
         selected=member;
       }
@@ -125,19 +119,8 @@ class _GroupedShelfState extends State<_GroupedShelf> with _ArtworkGroups<_Group
           ],title:'Stack images');
           if(target!=null)await changeStack([target,row]);
         }):
-      !_desktop?IconButton(tooltip:tr('Expand stack'),padding:EdgeInsets.zero,
-        icon:badge(Icons.layers_outlined,'${group.length}'),onPressed:widget.enabled&&!saving?open:null):
-      PopupMenuButton<String>(enabled:widget.enabled&&!saving,tooltip:tr(expanded?'Collapse stack':'Expand stack'),
-        padding:EdgeInsets.zero,icon:badge(expanded?Icons.expand_less:Icons.layers_outlined,'${group.length}'),
-        onSelected:(value){
-          if(!active)return;
-          if(value=='toggle'){toggle();return;}
-          changeStack([row],split:value=='split',removeOne:value=='remove');
-        },itemBuilder:(_)=>[
-          PopupMenuItem(value:'toggle',child:Text(tr(expanded?'Collapse stack':'Expand stack'))),
-          PopupMenuItem(value:'remove',child:Text(tr('Remove from stack'))),
-          PopupMenuItem(value:'split',child:Text(tr('Unstack'))),
-        ]));
+      IconButton(tooltip:tr('Expand stack'),padding:EdgeInsets.zero,
+        icon:badge(Icons.layers_outlined,'${group.length}'),onPressed:widget.enabled&&!saving?open:null));
     return DragTarget<_RowData>(onWillAcceptWithDetails:(d)=>accepts(d.data),
       onAcceptWithDetails:(d){if(accepts(d.data))changeStack([row,d.data]);},
       builder:(_,hover,__)=>Stack(fit:StackFit.expand,children:[
@@ -165,60 +148,116 @@ class _GroupedShelfState extends State<_GroupedShelf> with _ArtworkGroups<_Group
 }
 
 // The folder is its own route. Browsing a large stack never changes the
-// underlying grid's scroll offset, selection, or set of expanded covers.
-class _StackFolder extends StatelessWidget{
+// underlying grid's scroll offset or selection.
+class _StackFolder extends StatefulWidget{
   final List<_RowData> members;
   final Map<_RowData,int> counts;
   final Widget Function(_RowData,int) artwork;
   final bool conserveMotion;
   const _StackFolder({required this.members,required this.counts,required this.artwork,required this.conserveMotion});
 
+  @override State<_StackFolder> createState()=>_StackFolderState();
+}
+
+class _StackFolderState extends State<_StackFolder>{
+  final scroll=ScrollController();
+  final nodes=<int,FocusNode>{};
+  FocusNode node(int i)=>nodes.putIfAbsent(i,()=>FocusNode(debugLabel:'Stack artwork $i'));
+  @override void dispose(){
+    for(final focus in nodes.values)focus.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult navigate(KeyEvent event,int columns,double height){
+    if(event is KeyUpEvent||ModalRoute.isCurrentOf(context)!=true)return KeyEventResult.ignored;
+    final current=nodes.entries.where((e)=>e.value.hasPrimaryFocus).firstOrNull?.key;
+    if(current==null)return KeyEventResult.ignored;
+    final forward=Directionality.of(context)==TextDirection.rtl?-1:1;
+    final last=widget.members.length-1;
+    final target=switch(event.logicalKey){
+      LogicalKeyboardKey.arrowLeft=>current-forward,
+      LogicalKeyboardKey.arrowRight=>current+forward,
+      LogicalKeyboardKey.arrowUp=>current-columns,
+      LogicalKeyboardKey.arrowDown=>current+columns,
+      LogicalKeyboardKey.home=>0,
+      LogicalKeyboardKey.end=>last,
+      _=>null,
+    };
+    if(target==null)return KeyEventResult.ignored;
+    final next=target.clamp(0,last).toInt();
+    final top=(next~/columns)*(height+8);
+    final bottom=top+height-scroll.position.viewportDimension;
+    final offset=math.min(top,math.max(scroll.offset,bottom));
+    if(offset!=scroll.offset)scroll.jumpTo(offset.clamp(0.0,scroll.position.maxScrollExtent).toDouble());
+    // A lazily built row receives the pending request when it attaches.
+    node(next).requestFocus();
+    return KeyEventResult.handled;
+  }
+
   @override Widget build(BuildContext context){
+    final members=widget.members;
     final theme=Theme.of(context),scheme=theme.colorScheme;
     final title='${tr(members.first["kind"]=="project"?"Projects":"Photos")} · ${members.length}';
     final opaque=highContrast||scheme.surface==Colors.black;
+    final radius=_desktop?_desktopPanelRadius:BorderRadius.circular(28);
+    final maxWidth=_desktop?math.min(924.0,24+members.length*180.0):460.0;
     return SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Center(
-      child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460,maxHeight:580),
-        child:ClipRRect(borderRadius:BorderRadius.circular(28),child:BackdropFilter(
+      child:ConstrainedBox(constraints:BoxConstraints(maxWidth:maxWidth,maxHeight:_desktop?720:580),
+        child:ClipRRect(borderRadius:radius,child:BackdropFilter(
           filter:ui.ImageFilter.blur(sigmaX:opaque?0:16,sigmaY:opaque?0:16),
           child:Material(key:const ValueKey('stack-folder'),color:scheme.surface.withOpacity(opaque?1:.92),
-            shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(28),
+            shape:RoundedRectangleBorder(borderRadius:radius,
               side:BorderSide(color:highContrast?scheme.onSurface:scheme.outlineVariant)),
             child:Padding(padding:const EdgeInsets.fromLTRB(12,8,12,12),child:Column(
               mainAxisSize:MainAxisSize.min,children:[
                 Row(children:[
                   const SizedBox(width:4),const _StudioIcon(Icons.layers_outlined),const SizedBox(width:8),
                   Expanded(child:Semantics(header:true,namesRoute:true,child:Text(title,
-                    maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.titleMedium))),
+                    maxLines:1,overflow:TextOverflow.ellipsis,style:_desktop?theme.textTheme.titleLarge:theme.textTheme.titleMedium))),
                   IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(context),
                     icon:const _StudioIcon(Icons.close)),
                 ]),
                 const SizedBox(height:8),
                 Flexible(child:LayoutBuilder(builder:(ctx,box){
                   final large=MediaQuery.textScalerOf(ctx).scale(16)>22;
-                  final columns=math.min(members.length,box.maxWidth<300||large?2:3);
-                  final width=(box.maxWidth-8*(columns-1))/columns;
+                  final capacity=_desktop?((box.maxWidth+8)/(large?180:148)).floor().clamp(1,5).toInt():
+                    (box.maxWidth<300||large?2:3);
+                  final columns=math.min(members.length,capacity);
+                  // Keep Windows' draggable scrollbar clear of the artwork menus.
+                  final lane=_desktop?_WinSpace.panel:0.0;
+                  final width=(box.maxWidth-lane-8*(columns-1))/columns;
                   final height=math.min(width*1.25,math.max(100.0,box.maxHeight));
                   final rows=(members.length/columns).ceil();
                   final pixels=(width*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,480).toInt();
+                  final grid=GridView.builder(
+                    controller:_desktop?scroll:null,
+                    key:const ValueKey('stack-folder-grid'),padding:EdgeInsetsDirectional.only(end:lane),
+                    gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
+                      mainAxisExtent:height,mainAxisSpacing:8,crossAxisSpacing:8),
+                    itemCount:members.length,itemBuilder:(_,i)=>cell(ctx,members[i],pixels,i));
                   return SizedBox(height:math.min(box.maxHeight,rows*(height+8)-8),
-                    child:Scrollbar(child:GridView.builder(
-                      key:const ValueKey('stack-folder-grid'),padding:EdgeInsets.zero,
-                      gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
-                        mainAxisExtent:height,mainAxisSpacing:8,crossAxisSpacing:8),
-                      itemCount:members.length,itemBuilder:(_,i)=>cell(ctx,members[i],pixels))));
+                    child:_desktop?Focus(canRequestFocus:false,onKeyEvent:(_,event)=>navigate(event,columns,height),
+                      child:grid):Scrollbar(child:grid));
                 })),
               ])))))))));
   }
 
-  Widget cell(BuildContext context,_RowData row,int pixels){
-    final id=_identity(row),count=counts[row]!,name=row['name'] as String;
+  Widget cell(BuildContext context,_RowData row,int pixels,int index){
+    final id=_identity(row),count=widget.counts[row]!,name=row['name'] as String;
     final label=count>1?'$name · $count ${tr("Variations")}':name;
-    void finish(String action)=>Navigator.pop(context,(row,action));
-    return Material(color:Theme.of(context).colorScheme.surfaceContainerHighest,
+    void finish(String action){
+      if(context.mounted&&ModalRoute.isCurrentOf(context)==true)Navigator.pop(context,(row,action));
+    }
+    final focus=_desktop?node(index):null;
+    final tile=Material(color:Theme.of(context).colorScheme.surfaceContainerHighest,
       borderRadius:_artworkRadius,clipBehavior:Clip.antiAlias,child:Stack(fit:StackFit.expand,children:[
         Semantics(button:true,label:label,child:InkWell(key:ValueKey('stack-item-$id'),
-          onTap:()=>finish('open'),child:ExcludeSemantics(child:artwork(row,pixels)))),
+          focusNode:focus,autofocus:_desktop&&index==0,
+          onTap:()=>finish('open'),child:ExcludeSemantics(child:widget.artwork(row,pixels)))),
+        if(focus!=null)ListenableBuilder(listenable:focus,builder:(_,__)=>IgnorePointer(
+          child:DecoratedBox(decoration:BoxDecoration(borderRadius:_artworkRadius,
+            border:focus.hasFocus?Border.all(color:_accentInk,width:2):null)))),
         if(count>1)PositionedDirectional(start:6,top:6,child:IgnorePointer(child:ExcludeSemantics(
           child:Material(color:Colors.black87,borderRadius:BorderRadius.circular(8),
             child:Padding(padding:const EdgeInsets.all(4),child:Row(mainAxisSize:MainAxisSize.min,children:[
@@ -227,12 +266,17 @@ class _StackFolder extends StatelessWidget{
             ])))))),
         PositionedDirectional(end:0,bottom:0,child:SizedBox.square(dimension:48,
           child:_PhotoActionMenu(key:ValueKey('stack-options-$id'),tooltip:'${tr("Actions")}: $name',
-            enabled:true,conserveMotion:conserveMotion,icon:_projectActionIcon(Icons.more_vert),
+            enabled:true,conserveMotion:widget.conserveMotion,icon:_projectActionIcon(Icons.more_vert),
             items:const [('remove','Remove from stack'),('split','Unstack')],
             onSelected:(action,exit)async{
               await exit;
-              if(context.mounted&&ModalRoute.isCurrentOf(context)==true)finish(action);
+              finish(action);
             }))),
       ]));
+    return _desktopActions(tile,{
+      'Open':()=>finish('open'),
+      'Remove from stack':()=>finish('remove'),
+      'Unstack':()=>finish('split'),
+    });
   }
 }

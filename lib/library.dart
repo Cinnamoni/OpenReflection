@@ -497,13 +497,14 @@ mixin _ArtworkGroups<T extends StatefulWidget> on State<T>{
 
   // Resolve the visible covers in saved stack order. A family remains one
   // tile and is handed back to the usual variation picker after dismissal.
-  Future<_RowData?> mobileStack(List<String> group,Iterable<_RowData> source)async{
+  Future<_RowData?> chooseStackMember(List<String> group,Iterable<_RowData> source)async{
     final lookup={for(final row in source)keyOf(row):row};
     final members=[for(final id in group)if(lookup.containsKey(id))lookup[id]!];
     if(members.isEmpty||ModalRoute.isCurrentOf(context)!=true)return null;
     final scope=tab;
     final duration=studio.motionConserve?Duration.zero:_motion(context,_Motion.normal);
     final route=RawDialogRoute<(_RowData,String)>(
+      traversalEdgeBehavior:TraversalEdgeBehavior.closedLoop,
       barrierDismissible:true,barrierLabel:MaterialLocalizations.of(context).modalBarrierDismissLabel,
       transitionDuration:duration,
       transitionBuilder:(_,animation,__,child){
@@ -606,7 +607,6 @@ mixin _ArtworkGroups<T extends StatefulWidget> on State<T>{
   // Stacks are local to a collection. A starred project can be organised
   // independently in Projects and Favourites. The first member is the cover.
   Map<String,List<List<String>>> stacks={};
-  final expandedStacks=<String>{};
   final stackFor=<String,List<String>>{};
   void readStacks(Object? data){
     stacks={};
@@ -640,7 +640,6 @@ mixin _ArtworkGroups<T extends StatefulWidget> on State<T>{
       if(group==null){result.add(row);continue;}
       if(group.first!=id)continue;
       result.add(row);
-      if(expandedStacks.contains(id))result.addAll(group.skip(1).map((key)=>records[key]!));
     }
     return result;
   }
@@ -674,7 +673,7 @@ mixin _ArtworkGroups<T extends StatefulWidget> on State<T>{
     final affected=<String>{};
     for(final key in keys){
       final group=stackFor[key];
-      if(group!=null&&!removeOne&&(split||key==keys.first||!expandedStacks.contains(group.first))){
+      if(group!=null&&!removeOne){
         affected.addAll(group);
       }else{
         affected.add(key);
@@ -698,7 +697,6 @@ mixin _ArtworkGroups<T extends StatefulWidget> on State<T>{
   Future<bool> saveStacks(Map<String,List<List<String>>> next)async{
     if(await bridge.invokeMethod<bool>('libraryStacks',jsonEncode(next))!=true)return false;
     stacks=next;
-    expandedStacks.removeWhere((id)=>!(next['$tab']??const <List<String>>[]).any((g)=>g.first==id));
     return true;
   }
 }
@@ -997,7 +995,8 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
       return handled;
     }
     if((key==LogicalKeyboardKey.enter||key==LogicalKeyboardKey.numpadEnter)&&picks.isNotEmpty){
-      actions(picks);
+      final stack=picks.length==1&&stackView?stackFor[keyOf(picks.single)]:null;
+      if(stack!=null){openStackFolder(stack);}else{actions(picks);}
       return handled;
     }
     return ignored;
@@ -1269,9 +1268,9 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
     }
   }
 
-  Future<void> openMobileStack(List<String> group)async{
-    if(busy||pinning||openingActions||selectionMode||!stackView)return;
-    final member=await mobileStack(group,rows);
+  Future<void> openStackFolder(List<String> group)async{
+    if(busy||pinning||openingActions||!stackView)return;
+    final member=await chooseStackMember(group,rows);
     if(member!=null&&currentLibrary&&rows.contains(member)&&!busy&&!pinning)openArtwork(member);
   }
 
@@ -1283,7 +1282,6 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
 
   Widget stackTarget(_RowData row,Widget child){
     final id=keyOf(row),group=stackFor[id];
-    final expanded=group!=null&&expandedStacks.contains(group.first);
     bool accepts(_RowData source)=>stackView&&currentLibrary&&studio.foreground&&
       !busy&&!pinning&&!openingActions&&rows.contains(source)&&belongs(source)&&
       keyOf(source)!=id&&!selected.contains(id)&&!(group?.contains(keyOf(source))??false);
@@ -1298,17 +1296,15 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
       builder:(_,hover,__)=>Stack(fit:StackFit.expand,children:[
         child,
         if(group!=null)Align(alignment:AlignmentDirectional.bottomStart,
-          child:Tooltip(message:tr(expanded?'Collapse stack':'Expand stack'),child:InkResponse(
-            onTap:busy||pinning||selectionMode?null:!_desktop?()=>openMobileStack(group):()=>setState((){
-              if(expanded)expandedStacks.remove(group.first);else expandedStacks.add(group.first);
-            }),
+          child:Tooltip(message:tr('Expand stack'),child:InkResponse(
+            onTap:busy||pinning||selectionMode?null:()=>openStackFolder(group),
             child:Container(key:ValueKey('stack-$id'),height:48,width:56,alignment:Alignment.center,
               constraints:const BoxConstraints(minWidth:48,maxWidth:80),
               child:Material(color:Theme.of(context).colorScheme.inverseSurface,
                 borderRadius:BorderRadius.circular(8),child:Padding(padding:const EdgeInsets.all(4),
                   child:Row(mainAxisSize:MainAxisSize.min,children:[
-                    Icon(expanded?Icons.expand_less:Icons.layers_outlined,size:18,color:Theme.of(context).colorScheme.onInverseSurface),
-                    Flexible(child:Text(expanded?'${group.indexOf(id)+1}/${group.length}':'${group.length}',
+                    Icon(Icons.layers_outlined,size:18,color:Theme.of(context).colorScheme.onInverseSurface),
+                    Flexible(child:Text('${group.length}',
                       maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Theme.of(context).colorScheme.onInverseSurface))),
                   ]))))))),
         if(hover.isNotEmpty)IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
@@ -2289,10 +2285,7 @@ class _LibraryManagerState extends State<_LibraryManager> with _ArtworkGroups<_L
           }
           if(selectionMode){toggle(r);return;}
           final group=stackFor[id];
-          if(stackView&&group!=null&&!expandedStacks.contains(group.first)){
-            if(!_desktop){openMobileStack(group);return;}
-            setState(()=>expandedStacks.add(group.first));return;
-          }
+          if(stackView&&group!=null){openStackFolder(group);return;}
           openArtwork(r);
         },
         child:rowView!=DesktopLibraryView.grid?desktopRow(r,artwork,rowView,checked):Stack(fit:StackFit.expand,children:[
