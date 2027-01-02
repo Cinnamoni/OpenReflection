@@ -761,13 +761,18 @@ extension _DesktopCommands on _StudioState{
         final theme=Theme.of(ctx),media=MediaQuery.of(ctx);
         // Keep both binding fields stacked for narrow or large text.
         final wide=media.size.width>=540&&media.textScaler.scale(16)<=20.8;
+        // Keep key chords in physical keyboard order in either reading direction.
+        Widget tokenLabel(String token)=>Text(tr(token),textDirection:
+          token==DesktopShortcutBindings.off?null:TextDirection.ltr);
         final modifierField=DropdownButtonFormField<String>(key:ValueKey('windows-shortcut-modifier-$selected-$modifier'),
           value:modifier,decoration:InputDecoration(labelText:tr('Modifiers')),isExpanded:true,
-          items:[for(final m in DesktopShortcutBindings.modifiers)DropdownMenuItem(value:m,child:Text(m.isEmpty?tr('Off'):m))],
+          items:[for(final m in DesktopShortcutBindings.modifiers)DropdownMenuItem(value:m,
+            child:m.isEmpty?tokenLabel(DesktopShortcutBindings.off):Text(m,textDirection:TextDirection.ltr))],
           onChanged:(m){if(m!=null)stage(m,key);});
         final keyField=DropdownButtonFormField<String>(key:ValueKey('windows-shortcut-key-$selected-$key'),value:key,
           decoration:InputDecoration(labelText:tr('Key')),isExpanded:true,
-          items:[for(final k in [DesktopShortcutBindings.off,...DesktopShortcutBindings.keys.keys])DropdownMenuItem(value:k,child:Text(tr(k)))],
+          items:[for(final k in [DesktopShortcutBindings.off,...DesktopShortcutBindings.keys.keys])
+            DropdownMenuItem(value:k,child:tokenLabel(k))],
           onChanged:(k){if(k!=null)stage(modifier,k);});
         return DesktopFormDialog(title:tr('Keyboard shortcuts'),width:460,
           content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -776,23 +781,37 @@ extension _DesktopCommands on _StudioState{
               // label and menu can wrap. Magnified command names must grow
               // with their text instead of hiding the end of the name.
               decoration:InputDecoration(labelText:tr('Command')),isExpanded:true,
-              isDense:wide,
+              isDense:wide,itemHeight:null,
+              selectedItemBuilder:(_)=>[for(final c in defaults.where((c)=>c.id!='palette'))
+                Align(alignment:AlignmentDirectional.centerStart,child:Tooltip(
+                  message:tr(c.label),excludeFromSemantics:true,
+                  child:Text(tr(c.label),softWrap:true,
+                    overflow:wide?TextOverflow.ellipsis:TextOverflow.clip)))],
               items:[for(final c in defaults.where((c)=>c.id!='palette'))
-                DropdownMenuItem(value:c.id,child:Text(tr(c.label),softWrap:true,
-                  overflow:wide?TextOverflow.ellipsis:TextOverflow.clip))],
+                DropdownMenuItem(value:c.id,child:ConstrainedBox(
+                  constraints:const BoxConstraints(minHeight:kMinInteractiveDimension),
+                  child:Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+                    child:Align(alignment:AlignmentDirectional.centerStart,
+                      child:Text(tr(c.label),softWrap:true)))))],
               onChanged:(id){if(id!=null)update((){selected=id;sync();});}),
-            const SizedBox(height:12),
-            if(wide)Row(children:[Expanded(flex:3,child:modifierField),const SizedBox(width:12),
+            const SizedBox(height:_WinSpace.panel),
+            if(wide)Row(children:[Expanded(flex:3,child:modifierField),const SizedBox(width:_WinSpace.related),
               Expanded(flex:2,child:keyField)])
-            else ...[modifierField,const SizedBox(height:10),keyField],
+            else ...[modifierField,const SizedBox(height:_WinSpace.related),keyField],
             if(error!=null)Padding(padding:const EdgeInsets.only(top:8),child:Semantics(liveRegion:true,
               child:Text(error!,style:TextStyle(color:theme.colorScheme.error)))),
             const SizedBox(height:12),
             DecoratedBox(decoration:BoxDecoration(color:theme.colorScheme.surfaceContainerLow,
               borderRadius:BorderRadius.circular(6),border:Border.all(color:theme.colorScheme.outlineVariant)),
-              child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
-                child:Text('${tr('Default')}: ${tr(DesktopShortcutBindings.token(command().shortcut))}',
-                  style:(highContrast?theme.textTheme.bodyMedium:theme.textTheme.bodySmall)?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])))),
+              child:Padding(padding:const EdgeInsets.all(_WinSpace.related),
+                child:DefaultTextStyle(
+                  style:(highContrast?theme.textTheme.bodyMedium:theme.textTheme.bodySmall)!.copyWith(
+                    fontFeatures:const [ui.FontFeature.tabularFigures()]),
+                  child:Wrap(key:const ValueKey('windows-shortcut-default'),
+                    spacing:_WinSpace.related,runSpacing:_WinSpace.micro,children:[
+                    Text('${tr('Default')}:'),
+                    tokenLabel(DesktopShortcutBindings.token(command().shortcut)),
+                  ])))),
             Wrap(spacing:8,children:[
               TextButton(onPressed:()=>update((){
                 final next=Map<String,String>.of(staged)..remove(selected);
