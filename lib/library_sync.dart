@@ -62,14 +62,18 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> with WidgetsBind
     if(mounted)history=rows.whereType<Map>().toList();
   }
   Future<void> poll({bool force=false})async{
-    if(!mounted||pending||WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused)return;
+    // The exit transition may leave this state mounted after the native
+    // session has been dismissed. Never poll a closing or covered route.
+    if(!mounted||(_desktop&&ModalRoute.of(context)?.isCurrent!=true)||pending||
+        WidgetsBinding.instance.lifecycleState==AppLifecycleState.paused)return;
     if(!force&&!running&&++idleTicks<6)return;
     idleTicks=0;
     final previous=status,oldPhase=phase;
     pending=true;
     try{
       await readStatus();
-      if(!running&&(force||phase!=oldPhase||!mapEquals(status,previous)))await readHistory();
+      if(mounted&&(!_desktop||ModalRoute.of(context)?.isCurrent==true)&&!running&&
+          (force||phase!=oldPhase||!mapEquals(status,previous)))await readHistory();
     }catch(_){phase='error';}
     finally{pending=false;if(mounted&&(force||phase!=oldPhase||!mapEquals(status,previous)))setState((){});}
   }
@@ -145,18 +149,40 @@ class _LibrarySyncDialogState extends State<_LibrarySyncDialog> with WidgetsBind
 
   Widget desktopHistoryRow(Map r){
     final theme=Theme.of(context),action=historyAction(r);
-    final details=historyDetail(r);
-    final text=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Text(tr(outcome(r['outcome'])),style:theme.textTheme.titleSmall),
-      if(details.isNotEmpty)...[
-        const SizedBox(height:_WinSpace.micro),
-        SelectableText(details,style:theme.textTheme.bodySmall),
-      ],
-    ]);
     // DesktopFormDialog can use intrinsic measurement. Its bounded
     // content width is known without a LayoutBuilder inside the dialog.
     final width=math.min(560.0,MediaQuery.sizeOf(context).width-56);
     final stacked=width<380||MediaQuery.textScalerOf(context).scale(16)>20.8;
+    final conflict=r['outcome']=='conflict';
+    final hasSource=conflict||r['outcome']=='suppressed'||r['outcome']=='reimport allowed';
+    Widget identifier(String label,String value,String role)=>Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(tr(label),style:theme.textTheme.bodySmall?.copyWith(
+          color:theme.colorScheme.onSurfaceVariant)),
+        const SizedBox(height:_WinSpace.micro),
+        SelectableText(value,key:ValueKey('windows-library-sync-${r['outcome']}-$role'),
+          textDirection:TextDirection.ltr,style:theme.textTheme.bodyMedium?.copyWith(
+            fontFeatures:const [ui.FontFeature.tabularFigures()])),
+      ]);
+    final source=identifier('Source','${r['lineage']}','source');
+    final copy=identifier('Conflict copy','${r['local']}','copy');
+    final text=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Text(tr(outcome(r['outcome'])),style:theme.textTheme.titleSmall),
+      if(r['date'] is int)...[
+        const SizedBox(height:_WinSpace.micro),
+        SelectableText(_dateLabel(r['date'] as int),style:theme.textTheme.bodySmall),
+      ],
+      if(hasSource)...[
+        const SizedBox(height:_WinSpace.related),
+        if(conflict&&!stacked&&width>=500)
+          Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Expanded(child:source),const SizedBox(width:_WinSpace.related),Expanded(child:copy),
+          ])
+        else ...[
+          source,if(conflict)...[const SizedBox(height:_WinSpace.related),copy],
+        ],
+      ],
+    ]);
     return Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.related),
       child:stacked?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         text,if(action!=null)...[

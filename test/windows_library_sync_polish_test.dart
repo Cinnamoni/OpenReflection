@@ -74,6 +74,28 @@ void main(){
     await tester.pump(const Duration(milliseconds:750));await tester.pumpAndSettle();
     expect(find.text(app.tr('Sync complete')),findsWidgets);
     expect(tester.takeException(),isNull);
+    final source=find.byKey(const ValueKey('windows-library-sync-conflict-source'));
+    final conflictCopy=find.byKey(const ValueKey('windows-library-sync-conflict-copy'));
+    final suppressed=find.byKey(const ValueKey('windows-library-sync-suppressed-source'));
+    for(final (finder,value) in [(source,lineage),(conflictCopy,copy),(suppressed,lineage)]){
+      await tester.ensureVisible(finder);await tester.pumpAndSettle();
+      final field=tester.widget<SelectableText>(finder);
+      expect(field.data,value);
+      expect(field.textDirection,TextDirection.ltr);
+      expect(tester.getRect(modal).contains(tester.getCenter(finder)),isTrue);
+    }
+    expect(tester.getRect(conflictCopy).top,greaterThan(tester.getRect(source).bottom));
+    tester.view.physicalSize=const Size(900,720);
+    tester.platformDispatcher.textScaleFactorTestValue=1;
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(source);await tester.pumpAndSettle();
+    final a=tester.getRect(source),b=tester.getRect(conflictCopy);
+    expect(a.top,closeTo(b.top,1));
+    expect(language=='ar'?a.left-b.right:b.left-a.right,greaterThanOrEqualTo(8));
+    expect(find.text(app.tr('Source')),findsNWidgets(2));
+    tester.view.physicalSize=const Size(420,390);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
     final restore=find.widgetWithText(TextButton,app.tr('Allow reimport'));
     await tap(restore);
     final confirm=find.widgetWithText(FilledButton,app.tr('Allow reimport'));
@@ -86,6 +108,9 @@ void main(){
     await tester.tap(review);await tester.pumpAndSettle();
     expect(reviewed,copy);
     expect(calls.last,'librarySyncDismiss');
+    final dismissedCalls=List<String>.of(calls);
+    await tester.pump(const Duration(seconds:5));
+    expect(calls,dismissedCalls);
     expect(starts,hasLength(1));
     expect(reimports,isEmpty);
     expect(tester.takeException(),isNull);
