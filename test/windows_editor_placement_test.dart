@@ -124,4 +124,42 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }, variant:windows);
   }
+  for (final language in ['en','ar']) {
+    testWidgets('Windows zoom choices align numeric values and separate pixel presets ($language)', (tester) async {
+      fixture.size(tester, const Size(1440, 900));
+      fixture.mock(code:language,animationMode:'Off',proEdit:true);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-choose-photo')));
+      await tester.pumpAndSettle();
+      tester.platformDispatcher.textScaleFactorTestValue=1.25;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      final menu=by('canvas-zoom');
+      final menuBounds=tester.getRect(menu);
+      final canvasBefore=tester.getRect(by('zoom-out'));
+      final renders=fixture.calls.where((c)=>c.method=='render').length;
+      await tester.tap(menu);await tester.pumpAndSettle();
+      final pixel=by('zoom-value-100%'),relative=by('zoom-value-1.5×');
+      expect(pixel,findsOneWidget);expect(relative,findsOneWidget);
+      expect(tester.widget<Text>(pixel).textDirection,TextDirection.ltr);
+      expect(tester.widget<Text>(relative).textDirection,TextDirection.ltr);
+      final pixelRect=tester.getRect(pixel),relativeRect=tester.getRect(relative);
+      expect(language=='ar'?pixelRect.right:pixelRect.left,
+        closeTo(language=='ar'?relativeRect.right:relativeRect.left,1));
+      expect(find.byType(PopupMenuDivider),findsOneWidget);
+      expect(tester.widget<CheckedPopupMenuItem<double>>(by('zoom-1.0')).checked,isTrue);
+      await tester.tap(by('zoom-1.5'));await tester.pumpAndSettle();
+      expect(find.descendant(of:menu,matching:find.text('1.5×')),findsOneWidget);
+      expect(tester.getRect(menu),menuBounds);
+      expect(tester.getRect(by('zoom-out')),canvasBefore);
+      expect(fixture.calls.where((c)=>c.method=='render').length,renders);
+      await tester.tap(menu);await tester.pumpAndSettle();
+      expect(tester.widget<CheckedPopupMenuItem<double>>(by('zoom-1.5')).checked,isTrue);
+      await tester.tap(by('zoom-1.0'));await tester.pumpAndSettle();
+      expect(find.descendant(of:menu,matching:find.text('1×')),findsOneWidget);
+      expect(fixture.calls.where((c)=>c.method=='render').length,renders);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },variant:windows);
+  }
 }

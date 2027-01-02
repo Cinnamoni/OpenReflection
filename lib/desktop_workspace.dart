@@ -848,6 +848,14 @@ extension _DesktopStudioWorkspace on _StudioState{
         final places=hundredths%100==0?0:hundredths%10==0?1:2;
         return '${value.toStringAsFixed(places)}×';
       }
+      Widget numericLabel(String value,{String? detail})=>Wrap(
+        spacing:_WinSpace.micro,runSpacing:_WinSpace.micro,
+        crossAxisAlignment:WrapCrossAlignment.center,children:[
+          Text(value,key:ValueKey('windows-zoom-value-$value'),
+            textDirection:TextDirection.ltr,
+            style:const TextStyle(fontFeatures:[ui.FontFeature.tabularFigures()])),
+          if(detail!=null)Text(detail),
+        ]);
       return PopupMenuButton<double>(
         key:const ValueKey('windows-canvas-zoom'),tooltip:tr('Zoom relative to fit'),
         enabled:enabled,position:PopupMenuPosition.over,
@@ -862,17 +870,19 @@ extension _DesktopStudioWorkspace on _StudioState{
           return [
             if(size!=null&&size.width>0)
               for(final percent in [50,100,200,400,800])
-                PopupMenuItem<double>(value:desktopPixelZoom(size.width,ratio,percent),
+                CheckedPopupMenuItem<double>(value:desktopPixelZoom(size.width,ratio,percent),
                   enabled:desktopPixelZoom(size.width,ratio,percent)<=10&&desktopPixelZoom(size.width,ratio,percent)>=1,
-                  child:Text(percent==100?'100% · ${tr("Actual pixels")}':'$percent%')),
+                  checked:false,child:numericLabel('$percent%',
+                    detail:percent==100?tr('Actual pixels'):null)),
+            if(size!=null&&size.width>0)const PopupMenuDivider(height:_WinSpace.related),
             for(final stop in stops)CheckedPopupMenuItem<double>(
-          key:ValueKey('windows-zoom-$stop'),value:stop,checked:(inspectionZoom-stop).abs()<.005,
-          child:Text(stop==1?tr('Fit to window'):'${label(stop)} · ${tr("Fit")}'))];},
+              key:ValueKey('windows-zoom-$stop'),value:stop,checked:(inspectionZoom-stop).abs()<.005,
+              child:stop==1?Text(tr('Fit to window')):numericLabel(label(stop),detail:tr('Fit')))];},
         child:Container(width:82,height:_WinSpace.statusButton,alignment:Alignment.center,
           decoration:BoxDecoration(border:Border.all(color:Theme.of(ctx).colorScheme.outlineVariant),
             borderRadius:_desktopControlRadius),
           child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(label(inspectionZoom),
+            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(label(inspectionZoom),textDirection:TextDirection.ltr,
               style:Theme.of(ctx).textTheme.labelMedium?.copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()])))),
             const _StudioIcon(Icons.arrow_drop_down,size:16),
           ])));
