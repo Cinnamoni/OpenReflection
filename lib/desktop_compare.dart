@@ -57,6 +57,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
   double? attemptDpr;
   bool attemptInvalid=false;
   Timer? monitorTimer;
+  int zoomIntent=0;
 
   double get currentDpr=>View.of(context).devicePixelRatio;
   Future<String?> readMonitor()async{
@@ -102,10 +103,11 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
   }
   Future<void> calibratePhysical()async{
     if(calibratingPhysical)return;
+    final ticket=++zoomIntent;
     setState(()=>calibratingPhysical=true);
     try{
       final monitor=await readMonitor();
-      if(!mounted)return;
+      if(!mounted||ticket!=zoomIntent)return;
       if(monitor==null||monitor.isEmpty){
         invalidatePhysical();notice(context,tr('Place the window entirely on one monitor to calibrate.'));return;
       }
@@ -113,9 +115,9 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
       attemptMonitor=monitor;attemptDpr=dpr;attemptInvalid=false;updateMonitorTimer();
       final result=await showDialog<DesktopPhysicalCalibration>(context:context,
         builder:(_)=>_PhysicalCalibrationDialog(monitor:monitor,dpr:dpr));
-      if(!mounted||result==null)return;
+      if(!mounted||ticket!=zoomIntent||result==null)return;
       final actual=await readMonitor();
-      if(!mounted)return;
+      if(!mounted||ticket!=zoomIntent)return;
       if(attemptInvalid||!result.matches(actual,currentDpr)){
         invalidatePhysical();notice(context,tr('Monitor or display scaling changed. Calibrate again.'));return;
       }
@@ -131,8 +133,10 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
   Future<void> enablePhysicalSize()async{
     final selected=physicalCalibration;
     if(selected==null){await calibratePhysical();return;}
+    final ticket=++zoomIntent;
     final monitor=await readMonitor();
-    if(!mounted||!identical(physicalCalibration,selected))return;
+    // A later Fit, preset or zoom gesture wins over a delayed monitor read.
+    if(!mounted||ticket!=zoomIntent||!identical(physicalCalibration,selected))return;
     if(!selected.matches(monitor,currentDpr)){
       invalidatePhysical();notice(context,tr('Monitor or display scaling changed. Calibrate again.'));return;
     }
@@ -348,6 +352,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
   bool get vertical=>mode==_DesktopCompareMode.stacked||mode==_DesktopCompareMode.splitTopBottom;
 
   void setZoom(double? value)=>setState((){
+    zoomIntent++;
     physicalSize=false;magnification=value;
     if(value==null)center=const Offset(.5,.5);
   });
@@ -355,7 +360,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     final updated=_DesktopCompareGeometry(geometry.viewport,geometry.dpr,next,geometry.boundedCenter);
     final wanted=updated.centerFor(anchor,position);
     setState((){
-      if(!keepPhysical)physicalSize=false;
+      if(!keepPhysical){zoomIntent++;physicalSize=false;}
       magnification=next;
       center=_DesktopCompareGeometry(geometry.viewport,geometry.dpr,next,wanted).boundedCenter;
     });
