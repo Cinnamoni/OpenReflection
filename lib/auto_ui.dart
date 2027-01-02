@@ -273,17 +273,19 @@ extension _AutoUI on _StudioState {
     final locks={...autoLocks};
     Widget preferences(BuildContext ctx)=>StatefulBuilder(builder:(ctx,update){
       final searchFields=<Widget>[
-          const SizedBox(height:12),
-          DropdownButtonFormField<String>(value:preference,isExpanded:true,
-            decoration:InputDecoration(labelText:tr('Optimise for'),border:const OutlineInputBorder()),
+          if(!_desktop)const SizedBox(height:12),
+          DropdownButtonFormField<String>(key:_desktop?const ValueKey('windows-auto-optimise-for'):null,
+            value:preference,isExpanded:true,
+            decoration:InputDecoration(labelText:tr('Optimise for'),border:_desktop?null:const OutlineInputBorder()),
             items:[for(final name in autoPreferences)DropdownMenuItem(value:name,child:Text(tr(name)))],
             onChanged:(v){if(v!=null)update(()=>preference=v);}),
-          const SizedBox(height:12),
-          DropdownButtonFormField<String>(value:speed,isExpanded:true,
-            decoration:InputDecoration(labelText:tr('Search depth'),border:const OutlineInputBorder()),
+          SizedBox(height:_desktop?_WinSpace.related:12),
+          DropdownButtonFormField<String>(key:_desktop?const ValueKey('windows-auto-search-depth'):null,
+            value:speed,isExpanded:true,
+            decoration:InputDecoration(labelText:tr('Search depth'),border:_desktop?null:const OutlineInputBorder()),
             items:[for(final name in autoSpeeds)DropdownMenuItem(value:name,child:Text(tr(name)))],
             onChanged:(v){if(v!=null)update(()=>speed=v);}),
-          const SizedBox(height:12),
+          SizedBox(height:_desktop?_WinSpace.group:12),
           SwitchListTile(contentPadding:EdgeInsets.zero,value:review,
             title:Text(tr('Review before applying')),
             subtitle:Text(tr('Keep the current edit until you tap Apply.')),
@@ -297,7 +299,11 @@ extension _AutoUI on _StudioState {
       ];
       final lockFields=<Widget>[
           Text(tr('Keep these settings'),style:Theme.of(ctx).textTheme.titleMedium),
+          if(_desktop)const SizedBox(height:_WinSpace.related),
           for(final key in autoLockKeys)CheckboxListTile(
+            key:_desktop?ValueKey('windows-auto-lock-$key'):null,
+            contentPadding:_desktop?EdgeInsets.zero:null,
+            controlAffinity:_desktop?ListTileControlAffinity.leading:ListTileControlAffinity.platform,
             title:Text(tr(key=='Color'?'Colour table':key=='Dither'?'Dithering and profile':key)),
             value:locks.contains(key),onChanged:(v)=>update((){if(v==true){locks.add(key);}else{locks.remove(key);}})),
       ];
@@ -313,11 +319,10 @@ extension _AutoUI on _StudioState {
         content:columns?Row(key:const ValueKey('windows-auto-preference-columns'),
           crossAxisAlignment:CrossAxisAlignment.start,children:[
             Expanded(child:section(const ValueKey('windows-auto-preference-general'),searchFields)),
-            const SizedBox(width:32),
-            Expanded(child:Padding(padding:const EdgeInsets.only(top:12),
-              child:section(const ValueKey('windows-auto-preference-locks'),lockFields))),
+            const SizedBox(width:_WinSpace.section),
+            Expanded(child:section(const ValueKey('windows-auto-preference-locks'),lockFields)),
           ]):section(const ValueKey('windows-auto-preference-stacked'),[
-            ...searchFields,const SizedBox(height:16),...lockFields]),
+            ...searchFields,const SizedBox(height:_WinSpace.section),...lockFields]),
         actions:[cancel,save]):SafeArea(child:SingleChildScrollView(
           padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),...searchFields,...lockFields,save,cancel])));
