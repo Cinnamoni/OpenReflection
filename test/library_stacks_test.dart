@@ -3,12 +3,64 @@ import 'dart:convert';
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/home_refinement_fixture.dart';
 
 void main(){
   final f=HomeRefinementFixture();
+  for(final rtl in [false,true]){
+    testWidgets('Windows stack keyboard navigation scrolls and returns to the cover (rtl=$rtl)', (tester)async{
+      debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+      addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      f.size(tester,const Size(1150,680),scale:1.5);
+      addTearDown(()=>app.selectAppLanguage('en'));
+      f.mock(code:rtl?'ar':'en',count:40,animationMode:'Off',libraryIndex:jsonEncode({
+        'tags':{},'trash':[],'photos':[],
+        'stacks':{'0':[['project/a','project/b',for(int i=2;i<40;i++)'project/p$i']]},
+      }));
+      app.main();await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('windows-home-library')));await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('windows-home-library')));await tester.pumpAndSettle();
+      Future<void> key(LogicalKeyboardKey k)async{
+        await tester.sendKeyEvent(k);await tester.pumpAndSettle();
+      }
+      final cover=find.byKey(const ValueKey('record-project/a'));
+      final before=tester.getRect(cover);
+      await key(rtl?LogicalKeyboardKey.arrowLeft:LogicalKeyboardKey.arrowRight);
+      await key(LogicalKeyboardKey.enter);
+      final folder=find.byKey(const ValueKey('stack-folder'));
+      expect(tester.getSize(folder).width,greaterThan(460));
+      expect(FocusManager.instance.primaryFocus?.debugLabel,'Stack artwork 0');
+      await key(rtl?LogicalKeyboardKey.arrowLeft:LogicalKeyboardKey.arrowRight);
+      expect(FocusManager.instance.primaryFocus?.debugLabel,'Stack artwork 1');
+      await key(LogicalKeyboardKey.end);
+      expect(find.byKey(const ValueKey('stack-item-project/p39')).hitTestable(),findsOneWidget);
+      expect(FocusManager.instance.primaryFocus?.debugLabel,'Stack artwork 39');
+      await key(LogicalKeyboardKey.home);
+      expect(FocusManager.instance.primaryFocus?.debugLabel,'Stack artwork 0');
+      await key(LogicalKeyboardKey.escape);
+      expect(folder,findsNothing);
+      expect(tester.getRect(cover),before);
+      await key(LogicalKeyboardKey.enter);
+      expect(folder,findsOneWidget);
+      tester.view.physicalSize=const Size(790,520);
+      tester.platformDispatcher.textScaleFactorTestValue=2;
+      await tester.pumpAndSettle();
+      expect(tester.getSize(folder).width,lessThan(790));
+      await key(LogicalKeyboardKey.contextMenu);
+      expect(find.text(app.tr('Unstack')),findsOneWidget);
+      await key(LogicalKeyboardKey.escape);
+      expect(find.text(app.tr('Unstack')),findsNothing);
+      expect(folder,findsOneWidget);
+      await key(LogicalKeyboardKey.end);
+      expect(find.byKey(const ValueKey('stack-item-project/p39')).hitTestable(),findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;
+    });
+  }
   testWidgets('A large stack scrolls at 200% text without moving the Library', (tester)async{
     f.size(tester,const Size(320,700),scale:2);
     f.mock(code:'en',count:20,animationMode:'Off',libraryIndex:jsonEncode({
@@ -146,26 +198,22 @@ void main(){
       await drop(1);
       expect(stacks,{'0':[['project/p2','project/p3','project/p1']]});
       await tester.tap(record(2));await tester.pumpAndSettle();
-      if(desktop){
-        expect(record(3),findsOneWidget);
-      }else{
-        expect(record(3),findsNothing);
-        expect(find.byKey(const ValueKey('stack-item-project/p3')),findsOneWidget);
-        await tester.binding.handlePopRoute();await tester.pumpAndSettle();
-        expect(badge,findsOneWidget);
-      }
+      expect(record(3),findsNothing);
+      expect(find.byKey(const ValueKey('stack-item-project/p3')),findsOneWidget);
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      expect(badge,findsOneWidget);
       await tester.pageBack();await tester.pumpAndSettle();
       await tester.tap(entry);await tester.pumpAndSettle();
       expect(record(3),findsNothing);
       await tester.tap(badge);await tester.pumpAndSettle();
       Future<void> choose(int member,String action)async{
-        if(desktop){
-          await tester.longPress(record(member));await tester.pumpAndSettle();
-          await tester.tap(find.text('Actions'));
+        if(find.byKey(const ValueKey('stack-folder')).evaluate().isEmpty){
+          await tester.tap(badge);await tester.pumpAndSettle();
+        }
+        if(desktop&&member==1){
+          await tester.tap(find.byKey(ValueKey('stack-item-project/p$member')),buttons:kSecondaryMouseButton,
+            kind:PointerDeviceKind.mouse);
         }else{
-          if(find.byKey(const ValueKey('stack-folder')).evaluate().isEmpty){
-            await tester.tap(badge);await tester.pumpAndSettle();
-          }
           await tester.tap(find.byKey(ValueKey('stack-options-project/p$member')));
         }
         await tester.pumpAndSettle();

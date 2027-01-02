@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/home_refinement_fixture.dart';
@@ -61,16 +62,14 @@ void main(){
       await tester.tap(card(1));await tester.pumpAndSettle();
       final folder=find.byKey(const ValueKey('stack-folder'));
       Finder item(String id)=>find.byKey(ValueKey('stack-item-$id'));
-      expect(folder,desktop?findsNothing:findsOneWidget);
-      expect(desktop?card(3):item('project/p3'),findsOneWidget);
-      if(!desktop){
-        expect(card(3),findsNothing);
-        expect(item('project/p2'),findsNothing);
-        await tester.tapAt(const Offset(4,4));await tester.pumpAndSettle();
-        expect(folder,findsNothing);
-      }
+      expect(folder,findsOneWidget);
+      expect(item('project/p3'),findsOneWidget);
+      expect(card(3),findsNothing);
+      expect(item('project/p2'),findsNothing);
+      await tester.tapAt(const Offset(4,4));await tester.pumpAndSettle();
+      expect(folder,findsNothing);
       await tester.tap(handle(1));await tester.pumpAndSettle();
-      if(!desktop)await tester.tap(find.byKey(const ValueKey('stack-options-project/p1')));await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('stack-options-project/p1')));await tester.pumpAndSettle();
       await tester.tap(find.text('Unstack'));await tester.pumpAndSettle();
       expect(stacks['0'],isEmpty);
       final tab=find.byKey(const ValueKey('home-favourites'));
@@ -85,12 +84,10 @@ void main(){
       await tester.ensureVisible(first);await tester.pumpAndSettle();
       expect(second,findsNothing);
       await tester.tap(first);await tester.pumpAndSettle();
+      expect(item('sent/b'),findsOneWidget);
       if(desktop){
-        expect(second,findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('home-stack-sent/a')));await tester.pumpAndSettle();
-        await tester.tap(find.text('Collapse stack'));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       }else{
-        expect(item('sent/b'),findsOneWidget);
         await tester.tap(find.descendant(of:folder,matching:find.byTooltip('Close')));
       }
       await tester.pumpAndSettle();
@@ -100,8 +97,13 @@ void main(){
       await tester.tap(find.byKey(const ValueKey('variation-project/p1')));await tester.pumpAndSettle();
       expect(card(3),findsNothing);
       await tester.tap(card(1));await tester.pumpAndSettle();
-      expect(desktop?card(3):item('project/p3'),findsOneWidget);
-      await tester.tap(desktop?card(1):item('project/p1'));await tester.pumpAndSettle();
+      expect(item('project/p3'),findsOneWidget);
+      if(desktop){
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      }else{
+        await tester.tap(item('project/p1'));
+      }
+      await tester.pumpAndSettle();
       expect(folder,findsNothing);
       await tester.tap(find.byKey(const ValueKey('variation-project/p2')));await tester.pumpAndSettle();
       expect(opened,['p2']);
