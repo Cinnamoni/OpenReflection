@@ -707,10 +707,12 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     Widget jobTile(int i,{required bool compact}){
       final job=jobs[i],name=job.source.split(RegExp(r'[/\\]')).last;
       final destination=job.output.isEmpty?job.folder:job.output;
+      final wrapPaths=compact||MediaQuery.textScalerOf(context).scale(16)>20.8;
       final detail=Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(profileLabel(job),style:theme.textTheme.labelMedium?.copyWith(color:theme.colorScheme.onSurface)),
-        Tooltip(message:destination,child:Text(destination,style:theme.textTheme.bodySmall,
-          maxLines:compact?null:1,overflow:compact?null:TextOverflow.ellipsis)),
+        Tooltip(message:destination,child:Text(destination,key:ValueKey('windows-batch-destination-$i'),
+          style:theme.textTheme.bodySmall,
+          maxLines:wrapPaths?null:1,overflow:wrapPaths?null:TextOverflow.ellipsis)),
         if(job.output.isEmpty&&job.outputStem!=null)Text('${job.outputStem}.png',style:theme.textTheme.bodySmall),
         if(job.error.isNotEmpty)Text(tr(job.error),style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.error)),
       ]);
@@ -743,7 +745,8 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         leading:job.state=='Rendering'?const SizedBox.square(dimension:24,child:CircularProgressIndicator()):
           _StudioIcon(job.state=='Completed'?Icons.check_circle_outline:
             job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule,size:20),
-        title:Tooltip(message:name,child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,
+        title:Tooltip(message:name,child:Text(name,key:ValueKey('windows-batch-name-$i'),
+          maxLines:wrapPaths?null:1,overflow:wrapPaths?null:TextOverflow.ellipsis,
           style:theme.textTheme.titleSmall)),
         subtitle:compact?Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
           detail,Wrap(spacing:_gap,runSpacing:_gap,crossAxisAlignment:WrapCrossAlignment.center,children:actions),

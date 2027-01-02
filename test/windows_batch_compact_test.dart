@@ -17,6 +17,8 @@ void main(){
     tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const longName='Artwork A — winter landscape, final version.png';
+    const folder='C:/out/Finished photographs/Winter collection';
     String? saved;final held=Completer<String?>();final renders=<Map>[],cancelled=<String>[];
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -29,8 +31,8 @@ void main(){
         case 'projects':case 'list':return [];
         case 'desktopBatchQueue':return saved;
         case 'saveDesktopBatchQueue':saved=call.arguments as String;return true;
-        case 'chooseBatchPhotos':return ['C:/photos/Artwork A.png','C:/photos/Artwork B.png'];
-        case 'chooseFolder':return 'C:/out';
+        case 'chooseBatchPhotos':return ['C:/photos/$longName','C:/photos/Artwork B.png'];
+        case 'chooseFolder':return folder;
         case 'desktopBatchProgress':return true;
         case 'renderBatchItem':renders.add(Map.of(call.arguments as Map));return held.future;
         case 'cancelBatchItem':cancelled.add(call.arguments as String);return true;
@@ -53,7 +55,11 @@ void main(){
       reason:'A wide desktop queue keeps its summary separate from command buttons.');
     final firstJob=find.byKey(const ValueKey('windows-batch-job-0'));
     expect(tester.widget<ListTile>(firstJob).dense,isTrue);
-    expect(find.descendant(of:firstJob,matching:find.byTooltip('C:/out')),findsOneWidget);
+    final jobName=find.byKey(const ValueKey('windows-batch-name-0'));
+    final jobDestination=find.byKey(const ValueKey('windows-batch-destination-0'));
+    expect(tester.widget<Text>(jobName).maxLines,1);
+    expect(tester.widget<Text>(jobDestination).maxLines,1);
+    expect(find.descendant(of:firstJob,matching:find.byTooltip(folder)),findsOneWidget);
     final addContext=tester.element(find.byKey(const ValueKey('windows-batch-add')));
     expect(FilledButtonTheme.of(addContext).style!.minimumSize!.resolve({})!.height,38);
     final rtl=small.width==320;
@@ -79,8 +85,17 @@ void main(){
     expect(app.readDesktopBatchQueue(saved).map((j)=>j.state),['Cancelled','Cancelled']);
     final first=find.byKey(const ValueKey('windows-batch-job-0'));
     if(first.evaluate().isEmpty)await tester.scrollUntilVisible(first,80,scrollable:scroll(),maxScrolls:40);
-    await tester.ensureVisible(first);await tester.pumpAndSettle();
+    await Scrollable.ensureVisible(tester.element(first),alignment:.5);await tester.pumpAndSettle();
     expect(first.hitTestable(),findsOneWidget);expect(tester.takeException(),isNull);
+    expect(tester.widget<Text>(jobName).data,longName);
+    expect(tester.widget<Text>(jobName).maxLines,isNull);
+    expect(tester.widget<Text>(jobDestination).data,folder);
+    expect(tester.widget<Text>(jobDestination).maxLines,isNull);
+    expect(tester.getSize(jobName).height,greaterThan(40),reason:'The filename wraps instead of being clipped to one large-text line');
+    await Scrollable.ensureVisible(tester.element(jobName),alignment:.5);await tester.pumpAndSettle();
+    expect(jobName.hitTestable(),findsOneWidget);
+    expect(renders.single['source'],'C:/photos/$longName');
+    expect(renders.single['folder'],folder);
     final retry=find.descendant(of:first,matching:find.text(app.tr('Queue retry')));
     await tap(retry);
     expect(app.readDesktopBatchQueue(saved).map((j)=>j.state),['Queued','Cancelled']);
