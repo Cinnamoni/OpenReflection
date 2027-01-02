@@ -317,7 +317,8 @@ extension _Station on _StudioState {
 
   Future<void> stationNameStage(Map<String,num> edit)async{
     final key=stationStageId(edit),id=project;
-    final name=await _nameDialog(context,tr('Name this history step (this session)'),initial:stationBookmarks[key]??'');
+    final name=await _nameDialog(context,tr('Name this history step (this session)'),
+      initial:stationBookmarks[key]??'',desktopLabel:tr('Name'),conserveMotion:motionConserve);
     if(!mounted||name==null||project!=id)return;
     setState((){
       if(name.trim().isEmpty){stationBookmarks.remove(key);}

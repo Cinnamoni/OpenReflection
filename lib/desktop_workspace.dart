@@ -471,8 +471,14 @@ extension _DesktopStudioWorkspace on _StudioState{
             (index==0?tr('Start'):describeStage(all[index-1],all[index]))),
           onLongPress:usable?()=>stationNameStage(all[index]):null,
           subtitle:index==current?Text(tr('Current')):null,
-          trailing:checkpoints.any((saved)=>mapEquals(saved,all[index]))?
-            const _StudioIcon(Icons.bookmark_outline,size:_WinSpace.icon):null,
+          trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+            if(checkpoints.any((saved)=>mapEquals(saved,all[index])))
+              const _StudioIcon(Icons.bookmark_outline,size:_WinSpace.icon),
+            IconButton(key:ValueKey('windows-history-name-$index'),
+              tooltip:tr('Name this history step (this session)'),
+              icon:const _StudioIcon(Icons.edit_outlined,size:_WinSpace.icon),
+              onPressed:usable?()=>stationNameStage(all[index]):null),
+          ]),
           enabled:usable,onTap:usable&&index!=current?()=>restoreHistoryStage(index):null)),
     ]);
   }
