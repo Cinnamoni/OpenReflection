@@ -56,6 +56,8 @@ void main(){
     final list=find.byKey(const ValueKey('option-list'));
     final dialog=find.byKey(const ValueKey('windows-form-dialog'));
     final change=find.byKey(const ValueKey('windows-profile-change-Brightness'));
+    final currentValue=find.byKey(const ValueKey('windows-profile-change-Brightness-current'));
+    final selectedValue=find.byKey(const ValueKey('windows-profile-change-Brightness-selected'));
     final cancel=find.descendant(of:dialog,matching:find.widgetWithText(TextButton,app.tr('Cancel')));
     final keep=find.descendant(of:dialog,matching:find.widgetWithText(OutlinedButton,app.tr('Keep tone adjustments')));
     final apply=find.descendant(of:dialog,matching:find.widgetWithText(FilledButton,app.tr('Apply entire profile')));
@@ -78,7 +80,16 @@ void main(){
       await tap(find.descendant(of:list,matching:find.byKey(ValueKey(id))));
       expect(dialog,findsOneWidget);
       expect(change,findsOneWidget);
-      expect(tester.widget<Text>(change).data,'1 → 0');
+      expect(tester.widget<Text>(currentValue).data,'1');
+      expect(tester.widget<Text>(selectedValue).data,'0');
+      expect(tester.widget<Text>(currentValue).textDirection,TextDirection.ltr);
+      expect(tester.widget<Text>(selectedValue).textDirection,TextDirection.ltr);
+      expect(find.descendant(of:change,matching:find.text(app.tr('Current'))),findsOneWidget);
+      expect(find.descendant(of:change,matching:find.text(app.tr('Selected'))),findsOneWidget);
+      final currentRect=tester.getRect(currentValue),selectedRect=tester.getRect(selectedValue);
+      expect(currentRect.top,closeTo(selectedRect.top,1));
+      expect(language=='ar'?currentRect.left-selectedRect.right:selectedRect.left-currentRect.right,
+        greaterThanOrEqualTo(8));
     }
     await choose(1);
     expect(renders.length,before);
@@ -88,6 +99,12 @@ void main(){
     await choose(1);
     tester.view.physicalSize=const Size(500,370);tester.platformDispatcher.textScaleFactorTestValue=2;
     await settle();expect(tester.takeException(),isNull);
+    await tester.ensureVisible(change);await settle();
+    expect(tester.widget<Text>(currentValue).data,'1');
+    expect(tester.widget<Text>(selectedValue).data,'0');
+    expect(tester.getRect(selectedValue).top,greaterThan(tester.getRect(currentValue).bottom));
+    expect(tester.getRect(change).contains(tester.getCenter(currentValue)),isTrue);
+    expect(tester.getRect(change).contains(tester.getCenter(selectedValue)),isTrue);
     await tester.ensureVisible(apply);await settle();expect(apply.hitTestable(),findsOneWidget);
     await tap(keep);
     tester.view.physicalSize=const Size(1440,900);tester.platformDispatcher.textScaleFactorTestValue=1;
