@@ -1024,13 +1024,32 @@ extension _DesktopStudioWorkspace on _StudioState{
       // cancellation logic. Only their placement is different on desktop.
       final canvas=Column(children:[
         if(stationLabel=='Simulation'&&!protect)
-          Material(color:Theme.of(ctx).colorScheme.surface,
-            child:Row(children:[const SizedBox(width:8),Expanded(child:Text([
-              tr('E Ink simulation'),tr(['Daylight','Warm','Cool','Dim'][(values['light']??0).clamp(0,3).toInt()]),
-              tr(['Pixels','60 cm','1 m','2 m'][(values['distanceSim']??0).clamp(0,3).toInt()]),
-              tr('Preview only')].join(' · '))),
-              IconButton(tooltip:tr('Turn off E Ink simulation'),icon:const Icon(Icons.close),
-                onPressed:canOpen&&!dragging?()=>change({'paper':0}):null)])),
+          Material(key:const ValueKey('windows-simulation-status'),
+            color:Theme.of(ctx).colorScheme.surface,
+            child:Padding(padding:const EdgeInsetsDirectional.only(start:_WinSpace.related),
+              child:Row(children:[
+                Expanded(child:Padding(
+                  padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+                  child:Wrap(spacing:_WinSpace.related,runSpacing:_WinSpace.micro,
+                    crossAxisAlignment:WrapCrossAlignment.center,children:[
+                      Text(tr('E Ink simulation'),key:const ValueKey('windows-simulation-status-title'),
+                        style:Theme.of(ctx).textTheme.titleSmall),
+                      Text(tr('Preview only'),key:const ValueKey('windows-simulation-status-preview'),
+                        style:Theme.of(ctx).textTheme.bodySmall),
+                      Text([
+                        tr(['Daylight','Warm','Cool','Dim'][(values['light']??0).clamp(0,3).toInt()]),
+                        tr(['Pixels','60 cm','1 m','2 m'][(values['distanceSim']??0).clamp(0,3).toInt()]),
+                      ].join(' · '),key:const ValueKey('windows-simulation-status-detail'),
+                        style:Theme.of(ctx).textTheme.bodySmall),
+                    ]))),
+                const SizedBox(width:_WinSpace.micro),
+                IconButton(key:const ValueKey('windows-simulation-close'),
+                  tooltip:tr('Turn off E Ink simulation'),icon:const _StudioIcon(Icons.close,size:18),
+                  style:IconButton.styleFrom(fixedSize:const Size.square(_WinSpace.statusButton),
+                    minimumSize:const Size.square(_WinSpace.statusButton),padding:EdgeInsets.zero,
+                    tapTargetSize:MaterialTapTargetSize.shrinkWrap),
+                  onPressed:canOpen&&!dragging?()=>change({'paper':0}):null),
+              ]))),
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
           child:ColoredBox(key:const ValueKey('windows-neutral-canvas'),
             color:desktopCanvasColor(Theme.of(ctx),contrast:highContrast),
