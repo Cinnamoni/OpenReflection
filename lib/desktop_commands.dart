@@ -1602,7 +1602,10 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
     // roomy extent for enlarged text and high contrast, and keep fixed
     // extents so keyboard paging/reveal uses the same actual row geometry.
     final previousExtent=extent;
-    extent=scaled>20.8||highContrast?math.max(62.0,scaled*3+14):
+    final enlarged=scaled>20.8;
+    // At enlarged text use the full row width for the command, then show
+    // the category and key binding below without shrinking the shortcut.
+    extent=enlarged?scaled*4+14:highContrast?math.max(62.0,scaled*3+14):
       math.max(54.0,scaled*2.5+14);
     if(previousExtent!=extent&&selected>=0)reveal();
     void clearSearch(){input.clear();filter('');focus.requestFocus();}
@@ -1626,6 +1629,7 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
         final category=favourite?tr('Favourites'):history?tr('Recent'):entry.menu;
         final key=favourite?'windows-favourite-palette-$id':history?
           'windows-recent-command-$id':'windows-palette-$id';
+        final detail=[if(category!=entry.title)category,if(entry.shortcut.isNotEmpty)entry.shortcut].join(' · ');
         return ListTile(key:ValueKey(key),enabled:entry.command.enabled,dense:true,
           contentPadding:EdgeInsets.symmetric(horizontal:highContrast?12:10),
           titleTextStyle:theme.textTheme.bodyMedium?.copyWith(fontWeight:
@@ -1634,10 +1638,12 @@ class _DesktopCommandPaletteState extends State<DesktopCommandPalette>{
           selected:selected==index,selectedTileColor:colors.primary.withOpacity(.12),
           shape:_desktopControlShape,
           title:Tooltip(message:entry.title,excludeFromSemantics:true,
-            child:Text(entry.title,maxLines:1,overflow:TextOverflow.ellipsis)),
-          subtitle:category==entry.title?null:Text(category,
-            maxLines:1,overflow:TextOverflow.ellipsis),
-          trailing:entry.shortcut.isEmpty?null:Tooltip(message:entry.shortcut,excludeFromSemantics:true,
+            child:Text(entry.title,maxLines:enlarged?2:1,overflow:TextOverflow.ellipsis)),
+          subtitle:enlarged?(detail.isEmpty?null:Text(detail,
+            maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(
+              fontFeatures:[ui.FontFeature.tabularFigures()]))):
+            category==entry.title?null:Text(category,maxLines:1,overflow:TextOverflow.ellipsis),
+          trailing:enlarged||entry.shortcut.isEmpty?null:Tooltip(message:entry.shortcut,excludeFromSemantics:true,
             child:ConstrainedBox(
               constraints:BoxConstraints(maxWidth:math.min(128.0,MediaQuery.sizeOf(ctx).width*.24)),
               child:FittedBox(fit:BoxFit.scaleDown,child:Container(

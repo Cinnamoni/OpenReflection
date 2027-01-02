@@ -102,6 +102,50 @@ void main(){
   }
 
   for(final direction in TextDirection.values){
+    testWidgets('Magnified palette labels and shortcuts use the full row width ($direction)',(tester)async{
+      tester.view.physicalSize=const Size(900,640);
+      tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      String? choice;
+      const name='Compare current proof';
+      await tester.pumpWidget(MaterialApp(builder:(_,child)=>Directionality(
+        textDirection:direction,child:child!),
+        home:Scaffold(body:Builder(builder:(context)=>TextButton(onPressed:()async{
+          choice=await showDialog<String>(context:context,builder:(_)=>app.DesktopCommandPalette(
+            commands:[
+              app.DesktopCommand('compare','View',name,run:()=>fail('Return the ID'),
+                shortcut:const SingleActivator(LogicalKeyboardKey.keyO,control:true,shift:true)),
+              app.DesktopCommand('save','File','Save photo',run:()=>fail('Return the ID')),
+            ],favourites:const [],recent:const []));
+        },child:const Text('Palette'))))));
+      await tester.tap(find.text('Palette'));await tester.pumpAndSettle();
+      final row=find.byKey(const ValueKey('windows-palette-compare'));
+      final title=find.descendant(of:row,matching:find.text(name));
+      expect(tester.widget<Text>(title).maxLines,1);
+      expect(find.descendant(of:row,matching:find.byType(FittedBox)),findsOneWidget);
+      tester.view.physicalSize=const Size(480,320);
+      tester.platformDispatcher.textScaleFactorTestValue=2;
+      await tester.pumpAndSettle();
+      final detail=find.descendant(of:row,matching:find.text('View · Ctrl+Shift+O'));
+      expect(tester.widget<Text>(title).maxLines,2);
+      expect(tester.widget<Text>(detail).maxLines,2);
+      expect(find.descendant(of:row,matching:find.byType(FittedBox)),findsNothing);
+      expect(tester.getSize(title).width,greaterThan(300));
+      expect(tester.getSize(detail).width,greaterThan(300));
+      expect(tester.getRect(row).contains(tester.getRect(detail).center),isTrue);
+      expect(tester.takeException(),isNull);
+      await tester.enterText(find.byType(TextField),'ctrl+shift+o');await tester.pumpAndSettle();
+      expect(tester.widget<ListTile>(row).selected,isTrue);
+      expect(find.byKey(const ValueKey('windows-palette-save')),findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);await tester.pumpAndSettle();
+      expect(choice,'compare');
+      expect(tester.takeException(),isNull);
+    },variant:TargetPlatformVariant.only(TargetPlatform.windows));
+  }
+
+  for(final direction in TextDirection.values){
     testWidgets('Vertical wheel browses overflowing tabs without activating in $direction',(tester)async{
       await tester.pumpWidget(MaterialApp(home:Scaffold(body:Directionality(textDirection:direction,
         child:SizedBox(width:420,height:40,child:app.DesktopProjectTabs(
