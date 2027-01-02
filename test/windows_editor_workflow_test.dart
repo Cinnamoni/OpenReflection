@@ -319,7 +319,8 @@ void main(){
         await tester.scrollUntilVisible(simulation,200,
           scrollable:find.descendant(of:inspector,matching:find.byType(Scrollable)).first);
       }
-      await tap(simulation);
+      final simulationTitle=find.descendant(of:simulation,matching:find.text('Frame simulation'));
+      await tap(simulationTitle);
       final light=find.byKey(const ValueKey('windows-paper-heading-light'));
       final distance=find.byKey(const ValueKey('windows-paper-heading-distanceSim'));
       final lamp=find.byKey(const ValueKey('windows-paper-options-light'));
@@ -338,6 +339,14 @@ void main(){
       tester.platformDispatcher.textScaleFactorTestValue=1.25;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpAndSettle();
+      // The lazily built inspector row may leave its cache while earlier
+      // adjustment text grows. Scroll it back without changing its expansion.
+      if(simulation.evaluate().isEmpty){
+        await tester.scrollUntilVisible(simulation,200,
+          scrollable:find.descendant(of:inspector,matching:find.byType(Scrollable)).first);
+      }
+      await tester.ensureVisible(simulationTitle);await tester.pumpAndSettle();
+      expect(light,findsOneWidget,reason:'The group remains expanded after text scaling');
       checkSimulation();
       expect(refreshes,hasLength(previewCount));
       final warm=find.byKey(const ValueKey('windows-paper-light-1'));
@@ -351,7 +360,7 @@ void main(){
       expect(refreshes.last['paper'],0);expect(renders,count);
       tester.platformDispatcher.textScaleFactorTestValue=1;
       await tester.pumpAndSettle();
-      await tap(simulation);
+      await tap(simulationTitle);
       if(pro){
         await menu('Tools');expect(tester.widget<MenuItemButton>(item('Options')).onPressed,isNotNull);
         expect(item('Tools'),findsNothing);
