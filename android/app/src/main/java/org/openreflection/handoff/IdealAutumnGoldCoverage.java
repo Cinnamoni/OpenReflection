@@ -15,8 +15,9 @@ final class IdealAutumnGoldCoverage {
  static byte[] choose(int[]p,byte[]base){
   byte[]a=IdealGoldenBacklightCoverage.choose(p,base);
   if(a==base)return base;
-  return IdealBrightCelShadowCoverage.proof(p,base,a)
-    &&IdealBrightCelShadowCoverage.improves(p,base,a)
+  // GoldenBacklight.choose already passed the identical three pigment/tonal
+  // proofs. Keep the additional perceptual and structure gates here.
+  return IdealBrightCelShadowCoverage.improves(p,base,a)
     &&IdealVioletShadowField.structurePreserved(p,base,a)?a:base;
  }
 }

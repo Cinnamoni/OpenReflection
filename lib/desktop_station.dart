@@ -85,17 +85,17 @@ extension _Station on _StudioState {
             ]);
           final before=value('Current',stationValue(k,values),'current');
           final after=value('Selected',stationValue(k,next),'selected');
-          final pair=LayoutBuilder(builder:(ctx,box){
-            // Two explicit fields preserve which value comes from the edit
-            // and which from the selected profile, even for RTL names.
-            final beside=box.maxWidth>=210&&MediaQuery.textScalerOf(ctx).scale(14)<=20.8;
-            return beside?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Expanded(child:before),const SizedBox(width:_WinSpace.related),
-              Expanded(child:after),
-            ]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              before,const SizedBox(height:_WinSpace.related),after,
-            ]);
-          });
+          // DesktopFormDialog uses intrinsic measurement. Its maximum
+          // content width is known; do not nest a LayoutBuilder in it.
+          final formWidth=math.min(460.0,math.max(0.0,media.size.width-56));
+          final pairWidth=inline?(formWidth-_WinSpace.related)*3/5:formWidth;
+          final beside=pairWidth>=210&&media.textScaler.scale(14)<=20.8;
+          final pair=beside?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Expanded(child:before),const SizedBox(width:_WinSpace.related),
+            Expanded(child:after),
+          ]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            before,const SizedBox(height:_WinSpace.related),after,
+          ]);
           return Padding(key:ValueKey('windows-profile-change-$k'),
             padding:const EdgeInsets.symmetric(vertical:_WinSpace.related),
             child:inline?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
