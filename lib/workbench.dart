@@ -274,11 +274,28 @@ extension _Workbench on _StudioState {
             !projects.any((row)=>row[0]==id))return;
       }
       if(action=='delete'){
-        final ok=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
-        title:Text(tr('Delete project?')),content:Text(tr(tags[id]?['star']==true?'This includes favourite projects. Saved images remain available.':'The photo in your gallery stays unchanged.')),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-          TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]),
-          conserveMotion:motionConserve);
+        final warning=tr(tags[id]?['star']==true?'This includes favourite projects. Saved images remain available.':'The photo in your gallery stays unchanged.');
+        final name=_desktop?_projectTitle(projects.firstWhere((row)=>row[0]==id) as List,tags):'';
+        final ok=await _motionActionDialog<bool>(context,(ctx){
+          if(_desktop){
+            final theme=Theme.of(ctx);
+            return DesktopFormDialog(title:tr('Delete project?'),width:420,
+              content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Text(name,key:const ValueKey('windows-home-delete-name'),style:theme.textTheme.titleSmall),
+                const SizedBox(height:_WinSpace.related),
+                Text(warning,key:const ValueKey('windows-home-delete-detail')),
+              ]),
+              actions:[
+                TextButton(key:const ValueKey('windows-home-delete-cancel'),autofocus:true,
+                  onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+                FilledButton(key:const ValueKey('windows-home-delete-confirm'),
+                  onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete'))),
+              ]);
+          }
+          return AlertDialog(title:Text(tr('Delete project?')),content:Text(warning),
+            actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+              TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]);
+        },conserveMotion:motionConserve);
         if(ok!=true||!mounted)return;
       }
       if(action=='name'||action=='album'){
