@@ -1608,6 +1608,17 @@ class _CollageLibraryState extends State<_CollageLibrary>{
       if(widget.maximum==1)chosen.clear();
       chosen.add(row);
     });
+    final theme=Theme.of(context);
+    // Reserve the same caption lines for every desktop tile so the
+    // artwork gutter stays aligned as names wrap or previews arrive.
+    Widget caption(String text,TextStyle? style,int lines){
+      final measure=TextPainter(text:TextSpan(text:List.filled(lines,text).join('\n'),style:style),
+        maxLines:lines,textScaler:MediaQuery.textScalerOf(context),
+        textDirection:Directionality.of(context))..layout();
+      final height=measure.height.ceilToDouble();measure.dispose();
+      return SizedBox(height:height,child:Text(text,style:style,maxLines:lines,
+        overflow:TextOverflow.ellipsis,textAlign:TextAlign.start));
+    }
     return Semantics(key:ValueKey("collage-source-${row['kind']}-${row['id']}"),
       button:true,selected:selected,enabled:enabled,label:'$name · $collection',
       value:selected?'${index+1}':null,
@@ -1616,11 +1627,19 @@ class _CollageLibraryState extends State<_CollageLibrary>{
           side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
         clipBehavior:Clip.antiAlias,child:InkWell(onTap:enabled?toggle:null,
           child:ExcludeSemantics(child:Stack(fit:StackFit.expand,children:[
-            Padding(padding:const EdgeInsets.all(_gap),child:Column(children:[
+            Padding(padding:const EdgeInsets.all(_gap),child:Column(
+              crossAxisAlignment:_desktop?CrossAxisAlignment.stretch:CrossAxisAlignment.center,children:[
               Expanded(child:SizedBox.expand(child:thumbnail(row))),
               const SizedBox(height:4),
-              Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
-              Text(collection,style:Theme.of(context).textTheme.labelMedium,maxLines:1,overflow:TextOverflow.ellipsis),
+              if(_desktop)...[
+                Tooltip(message:name,child:caption(name,theme.textTheme.titleSmall,2)),
+                const SizedBox(height:_WinSpace.micro),
+                caption(collection,theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant),
+                  MediaQuery.textScalerOf(context).scale(16)>20.8?2:1),
+              ]else...[
+                Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
+                Text(collection,style:theme.textTheme.labelMedium,maxLines:1,overflow:TextOverflow.ellipsis),
+              ],
             ])),
             if(selected)PositionedDirectional(top:6,end:6,child:CircleAvatar(
               backgroundColor:Theme.of(context).colorScheme.primary,
