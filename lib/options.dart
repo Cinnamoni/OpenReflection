@@ -698,7 +698,8 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
     final large=MediaQuery.textScalerOf(context).scale(14)>20;
     final compact=availableHeight<480||large&&availableHeight<660;
     return Padding(padding:EdgeInsets.only(bottom:keyboard),
-      child:FractionallySizedBox(heightFactor:compact?1:.92,child:Column(children:[
+      child:FractionallySizedBox(key:_desktop&&widget.dockSelect!=null?const ValueKey('windows-docked-catalogue'):null,
+        heightFactor:compact||_desktop&&widget.dockSelect!=null?1:.92,child:Column(children:[
         if(!compact||keyboard==0)Row(children:[
           const SizedBox(width:_inset),
           Expanded(child:Text(tr(title),maxLines:compact?1:null,
@@ -721,7 +722,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
           icon:const _StudioIcon(Icons.add_circle_outline),label:Text(tr('Save current look'))),
         if(!compact&&list.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),
-          child:Align(alignment:Alignment.centerLeft,child:Text(tr(widget.marked!=null?'Tap a version for actions · Hold to enlarge':'Tap to apply · Hold to enlarge'),
+          child:Align(alignment:_desktop?AlignmentDirectional.centerStart:Alignment.centerLeft,child:Text(tr(widget.marked!=null?'Tap a version for actions · Hold to enlarge':'Tap to apply · Hold to enlarge'),
             style:Theme.of(context).textTheme.bodySmall))),
         // Keep the same field element when keyboard insets hide the header and
         // collections. Otherwise Flutter may dispose its focused EditableText.
@@ -730,8 +731,8 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
           decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search_outlined),hintText:tr('Search options'),
             suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.clear),
               onPressed:(){finishView();search.clear();setState((){query='';orderingStars=List.of(stars);});resetPosition();}),
-            filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
-            border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
+            filled:!_desktop,fillColor:_desktop?null:_primaryText.withAlpha(20),isDense:true,
+            border:_desktop?null:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
             finishView();
             setState((){

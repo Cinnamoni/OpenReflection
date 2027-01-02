@@ -277,7 +277,7 @@ extension _Station on _StudioState {
       :{...base,category:index,if(category=='Dither')'PC-98':0};
     return Column(children:[
       Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
-        onPressed:()=>setState(()=>stationCatalog=null),icon:const Icon(Icons.close),label:Text(tr('Show adjustments')))),
+        onPressed:()=>setState(()=>stationCatalog=null),icon:const _StudioIcon(Icons.close),label:Text(tr('Show adjustments')))),
       Expanded(child:AbsorbPointer(absorbing:locked||!ready,child:ExcludeFocus(excluding:locked||!ready,
         child:_OptionBrowser(category,names,base[category]!.toInt(),candidate,catalog:catalog,
           key:ValueKey((category,ticket,id,cataloguePro(category))),shelf:shelf,pro:cataloguePro(category),shared:optionCache,
