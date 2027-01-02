@@ -182,6 +182,34 @@ void main(){
     expect(applied['distanceSim'],1);
     for(final e in original.entries)if(!['paper','light','distanceSim'].contains(e.key))
       expect(applied[e.key],e.value,reason:'Simulation cannot change ${e.key}');
+    final status=find.byKey(const ValueKey('windows-simulation-status'));
+    final title=find.byKey(const ValueKey('windows-simulation-status-title'));
+    final previewOnly=find.byKey(const ValueKey('windows-simulation-status-preview'));
+    final detail=find.byKey(const ValueKey('windows-simulation-status-detail'));
+    final close=find.byKey(const ValueKey('windows-simulation-close'));
+    tester.view.physicalSize=const Size(1440,900);await tester.pumpAndSettle();
+    expect(status,findsOneWidget);
+    expect(tester.widget<Text>(previewOnly).data,app.tr('Preview only'));
+    expect(tester.widget<Text>(detail).data,contains(app.tr('Warm')));
+    expect(tester.widget<Text>(detail).data,contains(app.tr('60 cm')));
+    expect(tester.getSize(status).height,34);
+    expect(tester.getSize(close),const Size.square(34));
+    expect(tester.getRect(title).center.dy,closeTo(tester.getRect(previewOnly).center.dy,1));
+    final beforeReflow=recipes.length;
+    tester.platformDispatcher.textScaleFactorTestValue=1.25;
+    tester.view.physicalSize=const Size(1100,800);await tester.pumpAndSettle();
+    final bounds=tester.getRect(status);
+    for(final part in [title,previewOnly,detail,close]){
+      expect(bounds.contains(tester.getRect(part).center),isTrue);
+      expect(tester.getRect(part).bottom,lessThanOrEqualTo(bounds.bottom));
+    }
+    expect(close.hitTestable(),findsOneWidget);
+    expect(recipes.length,beforeReflow);
+    await tap(close);
+    expect(status,findsNothing);
+    expect(recipes.last['paper'],0);
+    for(final e in applied.entries)if(!['paper','light','distanceSim'].contains(e.key))
+      expect(recipes.last[e.key],e.value);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
