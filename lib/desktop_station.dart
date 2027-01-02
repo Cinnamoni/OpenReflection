@@ -303,6 +303,27 @@ extension _Station on _StudioState {
     final keys=values.keys.where((k)=>base.containsKey(k)&&values[k]!=base[k]).toList();
     final theme=Theme.of(context);
     final control=stationComfort?38.0:30.0;
+    Widget comparison(String key)=>LayoutBuilder(
+      key:ValueKey('windows-modified-value-$key'),builder:(ctx,box){
+        final style=theme.textTheme.bodyMedium?.copyWith(
+          fontFeatures:const [ui.FontFeature.tabularFigures()]);
+        Widget field(String label,String value,String role)=>Column(
+          crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+            Text(tr(label),style:highContrast?theme.textTheme.bodyMedium:
+              theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height:_WinSpace.micro),
+            Text(value,key:ValueKey('windows-modified-$role-$key'),
+              textDirection:num.tryParse(value)!=null?TextDirection.ltr:null,style:style),
+          ]);
+        final original=field('Default',stationValue(key,base),'default');
+        final current=field('Current',stationValue(key,values),'current');
+        final beside=box.maxWidth>=200&&MediaQuery.textScalerOf(ctx).scale(14)<=20.8;
+        return beside?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(child:original),const SizedBox(width:_WinSpace.related),Expanded(child:current),
+        ]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          original,const SizedBox(height:_WinSpace.related),current,
+        ]);
+      });
     return ExpansionTile(key:PageStorageKey('windows-modified-$stationChanges'),
       initiallyExpanded:stationChanges,dense:true,tilePadding:_WinSpace.inspectorLabel,
       title:Text('${tr("Modified settings")} (${keys.length})',style:theme.textTheme.titleSmall),
@@ -314,10 +335,7 @@ extension _Station on _StudioState {
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
               Text(sectionName(key),style:theme.textTheme.titleSmall),
               const SizedBox(height:_WinSpace.micro),
-              Text('${stationValue(key,base)} → ${stationValue(key,values)}',
-                key:ValueKey('windows-modified-value-$key'),
-                style:theme.textTheme.bodyMedium?.copyWith(color:theme.colorScheme.onSurfaceVariant,
-                  fontFeatures:const [ui.FontFeature.tabularFigures()])),
+              comparison(key),
             ])),
             const SizedBox(width:_WinSpace.related),
             // Reserve the trailing column even for adjustments that cannot

@@ -36,7 +36,23 @@ void main(){
         final value=tester.getRect(amount(field)),button=tester.getRect(slot(field));
         expect(language=='ar'?value.left-button.right:button.left-value.right,greaterThanOrEqualTo(8));
         expect(tester.getRect(row(field)).contains(button.center),isTrue);
-        expect(tester.widget<Text>(amount(field)).data,contains('→'));
+        final before=find.byKey(ValueKey('windows-modified-default-$field'));
+        final current=find.byKey(ValueKey('windows-modified-current-$field'));
+        expect(tester.widget<Text>(before).data,app.editorDefaults(1)[field].toString());
+        expect(tester.widget<Text>(current).data,edited[field].toString());
+        expect(tester.widget<Text>(before).textDirection,TextDirection.ltr);
+        expect(tester.widget<Text>(current).textDirection,TextDirection.ltr);
+        expect(find.descendant(of:amount(field),matching:find.text(app.tr('Default'))),findsOneWidget);
+        expect(find.descendant(of:amount(field),matching:find.text(app.tr('Current'))),findsOneWidget);
+        final originalRect=tester.getRect(before),currentRect=tester.getRect(current);
+        expect(value.contains(originalRect.center),isTrue);
+        expect(value.contains(currentRect.center),isTrue);
+        if((originalRect.top-currentRect.top).abs()<1){
+          expect(language=='ar'?originalRect.left-currentRect.right:currentRect.left-originalRect.right,
+            greaterThanOrEqualTo(8));
+        }else{
+          expect(currentRect.top,greaterThan(originalRect.bottom));
+        }
         expect(tester.widget<IconButton>(reset(field)).onPressed,isNotNull);
       }
     }
