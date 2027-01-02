@@ -542,7 +542,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
         Widget proofPane()=>_desktop?Stack(alignment:Alignment.center,children:[
           Center(child:frame),
           if(!loading&&!valid)Positioned.fill(child:Center(child:TextButton.icon(
-            onPressed:retry,icon:const _StudioIcon(Icons.refresh),
+            key:const ValueKey('catalogue-proof-retry'),onPressed:retry,icon:const _StudioIcon(Icons.refresh),
             label:Text(tr('Retry preview'),textAlign:TextAlign.center),
           ))),
         ]):Center(child:frame);
