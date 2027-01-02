@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -52,9 +53,14 @@ void main(){
     Map? lastRecipe;
     int renders=0,monitorReads=0;
     String? monitor='monitorA';
+    Completer<String?>? delayedMonitor;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
-      if(call.method=='physicalMonitorIdentity'){monitorReads++;return monitor;}
+      if(call.method=='physicalMonitorIdentity'){
+        monitorReads++;
+        final held=delayedMonitor;delayedMonitor=null;
+        return held!=null?await held.future:monitor;
+      }
       return null;
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
@@ -160,6 +166,18 @@ void main(){
     expect(actual,findsNothing);expect(tester.getSize(rendered),const Size(1200,1600));
     await tester.tap(fit);await tester.pumpAndSettle();
     expect(tester.getSize(rendered),fitSize);
+    // An explicit newer zoom selection must win while the native monitor
+    // identity for the old physical-size request is held.
+    final held=Completer<String?>();delayedMonitor=held;
+    final reads=monitorReads;
+    await tester.tap(physical);await tester.pump();
+    expect(monitorReads,greaterThan(reads));expect(delayedMonitor,isNull);
+    expect(actual,findsNothing);
+    await tester.tap(find.byKey(const ValueKey('compare-100')));await tester.pump();
+    expect(tester.getSize(rendered),const Size(1200,1600));
+    held.complete(monitor);await tester.pumpAndSettle();
+    expect(actual,findsNothing);expect(tester.getSize(rendered),const Size(1200,1600));
+    await tester.tap(fit);await tester.pumpAndSettle();
     await tester.tap(physical);await tester.pumpAndSettle();expect(actual,findsOneWidget);
     // Same-DPI monitor move: native identity, not OS DPI, invalidates.
     monitor='monitorB';await tester.pump(const Duration(milliseconds:260));await tester.pump();
