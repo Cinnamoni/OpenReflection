@@ -3,6 +3,7 @@
   "name": "English (US)",
   "rtl": false,
   "strings": {
+    "Open": "Open",
     "Clear completed": "Clear completed",
     "Retry failed": "Retry failed",
     "Clear all": "Clear all",

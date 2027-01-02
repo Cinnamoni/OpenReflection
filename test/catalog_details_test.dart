@@ -77,6 +77,30 @@ void main(){
     expect(app.currentLanguage.rtl,isTrue);
     app.selectAppLanguage('en');
   });
+  test('Creative colour-table and retained City Lights guidance is localized',(){
+    const tables=['Portrait Soft','Landscape','Cel Colour','Pastel Wash','Night Glow',
+      'Adaptive','Reduced','Neon Contrast','Skin Natural'];
+    try{
+      for(final pack in app.availableLanguages.where((p)=>p.locale.languageCode!='en')){
+        app.selectAppLanguage(pack.code);
+        for(final (category,name) in [('Profile','City Lights'),
+          for(final name in tables)('Color',name)]){
+          final detail=app.catalogDetails(category,name)!;
+          for(final text in [detail.features,detail.bestFor,detail.strengths,detail.tradeOffs]){
+            expect(pack.strings[text],isNotNull,reason:'${pack.code}: $name: $text');
+            expect(app.tr(text),isNot(text),reason:'${pack.code}: $name: $text');
+          }
+        }
+      }
+      app.selectAppLanguage('nb');
+      expect(app.tr(app.catalogDetails('Color','Portrait Soft')!.strengths),
+        'Myk kontrast og naturlige hudtoner.');
+      app.selectAppLanguage('ar');
+      expect(app.tr(app.catalogDetails('Color','Night Glow')!.strengths),
+        'وضوح أفضل لتفاصيل الألوان الداكنة.');
+      expect(app.currentLanguage.rtl,isTrue);
+    }finally{app.selectAppLanguage('en');}
+  });
   test('Renaming changes labels only; saved recipes and LUT identities remain distinct',(){
     app.selectAppLanguage('en');
     expect(app.catalogDisplayName('Profile','Skipper Balanced'),'Skipper Legacy');
