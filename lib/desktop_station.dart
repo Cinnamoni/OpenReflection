@@ -214,19 +214,56 @@ extension _Station on _StudioState {
     final bytes=stationInspecting?stationRaster:proof;
     if(inspectionZoom<=1||bytes==null||framing)return const SizedBox.shrink();
     final rect=desktopNavigatorRect(inspectionZoom,inspectionPan);
+    final enabled=desktopCommandsAvailable&&!dragging;
+    final theme=Theme.of(ctx);
+    const size=Size(108,144);
     void move(Offset p){
       if(!desktopCommandsAvailable||dragging)return;
       stopInspectionWheel();
-      updatePreview(()=>inspectionPan=inspectionClamp(-inspectionPoint(p,const Size(90,120))*inspectionZoom,inspectionZoom));
+      updatePreview(()=>inspectionPan=inspectionClamp(-inspectionPoint(p,size)*inspectionZoom,inspectionZoom));
     }
-    return Center(child:SizedBox(width:90,height:120,child:GestureDetector(
-      onTapDown:(d)=>move(d.localPosition),onPanUpdate:(d)=>move(d.localPosition),
-      child:Stack(fit:StackFit.expand,children:[
-        Image.memory(bytes,fit:BoxFit.fill,gaplessPlayback:true,cacheWidth:180),
-        Positioned(left:90*rect.left,top:120*rect.top,width:90*rect.width,height:120*rect.height,
-          child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:Colors.white,width:2),
-            boxShadow:const [BoxShadow(color:Colors.black45,blurRadius:2,blurStyle:BlurStyle.outer)]))),
-      ]))));
+    return Padding(padding:_WinSpace.panelInsets,child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('Navigator'),style:theme.textTheme.titleSmall),
+        const SizedBox(height:_WinSpace.related),
+        Center(child:Focus(canRequestFocus:enabled,onKeyEvent:(_,event){
+          if(!enabled||(event is! KeyDownEvent&&event is! KeyRepeatEvent))return KeyEventResult.ignored;
+          final keyboard=HardwareKeyboard.instance;
+          if(keyboard.isControlPressed||keyboard.isAltPressed||keyboard.isMetaPressed||
+              keyboard.isShiftPressed)return KeyEventResult.ignored;
+          final direction=switch(event.logicalKey){
+            LogicalKeyboardKey.arrowLeft=>const Offset(-1,0),
+            LogicalKeyboardKey.arrowRight=>const Offset(1,0),
+            LogicalKeyboardKey.arrowUp=>const Offset(0,-1),
+            LogicalKeyboardKey.arrowDown=>const Offset(0,1),
+            _=>null,
+          };
+          if(direction==null)return KeyEventResult.ignored;
+          final current=desktopNavigatorRect(inspectionZoom,inspectionPan);
+          final centre=current.center+direction*(current.width/4);
+          move(Offset(centre.dx*size.width,centre.dy*size.height));
+          return KeyEventResult.handled;
+        },child:Builder(builder:(mapContext){
+          final focus=Focus.of(mapContext);
+          return Semantics(label:tr('Navigator'),enabled:enabled,focusable:enabled,
+            child:MouseRegion(cursor:enabled?SystemMouseCursors.click:SystemMouseCursors.basic,
+              child:SizedBox.fromSize(size:size,child:GestureDetector(
+                key:const ValueKey('windows-navigator-map'),behavior:HitTestBehavior.opaque,
+                onTapDown:enabled?(d){focus.requestFocus();move(d.localPosition);}:null,
+                onPanUpdate:enabled?(d)=>move(d.localPosition):null,
+                child:DecoratedBox(position:DecorationPosition.foreground,decoration:BoxDecoration(
+                  border:Border.all(color:focus.hasFocus?theme.colorScheme.primary:theme.colorScheme.outlineVariant,
+                    width:focus.hasFocus?2:1),borderRadius:_desktopControlRadius),
+                  child:Stack(fit:StackFit.expand,children:[
+                    Image.memory(bytes,fit:BoxFit.fill,gaplessPlayback:true,cacheWidth:216,excludeFromSemantics:true),
+                    Positioned(left:size.width*rect.left,top:size.height*rect.top,
+                      width:size.width*rect.width,height:size.height*rect.height,
+                      child:DecoratedBox(key:const ValueKey('windows-navigator-region'),
+                        decoration:BoxDecoration(border:Border.all(color:Colors.white,width:2),
+                          boxShadow:const [BoxShadow(color:Colors.black45,blurRadius:2,blurStyle:BlurStyle.outer)]))),
+                  ]))))));
+        }))),
+      ]));
   });
 
   void stationToggleDockHistory(){
