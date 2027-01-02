@@ -999,10 +999,27 @@ class _LayoutEditorState extends State<LayoutEditor>{
           padding:const EdgeInsets.only(bottom:8),child:TextFormField(initialValue:initial,
             maxLength:64,decoration:InputDecoration(labelText:tr(label),counterText:''),
             onChanged:(v)=>refresh(()=>change(v))));
-        Widget slider(String label,double value,double max,ValueChanged<double> change)=>Column(children:[
-          Text('${tr(label)} · ${value.round()+(label=='Text size'?24:0)}'),
-          Slider(value:value,max:max,onChanged:(v)=>refresh(()=>change(v))),
-        ]);
+        Widget slider(String label,double value,double max,ValueChanged<double> change){
+          final number='${value.round()+(label=='Text size'?24:0)}';
+          if(!_desktop)return Column(children:[
+            Text('${tr(label)} · $number'),
+            Slider(value:value,max:max,onChanged:(v)=>refresh(()=>change(v))),
+          ]);
+          final theme=Theme.of(ctx);
+          return Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.micro),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Expanded(child:Text(tr(label),key:ValueKey('windows-collage-creative-label-$label'),
+                  style:theme.textTheme.bodyMedium)),
+                const SizedBox(width:_WinSpace.related),
+                Text(number,key:ValueKey('windows-collage-creative-value-$label'),textDirection:TextDirection.ltr,
+                  style:theme.textTheme.labelMedium?.copyWith(
+                    fontFeatures:const [ui.FontFeature.tabularFigures()])),
+              ]),
+              Slider(key:ValueKey('windows-collage-creative-slider-$label'),
+                value:value,max:max,onChanged:(v)=>refresh(()=>change(v))),
+            ]));
+        }
         Widget colour(String label,int value,ValueChanged<int> change)=>ExpansionTile(
           title:Text(tr(label)),leading:CircleAvatar(backgroundColor:Color(value)),children:[
             Wrap(children:[for(final swatch in [0xff000000,0xffffffff,..._colors])
