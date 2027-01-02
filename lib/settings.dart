@@ -811,10 +811,12 @@ class _WorkspaceState extends State<Workspace>{
     },
     decoration:InputDecoration(isDense:compact?true:null,
       prefixIcon:compact?const Tooltip(message:'Ctrl+F',child:_StudioIcon(Icons.search)):
-        const _StudioIcon(Icons.search),hintText:tr('Search settings'),
+        const _StudioIcon(Icons.search),
+      labelText:_desktop?tr('Search settings'):null,hintText:_desktop?null:tr('Search settings'),
       suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.close),
         onPressed:(){searchController.clear();setState(()=>query='');}),
-      filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:_cardRadius,borderSide:BorderSide.none)),
+      filled:!_desktop,fillColor:_desktop?null:surface,
+      border:_desktop?null:OutlineInputBorder(borderRadius:_cardRadius,borderSide:BorderSide.none)),
     onChanged:(value)=>setState(()=>query=value.trim())));
   List<Widget> searchResults(){
     final available=searchable;
@@ -1512,9 +1514,11 @@ class _WorkspaceState extends State<Workspace>{
             key:const ValueKey('help-search'),controller:helpSearchController,
             onTapOutside:(_)=>FocusManager.instance.primaryFocus?.unfocus(),
             decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
-              hintText:tr('Search help'),suffixIcon:filtered?IconButton(tooltip:tr('Clear search'),
+              labelText:_desktop?tr('Search help'):null,hintText:_desktop?null:tr('Search help'),
+              suffixIcon:filtered?IconButton(tooltip:tr('Clear search'),
                 onPressed:()=>setState(helpSearchController.clear),icon:const _StudioIcon(Icons.close)):null,
-              filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:_cardRadius,borderSide:BorderSide.none)),
+              filled:!_desktop,fillColor:_desktop?null:surface,
+              border:_desktop?null:OutlineInputBorder(borderRadius:_cardRadius,borderSide:BorderSide.none)),
             onChanged:(_)=>setState(()=>target=null))),
           if(!filtered)section('Guides',[
             row(Icons.school_outlined,'Getting started',()=>playTour(context)),
