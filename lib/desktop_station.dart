@@ -72,14 +72,37 @@ extension _Station on _StudioState {
         final inline=media.size.width>=560&&media.textScaler.scale(16)<=20.8;
         Widget changeRow(String k){
           final label=Text(sectionName(k),style:theme.textTheme.titleSmall);
-          final value=Text('${stationValue(k,values)} → ${stationValue(k,next)}',
-            key:ValueKey('windows-profile-change-$k'),style:theme.textTheme.bodyMedium?.copyWith(
-              fontFeatures:const [ui.FontFeature.tabularFigures()]));
-          return Padding(padding:const EdgeInsets.symmetric(vertical:_WinSpace.related),
-            child:inline?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Expanded(child:label),const SizedBox(width:_WinSpace.related),Expanded(child:value),
+          final numbers=theme.textTheme.bodyMedium?.copyWith(
+            fontFeatures:const [ui.FontFeature.tabularFigures()]);
+          Widget value(String title,String text,String id)=>Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(tr(title),style:highContrast?theme.textTheme.bodyMedium:
+                theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant)),
+              const SizedBox(height:_WinSpace.micro),
+              Text(text,key:ValueKey('windows-profile-change-$k-$id'),
+                textDirection:num.tryParse(text)!=null?TextDirection.ltr:null,
+                style:numbers),
+            ]);
+          final before=value('Current',stationValue(k,values),'current');
+          final after=value('Selected',stationValue(k,next),'selected');
+          final pair=LayoutBuilder(builder:(ctx,box){
+            // Two explicit fields preserve which value comes from the edit
+            // and which from the selected profile, even for RTL names.
+            final beside=box.maxWidth>=210&&MediaQuery.textScalerOf(ctx).scale(14)<=20.8;
+            return beside?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(child:before),const SizedBox(width:_WinSpace.related),
+              Expanded(child:after),
             ]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              label,const SizedBox(height:_WinSpace.micro),value,
+              before,const SizedBox(height:_WinSpace.related),after,
+            ]);
+          });
+          return Padding(key:ValueKey('windows-profile-change-$k'),
+            padding:const EdgeInsets.symmetric(vertical:_WinSpace.related),
+            child:inline?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(flex:2,child:label),const SizedBox(width:_WinSpace.related),
+              Expanded(flex:3,child:pair),
+            ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              label,const SizedBox(height:_WinSpace.related),pair,
             ]));
         }
         return DesktopFormDialog(title:tr('Replace adjustments?'),width:460,
