@@ -62,7 +62,8 @@ void main(){
         await tester.ensureVisible(option);await tester.pumpAndSettle();
         final beforeRenders=renders,beforeWrites=writes;
         await tester.longPress(option);await tester.pump();
-        final dialog=find.byType(Dialog);
+        final dialog=find.ancestor(of:by('catalogue-proof-busy'),matching:find.byType(Dialog));
+        expect(dialog,findsOneWidget);
         final frame=find.descendant(of:dialog,matching:find.byType(AspectRatio));
         final reading=find.descendant(of:dialog,matching:find.byType(SingleChildScrollView));
         final apply=find.descendant(of:dialog,matching:find.widgetWithText(FilledButton,app.tr('Apply')));
