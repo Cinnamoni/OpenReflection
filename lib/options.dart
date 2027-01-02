@@ -536,15 +536,19 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
                       child:move?TickerMode(enabled:loading,child:const CircularProgressIndicator(strokeWidth:2.5)):
                         const _StudioIcon(Icons.hourglass_top,size:24))))))))),
             ]))));
-        final actions=IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Expanded(child:TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Back')))),
-          const SizedBox(width:8),
-          // The enlarged proof must finish before it can be applied.
-          Expanded(child:FilledButton(onPressed:valid?()=>Navigator.pop(ctx,true):null,child:Text(tr('Apply')))),
+        final back=TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Back')));
+        // The enlarged proof must finish before it can be applied.
+        final apply=FilledButton(onPressed:valid?()=>Navigator.pop(ctx,true):null,child:Text(tr('Apply')));
+        final actions=_desktop?SizedBox(width:double.infinity,child:OverflowBar(
+          alignment:MainAxisAlignment.end,overflowAlignment:OverflowBarAlignment.end,
+          spacing:_WinSpace.related,overflowSpacing:_WinSpace.related,
+          children:[back,apply],
+        )):IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(child:back),const SizedBox(width:8),Expanded(child:apply),
         ]));
         return Dialog(
-          insetPadding:const EdgeInsets.symmetric(horizontal:14,vertical:30),
-          backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
+          insetPadding:_desktop?_WinSpace.pageInsets:const EdgeInsets.symmetric(horizontal:14,vertical:30),
+          backgroundColor:surface,child:Padding(padding:_desktop?_WinSpace.panelInsets:const EdgeInsets.all(14),
             child:LayoutBuilder(builder:(context,box){
               final compact=details!=null||box.maxHeight<430||MediaQuery.textScalerOf(context).scale(14)>20;
               if(!compact)return Column(mainAxisSize:MainAxisSize.min,children:[
@@ -574,7 +578,10 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
                   Flexible(child:scrollDescription(description)),
                 ]);
               });
-              final wide=box.maxWidth>=480&&box.maxWidth>box.maxHeight*1.5;
+              // A desktop window can fit the details and artwork side by
+              // side even at ordinary 4:3 window proportions.
+              final wide=(_desktop&&box.maxWidth>=720)||
+                (box.maxWidth>=480&&box.maxWidth>box.maxHeight*1.5);
               return SizedBox(width:box.maxWidth,height:box.maxHeight,child:Column(children:[
                 Expanded(child:wide?Row(children:[
                   Expanded(child:Center(child:reading())),const SizedBox(width:12),
