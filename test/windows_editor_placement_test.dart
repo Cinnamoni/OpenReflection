@@ -96,4 +96,32 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }, variant: windows);
   }
+  for (final language in ['en','ar']) {
+    testWidgets('Preview status has priority without growing the Windows toolbar ($language)', (tester) async {
+      fixture.size(tester, const Size(1440, 900));
+      fixture.mock(code:language,animationMode:'Off',proEdit:true);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-choose-photo')));
+      await tester.pumpAndSettle();
+      final state=by('canvas-preview-status'),metadata=by('canvas-status-metadata');
+      expect(state,findsOneWidget);expect(metadata,findsOneWidget);
+      expect(tester.widget<Text>(state).data,app.tr('Preview ready'));
+      final statusRect=tester.getRect(state),details=tester.getRect(metadata);
+      expect(language=='ar'?statusRect.left-details.right:details.left-statusRect.right,greaterThanOrEqualTo(8));
+      expect(statusRect.center.dy,closeTo(details.center.dy,1));
+      final renders=fixture.calls.where((c)=>c.method=='render').length;
+      tester.platformDispatcher.textScaleFactorTestValue=1.25;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize=const Size(960,800);
+      await tester.pumpAndSettle();
+      expect(state,findsOneWidget);
+      expect(tester.widget<Text>(state).data,app.tr('Preview ready'));
+      expect(tester.getRect(state).width,greaterThan(0));
+      expect(tester.getRect(by('zoom-out')).height,34);
+      expect(tester.getRect(by('focus-toggle')).height,34);
+      expect(fixture.calls.where((c)=>c.method=='render').length,renders);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, variant:windows);
+  }
 }

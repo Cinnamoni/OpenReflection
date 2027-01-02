@@ -1224,7 +1224,33 @@ extension _DesktopStudioWorkspace on _StudioState{
                       side:BorderSide(color:Color.lerp(_hairline,_accentInk,progress)!,width:1+progress)),
                     clipBehavior:Clip.antiAlias,child:child))))));
           }));
-      final statusText='1200 × 1600 · ${currentName("Profile")} · ${tr(stationLabel)} · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}';
+      final statusMetadata='1200 × 1600 · ${currentName("Profile")} · ${tr(stationLabel)}';
+      final previewState=tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview');
+      final statusText='$previewState · $statusMetadata';
+      Widget statusReadout()=>LayoutBuilder(builder:(context,box){
+        final theme=Theme.of(context),style=theme.textTheme.bodySmall?.copyWith(fontSize:13);
+        final stateStyle=style?.copyWith(fontWeight:FontWeight.w600);
+        // Reserve the widest possible state at this text scale. A render
+        // transition must not push the metadata or neighboring controls.
+        double width(String label){
+          final painter=TextPainter(text:TextSpan(text:tr(label),style:stateStyle),
+            textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+            maxLines:1)..layout();
+          final result=painter.width.ceilToDouble();painter.dispose();return result;
+        }
+        final stateWidth=['Preview ready','Preview unavailable','Rendering preview']
+          .map(width).reduce(math.max);
+        final state=Text(previewState,key:const ValueKey('windows-canvas-preview-status'),
+          style:stateStyle,maxLines:1,overflow:TextOverflow.ellipsis);
+        final metadata=Text(statusMetadata,key:const ValueKey('windows-canvas-status-metadata'),
+          style:style,maxLines:1,overflow:TextOverflow.ellipsis);
+        return Semantics(label:statusText,excludeSemantics:true,child:Tooltip(
+          message:statusText,excludeFromSemantics:true,
+          child:box.maxWidth>=stateWidth+_WinSpace.related+100
+            ?Row(children:[SizedBox(width:stateWidth,child:state),
+              const SizedBox(width:_WinSpace.related),Expanded(child:metadata)])
+            :state));
+      });
       final status=Material(color:surface,child:Stack(children:[
         IconButtonTheme(data:IconButtonThemeData(style:IconButton.styleFrom(
           minimumSize:const Size.square(_WinSpace.statusButton),padding:const EdgeInsets.all(6),iconSize:_WinSpace.editorIcon,
@@ -1262,9 +1288,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         ],
         const SizedBox(width:_gap),
         desktopSaveIndicator(),
-        Expanded(child:Tooltip(message:statusText,excludeFromSemantics:true,
-          child:Text(statusText,maxLines:1,overflow:TextOverflow.ellipsis,
-            style:Theme.of(ctx).textTheme.bodySmall?.copyWith(fontSize:13)))),
+        Expanded(child:statusReadout()),
         IconButton(key:const ValueKey('windows-focus-toggle'),
           tooltip:desktopCommandTooltip(desktopFocusMode?'Exit focus view':'Focus view','focus',enabled:!locked),
           icon:_StudioIcon(desktopFocusMode?Icons.close_fullscreen:Icons.center_focus_strong),
