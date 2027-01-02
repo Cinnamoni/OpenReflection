@@ -1653,7 +1653,29 @@ class _CollageLibraryState extends State<_CollageLibrary>{
       "${r['name']} ${r['album']??''}".toLowerCase().contains(query)).toList()??<_RowData>[];
     final max=widget.maximum;
     final scale=MediaQuery.textScalerOf(context).scale(16);
-    final filters=Row(children:[
+    final searchField=TextField(
+      key:_desktop?const ValueKey('collage-library-search'):null,
+      controller:search,onChanged:(_)=>setState((){}),
+      decoration:InputDecoration(labelText:tr('Search photos and albums'),
+        suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear filters'),
+          onPressed:()=>setState(search.clear),icon:const _StudioIcon(Icons.close))));
+    final filters=_desktop?LayoutBuilder(builder:(context,box){
+      final collection=DropdownButtonFormField<String>(
+        key:const ValueKey('collage-library-collection'),
+        value:kind,isExpanded:true,
+        decoration:InputDecoration(labelText:tr('Collection')),
+        items:[for(final e in labels.entries)DropdownMenuItem(
+          value:e.key,child:Text(tr(e.value)))],
+        onChanged:(v){if(v!=null)setState(()=>kind=v);});
+      final paired=box.maxWidth>=math.max(520.0,34*scale);
+      if(!paired)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        collection,const SizedBox(height:_WinSpace.related),searchField,
+      ]);
+      return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        SizedBox(width:math.min(280*scale/16,box.maxWidth*.38),child:collection),
+        const SizedBox(width:_WinSpace.related),Expanded(child:searchField),
+      ]);
+    }):Row(children:[
       PopupMenuButton<String>(tooltip:tr('Library'),initialValue:kind,
         onSelected:(v)=>setState(()=>kind=v),
         itemBuilder:(_)=>[for(final e in labels.entries)CheckedPopupMenuItem(
@@ -1664,10 +1686,7 @@ class _CollageLibraryState extends State<_CollageLibrary>{
             const _StudioIcon(Icons.arrow_drop_down),
           ]))),
       const SizedBox(width:_gap),
-      Expanded(child:TextField(controller:search,onChanged:(_)=>setState((){}),
-        decoration:InputDecoration(labelText:tr('Search photos and albums'),
-          suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear filters'),
-            onPressed:()=>setState(search.clear),icon:const _StudioIcon(Icons.close))))),
+      Expanded(child:searchField),
     ]);
     final grid=failed?Center(child:SingleChildScrollView(child:TextButton(
       onPressed:(){setState(()=>failed=false);unawaited(load());},

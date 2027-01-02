@@ -69,12 +69,19 @@ void main(){
           }
           expect(tester.takeException(),isNull);
         }
+        final collection=by('collage-library-collection'),search=by('collage-library-search');
+        expect(find.descendant(of:collection,matching:find.text(app.tr('Collection'))),findsOneWidget);
+        expect(tester.widget<TextField>(search).decoration!.labelText,app.tr('Search photos and albums'));
+        expect(tester.getRect(collection).top,closeTo(tester.getRect(search).top,1));
+        expect(tester.getRect(collection).overlaps(tester.getRect(search)),isFalse);
         assertCaptions();
         await tap(a);expect(tester.widget<FilledButton>(confirm).onPressed,isNull);
         tester.view.physicalSize=const Size(560,550);
         tester.platformDispatcher.textScaleFactorTestValue=2;
         await tester.pumpAndSettle();
         assertCaptions();
+        expect(tester.getRect(collection).bottom,lessThanOrEqualTo(tester.getRect(search).top));
+        expect(tester.getRect(collection).width,closeTo(tester.getRect(search).width,1));
         final before=tester.getRect(aName);
         await tap(b);
         expect(tester.getRect(aName),before);
@@ -82,6 +89,24 @@ void main(){
         expect(tester.widget<Semantics>(b).properties.value,'2');
         expect(tester.widget<FilledButton>(confirm).onPressed,isNotNull);
         expect(confirm.hitTestable(),findsOneWidget);
+        expect(writes,isEmpty);
+        // At double text scale the stacked filter and search remain reachable.
+        await tap(collection);
+        await tap(find.text(app.tr('Favourites')).hitTestable().last);
+        expect(a,findsNothing);expect(b,findsNothing);
+        await tap(collection);
+        await tap(find.text(app.tr('All')).hitTestable().last);
+        expect(tester.widget<Semantics>(a).properties.value,'1');
+        expect(tester.widget<Semantics>(b).properties.value,'2');
+        await tester.ensureVisible(search);await tester.pumpAndSettle();
+        expect(search.hitTestable(),findsOneWidget);
+        await tester.enterText(search,short);await tester.pumpAndSettle();
+        expect(a,findsNothing);
+        expect(tester.widget<Semantics>(b).properties.value,'2');
+        await tap(find.byTooltip(app.tr('Clear filters')));
+        expect(tester.widget<Semantics>(a).properties.value,'1');
+        expect(tester.widget<Semantics>(b).properties.value,'2');
+        expect(tester.widget<FilledButton>(confirm).onPressed,isNotNull);
         expect(writes,isEmpty);
         await tester.pageBack();await tester.pumpAndSettle();
         expect(by('collage-library'),findsOneWidget);
